@@ -1555,6 +1555,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/customers/{customer_id}/appointment_stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+                branch_id: string;
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Cifras de las citas de un cliente en la sucursal
+         * @description Cuenta las citas del cliente EN LA SUCURSAL de la ruta: `total` (todas menos las reprogramadas), `attended` (`completed` + `checked_in`), `no_show` y `last_visit_at` (la más reciente de las asistidas, o `null`). Exige `appointments.appointment.read` en la sucursal, igual que el historial. Un cliente archivado conserva sus cifras.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                    customer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description un cliente archivado conserva sus cifras */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CustomerAppointmentStats"];
+                        };
+                    };
+                };
+                /** @description un profesional, que solo ve sus propias citas, no lee las cifras del cliente */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description con el módulo de citas desactivado en la empresa (el gate) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/customers/{customer_id}/appointments": {
         parameters: {
             query?: never;
@@ -3885,6 +3954,84 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/service_overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Lista los overrides de servicio de toda la empresa
+         * @description Devuelve los overrides de las sucursales donde el principal ya tiene `appointments.service.read` a alcance de sucursal: la unión exacta de los endpoints por sucursal, sin ampliar el acceso. No incluye servicios archivados. Paginado por cursor.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description paginado por cursor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ServiceOverride"][];
+                            page: components["schemas"]["PageInfo"];
+                        };
+                    };
+                };
+                /** @description sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description un rol de organización no tiene permiso de servicios */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description con el módulo de citas desactivado en la empresa (el gate) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6246,6 +6393,19 @@ export interface components {
             starts_at: string;
             /** @enum {string} */
             status: "scheduled" | "confirmed" | "checked_in" | "completed" | "cancelled" | "rescheduled" | "no_show";
+        };
+        /** @description Cifras de las citas de un cliente EN UNA SUCURSAL: cuántas hay, cuántas asistió, cuántas no, y cuándo fue la última visita. Solo números y una fecha, sin datos personales. */
+        CustomerAppointmentStats: {
+            /** @description `completed` + `checked_in` */
+            attended: number;
+            /**
+             * Format: date-time
+             * @description La más reciente de las asistidas, en UTC; null si no hay
+             */
+            last_visit_at: string | null;
+            no_show: number;
+            /** @description Todas las citas de la sucursal menos las reprogramadas */
+            total: number;
         };
         /** @description Alta de un cliente */
         CustomerInput: {
