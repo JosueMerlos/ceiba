@@ -1,0 +1,293 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { scheduleSlot } from "../../../../test/fixtures";
+import { renderWithI18n } from "../../../../test/render-with-i18n";
+import { ScheduleEditor } from "./schedule-editor";
+
+const MONDAY = scheduleSlot("s1", 1, "09:00", "13:00");
+const monday = () => screen.getByRole("group", { name: "Lunes" });
+const addTo = (day: string) =>
+  within(screen.getByRole("group", { name: day })).getByRole("button", {
+    name: "Agregar franja",
+  });
+const block = (range: RegExp) => screen.findByRole("button", { name: range });
+// The field commits what is typed when it loses focus, as a person tabbing out of it.
+const setTime = (input: HTMLElement, value: string) => {
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
+};
+
+async function renderEditor(props: Partial<React.ComponentProps<typeof ScheduleEditor>> = {}) {
+  const onSave = vi.fn().mockResolvedValue(true);
+  const view = await renderWithI18n(
+    <ScheduleEditor slots={[MONDAY]} onSave={onSave} {...props} />,
+  );
+  return { onSave, ...view };
+}
+
+describe("ScheduleEditor: una semana en bloques", () => {
+  it("en lectura muestra los días, las franjas como bloques y qué días están cerrados", async () => {
+    await renderEditor({ slots: [MONDAY, scheduleSlot("s2", 0, "10:00", "12:00")], onSave: undefined });
+
+    expect(await screen.findByRole("group", { name: "Lunes" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Domingo" })).toBeTruthy();
+    expect(await screen.findByText("9:00 a. m. – 1:00 p. m.")).toBeTruthy();
+    expect(screen.getByText("10:00 a. m. – 12:00 p. m.")).toBeTruthy();
+    expect(screen.getAllByText("Cerrado")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agregar franja" })).toBeNull();
+    expect(screen.getByText("Solo lectura")).toBeTruthy();
+  });
+
+  it("«Editar horario» pasa a edición y «Descartar» vuelve al horario guardado", async () => {
+    const { user } = await renderEditor();
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(addTo("Martes"));
+    expect(await screen.findByRole("button", { name: "Guardar horario" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Descartar" }));
+
+    expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Editar horario" })).toBeTruthy();
+    expect(screen.getAllByText(/^9:00 a\. m\. – 1:00 p\. m\./)).toHaveLength(1);
+  });
+
+  it("agrega una franja a un día cerrado y envía el horario completo ordenado", async () => {
+    const { user, onSave } = await renderEditor();
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(addTo("Martes"));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).toHaveBeenCalledWith({
+      slots: [
+        { weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00" },
+        { weekday: 2, starts_at_local: "09:00", ends_at_local: "13:00" },
+      ],
+    });
+  });
+
+  it("al guardar bien, la vista vuelve a lectura con lo que el servidor confirmó", async () => {
+    const { user } = await renderEditor();
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(addTo("Martes"));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(await screen.findByRole("button", { name: "Editar horario" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
+  });
+
+  it("si el guardado falla, la edición sigue abierta para corregir", async () => {
+    const onSave = vi.fn().mockResolvedValue(false);
+    const { user } = await renderWithI18n(<ScheduleEditor slots={[MONDAY]} onSave={onSave} />);
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(await screen.findByRole("button", { name: "Guardar horario" })).toBeTruthy();
+  });
+
+  it("AC3: el popover del bloque cambia el fin sin arrastrar", async () => {
+    const { user, onSave } = await renderEditor();
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(await block(/9:00 a\. m\. – 1:00 p\. m\./));
+    const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+    setTime(within(popover).getByLabelText("Hasta"), "14:00");
+    await user.click(within(popover).getByRole("button", { name: "Listo" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).toHaveBeenCalledWith({
+      slots: [{ weekday: 1, starts_at_local: "09:00", ends_at_local: "14:00" }],
+    });
+  });
+
+  it("AC3: «Quitar franja» en el popover borra el bloque", async () => {
+    const { user, onSave } = await renderEditor({
+      slots: [MONDAY, scheduleSlot("s2", 1, "14:00", "18:00")],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(await block(/9:00 a\. m\. – 1:00 p\. m\./));
+    const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+    await user.click(within(popover).getByRole("button", { name: "Quitar franja" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).toHaveBeenCalledWith({
+      slots: [{ weekday: 1, starts_at_local: "14:00", ends_at_local: "18:00" }],
+    });
+  });
+
+  it("AC3: un fin anterior al inicio se marca en el popover y no deja guardar", async () => {
+    const { user, onSave } = await renderEditor();
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(await block(/9:00 a\. m\. – 1:00 p\. m\./));
+    const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+    setTime(within(popover).getByLabelText("Hasta"), "08:00");
+    await user.click(within(popover).getByRole("button", { name: "Listo" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "La hora de fin debe ser posterior a la de inicio.",
+    );
+  });
+
+  it("«Copiar día a…» reemplaza las franjas de los días elegidos", async () => {
+    const { user, onSave } = await renderEditor({
+      slots: [MONDAY, scheduleSlot("s2", 2, "15:00", "18:00")],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(
+      within(screen.getByRole("group", { name: "Lunes" })).getByRole("button", {
+        name: "Copiar Lunes a otros días",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Copiar Lunes a otros días" });
+    await user.click(within(dialog).getByRole("checkbox", { name: "Martes" }));
+    await user.click(within(dialog).getByRole("button", { name: "Copiar" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).toHaveBeenCalledWith({
+      slots: [
+        { weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00" },
+        { weekday: 2, starts_at_local: "09:00", ends_at_local: "13:00" },
+      ],
+    });
+  });
+
+  it("AC2: dos franjas solapadas marcan el día y NO llaman a guardar", async () => {
+    const { user, onSave } = await renderEditor({
+      slots: [MONDAY, scheduleSlot("s2", 1, "12:00", "15:00")],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Lunes: Esta franja se cruza con otra del mismo día.",
+    );
+  });
+
+  it("corregir el solape limpia el error y deja guardar", async () => {
+    const { user, onSave } = await renderEditor({
+      slots: [MONDAY, scheduleSlot("s2", 1, "12:00", "15:00")],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+    await user.click(await screen.findByRole("button", { name: /12:00 p\. m\. – 3:00 p\. m\./ }));
+    const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+    setTime(within(popover).getByLabelText("Desde"), "13:00");
+    await user.click(within(popover).getByRole("button", { name: "Listo" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it("con la validación del cliente apagada, el solape llega a guardar (lo decide el servidor)", async () => {
+    const { user, onSave } = await renderEditor({
+      validateClient: false,
+      slots: [MONDAY, scheduleSlot("s2", 1, "12:00", "15:00")],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it("muestra los errores que devolvió el servidor", async () => {
+    await renderEditor({ serverMessages: ["se cruza con otro horario del profesional"] });
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "se cruza con otro horario del profesional",
+    );
+  });
+
+  it("guardar sin franjas pide confirmar que la sucursal quedará cerrada", async () => {
+    const { user, onSave } = await renderEditor({ slots: [] });
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+    expect(onSave).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/la sucursal quedará cerrada/i)).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Dejar cerrada" }));
+    expect(onSave).toHaveBeenCalledWith({ slots: [] });
+  });
+
+  it("cancelar la confirmación no guarda", async () => {
+    const { user, onSave } = await renderEditor({ slots: [] });
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }),
+    );
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  describe("dentro de un modal (formId)", () => {
+    async function renderInDialog(
+      props: Partial<React.ComponentProps<typeof ScheduleEditor>> = {},
+    ) {
+      const onSave = vi.fn().mockResolvedValue(true);
+      const view = await renderWithI18n(
+        <>
+          <ScheduleEditor
+            slots={[MONDAY]}
+            onSave={onSave}
+            formId="schedule"
+            defaultMode="edit"
+            {...props}
+          />
+          <button type="submit" form="schedule">
+            Pie del modal
+          </button>
+        </>,
+      );
+      return { onSave, ...view };
+    }
+
+    it("no pinta su propio botón ni su modo lectura: el pie del modal envía el horario", async () => {
+      const { user, onSave } = await renderInDialog();
+
+      expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
+      await user.click(addTo("Martes"));
+      await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+      expect(onSave).toHaveBeenCalledWith({
+        slots: [
+          { weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00" },
+          { weekday: 2, starts_at_local: "09:00", ends_at_local: "13:00" },
+        ],
+      });
+    });
+
+    it("avisa cuando el horario difiere del guardado y cuando vuelve a coincidir", async () => {
+      const onDirtyChange = vi.fn();
+      const { user } = await renderInDialog({ onDirtyChange });
+
+      await user.click(addTo("Martes"));
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+      // Both days now hold the same hours: the second block is Tuesday's, the one the click added.
+      const blocks = await screen.findAllByRole("button", { name: /9:00 a\. m\. – 1:00 p\. m\./ });
+      await user.click(blocks[1]!);
+      const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+      await user.click(within(popover).getByRole("button", { name: "Quitar franja" }));
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    });
+  });
+});

@@ -38,15 +38,17 @@ const asManager = (permissions = MANAGER_PERMISSIONS) =>
     branches: [centro],
   });
 
-const day = (name: string) => screen.getByRole("group", { name });
+const day = async (name: string) => screen.findByRole("group", { name });
 // The field commits what is typed when it loses focus, as a person tabbing out of it.
 const setTime = (input: HTMLElement, value: string) => {
   fireEvent.change(input, { target: { value } });
   fireEvent.blur(input);
 };
+const edit = async (user: Awaited<ReturnType<typeof renderApp>>["user"]) =>
+  user.click(await screen.findByRole("button", { name: "Editar horario" }));
 
 describe("Horario de la sucursal", () => {
-  it("sin franjas muestra el estado vacío 'Configure el horario…' junto al editor", async () => {
+  it("sin franjas muestra el estado vacío 'Configure el horario…' junto al editor en lectura", async () => {
     asManager();
     scheduleBackend([]);
     await renderApp({ route: `/branches/${ids.branchA}/schedule` });
@@ -59,28 +61,41 @@ describe("Horario de la sucursal", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Horario de Sucursal Centro" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Guardar horario" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Editar horario" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
   });
 
-  it("agrega una franja y guarda el horario completo por PUT", async () => {
+  it("AC1: crea el lunes, lo copia a martes–viernes, guarda las cinco franjas y vuelve a lectura", async () => {
     asManager();
-    const backend = scheduleBackend([scheduleSlot("a", 1, "09:00", "13:00")]);
+    const backend = scheduleBackend([]);
     const { user } = await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
-    await screen.findByRole("group", { name: "Lunes" });
-    await user.click(within(day("Martes")).getByRole("button", { name: "Agregar franja" }));
+    await edit(user);
+    await user.click(within(await day("Lunes")).getByRole("button", { name: "Agregar franja" }));
+    await user.click(
+      within(await day("Lunes")).getByRole("button", { name: "Copiar Lunes a otros días" }),
+    );
+    const copy = await screen.findByRole("dialog", { name: "Copiar Lunes a otros días" });
+    for (const name of ["Martes", "Miércoles", "Jueves", "Viernes"]) {
+      await user.click(within(copy).getByRole("checkbox", { name }));
+    }
+    await user.click(within(copy).getByRole("button", { name: "Copiar" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
 
     await waitFor(() => expect(backend.puts).toHaveLength(1));
     expect(backend.puts[0]).toEqual({
-      slots: [
-        { weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00" },
-        { weekday: 2, starts_at_local: "09:00", ends_at_local: "13:00" },
-      ],
+      slots: [1, 2, 3, 4, 5].map((weekday) => ({
+        weekday,
+        starts_at_local: "09:00",
+        ends_at_local: "13:00",
+      })),
     });
+    // The saved week is what the read view shows, and the edit affordance is back.
+    expect(await screen.findByRole("button", { name: "Editar horario" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
   });
 
-  it("AC3: un solape en el cliente marca el campo y NO se envía ninguna petición PUT", async () => {
+  it("AC2: un solape en el cliente marca el día y NO se envía ninguna petición PUT", async () => {
     asManager();
     const backend = scheduleBackend([
       scheduleSlot("a", 1, "09:00", "13:00"),
@@ -88,14 +103,16 @@ describe("Horario de la sucursal", () => {
     ]);
     const { user } = await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
-    await screen.findByRole("group", { name: "Lunes" });
+    await edit(user);
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
 
-    expect(within(day("Lunes")).getAllByRole("alert")).toHaveLength(2);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Lunes: Esta franja se cruza con otra del mismo día.",
+    );
     expect(backend.puts).toHaveLength(0);
   });
 
-  it("AC3: un 422 slots/overlap del servidor se muestra en el editor", async () => {
+  it("un 422 slots/overlap del servidor se muestra en el editor", async () => {
     asManager();
     scheduleBackend([scheduleSlot("a", 1, "09:00", "13:00")], () =>
       HttpResponse.json(validationProblem("slots", "overlap", "las franjas se solapan"), {
@@ -104,8 +121,13 @@ describe("Horario de la sucursal", () => {
     );
     const { user } = await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
-    await screen.findByRole("group", { name: "Lunes" });
-    setTime(within(day("Lunes")).getByLabelText("Fin"), "14:00");
+    await edit(user);
+    await user.click(
+      await screen.findByRole("button", { name: /9:00 a\. m\. – 1:00 p\. m\./ }),
+    );
+    const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+    setTime(within(popover).getByLabelText("Hasta"), "14:00");
+    await user.click(within(popover).getByRole("button", { name: "Listo" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("las franjas se solapan");
@@ -116,8 +138,12 @@ describe("Horario de la sucursal", () => {
     const backend = scheduleBackend([scheduleSlot("a", 1, "09:00", "13:00")]);
     const { user } = await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
-    await screen.findByRole("group", { name: "Lunes" });
-    await user.click(within(day("Lunes")).getByRole("button", { name: "Quitar franja" }));
+    await edit(user);
+    await user.click(
+      await screen.findByRole("button", { name: /9:00 a\. m\. – 1:00 p\. m\./ }),
+    );
+    const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+    await user.click(within(popover).getByRole("button", { name: "Quitar franja" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
     expect(backend.puts).toHaveLength(0);
     await user.click(
@@ -132,13 +158,11 @@ describe("Horario de la sucursal", () => {
     scheduleBackend([scheduleSlot("a", 1, "09:00", "13:00")]);
     await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
-    expect(
-      await within(await screen.findByRole("group", { name: "Lunes" })).findByText(
-        "9:00 a. m. – 1:00 p. m.",
-      ),
-    ).toBeTruthy();
+    const monday = await day("Lunes");
+    expect(await within(monday).findByText("9:00 a. m. – 1:00 p. m.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
-    expect(screen.queryByLabelText("Inicio")).toBeNull();
+    expect(screen.queryByLabelText("Desde")).toBeNull();
   });
 
   it("una sucursal que no es de la empresa da 'no encontrada' y no pide su horario (adversarial)", async () => {
