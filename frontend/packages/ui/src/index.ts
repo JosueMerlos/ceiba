@@ -64,6 +64,7 @@ export {
   StatusPage,
   useAppLayout,
 } from "./components/layout";
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/popover";
 export {
   Select,
   SelectContent,

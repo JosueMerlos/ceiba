@@ -1,3 +1,4 @@
+import { formatClock } from "@ceiba/i18n";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { scheduleSlot } from "../../../../test/fixtures";
@@ -5,7 +6,10 @@ import { renderWithI18n } from "../../../../test/render-with-i18n";
 import { ScheduleEditor } from "./schedule-editor";
 
 const MONDAY = scheduleSlot("s1", 1, "09:00", "13:00");
-const monday = () => screen.getByRole("group", { name: "Lunes" });
+const escaping = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** On screen a time carries non-breaking spaces, so a block's name is matched with the formatted text itself. */
+const rangeName = (start: string, end: string) =>
+  new RegExp(`${escaping(formatClock(start))} – ${escaping(formatClock(end))}`);
 const addTo = (day: string) =>
   within(screen.getByRole("group", { name: day })).getByRole("button", {
     name: "Agregar franja",
@@ -19,20 +23,25 @@ const setTime = (input: HTMLElement, value: string) => {
 
 async function renderEditor(props: Partial<React.ComponentProps<typeof ScheduleEditor>> = {}) {
   const onSave = vi.fn().mockResolvedValue(true);
-  const view = await renderWithI18n(
-    <ScheduleEditor slots={[MONDAY]} onSave={onSave} {...props} />,
-  );
+  const view = await renderWithI18n(<ScheduleEditor slots={[MONDAY]} onSave={onSave} {...props} />);
+  // The grid is a lazy chunk: the first query has to wait for it.
+  await screen.findByRole("group", { name: "Lunes" });
   return { onSave, ...view };
 }
 
 describe("ScheduleEditor: una semana en bloques", () => {
   it("en lectura muestra los días, las franjas como bloques y qué días están cerrados", async () => {
-    await renderEditor({ slots: [MONDAY, scheduleSlot("s2", 0, "10:00", "12:00")], onSave: undefined });
+    await renderEditor({
+      slots: [MONDAY, scheduleSlot("s2", 0, "10:00", "12:00")],
+      onSave: undefined,
+    });
 
     expect(await screen.findByRole("group", { name: "Lunes" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Domingo" })).toBeTruthy();
-    expect(await screen.findByText("9:00 a. m. – 1:00 p. m.")).toBeTruthy();
-    expect(screen.getByText("10:00 a. m. – 12:00 p. m.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: rangeName("09:00", "13:00") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: rangeName("10:00", "12:00") })).toBeTruthy();
+    // The day header repeats each day's hours next to its name.
+    expect(screen.getAllByText("9:00 a. m. – 1:00 p. m.").length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText("Cerrado")).toHaveLength(5);
     expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Agregar franja" })).toBeNull();
@@ -50,7 +59,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
 
     expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
     expect(await screen.findByRole("button", { name: "Editar horario" })).toBeTruthy();
-    expect(screen.getAllByText(/^9:00 a\. m\. – 1:00 p\. m\./)).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: rangeName("09:00", "13:00") })).toHaveLength(1);
   });
 
   it("agrega una franja a un día cerrado y envía el horario completo ordenado", async () => {
@@ -93,7 +102,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
     const { user, onSave } = await renderEditor();
 
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
-    await user.click(await block(/9:00 a\. m\. – 1:00 p\. m\./));
+    fireEvent.click(await block(rangeName("09:00", "13:00")));
     const popover = await screen.findByRole("dialog", { name: "Editar franja" });
     setTime(within(popover).getByLabelText("Hasta"), "14:00");
     await user.click(within(popover).getByRole("button", { name: "Listo" }));
@@ -110,7 +119,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
     });
 
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
-    await user.click(await block(/9:00 a\. m\. – 1:00 p\. m\./));
+    fireEvent.click(await block(rangeName("09:00", "13:00")));
     const popover = await screen.findByRole("dialog", { name: "Editar franja" });
     await user.click(within(popover).getByRole("button", { name: "Quitar franja" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
@@ -124,16 +133,17 @@ describe("ScheduleEditor: una semana en bloques", () => {
     const { user, onSave } = await renderEditor();
 
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
-    await user.click(await block(/9:00 a\. m\. – 1:00 p\. m\./));
+    fireEvent.click(await block(rangeName("09:00", "13:00")));
     const popover = await screen.findByRole("dialog", { name: "Editar franja" });
     setTime(within(popover).getByLabelText("Hasta"), "08:00");
-    await user.click(within(popover).getByRole("button", { name: "Listo" }));
+
+    expect((await within(popover).findByRole("alert")).textContent).toContain(
+      "La hora de fin debe ser posterior a la de inicio.",
+    );
+    expect(within(popover).getByRole("button", { name: "Listo" })).toHaveProperty("disabled", true);
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
 
     expect(onSave).not.toHaveBeenCalled();
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "La hora de fin debe ser posterior a la de inicio.",
-    );
   });
 
   it("«Copiar día a…» reemplaza las franjas de los días elegidos", async () => {
@@ -181,7 +191,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
 
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
-    await user.click(await screen.findByRole("button", { name: /12:00 p\. m\. – 3:00 p\. m\./ }));
+    fireEvent.click(await screen.findByRole("button", { name: rangeName("12:00", "15:00") }));
     const popover = await screen.findByRole("dialog", { name: "Editar franja" });
     setTime(within(popover).getByLabelText("Desde"), "13:00");
     await user.click(within(popover).getByRole("button", { name: "Listo" }));
@@ -256,6 +266,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
           </button>
         </>,
       );
+      await screen.findByRole("group", { name: "Lunes" });
       return { onSave, ...view };
     }
 
@@ -283,8 +294,8 @@ describe("ScheduleEditor: una semana en bloques", () => {
       expect(onDirtyChange).toHaveBeenLastCalledWith(true);
 
       // Both days now hold the same hours: the second block is Tuesday's, the one the click added.
-      const blocks = await screen.findAllByRole("button", { name: /9:00 a\. m\. – 1:00 p\. m\./ });
-      await user.click(blocks[1]!);
+      const blocks = await screen.findAllByRole("button", { name: rangeName("09:00", "13:00") });
+      fireEvent.click(blocks[1]!);
       const popover = await screen.findByRole("dialog", { name: "Editar franja" });
       await user.click(within(popover).getByRole("button", { name: "Quitar franja" }));
       expect(onDirtyChange).toHaveBeenLastCalledWith(false);

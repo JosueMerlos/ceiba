@@ -1,0 +1,79 @@
+/* The week as seven day rows: the library draws the grid, these rules dress the day header and the blocks. */
+.schedule-timeline {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 12.5px;
+}
+
+.schedule-day {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.schedule-day__text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.schedule-day__name {
+  font-weight: 600;
+}
+
+.schedule-day__summary {
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-day__action {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--color-muted-foreground);
+}
+
+.schedule-day__action:hover {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+
+.schedule-day__action svg {
+  width: 14px;
+  height: 14px;
+}
+
+.schedule-block {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0 6px;
+  overflow: hidden;
+}
+
+.schedule-block__range {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-block__duration {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.schedule-timeline .ec-event.schedule-block--invalid {
+  background-color: var(--color-destructive) !important;
+  color: var(--color-destructive-foreground) !important;
+}

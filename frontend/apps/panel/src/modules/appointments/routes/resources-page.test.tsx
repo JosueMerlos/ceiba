@@ -393,7 +393,9 @@ describe("Recursos", () => {
     expect(panel.closest("[data-variant=floating]")).not.toBeNull();
     expect(within(panel).getByText("Sillón")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
-    expect(await within(schedule).findByText("9:00 a. m. – 1:00 p. m.")).toBeTruthy();
+    expect(
+      (await within(schedule).findAllByText("9:00 a. m. – 1:00 p. m.")).length,
+    ).toBeGreaterThanOrEqual(1);
     const absences = await within(panel).findByRole("region", { name: "Ausencias" });
     expect(within(absences).queryByRole("group", { name: "Desde" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: /Editar|Guardar|Agregar/ })).toBeNull();

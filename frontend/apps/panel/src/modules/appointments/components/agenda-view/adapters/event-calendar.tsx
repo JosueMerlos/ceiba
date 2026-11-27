@@ -3,7 +3,6 @@ import {
   ResourceTimeline,
   TimeGrid,
   createCalendar,
-  destroyCalendar,
   type Calendar,
 } from "@event-calendar/core";
 import "@event-calendar/core/index.css";
@@ -18,6 +17,7 @@ import {
   minutesOfWall,
   nextMinute,
 } from "../../../lib/agenda-time";
+import { afterPendingTeardown, teardownCalendar } from "../../../lib/calendar-teardown";
 import { cardTier, SLOT_MINUTES, SLOT_WIDTH, type CardTier } from "../card-tier";
 import { useAgendaViewDensity } from "../density";
 import "../agenda-view.css";
@@ -28,10 +28,6 @@ const TWO_LINES_FROM_MINUTES = 45;
 const THREE_LINES_FROM_MINUTES = 60;
 // The day view opens scrolled to an hour before now, so the next arrivals are on screen.
 const SCROLL_BEFORE_NOW_MINUTES = 60;
-
-// Unmounting is asynchronous and removes the library's shared event listeners: a calendar mounted before the previous one
-// finished leaving would stop receiving clicks, so mounts wait for pending unmounts.
-let teardown: Promise<unknown> = Promise.resolve();
 
 // What a new calendar draws until told otherwise.
 const FULL_DAY: MinuteRange = { startMinute: 0, endMinute: 24 * 60 };
@@ -237,7 +233,7 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
       });
     let instance: Calendar | null = null;
     let unmounted = false;
-    void teardown.then(() => {
+    void afterPendingTeardown().then(() => {
       if (unmounted) return;
       instance = create();
       setCalendar(instance);
@@ -246,8 +242,7 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
       unmounted = true;
       setCalendar(null);
       drawnRange.current = FULL_DAY;
-      const finished = instance;
-      if (finished) teardown = teardown.then(() => destroyCalendar(finished));
+      if (instance) teardownCalendar(instance);
     };
   }, []);
 

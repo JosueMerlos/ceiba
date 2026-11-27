@@ -1,3 +1,4 @@
+import { formatClock } from "@ceiba/i18n";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -39,6 +40,10 @@ const asManager = (permissions = MANAGER_PERMISSIONS) =>
   });
 
 const day = async (name: string) => screen.findByRole("group", { name });
+const escaping = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** On screen a time carries non-breaking spaces, so a block's name is matched with the formatted text itself. */
+const rangeName = (start: string, end: string) =>
+  new RegExp(`${escaping(formatClock(start))} – ${escaping(formatClock(end))}`);
 // The field commits what is typed when it loses focus, as a person tabbing out of it.
 const setTime = (input: HTMLElement, value: string) => {
   fireEvent.change(input, { target: { value } });
@@ -122,9 +127,7 @@ describe("Horario de la sucursal", () => {
     const { user } = await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
     await edit(user);
-    await user.click(
-      await screen.findByRole("button", { name: /9:00 a\. m\. – 1:00 p\. m\./ }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: rangeName("09:00", "13:00") }));
     const popover = await screen.findByRole("dialog", { name: "Editar franja" });
     setTime(within(popover).getByLabelText("Hasta"), "14:00");
     await user.click(within(popover).getByRole("button", { name: "Listo" }));
@@ -139,9 +142,7 @@ describe("Horario de la sucursal", () => {
     const { user } = await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
     await edit(user);
-    await user.click(
-      await screen.findByRole("button", { name: /9:00 a\. m\. – 1:00 p\. m\./ }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: rangeName("09:00", "13:00") }));
     const popover = await screen.findByRole("dialog", { name: "Editar franja" });
     await user.click(within(popover).getByRole("button", { name: "Quitar franja" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
