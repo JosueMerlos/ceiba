@@ -16,6 +16,19 @@ export const customersUrl = (branchId = ids.branchA) =>
 export const historyUrl = (id = customerId, branchId = ids.branchA) =>
   `${API}/api/v1/organizations/${ids.orgA}/companies/${ids.companyA}/appointments/branches/${branchId}/customers/${id}/appointments`;
 
+export const statsUrl = (id = customerId, branchId = ids.branchA) =>
+  `${API}/api/v1/organizations/${ids.orgA}/companies/${ids.companyA}/appointments/branches/${branchId}/customers/${id}/appointment_stats`;
+
+export const customerStats = (
+  overrides: Partial<components["schemas"]["CustomerAppointmentStats"]> = {},
+): components["schemas"]["CustomerAppointmentStats"] => ({
+  total: 1,
+  attended: 1,
+  no_show: 0,
+  last_visit_at: "2026-11-02T03:30:00.000Z",
+  ...overrides,
+});
+
 export const customerFixture = (
   overrides: Partial<components["schemas"]["Customer"]> = {},
 ): components["schemas"]["Customer"] => ({

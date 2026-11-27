@@ -8,35 +8,139 @@ import {
   CUSTOMER_PERMISSIONS,
   customerFixture,
   customerId,
+  customerStats,
   customersUrl,
   historyUrl,
+  statsUrl,
   visitFixture,
 } from "./test-support";
 
 const ROUTE = `/customers/${customerId}`;
 const page = (data: unknown[]) => ({ data, page: { has_more: false, next_cursor: null } });
+const BACKEND = (
+  modules = ["appointments"],
+  permissions: string[] | undefined = undefined,
+  extraPermissions: string[] = CUSTOMER_PERMISSIONS,
+) => signedInBackend({ me: meFixture({ role: "receptionist", modules, permissions, extraPermissions }) });
+
+/** A visit that is always in the past, whatever the day the suite runs. */
+const past = (overrides: Parameters<typeof visitFixture>[0] = {}) =>
+  visitFixture({ status: "completed", starts_at: "2020-12-20T18:00:00.000Z", ...overrides });
 
 const backend = ({
   modules = ["appointments"],
+  permissions = undefined as string[] | undefined,
   customer = customerFixture(),
   visits = [visitFixture()],
+  stats = customerStats(),
+  onStats,
+}: {
+  modules?: string[];
+  permissions?: string[];
+  customer?: ReturnType<typeof customerFixture>;
+  visits?: ReturnType<typeof visitFixture>[];
+  stats?: ReturnType<typeof customerStats>;
+  onStats?(): void;
 } = {}) => {
-  signedInBackend({
-    me: meFixture({ role: "receptionist", modules, extraPermissions: CUSTOMER_PERMISSIONS }),
-  });
+  BACKEND(modules, permissions);
   server.use(
     http.get(`${customersUrl()}/${customerId}`, () => HttpResponse.json({ data: customer })),
     http.get(historyUrl(), () => HttpResponse.json(page(visits))),
+    http.get(statsUrl(), () => {
+      onStats?.();
+      return HttpResponse.json({ data: stats });
+    }),
   );
 };
 
+const statsRegion = () => screen.findByRole("region", { name: "Resumen de citas" });
+const cell = (region: HTMLElement, label: string) =>
+  within(region).getByText(label).parentElement!.textContent;
+
 describe("ficha de cliente", () => {
-  it("muestra nombre, teléfono y desde cuándo es cliente, en la zona de la sucursal", async () => {
+  it("muestra nombre, contacto en chips y desde cuándo es cliente, en la zona de la sucursal", async () => {
     backend();
     await renderApp({ route: ROUTE });
 
     expect(await screen.findByRole("heading", { level: 1, name: "Fernanda Ruiz" })).toBeTruthy();
-    expect(screen.getByText("+505 8812 3456. Cliente desde marzo de 2026.")).toBeTruthy();
+    expect(screen.getByText("+505 8812 3456")).toBeTruthy();
+    expect(screen.getByText("Sin correo")).toBeTruthy();
+    expect(screen.getByText("Cliente desde marzo de 2026.")).toBeTruthy();
+  });
+
+  it("AC4/AC2: resume las cifras de la sucursal y la última visita asistida", async () => {
+    backend({
+      stats: customerStats({
+        total: 6,
+        attended: 3,
+        no_show: 1,
+        last_visit_at: "2020-11-10T18:00:00.000Z",
+      }),
+    });
+    await renderApp({ route: ROUTE });
+
+    const stats = await statsRegion();
+    expect(cell(stats, "Citas")).toContain("6");
+    expect(cell(stats, "Asistió")).toContain("3 de 4");
+    expect(cell(stats, "No asistió")).toContain("1");
+    expect(cell(stats, "Última visita")).toContain("mar 10 nov 2020");
+  });
+
+  it("AC6: un cliente nuevo ve la misma estructura con cifras en cero y las dos pestañas vacías", async () => {
+    backend({
+      visits: [],
+      stats: customerStats({ total: 0, attended: 0, no_show: 0, last_visit_at: null }),
+    });
+    const { user } = await renderApp({ route: ROUTE });
+
+    const stats = await statsRegion();
+    expect(cell(stats, "Citas")).toContain("0");
+    expect(cell(stats, "Asistió")).toContain("0 de 0");
+    expect(cell(stats, "No asistió")).toContain("0");
+    expect(cell(stats, "Última visita")).toContain("—");
+
+    const history = await screen.findByRole("region", { name: "Citas" });
+    // With nothing ahead the profile opens on the history, not on an empty tab.
+    expect(within(history).getByRole("tab", { name: "Pasadas" })).toHaveProperty(
+      "aria-selected",
+      "true",
+    );
+    expect(within(history).getByText("Sin citas pasadas.")).toBeTruthy();
+    await user.click(within(history).getByRole("tab", { name: "Próximas" }));
+    expect(within(history).getByText("Sin citas próximas.")).toBeTruthy();
+  });
+
+  it("AC7: Próximas solo muestra futuras y Pasadas agrupa por mes, de la más reciente a la más antigua", async () => {
+    backend({
+      visits: [
+        past({ id: "n", starts_at: "2020-11-10T18:00:00.000Z", services: [service("Corte de noviembre")] }),
+        past({ id: "d1", starts_at: "2020-12-04T18:00:00.000Z", services: [service("Corte de diciembre")] }),
+        past({ id: "d2", starts_at: "2020-12-20T18:00:00.000Z", services: [service("Peinado de diciembre")] }),
+        visitFixture({
+          id: "f",
+          status: "confirmed",
+          starts_at: "2999-06-15T16:00:00.000Z",
+          services: [service("Cita futura")],
+        }),
+      ],
+    });
+    const { user } = await renderApp({ route: ROUTE });
+
+    const history = await screen.findByRole("region", { name: "Citas" });
+    const upcoming = within(history).getByRole("tabpanel", { name: "Próximas" });
+    expect(within(upcoming).getByText("Cita futura")).toBeTruthy();
+    expect(within(upcoming).queryByText("Corte de noviembre")).toBeNull();
+
+    await user.click(within(history).getByRole("tab", { name: "Pasadas" }));
+    const pastPanel = within(history).getByRole("tabpanel", { name: "Pasadas" });
+    expect(within(pastPanel).getAllByRole("heading", { level: 3 }).map((node) => node.textContent)).toEqual([
+      "diciembre de 2020",
+      "noviembre de 2020",
+    ]);
+    const rows = within(pastPanel).getAllByRole("row").slice(1);
+    expect(rows[0]!.textContent).toContain("Peinado de diciembre");
+    expect(rows[1]!.textContent).toContain("Corte de diciembre");
+    expect(rows[2]!.textContent).toContain("Corte de noviembre");
   });
 
   it("el historial usa la fecha de la sucursal aunque el navegador esté en otra zona, con su estado", async () => {
@@ -48,10 +152,12 @@ describe("ficha de cliente", () => {
         visitFixture(),
       ],
     });
-    await renderApp({ route: ROUTE });
+    const { user } = await renderApp({ route: ROUTE });
 
-    const history = await screen.findByRole("region", { name: "Historial" });
-    const rows = await within(history).findAllByRole("row");
+    const history = await screen.findByRole("region", { name: "Citas" });
+    await user.click(within(history).getByRole("tab", { name: "Pasadas" }));
+    const pastPanel = within(history).getByRole("tabpanel", { name: "Pasadas" });
+    const rows = within(pastPanel).getAllByRole("row");
     expect(within(rows[1]!).getByText("dom 1 nov 2026, 9:30 p. m.")).toBeTruthy();
     expect(within(rows[1]!).getByText("Corte de cabello")).toBeTruthy();
     expect(within(rows[1]!).getAllByText("Rosa Martínez").length).toBeGreaterThan(0);
@@ -61,13 +167,28 @@ describe("ficha de cliente", () => {
     expect(within(history).getByText(/Solo las citas de Sucursal Centro/)).toBeTruthy();
   });
 
-  it("sin el módulo de citas no pide el historial y lo explica", async () => {
-    backend({ modules: [] });
+  it("sin el módulo de citas no pide cifras ni historial y lo explica", async () => {
+    let statsCalls = 0;
+    backend({ modules: [], onStats: () => (statsCalls += 1) });
     await renderApp({ route: ROUTE });
 
     expect(
       await screen.findByText("El historial de citas aparece cuando la empresa usa la agenda."),
     ).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Resumen de citas" })).toBeNull();
+    expect(statsCalls).toBe(0);
+  });
+
+  it("sin permiso de citas no pide cifras y lo explica", async () => {
+    let statsCalls = 0;
+    backend({ permissions: [], onStats: () => (statsCalls += 1) });
+    await renderApp({ route: ROUTE });
+
+    expect(
+      await screen.findByText("Su rol no incluye el historial de citas."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Resumen de citas" })).toBeNull();
+    expect(statsCalls).toBe(0);
   });
 
   it("recordatorios: ningún consentimiento está registrado todavía", async () => {
@@ -127,10 +248,16 @@ describe("ficha de cliente", () => {
 
   it("un cliente archivado lo dice y conserva su historial", async () => {
     backend({ customer: customerFixture({ archived_at: "2026-11-10T12:00:00.000Z" }) });
-    await renderApp({ route: ROUTE });
+    const { user } = await renderApp({ route: ROUTE });
 
     expect(await screen.findByText("Archivado")).toBeTruthy();
-    expect(await screen.findByText("Corte de cabello")).toBeTruthy();
+    const history = await screen.findByRole("region", { name: "Citas" });
+    await user.click(within(history).getByRole("tab", { name: "Pasadas" }));
+    expect(await within(history).findByText("Corte de cabello")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Editar datos" })).toBeNull();
   });
 });
+
+function service(name: string) {
+  return { service_id: "0198f0a0-0000-7000-8000-00000000f001", name };
+}
