@@ -21,7 +21,10 @@ const BACKEND = (
   modules = ["appointments"],
   permissions: string[] | undefined = undefined,
   extraPermissions: string[] = CUSTOMER_PERMISSIONS,
-) => signedInBackend({ me: meFixture({ role: "receptionist", modules, permissions, extraPermissions }) });
+) =>
+  signedInBackend({
+    me: meFixture({ role: "receptionist", modules, permissions, extraPermissions }),
+  });
 
 /** A visit that is always in the past, whatever the day the suite runs. */
 const past = (overrides: Parameters<typeof visitFixture>[0] = {}) =>
@@ -83,7 +86,8 @@ describe("ficha de cliente", () => {
     expect(cell(stats, "Citas")).toContain("6");
     expect(cell(stats, "Asistió")).toContain("3 de 4");
     expect(cell(stats, "No asistió")).toContain("1");
-    expect(cell(stats, "Última visita")).toContain("mar 10 nov 2020");
+    // The formatted date carries non-breaking spaces between its parts.
+    expect(cell(stats, "Última visita")).toMatch(/mar\s+10\s+nov\s+2020/);
   });
 
   it("AC6: un cliente nuevo ve la misma estructura con cifras en cero y las dos pestañas vacías", async () => {
@@ -101,10 +105,8 @@ describe("ficha de cliente", () => {
 
     const history = await screen.findByRole("region", { name: "Citas" });
     // With nothing ahead the profile opens on the history, not on an empty tab.
-    expect(within(history).getByRole("tab", { name: "Pasadas" })).toHaveProperty(
-      "aria-selected",
-      "true",
-    );
+    const past = await within(history).findByRole("tab", { name: "Pasadas" });
+    expect(past.getAttribute("aria-selected")).toBe("true");
     expect(within(history).getByText("Sin citas pasadas.")).toBeTruthy();
     await user.click(within(history).getByRole("tab", { name: "Próximas" }));
     expect(within(history).getByText("Sin citas próximas.")).toBeTruthy();
@@ -113,9 +115,21 @@ describe("ficha de cliente", () => {
   it("AC7: Próximas solo muestra futuras y Pasadas agrupa por mes, de la más reciente a la más antigua", async () => {
     backend({
       visits: [
-        past({ id: "n", starts_at: "2020-11-10T18:00:00.000Z", services: [service("Corte de noviembre")] }),
-        past({ id: "d1", starts_at: "2020-12-04T18:00:00.000Z", services: [service("Corte de diciembre")] }),
-        past({ id: "d2", starts_at: "2020-12-20T18:00:00.000Z", services: [service("Peinado de diciembre")] }),
+        past({
+          id: "n",
+          starts_at: "2020-11-10T18:00:00.000Z",
+          services: [service("Corte de noviembre")],
+        }),
+        past({
+          id: "d1",
+          starts_at: "2020-12-04T18:00:00.000Z",
+          services: [service("Corte de diciembre")],
+        }),
+        past({
+          id: "d2",
+          starts_at: "2020-12-20T18:00:00.000Z",
+          services: [service("Peinado de diciembre")],
+        }),
         visitFixture({
           id: "f",
           status: "confirmed",
@@ -127,17 +141,22 @@ describe("ficha de cliente", () => {
     const { user } = await renderApp({ route: ROUTE });
 
     const history = await screen.findByRole("region", { name: "Citas" });
-    const upcoming = within(history).getByRole("tabpanel", { name: "Próximas" });
+    const upcoming = await within(history).findByRole("tabpanel", { name: "Próximas" });
     expect(within(upcoming).getByText("Cita futura")).toBeTruthy();
     expect(within(upcoming).queryByText("Corte de noviembre")).toBeNull();
 
-    await user.click(within(history).getByRole("tab", { name: "Pasadas" }));
+    await user.click(await within(history).findByRole("tab", { name: "Pasadas" }));
     const pastPanel = within(history).getByRole("tabpanel", { name: "Pasadas" });
-    expect(within(pastPanel).getAllByRole("heading", { level: 3 }).map((node) => node.textContent)).toEqual([
-      "diciembre de 2020",
-      "noviembre de 2020",
-    ]);
-    const rows = within(pastPanel).getAllByRole("row").slice(1);
+    expect(
+      within(pastPanel)
+        .getAllByRole("heading", { level: 3 })
+        .map((node) => node.textContent),
+    ).toEqual(["diciembre de 2020", "noviembre de 2020"]);
+    // Three tables (one per month): keep the body rows, drop each month's header row.
+    const rows = within(pastPanel)
+      .getAllByRole("row")
+      .filter((row) => within(row).queryAllByRole("cell").length > 0);
+    expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain("Peinado de diciembre");
     expect(rows[1]!.textContent).toContain("Corte de diciembre");
     expect(rows[2]!.textContent).toContain("Corte de noviembre");
@@ -155,7 +174,7 @@ describe("ficha de cliente", () => {
     const { user } = await renderApp({ route: ROUTE });
 
     const history = await screen.findByRole("region", { name: "Citas" });
-    await user.click(within(history).getByRole("tab", { name: "Pasadas" }));
+    await user.click(await within(history).findByRole("tab", { name: "Pasadas" }));
     const pastPanel = within(history).getByRole("tabpanel", { name: "Pasadas" });
     const rows = within(pastPanel).getAllByRole("row");
     expect(within(rows[1]!).getByText("dom 1 nov 2026, 9:30 p. m.")).toBeTruthy();
@@ -184,9 +203,7 @@ describe("ficha de cliente", () => {
     backend({ permissions: [], onStats: () => (statsCalls += 1) });
     await renderApp({ route: ROUTE });
 
-    expect(
-      await screen.findByText("Su rol no incluye el historial de citas."),
-    ).toBeTruthy();
+    expect(await screen.findByText("Su rol no incluye el historial de citas.")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Resumen de citas" })).toBeNull();
     expect(statsCalls).toBe(0);
   });
@@ -252,7 +269,7 @@ describe("ficha de cliente", () => {
 
     expect(await screen.findByText("Archivado")).toBeTruthy();
     const history = await screen.findByRole("region", { name: "Citas" });
-    await user.click(within(history).getByRole("tab", { name: "Pasadas" }));
+    await user.click(await within(history).findByRole("tab", { name: "Pasadas" }));
     expect(await within(history).findByText("Corte de cabello")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Editar datos" })).toBeNull();
   });

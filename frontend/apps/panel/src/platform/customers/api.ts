@@ -13,12 +13,15 @@ export type Customer = Schemas["Customer"];
 export type CustomerInput = Schemas["CustomerInput"];
 export type CustomerPatch = Schemas["CustomerPatch"];
 export type CustomerAppointment = Schemas["CustomerAppointment"];
+export type CustomerAppointmentStats = Schemas["CustomerAppointmentStats"];
 
 const CUSTOMERS =
   "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers";
 const CUSTOMER = `${CUSTOMERS}/{id}` as const;
 const HISTORY =
   "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/customers/{customer_id}/appointments";
+const STATS =
+  "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/customers/{customer_id}/appointment_stats";
 // The contract declares X-CSRF-Token as required; the client middleware replaces this with the real token.
 const CSRF = { "X-CSRF-Token": "" };
 const PAGE_SIZE = 50;
@@ -31,6 +34,8 @@ export const customerKeys = {
   one: (companyId: string, id: string) => [...customerKeys.all(companyId), "one", id] as const,
   history: (companyId: string, branchId: string, id: string) =>
     [...customerKeys.all(companyId), "history", branchId, id] as const,
+  stats: (companyId: string, branchId: string, id: string) =>
+    [...customerKeys.all(companyId), "stats", branchId, id] as const,
 };
 
 /** Digits (and phone punctuation) search by phone; anything else by the start of the name. */
@@ -87,6 +92,22 @@ export function useCustomerHistory(branchId: string, customerId: string, enabled
       ),
     getNextPageParam: (last) =>
       last.page.has_more ? (last.page.next_cursor ?? undefined) : undefined,
+    enabled,
+  });
+}
+
+/** The branch's figures for one customer; same permission as the history, so it is asked for only when it is read. */
+export function useCustomerStats(branchId: string, customerId: string, enabled: boolean) {
+  const client = useApiClient();
+  const { companyId, path } = useBranchScope(branchId);
+  return useQuery({
+    queryKey: customerKeys.stats(companyId, branchId, customerId),
+    queryFn: () =>
+      unwrap(
+        client.GET(STATS, {
+          params: { path: { ...path, customer_id: customerId } },
+        }),
+      ),
     enabled,
   });
 }

@@ -1,4 +1,4 @@
-import { formatDateTime, useTranslation } from "@ceiba/i18n";
+import { formatDate, formatDateTime, useTranslation } from "@ceiba/i18n";
 import {
   Badge,
   Button,
@@ -25,15 +25,18 @@ import {
   flattenPages,
   useCustomerHistory,
   useCustomerQuery,
+  useCustomerStats,
   useUpdateCustomer,
   type Customer,
   type CustomerAppointment,
+  type CustomerAppointmentStats,
 } from "./api";
 import { ContextBranchGate } from "../context/context-branch-gate";
 import { CustomerDialog } from "./customer-dialog";
 import { formatMonth, formatPhone, localDate } from "./lib";
 
 type Status = CustomerAppointment["status"];
+type HistoryTab = "upcoming" | "past";
 
 // Same visual families as the agenda's appointment cards (the --appointment-* tokens).
 const STATUS_CLASS: Record<Status, string> = {
@@ -45,9 +48,43 @@ const STATUS_CLASS: Record<Status, string> = {
   rescheduled: "bg-[var(--appointment-done-bg)] text-[var(--appointment-done-fg)]",
   no_show: "bg-[var(--appointment-missed-bg)] text-[var(--appointment-missed-fg)]",
 };
+/** Only these are still ahead; everything else is history, whatever its date. */
 const UPCOMING: readonly Status[] = ["scheduled", "confirmed"];
+const TABS: readonly HistoryTab[] = ["upcoming", "past"];
 
-/** /customers/:customerId: who the customer is, their history at the working branch, contact data and notes. */
+const byStart = (a: CustomerAppointment, b: CustomerAppointment) =>
+  Date.parse(a.starts_at) - Date.parse(b.starts_at);
+
+/** Splits the history into what is still ahead (soonest first) and everything else (newest first). */
+function splitVisits(visits: readonly CustomerAppointment[], now: number) {
+  const upcoming: CustomerAppointment[] = [];
+  const past: CustomerAppointment[] = [];
+  for (const visit of visits) {
+    if (UPCOMING.includes(visit.status) && Date.parse(visit.starts_at) > now) upcoming.push(visit);
+    else past.push(visit);
+  }
+  return { upcoming: upcoming.sort(byStart), past: past.sort((a, b) => byStart(b, a)) };
+}
+
+interface MonthGroup {
+  key: string;
+  label: string;
+  visits: CustomerAppointment[];
+}
+
+/** The newest first list cut into months; the caller passes it already sorted, so the groups inherit the order. */
+function groupByMonth(visits: readonly CustomerAppointment[], timeZone: string): MonthGroup[] {
+  const groups: MonthGroup[] = [];
+  for (const visit of visits) {
+    const key = localDate(visit.starts_at, timeZone).slice(0, 7);
+    const last = groups.at(-1);
+    if (last?.key === key) last.visits.push(visit);
+    else groups.push({ key, label: formatMonth(visit.starts_at, timeZone), visits: [visit] });
+  }
+  return groups;
+}
+
+/** /customers/:customerId: who the customer is, their figures and history at the working branch, and their notes. */
 export function CustomerPage() {
   const { t } = useTranslation("customers");
   const can = useCan();
@@ -81,6 +118,7 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   const can = useCan();
   const me = useMe();
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<HistoryTab | null>(null);
   const update = useUpdateCustomer(branch.id);
 
   const archived = customer.archived_at !== null;
@@ -89,8 +127,12 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   const canReadHistory = agendaActive && can("appointments.appointment.read");
   const canBook = agendaActive && can("appointments.appointment.create");
   const history = useCustomerHistory(branch.id, customer.id, canReadHistory);
+  const stats = useCustomerStats(branch.id, customer.id, canReadHistory);
   const visits = flattenPages(history.data);
-  const next = nextVisit(visits);
+  const { upcoming, past } = splitVisits(visits, new Date().getTime());
+  const next = upcoming[0];
+  // Nothing ahead: the profile opens on the history instead of an empty tab.
+  const activeTab: HistoryTab = tab ?? (upcoming.length > 0 ? "upcoming" : "past");
 
   async function save(body: Parameters<typeof update.mutateAsync>[0]["body"]) {
     await update.mutateAsync({ id: customer.id, body });
@@ -115,19 +157,24 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
         >
           {initials(customer.full_name)}
         </span>
-        <div className="mr-auto grid gap-1">
+        <div className="mr-auto grid gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-3xl font-semibold tracking-tight">
               {customer.full_name}
             </h1>
             {archived ? <Badge variant="muted">{t("profile.archivedBadge")}</Badge> : null}
           </div>
-          <p className="text-muted-foreground">
-            {t("profile.since", {
-              phone: formatPhone(customer.phone_e164),
-              month: formatMonth(customer.created_at, branch.time_zone),
-            })}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="rounded-full border px-2.5 py-1">
+              {formatPhone(customer.phone_e164)}
+            </span>
+            <span className="rounded-full border px-2.5 py-1">
+              {customer.email ?? t("profile.contact.noEmail")}
+            </span>
+            <span className="text-muted-foreground">
+              {t("profile.since", { month: formatMonth(customer.created_at, branch.time_zone) })}
+            </span>
+          </div>
         </div>
         {canEdit ? (
           <Button type="button" variant="outline" onClick={() => setEditing(true)}>
@@ -142,6 +189,10 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
         ) : null}
       </header>
 
+      {canReadHistory && stats.data ? (
+        <StatsStrip stats={stats.data.data} timeZone={branch.time_zone} />
+      ) : null}
+
       <div className="flex flex-wrap items-start gap-6">
         <div className="grid min-w-0 flex-[2_1_26rem] gap-6">
           {next ? (
@@ -155,8 +206,11 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
               agendaActive={agendaActive}
               canRead={canReadHistory}
               history={history}
-              visits={visits}
+              upcoming={upcoming}
+              past={past}
               branch={branch}
+              tab={activeTab}
+              onTabChange={setTab}
             />
           </section>
         </div>
@@ -166,12 +220,6 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
             <p className="leading-relaxed whitespace-pre-line text-muted-foreground">
               {customer.notes ?? t("profile.notes.empty")}
             </p>
-          </SideCard>
-          <SideCard id="customer-contact" title={t("profile.contact.title")}>
-            <Field label={t("profile.contact.phone")}>{formatPhone(customer.phone_e164)}</Field>
-            <Field label={t("profile.contact.email")}>
-              {customer.email ?? t("profile.contact.noEmail")}
-            </Field>
           </SideCard>
           <SideCard id="customer-reminders" title={t("profile.reminders.title")}>
             <div className="flex items-start gap-2.5">
@@ -202,12 +250,41 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   );
 }
 
-/** The soonest appointment still ahead; history comes newest first. */
-function nextVisit(visits: readonly CustomerAppointment[]) {
-  const now = Date.now();
-  return visits
-    .filter((visit) => UPCOMING.includes(visit.status) && Date.parse(visit.starts_at) > now)
-    .at(-1);
+/** The four figures of the branch: total, attended of those with an outcome, missed, and the last attended one. */
+function StatsStrip({ stats, timeZone }: { stats: CustomerAppointmentStats; timeZone: string }) {
+  const { t } = useTranslation("customers");
+  const seen = stats.attended + stats.no_show;
+  return (
+    <section
+      aria-labelledby="customer-stats"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-4"
+    >
+      <h2 id="customer-stats" className="sr-only">
+        {t("profile.stats.title")}
+      </h2>
+      <Stat label={t("profile.stats.total")} value={String(stats.total)} />
+      <Stat
+        label={t("profile.stats.attended")}
+        value={t("profile.stats.attendedValue", { attended: stats.attended, seen })}
+      />
+      <Stat label={t("profile.stats.noShow")} value={String(stats.no_show)} />
+      <Stat
+        label={t("profile.stats.lastVisit")}
+        value={
+          stats.last_visit_at ? formatDate(stats.last_visit_at, timeZone) : t("profile.stats.none")
+        }
+      />
+    </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid gap-0.5 bg-card px-4 py-3">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="font-display text-lg font-semibold">{value}</span>
+    </div>
+  );
 }
 
 const serviceNames = (visit: CustomerAppointment) =>
@@ -256,11 +333,23 @@ interface HistoryBodyProps {
   agendaActive: boolean;
   canRead: boolean;
   history: ReturnType<typeof useCustomerHistory>;
-  visits: readonly CustomerAppointment[];
+  upcoming: readonly CustomerAppointment[];
+  past: readonly CustomerAppointment[];
   branch: WorkingBranch;
+  tab: HistoryTab;
+  onTabChange(tab: HistoryTab): void;
 }
 
-function HistoryBody({ agendaActive, canRead, history, visits, branch }: HistoryBodyProps) {
+function HistoryBody({
+  agendaActive,
+  canRead,
+  history,
+  upcoming,
+  past,
+  branch,
+  tab,
+  onTabChange,
+}: HistoryBodyProps) {
   const { t } = useTranslation(["customers", "common"]);
   if (!agendaActive)
     return <p className="text-muted-foreground">{t("profile.history.moduleOff")}</p>;
@@ -269,52 +358,64 @@ function HistoryBody({ agendaActive, canRead, history, visits, branch }: History
   if (history.isError)
     return <QueryError error={history.error} onRetry={() => void history.refetch()} />;
 
+  const groups = groupByMonth(past, branch.time_zone);
   return (
     <>
       <p className="text-sm text-muted-foreground">
         {t("profile.history.scope", { branch: branch.name })}
       </p>
-      {visits.length === 0 ? (
-        <p className="py-6 text-muted-foreground">{t("profile.history.empty")}</p>
-      ) : (
-        <div className="overflow-x-auto">
-          {/* Folded columns fit a phone: no minimum width to scroll sideways. */}
-          <Table className="min-w-0">
-            <TableHeader>
-              <TableRow className="border-b">
-                <TableHead>{t("profile.history.columns.date")}</TableHead>
-                <TableHead>{t("profile.history.columns.service")}</TableHead>
-                <TableHead className="hidden sm:table-cell">
-                  {t("profile.history.columns.professional")}
-                </TableHead>
-                <TableHead>{t("profile.history.columns.status")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visits.map((visit) => (
-                <TableRow key={visit.id}>
-                  <TableCell>{formatDateTime(visit.starts_at, branch.time_zone)}</TableCell>
-                  <TableCell>
-                    {serviceNames(visit)}
-                    {/* At phone width the professional folds under the service. */}
-                    <span className="block text-muted-foreground sm:hidden">
-                      {visit.professional.display_name}
-                    </span>
-                  </TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    {visit.professional.display_name}
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={cn(STATUS_CLASS[visit.status])}>
-                      {t(`profile.history.status.${visit.status}`)}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+      <div
+        role="tablist"
+        aria-label={t("profile.history.tabsLabel")}
+        className="inline-flex w-max gap-1 rounded-xl bg-muted p-1"
+      >
+        {TABS.map((key) => (
+          <button
+            key={key}
+            id={`history-tab-${key}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            aria-controls={`history-panel-${key}`}
+            onClick={() => onTabChange(key)}
+            className={cn(
+              "rounded-lg px-3.5 py-1.5 text-sm font-semibold",
+              tab === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            {t(`profile.history.tabs.${key}`)}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`history-panel-${tab}`} aria-labelledby={`history-tab-${tab}`}>
+        {tab === "upcoming" ? (
+          upcoming.length === 0 ? (
+            <p className="py-6 text-muted-foreground">{t("profile.history.upcomingEmpty")}</p>
+          ) : (
+            <VisitTable visits={upcoming} timeZone={branch.time_zone} />
+          )
+        ) : past.length === 0 ? (
+          <p className="py-6 text-muted-foreground">{t("profile.history.pastEmpty")}</p>
+        ) : (
+          <div className="grid gap-6">
+            {groups.map((group) => (
+              <section
+                key={group.key}
+                aria-labelledby={`history-month-${group.key}`}
+                className="grid gap-2"
+              >
+                <h3
+                  id={`history-month-${group.key}`}
+                  className="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                >
+                  {group.label}
+                </h3>
+                <VisitTable visits={group.visits} timeZone={branch.time_zone} />
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
       {history.hasNextPage ? (
         <Button
           type="button"
@@ -330,6 +431,55 @@ function HistoryBody({ agendaActive, canRead, history, visits, branch }: History
   );
 }
 
+function VisitTable({
+  visits,
+  timeZone,
+}: {
+  visits: readonly CustomerAppointment[];
+  timeZone: string;
+}) {
+  const { t } = useTranslation("customers");
+  return (
+    <div className="overflow-x-auto">
+      {/* Folded columns fit a phone: no minimum width to scroll sideways. */}
+      <Table className="min-w-0">
+        <TableHeader>
+          <TableRow className="border-b">
+            <TableHead>{t("profile.history.columns.date")}</TableHead>
+            <TableHead>{t("profile.history.columns.service")}</TableHead>
+            <TableHead className="hidden sm:table-cell">
+              {t("profile.history.columns.professional")}
+            </TableHead>
+            <TableHead>{t("profile.history.columns.status")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {visits.map((visit) => (
+            <TableRow key={visit.id}>
+              <TableCell>{formatDateTime(visit.starts_at, timeZone)}</TableCell>
+              <TableCell>
+                {serviceNames(visit)}
+                {/* At phone width the professional folds under the service. */}
+                <span className="block text-muted-foreground sm:hidden">
+                  {visit.professional.display_name}
+                </span>
+              </TableCell>
+              <TableCell className="hidden sm:table-cell">
+                {visit.professional.display_name}
+              </TableCell>
+              <TableCell>
+                <Badge className={cn(STATUS_CLASS[visit.status])}>
+                  {t(`profile.history.status.${visit.status}`)}
+                </Badge>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 function SideCard({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="grid gap-2.5 rounded-2xl border p-4">
@@ -338,14 +488,5 @@ function SideCard({ id, title, children }: { id: string; title: string; children
       </h2>
       {children}
     </section>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-0.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span>{children}</span>
-    </div>
   );
 }
