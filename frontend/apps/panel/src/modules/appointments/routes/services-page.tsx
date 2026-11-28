@@ -5,6 +5,8 @@ import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
 import {
   useArchiveService,
+  useCompanyBranchesQuery,
+  useCompanyServiceOverridesQuery,
   useRestoreService,
   useServicesQuery,
   type Service,
@@ -16,6 +18,7 @@ import { EmptyState } from "../../../platform/ui/empty-state";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { CatalogHeaderActions } from "../components/catalog-header-actions";
 import { ServiceDialog } from "../components/service-dialog";
+import { ServiceVariationDialog } from "../components/service-variation-dialog";
 import { ServicesTable } from "../components/services-table";
 import { useEditingDialog } from "../lib/use-editing-dialog";
 import { useEntityPanel } from "../lib/use-entity-panel";
@@ -41,6 +44,11 @@ export function ServicesPage() {
   const services = useServicesQuery(filter);
   const archive = useArchiveService();
   const restore = useRestoreService();
+  // Under "All branches" the table says which services vary per branch; the modal lists every branch.
+  const allBranches = branch === null;
+  const companyOverrides = useCompanyServiceOverridesQuery({ enabled: allBranches && canRead });
+  const branches = useCompanyBranchesQuery();
+  const [variation, setVariation] = useState<Service | null>(null);
 
   const list = services.data?.data;
   const panel = useEntityPanel(list ?? []);
@@ -105,12 +113,25 @@ export function ServicesPage() {
             services={result.data}
             selectedId={selected?.id ?? null}
             canManage={canManage}
+            overrides={allBranches ? companyOverrides.data : undefined}
+            onShowVariations={allBranches ? setVariation : undefined}
             onSelect={panel.select}
             onArchive={archiveService}
             onRestore={restoreService}
           />
         )}
       </QueryBoundary>
+
+      {allBranches ? (
+        <ServiceVariationDialog
+          service={variation}
+          overrides={companyOverrides.data ?? []}
+          branches={branches.data?.data ?? []}
+          onOpenChange={(open) => {
+            if (!open) setVariation(null);
+          }}
+        />
+      ) : null}
 
       {selected ? (
         <CatalogDetailPanel

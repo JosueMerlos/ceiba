@@ -196,6 +196,16 @@ export const appointments = {
         status: "Estado",
       },
     },
+    variation: {
+      title: "{{name}} por sucursal",
+      base: "Valor base de la empresa: {{value}}",
+      columns: { branch: "Sucursal", duration: "Duración", price: "Precio" },
+      variesOne: "varía en {{count}} sucursal",
+      variesOther: "varía en {{count}} sucursales",
+      own: "propio",
+      ownNote: "valor de la sucursal · el resto usa el base",
+      close: "Listo",
+    },
     serviceForm: {
       name: "Nombre",
       category: "Categoría (opcional)",

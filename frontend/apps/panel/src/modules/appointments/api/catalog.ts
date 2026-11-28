@@ -34,6 +34,8 @@ export const catalogKeys = {
     ["catalog", "services", org, company, ...(filter ? [filter] : [])] as const,
   overrides: (org: string, company: string, branch: string) =>
     ["catalog", "service-overrides", org, company, branch] as const,
+  companyOverrides: (org: string, company: string) =>
+    ["catalog", "company-service-overrides", org, company] as const,
   schedule: (org: string, company: string, branch: string) =>
     ["catalog", "branch-schedule", org, company, branch] as const,
 };
@@ -190,6 +192,28 @@ export function useServiceOverridesQuery(branchId: string | undefined, { enabled
         ),
       ),
     enabled: enabled && !!branchId,
+  });
+}
+
+/**
+ * Every override of the company, for the "varies in N branches" label: the API already returns only the branches the
+ * principal can read, so this route never shows more than the per-branch pages would.
+ */
+export function useCompanyServiceOverridesQuery({ enabled = true } = {}) {
+  const client = useApiClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useQuery({
+    queryKey: catalogKeys.companyOverrides(organizationId, companyId),
+    queryFn: () =>
+      allPages((page) =>
+        unwrap(
+          client.GET(
+            "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/service_overrides",
+            { params: { path, query: page } },
+          ),
+        ),
+      ),
+    enabled,
   });
 }
 
