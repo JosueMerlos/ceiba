@@ -48,6 +48,7 @@ export function servicesBackend({
   const state = {
     services: [...services],
     listQueries: [] as string[],
+    companyOverrideQueries: [] as string[],
     created: [] as unknown[],
     patched: [] as { id: string; body: unknown }[],
     archived: [] as string[],
@@ -111,6 +112,11 @@ export function servicesBackend({
     http.get(`${CATALOG}/appointments/branches/:branchId/service_overrides`, () =>
       HttpResponse.json(page(overrides)),
     ),
+    // Company-wide view: the API already leaves out the branches the principal cannot read.
+    http.get(`${CATALOG}/appointments/service_overrides`, ({ request }) => {
+      state.companyOverrideQueries.push(new URL(request.url).searchParams.toString());
+      return HttpResponse.json(page(overrides));
+    }),
     http.put(
       `${CATALOG}/appointments/branches/:branchId/services/:serviceId/override`,
       async ({ request, params }) => {
