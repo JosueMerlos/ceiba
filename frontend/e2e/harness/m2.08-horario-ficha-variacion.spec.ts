@@ -10,16 +10,17 @@ import {
   uniquePhone,
 } from "../tests/agenda-helpers";
 import { shot, signIn } from "../tests/helpers";
+import { blocks, closeWeek, dragHours, openBranch, timeline } from "../tests/schedule-grid";
 
-// UI QA smoke for M2.08: the week drawn as blocks (real drag, popover and copy), the customer profile with its figures
-// and tabs, and the "varies in N branches" label of the catalog. It CREATES two branches (branches cannot be deleted, so
-// the names carry the timestamp) in Clínica Sonrisa, sets and resets a per-branch price there, and books (then cancels) one
-// appointment in Barbería. The salon is not usable here: it has two branches but no appointments module, so its seeded
+// UI QA smoke: the week drawn as blocks (real drag, popover and copy), the customer profile with its figures and tabs,
+// and the "varies in N branches" label of the catalog. It reuses two e2e branches of Clínica Sonrisa (created on the first
+// run only) and leaves them as found: the week closed again and the per-branch price removed. It books (then cancels)
+// one appointment in Barbería. The salon is not usable here: it has two branches but no appointments module, so its seeded
 // override is invisible (no "Servicios" in its menu).
 const CLINIC_MANAGER = "empresa@clinica-sonrisa.ceiba.test";
 const stamp = Date.now();
-const branchName = `e2e-m208-${stamp}`;
-const overrideBranch = `e2e-m208-ov-${stamp}`;
+const branchName = "e2e-horario-bloques";
+const overrideBranch = "e2e-variacion-sucursal";
 const customerName = `qa-m208-${stamp}`;
 const customerPhone = uniquePhone(stamp);
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegación principal" });
@@ -52,11 +53,6 @@ function watch(page: Page) {
   return problems;
 }
 
-const timeline = (page: Page) => page.locator('[data-slot="schedule-timeline"]');
-/** The blocks on screen: the library also draws selection previews and drag ghosts with the event class. */
-const blocks = (page: Page) =>
-  page.locator(".ec-event:not(.ec-preview):not(.ec-ghost):not(.ec-pointer)");
-
 /** The service whose variation the catalog shows, as its table row and its price cell (name, duration, price). */
 const serviceRow = (page: Page) =>
   page.getByRole("row").filter({ has: page.getByRole("button", { name: "Ver Limpieza dental" }) });
@@ -79,25 +75,6 @@ async function variationCount(page: Page) {
   return Number(number[1]);
 }
 
-/** Left edge of an hour column of the grid, in page coordinates: dragging there lands on that whole hour. */
-async function hourEdge(page: Page, clock: string) {
-  const column = timeline(page)
-    .locator(`.ec-slots time[datetime$="T${clock}:00"]`)
-    .first()
-    .locator("..");
-  const box = await column.boundingBox();
-  if (!box) throw new Error(`the grid has no ${clock} column`);
-  return box.x;
-}
-
-/** Vertical middle of one day's row. */
-async function rowMiddle(page: Page, day: string) {
-  const row = timeline(page).getByRole("rowheader", { name: new RegExp(`^${day}`) });
-  const box = await row.boundingBox();
-  if (!box) throw new Error(`the grid has no ${day} row`);
-  return box.y + box.height / 2;
-}
-
 /** Switches the working context to one branch (or back to every branch) from the global selector. */
 async function switchBranch(page: Page, name: string) {
   const option = page.getByRole("menuitemradio", { name, exact: true });
@@ -105,17 +82,6 @@ async function switchBranch(page: Page, name: string) {
   await option.click();
   // The menu closes on pick; what the pick changed is asserted by each caller against its own data.
   await expect(option).toHaveCount(0);
-}
-
-/** Creates a branch and lands on the schedule of the new branch, which is where the form redirects. */
-async function createBranch(page: Page, name: string) {
-  await nav(page).getByRole("link", { name: "Sucursales" }).click();
-  await page.getByRole("button", { name: "Nueva sucursal" }).click();
-  const panel = page.getByRole("complementary", { name: "Nueva sucursal" });
-  await panel.getByLabel("Nombre").fill(name);
-  await panel.getByRole("button", { name: "Crear sucursal" }).click();
-  await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);
-  await expect(page.getByRole("heading", { name: `Horario de ${name}` })).toBeVisible();
 }
 
 test.describe.configure({ mode: "serial" });
@@ -126,72 +92,71 @@ test("AC1/AC3: el gerente dibuja el lunes, lo ajusta en el popover, lo copia y g
   const problems = watch(page);
   await signIn(page, CLINIC_MANAGER);
   await expect(nav(page)).toBeVisible();
-  await createBranch(page, branchName);
-  await expect(
-    page.getByRole("heading", {
-      name: "Configure el horario: la sucursal está cerrada hasta entonces",
-    }),
-  ).toBeVisible();
-  await expect(blocks(page)).toHaveCount(0);
+  await openBranch(page, branchName);
+  await closeWeek(page);
+  try {
+    await expect(
+      page.getByRole("heading", {
+        name: "Configure el horario: la sucursal está cerrada hasta entonces",
+      }),
+    ).toBeVisible();
+    await expect(blocks(page)).toHaveCount(0);
 
-  // The real thing: drag over the empty Monday row, from 9:00 to 12:00.
-  await page.getByRole("button", { name: "Editar horario" }).click();
-  await expect(timeline(page).locator(".ec-slots").first()).toBeVisible();
-  const y = await rowMiddle(page, "Lunes");
-  const from = (await hourEdge(page, "09:00")) + 4;
-  const to = (await hourEdge(page, "12:00")) + 4;
-  await page.mouse.move(from, y);
-  await page.mouse.down();
-  await page.mouse.move(to, y, { steps: 12 });
-  await page.mouse.up();
+    // The real thing: drag over the empty Monday row, from 9:00 to 12:00.
+    await page.getByRole("button", { name: "Editar horario" }).click();
+    await dragHours(page, "Lunes", "09:00", "12:00");
 
-  await expect(blocks(page)).toHaveCount(1);
-  await expect(blocks(page).first()).toContainText("9:00");
-  await shot(page, testInfo, "m2.08-01-horario-drag");
+    await expect(blocks(page)).toHaveCount(1);
+    await expect(blocks(page).first()).toContainText("9:00");
+    await shot(page, testInfo, "m2.08-01-horario-drag");
 
-  // The block opens its popover, which is also the way to fix the end without dragging again.
-  await blocks(page).first().click();
-  const popover = page.getByRole("dialog", { name: "Editar franja" });
-  await expect(popover.getByLabel("Desde")).toHaveValue(/^9:00/);
-  await popover.getByLabel("Hasta").fill("13:00");
-  await popover.getByRole("button", { name: "Listo" }).click();
-  await expect(popover).toHaveCount(0);
-  await expect(blocks(page).first()).toContainText("1:00");
+    // The block opens its popover, which is also the way to fix the end without dragging again.
+    await blocks(page).first().click();
+    const popover = page.getByRole("dialog", { name: "Editar franja" });
+    await expect(popover.getByLabel("Desde")).toHaveValue(/^9:00/);
+    await popover.getByLabel("Hasta").fill("13:00");
+    await popover.getByRole("button", { name: "Listo" }).click();
+    await expect(popover).toHaveCount(0);
+    await expect(blocks(page).first()).toContainText("1:00");
 
-  // Monday's hours to the rest of the working week.
-  await timeline(page)
-    .getByRole("group", { name: "Lunes" })
-    .getByRole("button", { name: "Copiar Lunes a otros días" })
-    .click();
-  const copy = page.getByRole("dialog", { name: "Copiar Lunes a otros días" });
-  for (const day of ["Martes", "Miércoles", "Jueves", "Viernes"]) {
-    await copy.getByRole("checkbox", { name: day }).check();
+    // Monday's hours to the rest of the working week.
+    await timeline(page)
+      .getByRole("group", { name: "Lunes" })
+      .getByRole("button", { name: "Copiar Lunes a otros días" })
+      .click();
+    const copy = page.getByRole("dialog", { name: "Copiar Lunes a otros días" });
+    for (const day of ["Martes", "Miércoles", "Jueves", "Viernes"]) {
+      await copy.getByRole("checkbox", { name: day }).check();
+    }
+    await copy.getByRole("button", { name: "Copiar", exact: true }).click();
+    await expect(copy).toHaveCount(0);
+    await expect(blocks(page)).toHaveCount(5);
+    await shot(page, testInfo, "m2.08-02-horario-semana-editada");
+
+    const saved = page.waitForResponse(
+      (response) => response.request().method() === "PUT" && response.url().includes("/schedule"),
+    );
+    await page.getByRole("button", { name: "Guardar horario" }).click();
+    const response = await saved;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON()).toEqual({
+      slots: [1, 2, 3, 4, 5].map((weekday) => ({
+        weekday,
+        starts_at_local: "09:00",
+        ends_at_local: "13:00",
+      })),
+    });
+
+    // Saved: back to reading, with the five blocks in place.
+    await expect(page.getByText("Horario guardado.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Editar horario" })).toBeVisible();
+    await expect(blocks(page)).toHaveCount(5);
+    await expect(page.getByText("5 días · 20 h por semana")).toBeVisible();
+    await shot(page, testInfo, "m2.08-03-horario-guardado");
+    expect(problems).toEqual([]);
+  } finally {
+    await closeWeek(page);
   }
-  await copy.getByRole("button", { name: "Copiar", exact: true }).click();
-  await expect(copy).toHaveCount(0);
-  await expect(blocks(page)).toHaveCount(5);
-  await shot(page, testInfo, "m2.08-02-horario-semana-editada");
-
-  const saved = page.waitForResponse(
-    (response) => response.request().method() === "PUT" && response.url().includes("/schedule"),
-  );
-  await page.getByRole("button", { name: "Guardar horario" }).click();
-  const response = await saved;
-  expect(response.status()).toBe(200);
-  expect(response.request().postDataJSON()).toEqual({
-    slots: [1, 2, 3, 4, 5].map((weekday) => ({
-      weekday,
-      starts_at_local: "09:00",
-      ends_at_local: "13:00",
-    })),
-  });
-
-  // Saved: back to reading, with the five blocks in place.
-  await expect(page.getByText("Horario guardado.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Editar horario" })).toBeVisible();
-  await expect(blocks(page)).toHaveCount(5);
-  await shot(page, testInfo, "m2.08-03-horario-guardado");
-  expect(problems).toEqual([]);
 });
 
 test("AC6: la ficha del cliente nuevo enseña cifras en cero y estados vacíos; con una cita, las cifras la cuentan", async ({
@@ -213,7 +178,12 @@ test("AC6: la ficha del cliente nuevo enseña cifras en cero y estados vacíos; 
   await expect(page.getByRole("heading", { level: 1, name: customerName })).toBeVisible();
   const stats = page.getByRole("region", { name: "Resumen de citas" });
   await expect(stats).toBeVisible();
-  const stat = (label: string) => stats.getByText(label, { exact: true }).locator("..");
+  /** A figure is a term and its definition: the definition of the term with that label. */
+  const stat = (label: string) =>
+    stats
+      .locator("div")
+      .filter({ has: page.getByRole("term").getByText(label, { exact: true }) })
+      .getByRole("definition");
   await expect(stat("Citas")).toContainText("0");
   await expect(stat("Asistió")).toContainText("0 de 0");
   await expect(stat("No asistió")).toContainText("0");
@@ -279,8 +249,8 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
   await signIn(page, CLINIC_MANAGER);
   await expect(nav(page)).toBeVisible();
 
-  // A branch of its own, so "All branches" exists and the override belongs to this run.
-  await createBranch(page, overrideBranch);
+  // A branch of its own, so "All branches" exists and the override belongs to this smoke.
+  await openBranch(page, overrideBranch);
 
   // Branches that already charge their own price: the label must count one more after this run.
   await switchBranch(page, ALL_BRANCHES);
@@ -312,11 +282,13 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Valor base de la empresa: 45 min · US$ 40.00");
 
+    // The branch's own value stands out; the company's base follows struck through (<del>).
     const central = dialog.getByRole("row", { name: /Clínica Sonrisa Central/ });
-    await expect(central.getByText("US$ 40.00")).not.toHaveClass(/line-through/);
+    await expect(central.getByText("US$ 40.00")).toBeVisible();
+    await expect(central.locator("del")).toHaveCount(0);
     const modified = dialog.getByRole("row", { name: new RegExp(overrideBranch) });
     await expect(modified.getByText("US$ 55.00")).toBeVisible();
-    await expect(modified.getByText("US$ 40.00")).toHaveClass(/line-through/);
+    await expect(modified.locator("del")).toHaveText("US$ 40.00");
 
     // Read-only for everyone: the overrides are still edited in the service of each branch.
     await expect(dialog.getByRole("button", { name: /Editar|Guardar|Quitar/ })).toHaveCount(0);
