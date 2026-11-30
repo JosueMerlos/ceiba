@@ -429,24 +429,31 @@ describe("Servicios", () => {
       expect(within(row).getByText(money(200))).toBeTruthy();
       // The duration has no override anywhere, so only the price carries the tag.
       expect(within(row).queryAllByRole("button", { name: /^varía en/ })).toHaveLength(1);
-      await user.click(within(row).getByRole("button", { name: "varía en 2 sucursales" }));
+      const tag = within(row).getByRole("button", { name: "varía en 2 sucursales" });
+      expect(tag.dataset.variant).toBe("override");
+      await user.click(tag);
 
       const dialog = await screen.findByRole("dialog", { name: "Corte clásico por sucursal" });
       expect(
         within(dialog).getByText(`Valor base de la empresa: 30 min · ${money(200)}`),
       ).toBeTruthy();
 
-      const centro = within(dialog).getByRole("row", { name: /Sucursal Centro/ });
-      expect(within(centro).getByText(money(250))).toBeTruthy();
-      expect(within(centro).getByText(money(200)).className).toContain("line-through");
+      // The branch's own value is read first and the company's base follows, struck through (<del>).
+      const priceCell = (name: RegExp) =>
+        within(dialog).getByRole("row", { name }).querySelectorAll("td")[2]!;
+      const centro = priceCell(/Sucursal Centro/);
+      expect(within(centro).getByText(money(250)).dataset.variant).toBe("override");
+      expect(centro.querySelector("del")?.textContent).toBe(money(200));
+      expect(centro.textContent).toBe(`${money(250)}${money(200)}`);
 
-      const norte = within(dialog).getByRole("row", { name: /Sucursal Norte/ });
-      expect(within(norte).getByText(money(220))).toBeTruthy();
-      expect(within(norte).getByText(money(200)).className).toContain("line-through");
+      const norte = priceCell(/Sucursal Norte/);
+      expect(within(norte).getByText(money(220)).dataset.variant).toBe("override");
+      expect(norte.querySelector("del")?.textContent).toBe(money(200));
 
       // The branch without an override keeps the company's value, untouched.
-      const sur = within(dialog).getByRole("row", { name: /Sucursal Sur/ });
-      expect(within(sur).getByText(money(200)).className).not.toContain("line-through");
+      const sur = priceCell(/Sucursal Sur/);
+      expect(sur.textContent).toBe(money(200));
+      expect(sur.querySelector("del")).toBeNull();
 
       await user.click(within(dialog).getByRole("button", { name: "Listo" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

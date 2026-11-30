@@ -21,7 +21,9 @@ import {
   useArchiveService,
   useBranchScheduleQuery,
   useCompanyBranchesQuery,
+  useCompanyServiceOverridesQuery,
   useCreateBranch,
+  useDeleteServiceOverride,
   usePutBranchSchedule,
   usePutServiceOverride,
   useRestoreService,
@@ -255,5 +257,55 @@ describe("sucursales y horario", () => {
       status: 422,
       errors: [{ field: "slots" }],
     });
+  });
+});
+
+describe("overrides de toda la empresa", () => {
+  it.each(["put", "delete"] as const)(
+    "un %s del override de una sucursal invalida también la vista de toda la empresa",
+    async (action) => {
+      let companyReads = 0;
+      server.use(
+        http.get(`${BASE}/appointments/service_overrides`, () => {
+          companyReads += 1;
+          return HttpResponse.json(page([serviceOverride("o1", "s1", ids.branchA)]));
+        }),
+        http.put(`${BASE}/appointments/branches/${ids.branchA}/services/s1/override`, () =>
+          HttpResponse.json({ data: serviceOverride("o1", "s1", ids.branchA) }),
+        ),
+        http.delete(
+          `${BASE}/appointments/branches/${ids.branchA}/services/s1/override`,
+          () => new HttpResponse(null, { status: 204 }),
+        ),
+      );
+      const { wrapper } = setup();
+      const { result } = renderHook(
+        () => ({
+          company: useCompanyServiceOverridesQuery(),
+          put: usePutServiceOverride(ids.branchA),
+          remove: useDeleteServiceOverride(ids.branchA),
+        }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.company.data).toHaveLength(1));
+
+      await act(() =>
+        action === "put"
+          ? result.current.put.mutateAsync({ serviceId: "s1", body: { duration_minutes: 50 } })
+          : result.current.remove.mutateAsync("s1"),
+      );
+
+      await waitFor(() => expect(companyReads).toBe(2));
+    },
+  );
+
+  it("la clave de cada sucursal cuelga del prefijo común de la empresa", () => {
+    const prefix = catalogKeys.overridesOfCompany(ids.orgA, ids.companyA);
+    expect(
+      catalogKeys.overrides(ids.orgA, ids.companyA, ids.branchA).slice(0, prefix.length),
+    ).toEqual([...prefix]);
+    expect(catalogKeys.companyOverrides(ids.orgA, ids.companyA).slice(0, prefix.length)).toEqual([
+      ...prefix,
+    ]);
   });
 });
