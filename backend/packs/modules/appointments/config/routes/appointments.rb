@@ -8,6 +8,10 @@ scope path: "organizations/:organization_id/companies/:company_id/appointments" 
   get "branches/:branch_id/service_overrides", to: "appointments/service_overrides#index"
   put "branches/:branch_id/services/:service_id/override", to: "appointments/service_overrides#upsert"
   delete "branches/:branch_id/services/:service_id/override", to: "appointments/service_overrides#destroy"
+
+  # The same overrides seen from the company, for the "varies in N branches" label: only the branches the principal can
+  # already read, so it is the union of the branch routes above.
+  get "service_overrides", to: "appointments/company_service_overrides#index"
 end
 
 # Professionals are company records; their branch assignment lives under the branch. The member param is named
@@ -40,6 +44,7 @@ scope path: "organizations/:organization_id/companies/:company_id/appointments" 
     post "appointments", to: "appointments/appointments#create"
     get "appointments/:appointment_id", to: "appointments/appointments#show"
     get "customers/:customer_id/appointments", to: "appointments/customer_appointments#index"
+    get "customers/:customer_id/appointment_stats", to: "appointments/customer_appointment_stats#show"
     patch "appointments/:appointment_id", to: "appointments/appointments#update"
     %w[confirm check_in complete no_show cancel reschedule].each do |action|
       post "appointments/:appointment_id/#{action}", to: "appointments/appointment_transitions##{action}"

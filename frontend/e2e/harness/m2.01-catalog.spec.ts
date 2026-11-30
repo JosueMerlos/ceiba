@@ -52,6 +52,11 @@ async function noHorizontalOverflow(page: Page) {
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 }
 
+/** The blocks of the week, by role: their names are their hours ("9:00 a. m. – 1:00 p. m."), the day buttons have none. */
+const scheduleBlocks = (page: Page) =>
+  page.locator('[data-slot="schedule-timeline"]').getByRole("button", { name: /–/ });
+const morningBlock = (page: Page) => scheduleBlocks(page).filter({ hasText: /^9:00/ });
+
 test.describe.configure({ mode: "serial" });
 
 let branchScheduleUrl = "";
@@ -93,34 +98,39 @@ test("AC3: franjas que se cruzan se marcan antes de enviar y no se dispara el PU
   await page.goto(branchScheduleUrl);
   await expect(page.getByRole("heading", { name: `Horario de ${branchName}` })).toBeVisible();
 
+  await page.getByRole("button", { name: "Editar horario" }).click();
+  // Two slots in a row: the second one starts where the first one ends (09:00–13:00 and 13:00–17:00).
   const monday = page.getByRole("group", { name: "Lunes" });
   await monday.getByRole("button", { name: "Agregar franja" }).click();
   await monday.getByRole("button", { name: "Agregar franja" }).click();
-  const starts = monday.getByLabel("Inicio");
-  const ends = monday.getByLabel("Fin");
-  await starts.nth(0).fill("09:00");
-  await ends.nth(0).fill("12:00");
-  await starts.nth(1).fill("11:00");
-  await ends.nth(1).fill("14:00");
+
+  // Stretching the first block over the second one is the overlap: the popover commits it, the save refuses it.
+  await morningBlock(page).click();
+  const popover = page.getByRole("dialog", { name: "Editar franja" });
+  await popover.getByLabel("Hasta").fill("14:00");
+  await popover.getByRole("button", { name: "Listo" }).click();
   await page.getByRole("button", { name: "Guardar horario" }).click();
 
-  await expect(monday.getByRole("alert").first()).toContainText(
+  await expect(page.getByRole("alert")).toContainText(
     "Esta franja se cruza con otra del mismo día.",
   );
-  await expect(starts.nth(0)).toHaveAttribute("aria-invalid", "true");
-  await expect(starts.nth(1)).toHaveAttribute("aria-invalid", "true");
+  // Each block says it is wrong, not only with its color.
+  await expect(scheduleBlocks(page).first()).toHaveAttribute("aria-invalid", "true");
+  await expect(scheduleBlocks(page).nth(1)).toHaveAttribute("aria-invalid", "true");
   await shot(page, testInfo, "21-ac3-franjas-cruzadas");
   expect(puts, "no PUT while the slots overlap").toEqual([]);
 
   // Fixing the overlap lets the save through (and leaves the branch with a real schedule).
-  await ends.nth(0).fill("11:00");
-  await starts.nth(1).fill("11:00");
+  await morningBlock(page).click();
+  await popover.getByLabel("Hasta").fill("13:00");
+  await popover.getByRole("button", { name: "Listo" }).click();
   const saved = page.waitForResponse(
     (response) => response.request().method() === "PUT" && response.url().includes("schedule"),
   );
   await page.getByRole("button", { name: "Guardar horario" }).click();
   expect((await saved).status()).toBe(200);
   await expect(page.getByText("Horario guardado.")).toBeVisible();
+  await expect(scheduleBlocks(page)).toHaveCount(2);
   expect(problems).toEqual([]);
 });
 
@@ -234,7 +244,8 @@ test("360 px: horario semanal con franjas sin desborde horizontal", async ({ pag
   await expect(nav(page)).toBeVisible();
   await page.goto(branchScheduleUrl);
   await expect(page.getByRole("heading", { name: `Horario de ${branchName}` })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Lunes" }).getByLabel("Inicio")).toHaveCount(2);
+  // The two saved slots of AC3, drawn as blocks of the Monday row.
+  await expect(scheduleBlocks(page)).toHaveCount(2);
   await shot(page, testInfo, "32-360-horario-sucursal-desborde");
   await noHorizontalOverflow(page);
   expect(problems).toEqual([]);

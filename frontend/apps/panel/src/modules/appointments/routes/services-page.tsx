@@ -1,10 +1,12 @@
-import { formatCurrency, formatDuration, useTranslation } from "@ceiba/i18n";
+import { formatCurrency, formatDuration, useTranslation, type TFunction } from "@ceiba/i18n";
 import { Badge, Button, PageHeader, ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
 import { useMemo, useState } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
 import {
   useArchiveService,
+  useCompanyBranchesQuery,
+  useCompanyServiceOverridesQuery,
   useRestoreService,
   useServicesQuery,
   type Service,
@@ -16,6 +18,7 @@ import { EmptyState } from "../../../platform/ui/empty-state";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { CatalogHeaderActions } from "../components/catalog-header-actions";
 import { ServiceDialog } from "../components/service-dialog";
+import { ServiceVariationDialog } from "../components/service-variation-dialog";
 import { ServicesTable } from "../components/services-table";
 import { useEditingDialog } from "../lib/use-editing-dialog";
 import { useEntityPanel } from "../lib/use-entity-panel";
@@ -41,6 +44,11 @@ export function ServicesPage() {
   const services = useServicesQuery(filter);
   const archive = useArchiveService();
   const restore = useRestoreService();
+  // Under "All branches" the table says which services vary per branch; the modal lists every branch.
+  const allBranches = branch === null;
+  const companyOverrides = useCompanyServiceOverridesQuery({ enabled: allBranches && canRead });
+  const branches = useCompanyBranchesQuery();
+  const [variation, setVariation] = useState<Service | null>(null);
 
   const list = services.data?.data;
   const panel = useEntityPanel(list ?? []);
@@ -105,12 +113,28 @@ export function ServicesPage() {
             services={result.data}
             selectedId={selected?.id ?? null}
             canManage={canManage}
+            variations={
+              allBranches && companyOverrides.data
+                ? { byService: companyOverrides.data, onShow: setVariation }
+                : undefined
+            }
             onSelect={panel.select}
             onArchive={archiveService}
             onRestore={restoreService}
           />
         )}
       </QueryBoundary>
+
+      {allBranches ? (
+        <ServiceVariationDialog
+          service={variation}
+          overrides={variation ? companyOverrides.data?.get(variation.id) : undefined}
+          branches={branches.data?.data ?? []}
+          onOpenChange={(open) => {
+            if (!open) setVariation(null);
+          }}
+        />
+      ) : null}
 
       {selected ? (
         <CatalogDetailPanel
@@ -156,7 +180,7 @@ export function ServicesPage() {
   );
 }
 
-function serviceDetails(service: Service, t: ReturnType<typeof useTranslation>["t"]) {
+function serviceDetails(service: Service, t: TFunction<["appointments", "common"]>) {
   const status = statusOf(service);
   return [
     {

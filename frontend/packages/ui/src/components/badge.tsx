@@ -11,6 +11,8 @@ const badgeVariants = cva(
         muted: "bg-muted text-muted-foreground",
         outline: "border bg-card text-foreground",
         destructive: "bg-destructive/10 text-destructive",
+        // A branch's own value over the company's base (a duration or a price).
+        override: "bg-override text-override-foreground",
       },
     },
     defaultVariants: { variant: "default" },

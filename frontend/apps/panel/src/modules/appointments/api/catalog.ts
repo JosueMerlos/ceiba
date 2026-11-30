@@ -32,8 +32,13 @@ export type ServiceFilter = "active" | "paused" | "archived";
 export const catalogKeys = {
   services: (org: string, company: string, filter?: ServiceFilter) =>
     ["catalog", "services", org, company, ...(filter ? [filter] : [])] as const,
+  /** Common prefix of every override listing of a company: a change in one branch invalidates them all. */
+  overridesOfCompany: (org: string, company: string) =>
+    ["catalog", "service-overrides", org, company] as const,
   overrides: (org: string, company: string, branch: string) =>
-    ["catalog", "service-overrides", org, company, branch] as const,
+    [...catalogKeys.overridesOfCompany(org, company), branch] as const,
+  companyOverrides: (org: string, company: string) =>
+    [...catalogKeys.overridesOfCompany(org, company), "company"] as const,
   schedule: (org: string, company: string, branch: string) =>
     ["catalog", "branch-schedule", org, company, branch] as const,
 };
@@ -193,6 +198,41 @@ export function useServiceOverridesQuery(branchId: string | undefined, { enabled
   });
 }
 
+/** The company's overrides by service, then by branch: what the "varies in N branches" label and its modal read. */
+export type VariationIndex = ReadonlyMap<string, ReadonlyMap<string, ServiceOverride>>;
+
+function indexByService(overrides: readonly ServiceOverride[]): VariationIndex {
+  const index = new Map<string, Map<string, ServiceOverride>>();
+  for (const item of overrides) {
+    const byBranch = index.get(item.service_id) ?? new Map<string, ServiceOverride>();
+    index.set(item.service_id, byBranch.set(item.branch_id, item));
+  }
+  return index;
+}
+
+/**
+ * Every override of the company, indexed once, for the "varies in N branches" label: the API already returns only the
+ * branches the principal can read, so this route never shows more than the per-branch pages would.
+ */
+export function useCompanyServiceOverridesQuery({ enabled = true } = {}) {
+  const client = useApiClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useQuery({
+    queryKey: catalogKeys.companyOverrides(organizationId, companyId),
+    queryFn: () =>
+      allPages((page) =>
+        unwrap(
+          client.GET(
+            "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/service_overrides",
+            { params: { path, query: page } },
+          ),
+        ),
+      ),
+    select: indexByService,
+    enabled,
+  });
+}
+
 /** PUT is a merge: send only the keys the user changed (null removes a value). */
 export function usePutServiceOverride(branchId: string) {
   const client = useApiClient();
@@ -217,9 +257,10 @@ export function usePutServiceOverride(branchId: string) {
         ),
       ),
     meta: { silent: true },
+    // The company-wide view reads the same rows: both hang from the company's prefix.
     onSuccess: () =>
       queryClient.invalidateQueries({
-        queryKey: catalogKeys.overrides(organizationId, companyId, branchId),
+        queryKey: catalogKeys.overridesOfCompany(organizationId, companyId),
       }),
   });
 }
@@ -246,9 +287,10 @@ export function useDeleteServiceOverride(branchId: string) {
         ),
       ),
     meta: { silent: true },
+    // The company-wide view reads the same rows: both hang from the company's prefix.
     onSuccess: () =>
       queryClient.invalidateQueries({
-        queryKey: catalogKeys.overrides(organizationId, companyId, branchId),
+        queryKey: catalogKeys.overridesOfCompany(organizationId, companyId),
       }),
   });
 }

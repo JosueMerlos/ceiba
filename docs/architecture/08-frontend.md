@@ -131,6 +131,9 @@ Base de [ADR-0043](../adr/0043-rediseno-v2-del-panel.md) para M2.06–M2.08. Rec
 | `DurationField` | `value` (min), `onChange`, `formatDuration`, `decreaseLabel`, `increaseLabel`, `presetsLabel`, `min=5`, `max=480`, `step=5`, `presets=[15,30,45,60,90]` | −/+ deshabilitados en los límites; atajos con `aria-pressed`, solo los que caben en el rango |
 | `DatePicker` / `DateRangePicker` | `value` (`"yyyy-MM-dd"` o `""`; rango `{from,to}` con `to: null` mientras falta el fin), `onChange`, `today` (hoy en la zona de la sucursal, `todayInZone`), `formatDate`, `placeholder`, `calendarLabel`, `previousMonthLabel`, `nextMonthLabel`, `loadErrorLabel`, `retryLabel`, `min?`, `max?`, `aria-*`, `id`, `ref` | Disparador liviano + calendario `react-day-picker` 10.0.2 cargado con `lazy` (`calendar.tsx`, nunca exportado por el barrel): semana desde el lunes, hoy con anillo, elegido relleno. Los días viajan como mediodía local, así que ninguna zona del navegador los corre. Rango: primer clic inicio, segundo fin; un clic anterior al inicio lo reemplaza; al completarlo se cierra. Si el chunk no descarga (un despliegue lo reemplazó, sin red), el aviso con «Reintentar» queda dentro del selector y no tumba la pantalla |
 | `ConfirmDialog` | `open`, `onOpenChange`, `title`, `description`, `confirmLabel`, `cancelLabel`, `onConfirm` | Radix `AlertDialog` para preguntas que bloquean (descartar cambios) |
+| `Popover` + `PopoverAnchor` + `PopoverContent` (M2.08) | Radix `Popover`; `PopoverAnchor` acepta `virtualRef` (`{ current: { getBoundingClientRect } }`) | Ancla el contenido a algo que React no pinta (un bloque dibujado por la librería de calendario). El contenido es `role="dialog"` y necesita `aria-label`; Escape lo cierra |
+| `Tabs` + `TabsList` + `TabsTrigger` + `TabsContent` (M2.08) | Radix `Tabs` (`value`/`onValueChange` o `defaultValue`); `TabsList` con `aria-label` | Foco itinerante con flechas, Home y End y el cableado `tab`/`tabpanel`. Estilo subrayado por defecto (el de `FormDialog`); la ficha de cliente lo pasa a segmentado con `className` |
+| `Badge` `variant="override"` (M2.08) | igual que `Badge` | El valor propio de una sucursal sobre el base de la empresa. Lee el token semántico `--override`/`--override-foreground` (paleta sacuanjoche), no un token de estado de cita |
 
 **Formato único** ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)): `@ceiba/i18n` exporta `formatTime(instante, zona)` → «9:00 a. m.», `formatClock("21:30")` → «9:30 p. m.», `formatDate(instante, zona)` y `formatPlainDate("2026-12-14")` → «lun 14 dic 2026», y `formatDateTime` → «lun 14 dic 2026, 9:00 a. m.». Normalizan a espacio duro (U+00A0) los espacios que inserta ICU (U+0020, U+00A0 o U+202F según el motor), así el texto es idéntico en Node y en los navegadores y nunca se parte. `shortClock` y `formatInZone` se retiraron.
 
@@ -226,6 +229,31 @@ interface AgendaViewProps {
 - Si ninguna cumple, plan B: una vista diaria por recursos **propia** (grilla CSS), que para una vista de un solo día es razonable.
 - **Elegida en M2.02: `@event-calendar/core`** (comparación en las [notas del hito](../milestones/F2-agenda-interna/M2.02-agenda-del-staff.md#notas-de-cierre)). El adaptador la hace correr en UTC y le entrega la hora de pared de la sucursal, así que nada depende de la zona del navegador. Vive en su propio chunk, que la página precarga junto con sus datos.
 - Horarios y ausencias se piden cuando el navegador queda libre tras pintar las citas: sombrear lo cerrado no compite con el primer clic.
+- **Ciclo de vida compartido (M2.08):** los dos adaptadores de la librería (la agenda y el editor de horarios) usan
+  `modules/appointments/lib/use-event-calendar.ts`: `useEventCalendar(host, plugins, initialOptions)` monta el calendario
+  una vez cuando terminó de destruirse el anterior (`calendar-teardown.ts`) y lo destruye al desmontar;
+  `useCalendarOption(calendar, nombre, valor, compareKey?)` empuja una opción solo cuando cambia (por contenido con
+  `compareKey`); `useCalendarRange` aplica `slotMinTime`/`slotMaxTime` en el orden que nunca deja un rango vacío;
+  `useLatest` da a los callbacks que la librería guarda los props del último render. El DOM de sus callbacks sale de
+  `lib/calendar-dom.ts` (`element`, `icon`).
+
+## Editor de horarios (M2.08)
+
+`ScheduleEditor` (`modules/appointments/components/schedule-editor`) es el único editor del horario semanal: sucursal
+(página propia, con «Editar horario» y barra «Guardar horario»/«Descartar»), profesional y recurso (dentro de su modal,
+con `formId`: el pie del modal guarda y el editor abre en edición). Guarda con el `PUT …/schedule` de siempre.
+
+- **Vista:** `ResourceTimeline` con los siete días como recursos (filas) y las horas en columnas, en un lunes de
+  referencia y en UTC: las horas son de pared, nunca instantes. Ventana de 6 a. m. a 9 p. m. que se amplía a la hora
+  completa de cualquier bloque que caiga fuera.
+- **Edición:** arrastrar en vacío crea, el asa ajusta el fin, arrastrar mueve; un clic abre `SlotPopover`
+  (Desde/Hasta/Quitar con `BranchTimeRangeField`); «Copiar día a…» deja los días elegidos con las franjas del origen.
+  Guardar sin franjas pide confirmación (`ConfirmDialog`).
+- **Estado:** `useReducer` (`schedule-editor-state.ts`) sobre funciones puras de `lib/schedule.ts` (`addSlotTo`,
+  `moveSlot`, `resizeSlot`, `copyDay`, `windowOf`, `weekTotals`, `slotProblem`): ninguna produce una hora fuera del
+  día (el último minuto es 23:59). El editor se remonta por `key` cuando cambia la semana guardada.
+- **Errores:** solapes y franjas inválidas se marcan antes de enviar (`ScheduleAlerts`, un aviso por día y el bloque con
+  `aria-invalid`); `onSave` rechaza cuando el servidor responde 422 y el editor sigue en edición con sus mensajes.
 
 ## Booking (`apps/booking`)
 

@@ -10,7 +10,7 @@ import type { TimeOff, TimeOffInput, WeeklyScheduleSlot } from "../api/shared";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { TimeOffForm } from "./time-off-form";
 import { TimeOffsList } from "./time-offs-list";
-import { WeeklyScheduleEditor } from "./weekly-schedule-editor";
+import { ScheduleEditor } from "./schedule-editor/schedule-editor";
 
 /** A titled block of a context panel; `region` + name makes it addressable for keyboard and screen-reader users. */
 export function PanelSection({
@@ -60,24 +60,26 @@ export function ScheduleSection({
   return (
     <QueryBoundary query={slots}>
       {({ data: slotList }) => (
-        <WeeklyScheduleEditor
+        <ScheduleEditor
           // Re-seed the editor when the saved week changes (its drafts are local state).
           key={slotList.map((slot) => slot.id).join(",")}
           slots={slotList}
-          readOnly={save === undefined}
-          saving={save?.isPending}
           serverMessages={serverMessages}
           formId={formId}
           onDirtyChange={onDirtyChange}
-          onSave={(payload) =>
-            save?.mutate(payload, {
-              onSuccess: () => {
-                setServerMessages([]);
-                toast.success(t("catalog.schedule.saved"));
-                onSaved?.();
-              },
-              onError: (error) => setServerMessages(apiErrorMessages(error, t)),
-            })
+          onSave={
+            save
+              ? async (payload) => {
+                  // The editor stays in edit when this rejects; the reason is shown through serverMessages.
+                  await save.mutateAsync(payload).catch((error: unknown) => {
+                    setServerMessages(apiErrorMessages(error, t));
+                    throw error;
+                  });
+                  setServerMessages([]);
+                  toast.success(t("catalog.schedule.saved"));
+                  onSaved?.();
+                }
+              : undefined
           }
         />
       )}

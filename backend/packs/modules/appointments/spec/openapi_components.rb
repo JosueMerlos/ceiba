@@ -378,6 +378,19 @@ OpenapiComponents.register(
     required: %i[id status starts_at ends_at professional services],
     additionalProperties: false
   },
+  CustomerAppointmentStats: {
+    type: :object,
+    description: "Cifras de las citas de un cliente EN UNA SUCURSAL: cuántas hay, cuántas asistió, cuántas no, y cuándo fue la " \
+                 "última visita. Solo números y una fecha, sin datos personales.",
+    properties: {
+      total: { type: :integer, minimum: 0, description: "Todas las citas de la sucursal menos las reprogramadas" },
+      attended: { type: :integer, minimum: 0, description: "`completed` + `checked_in`" },
+      no_show: { type: :integer, minimum: 0 },
+      last_visit_at: { type: :string, format: "date-time", nullable: true, description: "La más reciente de las asistidas, en UTC; null si no hay" }
+    },
+    required: %i[total attended no_show last_visit_at],
+    additionalProperties: false
+  },
   AppointmentInput: {
     type: :object,
     description: "Reserva desde el panel. `professional_id` es el de un hueco de la disponibilidad; el literal `any` no se acepta (422).",

@@ -17,10 +17,8 @@ import type { TimeOff, TimeOffInput, WeeklyScheduleInput, WeeklyScheduleSlot } f
 
 export interface SaveSchedule {
   isPending: boolean;
-  mutate(
-    body: WeeklyScheduleInput,
-    options: { onSuccess(): void; onError(error: unknown): void },
-  ): void;
+  /** Resolves with the server's week; rejects with the 422 the editor shows. */
+  mutateAsync(body: WeeklyScheduleInput): Promise<unknown>;
 }
 
 export interface CreateTimeOff {

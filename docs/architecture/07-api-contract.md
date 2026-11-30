@@ -219,6 +219,20 @@ En el pack `platform/access` (`Api::V1::Access::*`, rutas en `packs/platform/acc
 - **`Service.category`**: `string | null`, hasta 60 caracteres, recortada; vacía es `null`. Se escribe en `POST`/`PATCH`
   de servicios. No hay endpoint de categorías: el panel las sugiere a partir de los servicios cargados.
 
+## Cifras del cliente y overrides de toda la empresa (M2.08)
+
+- **`GET /api/v1/organizations/:organization_id/companies/:company_id/appointments/branches/:branch_id/customers/:customer_id/appointment_stats`**
+  → `{ data: { total, attended, no_show, last_visit_at } }` (`CustomerAppointmentStats`). Solo las citas de la sucursal de la
+  ruta; exige `appointments.appointment.read` ahí, igual que el historial, y un cliente de otra empresa es `404`. `total`
+  excluye las `rescheduled` (la cita nueva ya cuenta), `attended` = `completed` + `checked_in`, `no_show` = `no_show` y
+  `last_visit_at` es la más reciente de las asistidas (`null` si no hay). Un solo agregado `COUNT(*) FILTER (…)` +
+  `MAX(starts_at) FILTER (…)`, sin datos personales.
+- **`GET /api/v1/organizations/:organization_id/companies/:company_id/appointments/service_overrides`** → página de
+  `ServiceOverride` (mismo serializer y mismos filtros que el listado por sucursal: sin servicios archivados, paginado por
+  cursor). Exige `appointments.service.read` a alcance de empresa y devuelve **solo** los overrides de las sucursales donde
+  el principal ya lo tiene a alcance de sucursal: es la unión de `GET …/branches/:branch_id/service_overrides`, así que no
+  amplía el acceso de nadie. Sin ninguna sucursal legible responde `403 access.forbidden`.
+
 ## Cómo agregar un endpoint
 
 1. Controlador `Api::V1::<Pack>::XController < Api::BaseController` en el pack (exige sesión **y autorización** por defecto: cada acción debe llamar a `authorize` y cada `index` a `policy_scope`, o falla en test; si el recurso cuelga de `organizations/:organization_id/...` el contexto se resuelve y valida solo; una acción que no autoriza declara `skip_authorization!(reason:)`; solo si DEBE ser público, `skip_authentication!` comentado y en la allowlist del spec; ver más abajo), con su archivo de rutas en el pack (`packs/<capa>/<pack>/config/routes/<pack>.rb`, montado con `draw(:<pack>)` bajo `/api/v1` en `config/routes.rb`).

@@ -49,6 +49,22 @@ describe("Dialog", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("un contenido más alto que la ventana no se sale: tiene alto máximo y se desplaza por dentro", async () => {
+    render(
+      <Dialog open>
+        <DialogContent closeLabel="Cerrar">
+          <DialogTitle>Horario</DialogTitle>
+          <div style={{ height: 2000 }}>Semana</div>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const classes = (await screen.findByRole("dialog")).className.split(" ");
+
+    expect(classes).toContain("max-h-[calc(100dvh-2rem)]");
+    expect(classes).toContain("overflow-y-auto");
+  });
 });
 
 describe("DropdownMenu", () => {

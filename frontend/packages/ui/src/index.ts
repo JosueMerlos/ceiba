@@ -64,6 +64,7 @@ export {
   StatusPage,
   useAppLayout,
 } from "./components/layout";
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/popover";
 export {
   Select,
   SelectContent,
@@ -75,6 +76,7 @@ export {
   SelectValue,
 } from "./components/select";
 export { Switch } from "./components/switch";
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 export {
   Table,
   TableBody,

@@ -1,3 +1,4 @@
+import { formatCurrency } from "@ceiba/i18n";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -15,6 +16,15 @@ import { server, signedInBackend } from "../../../test/server";
 const corte = service("s1", "Corte clásico", { duration_minutes: 30, price_minor: 20000 });
 const tinte = service("s2", "Tinte", { active: false });
 const viejo = service("s3", "Peinado antiguo", { archived_at: "2026-11-01T10:00:00.000Z" });
+
+// A third branch of the same company: the fixture ids only carry two.
+const SUR = "0198f0a0-0000-7000-8000-00000000a003";
+const COMPANY_BRANCHES = [
+  branch(ids.branchA, ids.companyA, "Sucursal Centro"),
+  branch(ids.branchA2, ids.companyA, "Sucursal Norte"),
+  branch(SUR, ids.companyA, "Sucursal Sur"),
+];
+const money = (amount: number) => formatCurrency(amount, "NIO");
 
 const asManager = () =>
   signedInBackend({ me: meFixture({ role: "company_manager", permissions: MANAGER_PERMISSIONS }) });
@@ -394,6 +404,91 @@ describe("Servicios", () => {
       await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
       await screen.findByRole("complementary", { name: "Corte clásico" });
       expect(screen.queryByRole("region", { name: /^En / })).toBeNull();
+    });
+  });
+
+  describe("variación por sucursal (AC8/AC9)", () => {
+    const asCompanyManager = () =>
+      signedInBackend({
+        me: meFixture({ role: "company_manager", permissions: MANAGER_PERMISSIONS, branch: null }),
+        branches: COMPANY_BRANCHES,
+      });
+
+    it("AC8: con «Todas» muestra el precio base y «varía en 2 sucursales»; el modal resalta lo propio y tacha el base", async () => {
+      asCompanyManager();
+      servicesBackend({
+        services: [corte],
+        overrides: [
+          serviceOverride("o1", "s1", ids.branchA, { price_minor: 25000 }),
+          serviceOverride("o2", "s1", ids.branchA2, { price_minor: 22000 }),
+        ],
+      });
+      const { user } = await openServices();
+
+      const row = (await screen.findByText("Corte clásico")).closest("tr")!;
+      expect(within(row).getByText(money(200))).toBeTruthy();
+      // The duration has no override anywhere, so only the price carries the tag.
+      expect(within(row).queryAllByRole("button", { name: /^varía en/ })).toHaveLength(1);
+      const tag = within(row).getByRole("button", { name: "varía en 2 sucursales" });
+      expect(tag.dataset.variant).toBe("override");
+      await user.click(tag);
+
+      const dialog = await screen.findByRole("dialog", { name: "Corte clásico por sucursal" });
+      expect(
+        within(dialog).getByText(`Valor base de la empresa: 30 min · ${money(200)}`),
+      ).toBeTruthy();
+
+      // The branch's own value is read first and the company's base follows, struck through (<del>).
+      const priceCell = (name: RegExp) =>
+        within(dialog).getByRole("row", { name }).querySelectorAll("td")[2]!;
+      const centro = priceCell(/Sucursal Centro/);
+      expect(within(centro).getByText(money(250)).dataset.variant).toBe("override");
+      expect(centro.querySelector("del")?.textContent).toBe(money(200));
+      expect(centro.textContent).toBe(`${money(250)}${money(200)}`);
+
+      const norte = priceCell(/Sucursal Norte/);
+      expect(within(norte).getByText(money(220)).dataset.variant).toBe("override");
+      expect(norte.querySelector("del")?.textContent).toBe(money(200));
+
+      // The branch without an override keeps the company's value, untouched.
+      const sur = priceCell(/Sucursal Sur/);
+      expect(sur.textContent).toBe(money(200));
+      expect(sur.querySelector("del")).toBeNull();
+
+      await user.click(within(dialog).getByRole("button", { name: "Listo" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("AC9: la recepción abre el modal en solo lectura, sin acciones de edición", async () => {
+      signedInBackend({
+        me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS, branch: null }),
+        branches: COMPANY_BRANCHES,
+      });
+      servicesBackend({
+        services: [corte],
+        overrides: [serviceOverride("o1", "s1", ids.branchA, { price_minor: 25000 })],
+      });
+      const { user } = await openServices();
+
+      const row = (await screen.findByText("Corte clásico")).closest("tr")!;
+      await user.click(within(row).getByRole("button", { name: "varía en 1 sucursal" }));
+
+      const dialog = await screen.findByRole("dialog", { name: "Corte clásico por sucursal" });
+      expect(within(dialog).queryByRole("button", { name: /Editar|Guardar|Quitar/ })).toBeNull();
+      expect(within(dialog).getByRole("button", { name: "Listo" })).toBeTruthy();
+    });
+
+    it("con una sucursal elegida no pide los overrides de la empresa ni muestra la etiqueta", async () => {
+      asManager();
+      const backend = servicesBackend({
+        services: [corte],
+        overrides: [serviceOverride("o1", "s1", ids.branchA, { price_minor: 25000 })],
+      });
+      await openServices();
+
+      const row = (await screen.findByText("Corte clásico")).closest("tr")!;
+      expect(within(row).queryByRole("button", { name: /^varía en/ })).toBeNull();
+      expect(backend.companyOverrideQueries).toHaveLength(0);
     });
   });
 });

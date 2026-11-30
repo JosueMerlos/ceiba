@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { toDrafts, toPayload, validateSlots, WEEK_ORDER, type SlotDraft } from "./schedule";
+import {
+  addSlotTo,
+  copyDay,
+  isUsableSlot,
+  moveSlot,
+  resizeSlot,
+  slotProblem,
+  toDrafts,
+  toPayload,
+  validateSlots,
+  weekTotals,
+  WEEK_ORDER,
+  windowOf,
+  type SlotDraft,
+} from "./schedule";
 
 const draft = (key: string, weekday: number, start: string, end: string): SlotDraft => ({
   key,
@@ -76,5 +90,117 @@ describe("conversión con el contrato", () => {
         { weekday: 1, starts_at_local: "14:00", ends_at_local: "18:00" },
       ],
     });
+  });
+});
+
+describe("franja usable", () => {
+  it("slotProblem distingue hora faltante, fin no posterior y franja bien formada", () => {
+    expect(slotProblem({ start: "", end: "13:00" })).toBe("required");
+    expect(slotProblem({ start: "9:00", end: "13:00" })).toBe("required");
+    expect(slotProblem({ start: "13:00", end: "13:00" })).toBe("endBeforeStart");
+    expect(slotProblem({ start: "09:00", end: "13:00" })).toBeNull();
+    expect(isUsableSlot({ start: "09:00", end: "13:00" })).toBe(true);
+    expect(isUsableSlot({ start: "15:00", end: "09:00" })).toBe(false);
+  });
+});
+
+describe("acciones sobre la semana", () => {
+  const monday = draft("a", 1, "09:00", "13:00");
+
+  it("addSlotTo pone la franja nueva a continuación de la última del día, o a las 9:00 en un día cerrado", () => {
+    expect(addSlotTo([monday], 1, "n")).toContainEqual(draft("n", 1, "13:00", "17:00"));
+    expect(addSlotTo([monday], 2, "n")).toContainEqual(draft("n", 2, "09:00", "13:00"));
+  });
+
+  it("addSlotTo no agrega nada si después de la última franja no caben 15 minutos", () => {
+    for (const end of ["23:59", "23:50", "23:45"]) {
+      const night = [draft("a", 1, "20:00", end)];
+      expect(addSlotTo(night, 1, "n"), end).toEqual(night);
+    }
+  });
+
+  it("addSlotTo con algo de sitio antes de medianoche deja una semana que se puede guardar", () => {
+    const week = addSlotTo([draft("a", 1, "18:00", "23:40")], 1, "n");
+
+    expect(week).toContainEqual(draft("n", 1, "23:40", "23:59"));
+    expect(validateSlots(week).size).toBe(0);
+  });
+
+  it("addSlotTo nunca pasa del final del día", () => {
+    const late = draft("a", 1, "18:00", "22:00");
+    expect(addSlotTo([late], 1, "n")).toContainEqual(draft("n", 1, "22:00", "23:59"));
+  });
+
+  it("moveSlot conserva la duración al mover a otro día y hora", () => {
+    expect(moveSlot([monday], "a", 3, "10:30")).toEqual([draft("a", 3, "10:30", "14:30")]);
+  });
+
+  it("moveSlot con inicio a las 23:45 nunca produce 24:00: la franja queda dentro del día", () => {
+    const [moved] = moveSlot([monday], "a", 1, "23:45");
+
+    expect(moved!.end).toBe("23:59");
+    expect(moved!.end > moved!.start).toBe(true);
+    expect(validateSlots([moved!]).size).toBe(0);
+  });
+
+  it("resizeSlot respeta un mínimo de 15 minutos y el final del día", () => {
+    expect(resizeSlot([monday], "a", "09:05")).toEqual([draft("a", 1, "09:00", "09:15")]);
+    expect(resizeSlot([monday], "a", "23:59")).toEqual([draft("a", 1, "09:00", "23:59")]);
+  });
+
+  it("copyDay deja en los días elegidos exactamente las franjas del día origen, con claves nuevas", () => {
+    let next = 0;
+    const result = copyDay(
+      [monday, draft("b", 1, "14:00", "18:00"), draft("c", 2, "15:00", "18:00")],
+      1,
+      [2, 3],
+      () => `k${++next}`,
+    );
+
+    expect(
+      result.filter((slot) => slot.weekday === 2).map(({ start, end }) => [start, end]),
+    ).toEqual([
+      ["09:00", "13:00"],
+      ["14:00", "18:00"],
+    ]);
+    expect(result.filter((slot) => slot.weekday === 3)).toHaveLength(2);
+    expect(new Set(result.map((slot) => slot.key)).size).toBe(result.length);
+  });
+});
+
+describe("windowOf", () => {
+  it("muestra de 6 a. m. a 9 p. m. si nada cae fuera", () => {
+    expect(windowOf([draft("a", 1, "09:00", "13:00")])).toEqual({
+      startMinute: 6 * 60,
+      endMinute: 21 * 60,
+    });
+  });
+
+  it("se amplía a la hora completa que contiene un bloque fuera de la ventana", () => {
+    expect(windowOf([draft("a", 1, "05:15", "21:30")])).toEqual({
+      startMinute: 5 * 60,
+      endMinute: 22 * 60,
+    });
+    expect(windowOf([draft("a", 1, "20:00", "23:59")]).endMinute).toBe(24 * 60);
+  });
+
+  it("ignora las franjas que todavía no son usables", () => {
+    expect(windowOf([draft("a", 1, "02:00", "")])).toEqual({
+      startMinute: 6 * 60,
+      endMinute: 21 * 60,
+    });
+  });
+});
+
+describe("weekTotals", () => {
+  it("cuenta los días abiertos y los minutos de la semana", () => {
+    expect(
+      weekTotals([
+        draft("a", 1, "08:00", "12:00"),
+        draft("b", 1, "13:00", "18:00"),
+        draft("c", 6, "08:00", "13:30"),
+        draft("d", 2, "", "13:00"),
+      ]),
+    ).toEqual({ days: 2, minutes: 9 * 60 + 5 * 60 + 30 });
   });
 });

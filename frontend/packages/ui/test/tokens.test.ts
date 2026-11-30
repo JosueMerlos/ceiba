@@ -132,6 +132,7 @@ describe("contraste WCAG AA (4.5:1) de los pares por defecto", () => {
     ["--sidebar-accent-foreground", "--sidebar"],
     ["--sidebar-primary-foreground", "--sidebar-primary"],
     ["--muted-foreground", "--sidebar"],
+    ["--override-foreground", "--override"],
   ];
 
   it.each(pairs)("%s sobre %s", (foreground, background) => {
@@ -213,6 +214,20 @@ describe("marco y hoja: --sidebar-* y hoja blanca", () => {
     for (const name of sidebar) {
       expect(theme, name).toContain(`--color-${name.slice(2)}: var(${name});`);
     }
+  });
+});
+
+describe("valor propio de una sucursal: --override", () => {
+  it("tiene nombre propio (no reutiliza los --appointment-*) y lee de la paleta", () => {
+    for (const name of ["--override", "--override-foreground"]) {
+      expect(declarations.get(name), name).toMatch(/^var\(--palette-/);
+    }
+  });
+
+  it("theme.css expone bg-override y text-override-foreground", () => {
+    const theme = readFileSync(join(import.meta.dirname, "../src/styles/theme.css"), "utf8");
+    expect(theme).toContain("--color-override: var(--override);");
+    expect(theme).toContain("--color-override-foreground: var(--override-foreground);");
   });
 });
 

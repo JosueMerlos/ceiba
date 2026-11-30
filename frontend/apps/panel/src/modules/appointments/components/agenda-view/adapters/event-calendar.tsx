@@ -1,13 +1,6 @@
-import {
-  Interaction,
-  ResourceTimeline,
-  TimeGrid,
-  createCalendar,
-  destroyCalendar,
-  type Calendar,
-} from "@event-calendar/core";
+import { Interaction, ResourceTimeline, TimeGrid, type Calendar } from "@event-calendar/core";
 import "@event-calendar/core/index.css";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { initials } from "../../../../../platform/shell/initials";
 import type { MinuteRange } from "../../../lib/agenda-model";
 import {
@@ -18,6 +11,13 @@ import {
   minutesOfWall,
   nextMinute,
 } from "../../../lib/agenda-time";
+import { element } from "../../../lib/calendar-dom";
+import {
+  useCalendarOption,
+  useCalendarRange,
+  useEventCalendar,
+  useLatest,
+} from "../../../lib/use-event-calendar";
 import { cardTier, SLOT_MINUTES, SLOT_WIDTH, type CardTier } from "../card-tier";
 import { useAgendaViewDensity } from "../density";
 import "../agenda-view.css";
@@ -29,21 +29,7 @@ const THREE_LINES_FROM_MINUTES = 60;
 // The day view opens scrolled to an hour before now, so the next arrivals are on screen.
 const SCROLL_BEFORE_NOW_MINUTES = 60;
 
-// Unmounting is asynchronous and removes the library's shared event listeners: a calendar mounted before the previous one
-// finished leaving would stop receiving clicks, so mounts wait for pending unmounts.
-let teardown: Promise<unknown> = Promise.resolve();
-
-// What a new calendar draws until told otherwise.
-const FULL_DAY: MinuteRange = { startMinute: 0, endMinute: 24 * 60 };
-
 const VIEW = { day: "resourceTimelineDay", week: "timeGridWeek" } as const;
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function part(name: string, className: string, text: string) {
   const node = element("span", className, text);
@@ -127,13 +113,7 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
   const { mode, date, resources, events, blocks, range, stepMinutes, now } = props;
   const density = useAgendaViewDensity();
   const host = useRef<HTMLDivElement>(null);
-  const [calendar, setCalendar] = useState<Calendar | null>(null);
-  const drawnRange = useRef<MinuteRange>(FULL_DAY);
-  // The library keeps the callbacks of the first render; they read the current props through this ref.
-  const latest = useRef({ ...props, density });
-  useLayoutEffect(() => {
-    latest.current = { ...props, density };
-  });
+  const latest = useLatest({ ...props, density });
 
   const calendarEvents = useMemo(() => {
     const cards = events.map((event) => ({
@@ -174,113 +154,77 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
     [resources],
   );
 
-  useEffect(() => {
-    if (!host.current) return;
+  const calendar = useEventCalendar(host, [ResourceTimeline, TimeGrid, Interaction], () => {
     const toSlot = (start: Date, resource?: { id: unknown } | null) => {
       const startsAt = localDateToInstant(start, latest.current.timeZone);
       return startsAt ? { startsAt, resourceId: resource ? String(resource.id) : null } : null;
     };
-    const target = host.current;
-    const create = () =>
-      createCalendar(target, [ResourceTimeline, TimeGrid, Interaction], {
-        view: VIEW[latest.current.mode],
-        date: latest.current.date,
-        // Floating times in UTC: nothing the calendar computes can depend on the browser's zone or its DST jumps.
-        timeZone: "UTC",
-        locale: "es-NI",
-        firstDay: 1,
-        headerToolbar: { start: "", center: "", end: "" },
-        allDaySlot: false,
-        // The agenda's box has a fixed height; the calendar scrolls inside it and keeps its hour header in place.
-        height: "100%",
-        slotDuration: { minutes: SLOT_MINUTES },
-        slotHeight: WEEK_SLOT_HEIGHT_PX,
-        slotWidth: SLOT_WIDTH[latest.current.density],
-        slotEventOverlap: false,
-        eventDurationEditable: false,
-        resourceLabelContent: ({ resource }: { resource: { id: unknown } }) => {
-          const row = latest.current.resources.find((item) => item.id === String(resource.id));
-          return { domNodes: row ? [rowHeader(row)] : [] };
-        },
-        eventContent: ({ event }: { event: Calendar.Event }) => {
-          const current = latest.current;
-          const card = current.events.find((item) => item.id === String(event.id));
-          if (!card) return { domNodes: [] };
-          if (current.mode === "week") return { domNodes: [weekCard(card)] };
-          const tier = cardTier(minutesBetweenWalls(card.start, card.end), current.density);
-          return { domNodes: [dayCard(card, tier)] };
-        },
-        eventClick: ({ event }: { event: Calendar.Event }) => {
-          const id = String(event.id);
-          if (latest.current.events.some((item) => item.id === id)) {
-            latest.current.onOpenEvent?.(id);
-          }
-        },
-        dateClick: ({ date: clicked, resource }: { date: Date; resource?: { id: unknown } }) => {
-          const slot = toSlot(clicked, resource);
-          if (slot) latest.current.onSelectSlot?.(slot);
-        },
-        eventDrop: (info: {
-          event: Calendar.Event;
-          newResource?: { id: unknown } | null;
-          oldEvent: Calendar.Event;
-          revert(): void;
-        }) => {
-          const resourceId = info.newResource ?? { id: info.oldEvent.resourceIds?.[0] };
-          const slot = toSlot(info.event.start as Date, resourceId);
-          const move = latest.current.onMoveEvent;
-          if (!slot || !move) return info.revert();
-          void move(String(info.event.id), slot).then((moved) => {
-            if (!moved) info.revert();
-          });
-        },
-      });
-    let instance: Calendar | null = null;
-    let unmounted = false;
-    void teardown.then(() => {
-      if (unmounted) return;
-      instance = create();
-      setCalendar(instance);
-    });
-    return () => {
-      unmounted = true;
-      setCalendar(null);
-      drawnRange.current = FULL_DAY;
-      const finished = instance;
-      if (finished) teardown = teardown.then(() => destroyCalendar(finished));
+    return {
+      view: VIEW[latest.current.mode],
+      date: latest.current.date,
+      // Floating times in UTC: nothing the calendar computes can depend on the browser's zone or its DST jumps.
+      timeZone: "UTC",
+      locale: "es-NI",
+      firstDay: 1,
+      headerToolbar: { start: "", center: "", end: "" },
+      allDaySlot: false,
+      // The agenda's box has a fixed height; the calendar scrolls inside it and keeps its hour header in place.
+      height: "100%",
+      slotDuration: { minutes: SLOT_MINUTES },
+      slotHeight: WEEK_SLOT_HEIGHT_PX,
+      slotWidth: SLOT_WIDTH[latest.current.density],
+      slotEventOverlap: false,
+      eventDurationEditable: false,
+      resourceLabelContent: ({ resource }: { resource: { id: unknown } }) => {
+        const row = latest.current.resources.find((item) => item.id === String(resource.id));
+        return { domNodes: row ? [rowHeader(row)] : [] };
+      },
+      eventContent: ({ event }: { event: Calendar.Event }) => {
+        const current = latest.current;
+        const card = current.events.find((item) => item.id === String(event.id));
+        if (!card) return { domNodes: [] };
+        if (current.mode === "week") return { domNodes: [weekCard(card)] };
+        const tier = cardTier(minutesBetweenWalls(card.start, card.end), current.density);
+        return { domNodes: [dayCard(card, tier)] };
+      },
+      eventClick: ({ event }: { event: Calendar.Event }) => {
+        const id = String(event.id);
+        if (latest.current.events.some((item) => item.id === id)) {
+          latest.current.onOpenEvent?.(id);
+        }
+      },
+      dateClick: ({ date: clicked, resource }: { date: Date; resource?: { id: unknown } }) => {
+        const slot = toSlot(clicked, resource);
+        if (slot) latest.current.onSelectSlot?.(slot);
+      },
+      eventDrop: (info: {
+        event: Calendar.Event;
+        newResource?: { id: unknown } | null;
+        oldEvent: Calendar.Event;
+        revert(): void;
+      }) => {
+        const resourceId = info.newResource ?? { id: info.oldEvent.resourceIds?.[0] };
+        const slot = toSlot(info.event.start as Date, resourceId);
+        const move = latest.current.onMoveEvent;
+        if (!slot || !move) return info.revert();
+        void move(String(info.event.id), slot).then((moved) => {
+          if (!moved) info.revert();
+        });
+      },
     };
-  }, []);
+  });
 
-  // One effect per option: each change makes the library recompute the whole grid, so only what changed is sent.
-  useEffect(() => {
-    calendar?.setOption("view", VIEW[mode]);
-  }, [calendar, mode]);
-  useEffect(() => {
-    calendar?.setOption("date", date);
-  }, [calendar, date]);
-  useEffect(() => {
-    calendar?.setOption("snapDuration", { minutes: stepMinutes });
-  }, [calendar, stepMinutes]);
+  // One option per change: each makes the library recompute the whole grid, so only what changed is sent.
+  useCalendarOption(calendar, "view", VIEW[mode]);
+  useCalendarOption(calendar, "date", date);
+  useCalendarOption(calendar, "snapDuration", { minutes: stepMinutes }, stepMinutes);
   const { startMinute, endMinute } = range;
-  useEffect(() => {
-    if (!calendar) return;
-    const start = clockOfMinutes(startMinute);
-    const end = clockOfMinutes(endMinute);
-    // The library fails on an empty range, so the new limits must never cross the ones on screen.
-    if (startMinute >= drawnRange.current.endMinute) {
-      calendar.setOption("slotMaxTime", end);
-      calendar.setOption("slotMinTime", start);
-    } else {
-      calendar.setOption("slotMinTime", start);
-      calendar.setOption("slotMaxTime", end);
-    }
-    drawnRange.current = { startMinute, endMinute };
-  }, [calendar, startMinute, endMinute]);
+  useCalendarRange(calendar, startMinute, endMinute);
   // Read once per day shown: a minute tick must not pull the agenda away from where the person scrolled.
   const nowAtOpen = useRef(now);
   useEffect(() => {
     nowAtOpen.current = latest.current.now;
-  }, [date]);
+  }, [date, latest]);
   useEffect(() => {
     const opened = nowAtOpen.current;
     if (!calendar || !opened) return;
@@ -288,19 +232,10 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
     calendar.setOption("scrollTime", clockOfMinutes(minute));
   }, [calendar, date, startMinute]);
   // Compared by content: a refetch or a late label lookup builds equal arrays, and redrawing them would replace the cards
-  // under the pointer and swallow a click.
-  const resourcesKey = JSON.stringify(calendarResources);
-  // The cards' texts are read from `events` when drawn, so a change there must redraw them too.
-  const eventsKey = JSON.stringify([calendarEvents, events]);
-  const sentEvents = useRef<Calendar.EventInput[]>([]);
-  useEffect(() => {
-    calendar?.setOption("resources", JSON.parse(resourcesKey));
-  }, [calendar, resourcesKey]);
-  useEffect(() => {
-    if (!calendar) return;
-    sentEvents.current = JSON.parse(eventsKey)[0];
-    calendar.setOption("events", sentEvents.current);
-  }, [calendar, eventsKey]);
+  // under the pointer and swallow a click. The cards' texts are read from `events` when drawn, so they are in the key.
+  useCalendarOption(calendar, "resources", calendarResources, JSON.stringify(calendarResources));
+  useCalendarOption(calendar, "events", calendarEvents, JSON.stringify([calendarEvents, events]));
+  const latestEvents = useLatest(calendarEvents);
   const drawnDensity = useRef(density);
   useEffect(() => {
     if (!calendar) return;
@@ -308,8 +243,8 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
     if (drawnDensity.current === density) return;
     drawnDensity.current = density;
     // A card's tier depends on the density, and the library only redraws card contents when the events are set again.
-    calendar.setOption("events", [...sentEvents.current]);
-  }, [calendar, density]);
+    calendar.setOption("events", [...latestEvents.current]);
+  }, [calendar, density, latestEvents]);
 
   // The time of the now line, in the hour header. The library owns that header, so the label is placed after it draws.
   useEffect(() => {
