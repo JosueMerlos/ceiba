@@ -7,8 +7,8 @@ import "./schedule-timeline.css";
 
 /**
  * A week drawn as seven rows (the days) with the hours across, which is what makes a schedule readable at a glance.
- * The hours are floating wall-clock times: the calendar runs in UTC, so nothing it computes depends on the browser's
- * zone or its DST jumps.
+ * The hours are floating wall-clock times: the library reads the local fields of every `Date` as the wall time, and the
+ * calendar is pinned to UTC so the grid never depends on the browser's zone or its DST jumps.
  */
 const REFERENCE_MONDAY = "2026-01-05";
 const ROW_HEIGHT_PX = 56;
@@ -61,13 +61,32 @@ const pad = (value: number) => String(value).padStart(2, "0");
 /** Minutes-since-midnight that a wall-clock "HH:MM" names. */
 const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
-/** A wall-clock "HH:MM" as the calendar's UTC instant on the reference Monday. */
-const instantOf = (clock: string) => new Date(`${REFERENCE_MONDAY}T${clock}:00Z`);
+const REFERENCE = new Date(`${REFERENCE_MONDAY}T00:00:00Z`);
+const REFERENCE_DAY = {
+  year: REFERENCE.getUTCFullYear(),
+  month: REFERENCE.getUTCMonth(),
+  day: REFERENCE.getUTCDate(),
+};
 
-/** The wall clock of a calendar instant; a drag that ends at midnight lands on the last minute of the day. */
+/**
+ * A wall-clock "HH:MM" as the `Date` the library expects. It reads the browser's local fields as the wall time, so
+ * building the instant from UTC fields would draw every block shifted by the browser's offset.
+ */
+function instantOf(clock: string) {
+  const [hours, minutes] = clock.split(":").map(Number);
+  return new Date(REFERENCE_DAY.year, REFERENCE_DAY.month, REFERENCE_DAY.day, hours, minutes);
+}
+
+/**
+ * The wall clock of a calendar instant: the library hands every callback a `Date` in the browser's zone, so its local
+ * fields are the wall time. A drag that ends at midnight lands on the next day, which is the last minute of this one.
+ */
 function clockOf(date: Date) {
-  const clock = `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
-  return date.toISOString().slice(0, 10) === REFERENCE_MONDAY ? clock : "23:59";
+  const sameDay =
+    date.getFullYear() === REFERENCE_DAY.year &&
+    date.getMonth() === REFERENCE_DAY.month &&
+    date.getDate() === REFERENCE_DAY.day;
+  return sameDay ? `${pad(date.getHours())}:${pad(date.getMinutes())}` : "23:59";
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) {
