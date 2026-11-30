@@ -133,6 +133,11 @@ Correcciones respecto a `plans/`: `org_admin` **sí** edita branding (la decisi�
   los devuelven `null`. El listado (`index`), `show_in_branch`, las asignaciones y `PUT …/services` usan el serializer sin
   contacto: las claves ni siquiera existen. La auditoría registra el nombre del campo cambiado, nunca el valor, y
   `filter_parameters` oculta `:phone` y `:email` en los logs.
+- **Teléfono del cliente en el detalle de la cita (M2.09):** no cambia la matriz. El panel lo pide al recurso cliente
+  (`GET …/branches/:branch_id/customers/:id`, `CustomerPolicy#show?` = `platform.customer.read` en la sucursal) solo si el
+  principal tiene ese permiso; el listado de la agenda sigue con `customer_name` como único dato del cliente
+  ([ADR-0041](../adr/0041-nombre-del-cliente-en-la-agenda.md)). El `professional` no ve el teléfono ni la ficha, y su
+  panel no hace la petición ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md), enmienda del 2026-11-30).
 
 > La matriz se codifica como **datos** (seed de `role_permissions`) y como **tabla de casos** en la suite de autorización ([12](12-testing-strategy.md)). Si ambas divergen, los tests fallan.
 
