@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
+import { TabsList, TabsTrigger } from "./tabs";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { PortalContainerContext } from "../lib/portal-container";
@@ -201,24 +202,13 @@ function TabsDialog(props: FormDialogTabsProps) {
           activationMode="manual"
           className="flex min-h-0 flex-1 flex-col"
         >
-          <TabsPrimitive.List
-            aria-label={props.tabsLabel}
-            className="mt-3 flex gap-1 overflow-x-auto border-b px-6"
-          >
+          <TabsList aria-label={props.tabsLabel} className="mt-3 px-6">
             {props.tabs.map((item) => (
-              <TabsPrimitive.Trigger
-                key={item.id}
-                value={item.id}
-                className={cn(
-                  "-mb-px h-10 shrink-0 border-b-2 border-transparent px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors",
-                  "hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-                  "data-[state=active]:border-primary data-[state=active]:text-foreground",
-                )}
-              >
+              <TabsTrigger key={item.id} value={item.id}>
                 {item.label}
-              </TabsPrimitive.Trigger>
+              </TabsTrigger>
             ))}
-          </TabsPrimitive.List>
+          </TabsList>
           <TabsPrimitive.Content value={props.tab} asChild>
             <Body>{props.children}</Body>
           </TabsPrimitive.Content>

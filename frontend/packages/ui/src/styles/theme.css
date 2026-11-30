@@ -18,6 +18,8 @@
   --color-highlight-foreground: var(--highlight-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-override: var(--override);
+  --color-override-foreground: var(--override-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
