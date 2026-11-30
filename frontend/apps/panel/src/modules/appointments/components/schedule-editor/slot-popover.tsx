@@ -34,7 +34,16 @@ export function SlotPopover({
       <PopoverAnchor
         virtualRef={anchor ? { current: { getBoundingClientRect: () => anchor } } : undefined}
       />
-      <PopoverContent aria-label={t("catalog.schedule.popover.title")} align="start">
+      <PopoverContent
+        aria-label={t("catalog.schedule.popover.title")}
+        align="start"
+        // Clicking elsewhere (even «Guardar horario») keeps what was typed: a usable range is applied, an invalid one
+        // keeps the popover open with its error. Only Escape or «Quitar» drop it.
+        onInteractOutside={(event) => {
+          if (problem) event.preventDefault();
+          else onDone();
+        }}
+      >
         {popover ? (
           <div className="grid gap-3">
             <p className="text-sm font-semibold">{t("catalog.schedule.popover.title")}</p>

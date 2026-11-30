@@ -67,6 +67,14 @@ export const initialEditorState = (drafts: SlotDraft[], mode: EditorMode): Edito
 export const popoverProblem = (popover: PopoverDraft | null) =>
   popover ? slotProblem(popover) : null;
 
+/** The week with the popover's range applied, when it is a usable one: what a save right now must send. */
+export function draftsWithPopover(drafts: SlotDraft[], popover: PopoverDraft | null): SlotDraft[] {
+  if (!popover || popoverProblem(popover)) return drafts;
+  return drafts.map((slot) =>
+    slot.key === popover.key ? { ...slot, start: popover.start, end: popover.end } : slot,
+  );
+}
+
 function withNewKey(state: EditorState, build: (key: string) => SlotDraft[]): EditorState {
   const lastKey = state.lastKey + 1;
   return { ...state, lastKey, drafts: build(`new-${lastKey}`) };
@@ -114,10 +122,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "popoverCommit": {
       const { popover } = state;
       if (!popover || popoverProblem(popover)) return state;
-      const drafts = state.drafts.map((slot) =>
-        slot.key === popover.key ? { ...slot, start: popover.start, end: popover.end } : slot,
-      );
-      return { ...state, drafts, popover: null };
+      return { ...state, drafts: draftsWithPopover(state.drafts, popover), popover: null };
     }
     case "popoverRemove": {
       const { popover } = state;

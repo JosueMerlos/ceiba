@@ -50,7 +50,11 @@ export function addSlotTo(drafts: readonly SlotDraft[], weekday: number, key: st
   const ends = drafts
     .filter((slot) => slot.weekday === weekday && HHMM.test(slot.end))
     .map((slot) => minutesOfClock(slot.end));
-  const start = clampToDay(ends.length > 0 ? Math.max(...ends) : NEW_SLOT_START);
+  // A day that already ends at midnight gets its last minimum-length slot, never an empty one.
+  const start = Math.min(
+    ends.length > 0 ? Math.max(...ends) : NEW_SLOT_START,
+    DAY_LAST_MINUTE - MIN_SLOT_MINUTES,
+  );
   const end = clampToDay(start + NEW_SLOT_MINUTES);
   return [...drafts, { key, weekday, start: clockAt(start), end: clockAt(end) }];
 }

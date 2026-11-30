@@ -17,6 +17,7 @@ import {
 import { CopyDayDialog } from "./copy-day-dialog";
 import { ScheduleAlerts } from "./schedule-alerts";
 import {
+  draftsWithPopover,
   editorReducer,
   initialEditorState,
   popoverProblem,
@@ -117,10 +118,13 @@ export function ScheduleEditor({
   function save() {
     // A range being fixed in the popover is not part of the week yet: saving now would store the hours behind it.
     if (rangeProblem) return;
+    // A usable range still open in the popover is what the person sees: it is part of what gets saved.
+    const week = draftsWithPopover(drafts, popover);
+    dispatch({ type: "popoverCommit" });
     dispatch({ type: "attempt" });
-    if (validateSlots(drafts).size > 0) return;
-    if (drafts.length === 0) return dispatch({ type: "confirmClosed", open: true });
-    void persist(payload);
+    if (validateSlots(week).size > 0) return;
+    if (week.length === 0) return dispatch({ type: "confirmClosed", open: true });
+    void persist(toPayload(week));
   }
 
   function submit(event: FormEvent) {
