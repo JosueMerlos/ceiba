@@ -123,6 +123,36 @@ describe("ScheduleEditor: una semana en bloques", () => {
     });
   });
 
+  it("guardar con el popover abierto guarda lo que tiene el popover, sin pulsar «Listo»", async () => {
+    const { user, onSave } = await renderEditor();
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(await block(rangeName("09:00", "13:00")));
+    const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+    setTime(within(popover).getByLabelText("Hasta"), "14:00");
+    // Radix starts listening for outside clicks on the next tick, as in a browser.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).toHaveBeenCalledWith({
+      slots: [{ weekday: 1, starts_at_local: "09:00", ends_at_local: "14:00" }],
+    });
+  });
+
+  it("con un rango inválido en el popover, un clic fuera no lo cierra ni guarda la semana anterior", async () => {
+    const { user, onSave } = await renderEditor();
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(await block(rangeName("09:00", "13:00")));
+    const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+    setTime(within(popover).getByLabelText("Hasta"), "08:00");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Editar franja" })).toBeTruthy();
+  });
+
   it("AC3: «Quitar franja» en el popover borra el bloque", async () => {
     const { user, onSave } = await renderEditor({
       slots: [MONDAY, scheduleSlot("s2", 1, "14:00", "18:00")],

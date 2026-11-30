@@ -112,6 +112,14 @@ describe("acciones sobre la semana", () => {
     expect(addSlotTo([monday], 2, "n")).toContainEqual(draft("n", 2, "09:00", "13:00"));
   });
 
+  it("addSlotTo tras una franja que termina a las 23:59 deja una franja válida de al menos 15 minutos", () => {
+    const night = draft("a", 1, "20:00", "23:59");
+    const added = addSlotTo([night], 1, "n").find((slot) => slot.key === "n")!;
+
+    expect(added.end).toBe("23:59");
+    expect(validateSlots([added]).size).toBe(0);
+  });
+
   it("addSlotTo nunca pasa del final del día", () => {
     const late = draft("a", 1, "18:00", "22:00");
     expect(addSlotTo([late], 1, "n")).toContainEqual(draft("n", 1, "22:00", "23:59"));
