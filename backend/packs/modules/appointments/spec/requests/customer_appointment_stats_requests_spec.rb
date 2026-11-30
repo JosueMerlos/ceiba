@@ -50,18 +50,48 @@ RSpec.describe "Cifras de citas de un cliente: peticiones" do
     expect(figures).to include("total" => 1, "attended" => 1, "no_show" => 0)
   end
 
-  it "da las mismas cifras que el historial de la sucursal" do
-    appointment_at(Time.utc(2026, 11, 2, 15))
-    appointment_at(Time.utc(2026, 11, 5, 15), status: "no_show")
-    appointment_at(Time.utc(2026, 11, 7, 15), status: "cancelled")
-    appointment_at(Time.utc(2026, 12, 1, 15), status: "scheduled")
+  it "da las mismas cifras que el historial de la sucursal, que además lista la reprogramada" do
+    %w[completed checked_in no_show rescheduled cancelled scheduled].each_with_index do |status, day|
+      appointment_at(Time.utc(2026, 11, 2 + day, 15), status:)
+    end
 
     stats
-    expected_total = figures["total"]
+    counted = figures
     get "/api/v1/organizations/#{world.organization.id}/companies/#{world.company_a.id}/appointments/branches/#{world.branch_a1.id}/customers/#{customer.id}/appointments",
         headers: signed_in.csrf_headers
+    statuses = response.parsed_body["data"].pluck("status")
 
-    expect(response.parsed_body["data"].size).to eq(expected_total)
+    expect(statuses.size).to eq(counted["total"] + 1)
+    expect(counted).to include(
+      "attended" => statuses.count { %w[completed checked_in].include?(it) },
+      "no_show" => statuses.count("no_show")
+    )
+    expect(counted.values_at("total", "attended", "no_show")).to eq([ 5, 2, 1 ])
+  end
+
+  it "un company_manager de la empresa lee las cifras" do
+    appointment_at(Time.utc(2026, 11, 2, 15))
+
+    stats(session: sign_in(user_with_role("company_manager", world, company: world.company_a)))
+
+    expect([ response.status, figures["total"] ]).to eq([ 200, 1 ])
+  end
+
+  it "un receptionist de A1 que pide las cifras en A2 recibe 404, como cualquier ruta de una sucursal que no ve" do
+    appointment_at(Time.utc(2026, 11, 2, 15), branch: world.branch_a2)
+
+    stats(branch: world.branch_a2)
+
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it "un cliente de otra organización responde 404" do
+    other_organization = create(:organization)
+    foreign = create_in(other_organization, :customer, company: create_in(other_organization, :company))
+
+    stats(customer_id: foreign.id)
+
+    expect(response).to have_http_status(:not_found)
   end
 
   it "resuelve el agregado en UNA sola consulta, con 1 cita o con 6" do

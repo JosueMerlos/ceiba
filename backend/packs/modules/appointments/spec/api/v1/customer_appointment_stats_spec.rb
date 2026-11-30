@@ -64,11 +64,13 @@ RSpec.describe "API v1: cifras de citas de un cliente" do
         schema stats_schema
         let!(:other_customer_visit) { visit(Time.utc(2026, 11, 2, 15), "completed", who: create_in(world.organization, :customer, company: world.company_a)) }
 
-        run_test! do |response|
-          expect(response.parsed_body["data"]).to eq("total" => 0, "attended" => 0, "no_show" => 0, "last_visit_at" => nil)
+        run_test! do |zero|
+          expect(zero.parsed_body["data"]).to eq("total" => 0, "attended" => 0, "no_show" => 0, "last_visit_at" => nil)
 
-          # The zero is the filter, not an empty table: the other customer does have a visit.
-          expect(with_tenant(world.organization) { Appointments::Appointment.where(customer_id: other_customer_visit.customer_id).count }).to eq(1)
+          # The zero is the filter, not an empty table: the other customer's own figures do count their visit.
+          get "/api/v1/organizations/#{organization_id}/companies/#{company_id}/appointments/branches/#{branch_id}/customers/" \
+              "#{other_customer_visit.customer_id}/appointment_stats", headers: signed_in.csrf_headers
+          expect(response.parsed_body.dig("data", "total")).to eq(1)
         end
       end
 
