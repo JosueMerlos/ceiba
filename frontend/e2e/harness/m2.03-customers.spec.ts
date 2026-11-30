@@ -28,7 +28,7 @@ async function openProfile(page: Page, phone: string, customer: string) {
 /** Dates of the history rows, once the one appointment of this run has loaded. */
 async function historyDates(page: Page) {
   const cells = page
-    .getByRole("region", { name: "Historial" })
+    .getByRole("region", { name: "Citas", exact: true })
     .getByRole("row")
     .locator("td:first-child");
   await expect(cells).toHaveCount(1);

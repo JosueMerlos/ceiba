@@ -81,6 +81,7 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
           name: "Configure el horario: la sucursal está cerrada hasta entonces",
         }),
       ).toBeVisible();
+      await page.getByRole("button", { name: "Editar horario" }).click();
       await page
         .getByRole("group", { name: "Lunes" })
         .getByRole("button", { name: "Agregar franja" })
