@@ -57,6 +57,25 @@ const timeline = (page: Page) => page.locator('[data-slot="schedule-timeline"]')
 const blocks = (page: Page) =>
   page.locator(".ec-event:not(.ec-preview):not(.ec-ghost):not(.ec-pointer)");
 
+/** The service whose variation the catalog shows, as its table row and its price cell (name, duration, price). */
+const serviceRow = (page: Page) =>
+  page.getByRole("row").filter({ has: page.getByRole("button", { name: "Ver Limpieza dental" }) });
+const variationTag = (page: Page) =>
+  serviceRow(page).getByRole("cell").nth(2).getByRole("button", { name: /^varía en/ });
+const variationLabel = (count: number) =>
+  count === 1 ? "varía en 1 sucursal" : `varía en ${count} sucursales`;
+
+/** How many branches charge their own price for the service: another run may have left one behind. */
+async function variationCount(page: Page) {
+  await expect(serviceRow(page)).toBeVisible();
+  const tag = variationTag(page);
+  if ((await tag.count()) === 0) return 0;
+  const label = (await tag.first().textContent()) ?? "";
+  const number = label.match(/(\d+)/);
+  if (!number) throw new Error(`unexpected variation label: ${label}`);
+  return Number(number[1]);
+}
+
 /** Left edge of an hour column of the grid, in page coordinates: dragging there lands on that whole hour. */
 async function hourEdge(page: Page, clock: string) {
   const column = timeline(page)
@@ -253,15 +272,23 @@ test("AC6: la ficha del cliente nuevo enseña cifras en cero y estados vacíos; 
 test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal muestra el valor propio con el base tachado", async ({
   page,
 }, testInfo) => {
+  // Three screens (branches, the service of one branch, the company-wide catalog) and three context switches: more than
+  // the default budget of one page.
+  test.setTimeout(90_000);
   const problems = watch(page);
   await signIn(page, CLINIC_MANAGER);
   await expect(nav(page)).toBeVisible();
 
-  // A branch of its own, so "All branches" exists and this run's override is the only one.
+  // A branch of its own, so "All branches" exists and the override belongs to this run.
   await createBranch(page, overrideBranch);
-  await switchBranch(page, overrideBranch);
+
+  // Branches that already charge their own price: the label must count one more after this run.
+  await switchBranch(page, ALL_BRANCHES);
+  await nav(page).getByRole("link", { name: "Servicios" }).click();
+  const before = await variationCount(page);
 
   // The branch charges its own price for the service: that is what "varies" means.
+  await switchBranch(page, overrideBranch);
   await nav(page).getByRole("link", { name: "Servicios" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Servicios" })).toBeVisible();
   await page.getByRole("button", { name: "Ver Limpieza dental" }).click();
@@ -277,16 +304,10 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
   try {
     // Under "All branches" the table keeps the company's price and says where it changes.
     await switchBranch(page, ALL_BRANCHES);
-    const row = page
-      .getByRole("row")
-      .filter({ has: page.getByRole("button", { name: "Ver Limpieza dental" }) });
-    await expect(row).toContainText("US$ 40.00");
-    // Only the price differs: the duration column carries no label.
-    await expect(row.getByRole("button", { name: /^varía en/ })).toHaveCount(1);
-    const tag = row.getByRole("button", { name: "varía en 1 sucursal" });
-    await expect(tag).toBeVisible();
+    await expect(variationTag(page)).toHaveAccessibleName(variationLabel(before + 1));
+    await expect(serviceRow(page)).toContainText("US$ 40.00");
 
-    await tag.click();
+    await variationTag(page).click();
     const dialog = page.getByRole("dialog", { name: "Limpieza dental por sucursal" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Valor base de la empresa: 45 min · US$ 40.00");
@@ -304,7 +325,7 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
     await dialog.getByRole("button", { name: "Listo" }).click();
     await expect(dialog).toHaveCount(0);
   } finally {
-    // Leaves the demo as found: back to the company's price, so the label disappears.
+    // Leaves the demo as found: back to the company's price, so the label counts one less again.
     await switchBranch(page, overrideBranch);
     await nav(page).getByRole("link", { name: "Servicios" }).click();
     await page.getByRole("button", { name: "Ver Limpieza dental" }).click();
@@ -314,11 +335,8 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
       .click();
     await expect(page.getByText("La sucursal vuelve a usar los valores del servicio.")).toBeVisible();
     await switchBranch(page, ALL_BRANCHES);
-    const row = page
-      .getByRole("row")
-      .filter({ has: page.getByRole("button", { name: "Ver Limpieza dental" }) });
-    await expect(row).toBeVisible();
-    await expect(row.getByRole("button", { name: /^varía en/ })).toHaveCount(0);
+    if (before === 0) await expect(variationTag(page)).toHaveCount(0);
+    else await expect(variationTag(page)).toHaveAccessibleName(variationLabel(before));
   }
   expect(problems).toEqual([]);
 });
