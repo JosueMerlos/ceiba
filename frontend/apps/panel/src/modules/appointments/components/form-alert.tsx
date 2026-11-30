@@ -18,8 +18,9 @@ export function FormAlert({
     if (messages.length === 0) return null;
     return (
       <div role="alert" className={`grid gap-1 ${ALERT_CLASS}`}>
-        {messages.map((message) => (
-          <p key={message}>{message}</p>
+        {messages.map((message, index) => (
+          // Two answers from the server may read the same.
+          <p key={index}>{message}</p>
         ))}
       </div>
     );

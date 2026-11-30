@@ -18,7 +18,7 @@ const setTime = (input: HTMLElement, value: string) => {
 };
 
 async function renderEditor(props: Partial<React.ComponentProps<typeof ScheduleEditor>> = {}) {
-  const onSave = vi.fn().mockResolvedValue(true);
+  const onSave = vi.fn().mockResolvedValue(undefined);
   const view = await renderWithI18n(<ScheduleEditor slots={[MONDAY]} onSave={onSave} {...props} />);
   // The grid is a lazy chunk: the first query has to wait for it.
   await screen.findByRole("group", { name: "Lunes" });
@@ -288,7 +288,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
     async function renderInDialog(
       props: Partial<React.ComponentProps<typeof ScheduleEditor>> = {},
     ) {
-      const onSave = vi.fn().mockResolvedValue(true);
+      const onSave = vi.fn().mockResolvedValue(undefined);
       const view = await renderWithI18n(
         <>
           <ScheduleEditor slots={[MONDAY]} onSave={onSave} formId="schedule" {...props} />

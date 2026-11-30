@@ -1,6 +1,6 @@
 import { useTranslation } from "@ceiba/i18n";
 import type { SlotDraft, SlotProblem } from "../../lib/schedule";
-import { useWeekdayLabels } from "../../lib/schedule";
+import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import { FormAlert } from "../form-alert";
 
 interface ScheduleAlertsProps {

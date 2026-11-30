@@ -1,7 +1,7 @@
 import { formatDate, useTranslation } from "@ceiba/i18n";
 import { LoadingState } from "@ceiba/ui";
 import { QueryError } from "../ui/query-error";
-import type { useCustomerStats } from "./api";
+import type { CustomerAppointmentStats, useCustomerStats } from "./api";
 
 /**
  * The four figures of the branch: total, attended of those with an outcome, missed, and the last attended one. A failed
@@ -29,13 +29,7 @@ export function StatsStrip({
   );
 }
 
-function Figures({
-  figures,
-  timeZone,
-}: {
-  figures: NonNullable<ReturnType<typeof useCustomerStats>["data"]>["data"];
-  timeZone: string;
-}) {
+function Figures({ figures, timeZone }: { figures: CustomerAppointmentStats; timeZone: string }) {
   const { t } = useTranslation("customers");
   const seen = figures.attended + figures.no_show;
   const items = [

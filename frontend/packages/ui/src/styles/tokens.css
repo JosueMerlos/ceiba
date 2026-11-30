@@ -99,7 +99,8 @@
   --highlight: var(--brand-accent);
   --highlight-foreground: var(--brand-accent-foreground);
 
-  /* A branch's own value over the company's base: its own family, not an appointment state's. */
+  /* A branch's own value over the company's base. Same gold as a pending appointment on purpose (the prototype's), but its
+     own name: the two can diverge without touching each other. */
   --override: var(--palette-sacuanjoche-50);
   --override-foreground: var(--palette-sacuanjoche-800);
 

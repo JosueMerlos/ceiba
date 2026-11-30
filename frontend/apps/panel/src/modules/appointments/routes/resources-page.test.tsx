@@ -14,6 +14,7 @@ import {
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
 import { fillWallClock } from "../../../test/date-time-fields";
+import { rangeName } from "../../../test/schedule-blocks";
 import { server, signedInBackend } from "../../../test/server";
 import {
   STAFF_MANAGER_PERMISSIONS,
@@ -395,9 +396,10 @@ describe("Recursos", () => {
     expect(panel.closest("[data-variant=floating]")).not.toBeNull();
     expect(within(panel).getByText("Sillón")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
+    // The block itself, not the day header that repeats its hours.
     expect(
-      (await within(schedule).findAllByText("9:00 a. m. – 1:00 p. m.")).length,
-    ).toBeGreaterThanOrEqual(1);
+      await within(schedule).findByRole("button", { name: rangeName("09:00", "13:00") }),
+    ).toBeTruthy();
     const absences = await within(panel).findByRole("region", { name: "Ausencias" });
     expect(within(absences).queryByRole("group", { name: "Desde" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: /Editar|Guardar|Agregar/ })).toBeNull();

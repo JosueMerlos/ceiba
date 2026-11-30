@@ -7,13 +7,13 @@ import {
   slotMinutes,
   toDrafts,
   toPayload,
-  useWeekdayLabels,
   validateSlots,
   WEEK_ORDER,
   windowOf,
   type SchedulePayload,
   type SlotProblem,
 } from "../../lib/schedule";
+import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import { CopyDayDialog } from "./copy-day-dialog";
 import { ScheduleAlerts } from "./schedule-alerts";
 import {

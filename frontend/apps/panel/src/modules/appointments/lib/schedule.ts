@@ -1,6 +1,4 @@
 import type { components } from "@ceiba/api-client";
-import { useTranslation } from "@ceiba/i18n";
-import { useMemo } from "react";
 import { clockOfMinutes, minutesOfClock } from "./agenda-time";
 
 type Slot = components["schemas"]["WeeklyScheduleSlot"];
@@ -119,18 +117,6 @@ export function weekTotals(drafts: readonly SlotDraft[]) {
     days: new Set(usable.map((slot) => slot.weekday)).size,
     minutes: usable.reduce((sum, slot) => sum + slotMinutes(slot), 0),
   };
-}
-
-/** The weekday names, keyed by the contract's number. */
-export function useWeekdayLabels(): Record<number, string> {
-  const { t } = useTranslation("appointments");
-  return useMemo(
-    () =>
-      Object.fromEntries(
-        WEEK_ORDER.map((weekday) => [weekday, t(`catalog.schedule.days.${weekday}`)]),
-      ),
-    [t],
-  );
 }
 
 export function toDrafts(slots: readonly Slot[]): SlotDraft[] {

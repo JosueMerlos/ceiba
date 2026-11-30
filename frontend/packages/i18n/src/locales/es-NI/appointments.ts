@@ -275,8 +275,6 @@ export const appointments = {
         "0": "Domingo",
       },
       closedDay: "Cerrado",
-      start: "Inicio",
-      end: "Fin",
       addSlot: "Agregar franja",
       removeSlot: "Quitar franja",
       save: "Guardar horario",

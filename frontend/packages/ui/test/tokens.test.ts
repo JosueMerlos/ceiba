@@ -218,7 +218,7 @@ describe("marco y hoja: --sidebar-* y hoja blanca", () => {
 });
 
 describe("valor propio de una sucursal: --override", () => {
-  it("es un token semántico propio, no el de un estado de cita, y lee de la paleta", () => {
+  it("tiene nombre propio (no reutiliza los --appointment-*) y lee de la paleta", () => {
     for (const name of ["--override", "--override-foreground"]) {
       expect(declarations.get(name), name).toMatch(/^var\(--palette-/);
     }

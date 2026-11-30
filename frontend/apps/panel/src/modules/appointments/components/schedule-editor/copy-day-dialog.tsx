@@ -11,7 +11,8 @@ import {
   Label,
 } from "@ceiba/ui";
 import { useId, useState } from "react";
-import { useWeekdayLabels, WEEK_ORDER } from "../../lib/schedule";
+import { WEEK_ORDER } from "../../lib/schedule";
+import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 
 interface CopyDayDialogProps {
   /** The weekday being copied (Sunday is 0); `null` keeps the dialog closed. */
