@@ -46,6 +46,26 @@ describe("estado del editor de horarios", () => {
     expect(again.drafts.at(-1)!.key).not.toBe(added.drafts.at(-1)!.key);
   });
 
+  it("draftsWithPopover aplica un rango válido sin cerrar nada", () => {
+    const valid = editorReducer(editing(), { type: "popoverChange", start: "10:00", end: "12:00" });
+
+    expect(draftsWithPopover(valid.drafts, valid.popover)).toEqual([
+      { ...monday, start: "10:00", end: "12:00" },
+    ]);
+  });
+
+  it("con un rango inválido en el popover, abrir otro bloque o copiar un día no lo descarta", () => {
+    const tuesday: SlotDraft = { key: "b", weekday: 2, start: "09:00", end: "13:00" };
+    const invalid = editorReducer(editing([monday, tuesday]), {
+      type: "popoverChange",
+      start: "13:00",
+      end: "09:00",
+    });
+
+    expect(editorReducer(invalid, { type: "open", key: "b", anchor })).toBe(invalid);
+    expect(editorReducer(invalid, { type: "askCopy", weekday: 1 })).toBe(invalid);
+  });
+
   it("copiar sin un día de origen no hace nada", () => {
     const state = initialEditorState([monday], "edit");
 

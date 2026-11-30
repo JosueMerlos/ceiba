@@ -317,6 +317,17 @@ describe("ScheduleEditor: una semana en bloques", () => {
       });
     });
 
+    it("un rango cambiado en el popover, aún sin «Listo», ya cuenta como cambio sin guardar", async () => {
+      const onDirtyChange = vi.fn();
+      await renderInDialog({ onDirtyChange });
+
+      fireEvent.click(await block(rangeName("09:00", "13:00")));
+      const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+      setTime(within(popover).getByLabelText("Hasta"), "14:00");
+
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    });
+
     it("avisa cuando el horario difiere del guardado y cuando vuelve a coincidir", async () => {
       const onDirtyChange = vi.fn();
       const { user } = await renderInDialog({ onDirtyChange });
