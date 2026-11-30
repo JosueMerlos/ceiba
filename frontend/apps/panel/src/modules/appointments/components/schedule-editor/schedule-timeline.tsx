@@ -7,8 +7,15 @@ import "./schedule-timeline.css";
 
 /**
  * A week drawn as seven rows (the days) with the hours across, which is what makes a schedule readable at a glance.
- * The hours are floating wall-clock times: the library reads the local fields of every `Date` as the wall time, and the
- * calendar is pinned to UTC so the grid never depends on the browser's zone or its DST jumps.
+ *
+ * The hours are floating wall-clock times, never instants: a week from 9:00 to 12:00 must read the same in every
+ * browser, because wall times ("09:00") are what the API stores. Two things keep the browser's zone out of it:
+ * - the library turns a `Date` into a wall time by reading its LOCAL fields, and hands callbacks back `Date`s whose
+ *   local fields are that wall time. Building and reading with UTC fields shifted every block by the browser's offset:
+ *   in Managua a 9:00 drag was stored as 15:00, and a stored 9:00 was drawn at 3:00.
+ * - `timeZone: "UTC"` pins the calendar's own offset at zero, so everything it derives from those dates (ranges,
+ *   "today", clones, the 15-minute snapping) is plain arithmetic there: neither the browser's zone nor its DST jumps
+ *   can move a column or change the length of a block.
  */
 const REFERENCE_MONDAY = "2026-01-05";
 const ROW_HEIGHT_PX = 56;
