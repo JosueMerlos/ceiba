@@ -72,6 +72,15 @@ describe("Badge", () => {
     expect(screen.getByText("Activo")).toBeTruthy();
     expect(screen.getByText("Pausado").getAttribute("data-variant")).toBe("muted");
   });
+
+  it("la variante override pinta el valor propio de una sucursal con su token semántico", () => {
+    render(<Badge variant="override">varía en 2 sucursales</Badge>);
+
+    const badge = screen.getByText("varía en 2 sucursales");
+    expect(badge.getAttribute("data-variant")).toBe("override");
+    expect(badge.className).toContain("bg-override");
+    expect(badge.className).toContain("text-override-foreground");
+  });
 });
 
 describe("Checkbox y Switch", () => {

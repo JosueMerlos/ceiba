@@ -1,4 +1,7 @@
 import type { components } from "@ceiba/api-client";
+import { useTranslation } from "@ceiba/i18n";
+import { useMemo } from "react";
+import { clockOfMinutes, minutesOfClock } from "./agenda-time";
 
 type Slot = components["schemas"]["WeeklyScheduleSlot"];
 export type SchedulePayload = components["schemas"]["WeeklyScheduleInput"];
@@ -17,6 +20,114 @@ export type SlotProblem = "required" | "endBeforeStart" | "overlap";
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 const HHMM = /^\d{2}:\d{2}$/;
+
+/** The API stores wall times within one day: the last one it takes is 23:59, never "24:00". */
+export const DAY_LAST_MINUTE = 24 * 60 - 1;
+export const END_OF_DAY = "23:59";
+const MIN_SLOT_MINUTES = 15;
+const NEW_SLOT_START = 9 * 60;
+const NEW_SLOT_MINUTES = 4 * 60;
+const DEFAULT_WINDOW = { startMinute: 6 * 60, endMinute: 21 * 60 };
+
+type Range = Pick<SlotDraft, "start" | "end">;
+
+/** "HH:MM" of a minute of the day. */
+const clockAt = (minutes: number) => clockOfMinutes(minutes).slice(0, 5);
+const clampToDay = (minutes: number) => Math.min(Math.max(minutes, 0), DAY_LAST_MINUTE);
+
+/** Why a range cannot be part of the week yet, or null when it can. */
+export function slotProblem({ start, end }: Range): Exclude<SlotProblem, "overlap"> | null {
+  if (!HHMM.test(start) || !HHMM.test(end)) return "required";
+  return end <= start ? "endBeforeStart" : null;
+}
+
+export const isUsableSlot = (range: Range) => slotProblem(range) === null;
+
+const slotMinutes = ({ start, end }: Range) => minutesOfClock(end) - minutesOfClock(start);
+
+/** A new slot right after the day's last one, or at 9:00 on a closed day; never past the end of the day. */
+export function addSlotTo(drafts: readonly SlotDraft[], weekday: number, key: string): SlotDraft[] {
+  const ends = drafts
+    .filter((slot) => slot.weekday === weekday && HHMM.test(slot.end))
+    .map((slot) => minutesOfClock(slot.end));
+  const start = clampToDay(ends.length > 0 ? Math.max(...ends) : NEW_SLOT_START);
+  const end = clampToDay(start + NEW_SLOT_MINUTES);
+  return [...drafts, { key, weekday, start: clockAt(start), end: clockAt(end) }];
+}
+
+/**
+ * Keeps the slot's length when it moves; near midnight it is cut at the end of the day and, if that left it shorter than
+ * the minimum, its start moves back, so the result is always a valid range.
+ */
+export function moveSlot(
+  drafts: readonly SlotDraft[],
+  key: string,
+  weekday: number,
+  start: string,
+): SlotDraft[] {
+  return drafts.map((slot) => {
+    if (slot.key !== key) return slot;
+    const length = Math.max(isUsableSlot(slot) ? slotMinutes(slot) : 0, MIN_SLOT_MINUTES);
+    const end = clampToDay(minutesOfClock(start) + length);
+    const from = Math.min(minutesOfClock(start), end - MIN_SLOT_MINUTES);
+    return { ...slot, weekday, start: clockAt(from), end: clockAt(end) };
+  });
+}
+
+/** A new end for the slot: at least the minimum length, at most the end of the day. */
+export function resizeSlot(drafts: readonly SlotDraft[], key: string, end: string): SlotDraft[] {
+  return drafts.map((slot) => {
+    if (slot.key !== key) return slot;
+    const minimum = minutesOfClock(slot.start) + MIN_SLOT_MINUTES;
+    return { ...slot, end: clockAt(clampToDay(Math.max(minutesOfClock(end), minimum))) };
+  });
+}
+
+/** The target days end up with exactly the source day's slots. */
+export function copyDay(
+  drafts: readonly SlotDraft[],
+  source: number,
+  targets: readonly number[],
+  newKey: () => string,
+): SlotDraft[] {
+  const sourceSlots = drafts.filter((slot) => slot.weekday === source);
+  const kept = drafts.filter((slot) => !targets.includes(slot.weekday));
+  const copies = targets.flatMap((weekday) =>
+    sourceSlots.map((slot) => ({ ...slot, key: newKey(), weekday })),
+  );
+  return [...kept, ...copies];
+}
+
+/** The whole hours a week needs on screen: 6 a.m.–9 p.m. unless a usable block falls outside. */
+export function windowOf(drafts: readonly SlotDraft[]) {
+  let { startMinute, endMinute } = DEFAULT_WINDOW;
+  for (const slot of drafts.filter(isUsableSlot)) {
+    startMinute = Math.min(startMinute, Math.floor(minutesOfClock(slot.start) / 60) * 60);
+    endMinute = Math.max(endMinute, Math.ceil(minutesOfClock(slot.end) / 60) * 60);
+  }
+  return { startMinute, endMinute: Math.min(endMinute, 24 * 60) };
+}
+
+/** Open days and the minutes of the week, counting only usable slots. */
+export function weekTotals(drafts: readonly SlotDraft[]) {
+  const usable = drafts.filter(isUsableSlot);
+  return {
+    days: new Set(usable.map((slot) => slot.weekday)).size,
+    minutes: usable.reduce((sum, slot) => sum + slotMinutes(slot), 0),
+  };
+}
+
+/** The weekday names, keyed by the contract's number. */
+export function useWeekdayLabels(): Record<number, string> {
+  const { t } = useTranslation("appointments");
+  return useMemo(
+    () =>
+      Object.fromEntries(
+        WEEK_ORDER.map((weekday) => [weekday, t(`catalog.schedule.days.${weekday}`)]),
+      ),
+    [t],
+  );
+}
 
 export function toDrafts(slots: readonly Slot[]): SlotDraft[] {
   return slots.map((slot) => ({
@@ -49,8 +160,8 @@ export function validateSlots(drafts: readonly SlotDraft[]): Map<string, SlotPro
   const usable: SlotDraft[] = [];
 
   for (const slot of drafts) {
-    if (!HHMM.test(slot.start) || !HHMM.test(slot.end)) problems.set(slot.key, "required");
-    else if (slot.end <= slot.start) problems.set(slot.key, "endBeforeStart");
+    const problem = slotProblem(slot);
+    if (problem) problems.set(slot.key, problem);
     else usable.push(slot);
   }
 
