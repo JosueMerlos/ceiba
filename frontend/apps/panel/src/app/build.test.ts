@@ -19,6 +19,8 @@ interface ManifestEntry {
 const MODULE_ENTRY = "src/modules/appointments/routes/index.tsx";
 const CALENDAR_ADAPTER =
   "src/modules/appointments/components/agenda-view/adapters/event-calendar.tsx";
+const SCHEDULE_TIMELINE =
+  "src/modules/appointments/components/schedule-editor/schedule-timeline.tsx";
 // A class name only the calendar library writes.
 const CALENDAR_MARKER = "ec-event";
 // The class prefix only react-day-picker writes.
@@ -42,18 +44,20 @@ describe("build de producción del panel", () => {
 
   const read = (file: string) => readFileSync(join(outDir, file), "utf8");
   const entry = () => Object.values(manifest).find((chunk) => chunk.isEntry)!;
-  // Every chunk the browser must download before the app can render: the entry plus whatever it imports STATICALLY
-  // (transitively). Dynamic imports are not here: those are the deferred ones.
-  const criticalChunks = () => {
-    const critical = new Set<string>();
+  // A chunk plus everything it imports STATICALLY (transitively): what the browser downloads along with it.
+  const staticClosure = (root: string) => {
+    const reached = new Set<string>();
     const visit = (key: string) => {
-      if (critical.has(key)) return;
-      critical.add(key);
+      if (reached.has(key)) return;
+      reached.add(key);
       for (const child of manifest[key]?.imports ?? []) visit(child);
     };
-    visit(Object.keys(manifest).find((key) => manifest[key]!.isEntry)!);
-    return critical;
+    visit(root);
+    return reached;
   };
+  // What the app needs before it can render: the entry's closure. Dynamic imports are the deferred ones.
+  const criticalChunks = () =>
+    staticClosure(Object.keys(manifest).find((key) => manifest[key]!.isEntry)!);
 
   it("el módulo appointments es un chunk dinámico distinto del de arranque", () => {
     const appointments = Object.values(manifest).find(
@@ -75,19 +79,19 @@ describe("build de producción del panel", () => {
     expect(entry().dynamicImports ?? []).toContain(MODULE_ENTRY);
   });
 
-  it("la librería del calendario viaja solo en chunks diferidos, nunca en el JS crítico", () => {
+  it("la librería del calendario viaja solo con sus dos adaptadores: ni en el JS crítico ni con las páginas del módulo", () => {
+    const withCalendar = Object.entries(manifest)
+      .filter(([, item]) => item.file.endsWith(".js") && read(item.file).includes(CALENDAR_MARKER))
+      .map(([key]) => key);
+    const adapters = [CALENDAR_ADAPTER, SCHEDULE_TIMELINE];
+    const withAdapters = new Set(adapters.flatMap((adapter) => [...staticClosure(adapter)]));
+    const moduleChunks = staticClosure(MODULE_ENTRY);
     const critical = criticalChunks();
-    const withCalendar = Object.entries(manifest).filter(
-      ([, item]) => item.file.endsWith(".js") && read(item.file).includes(CALENDAR_MARKER),
-    );
 
-    // The two adapters share the library (and its teardown chain), so it may sit in their own chunk or in a chunk they
-    // both import; what matters is that startup does not pull any of them.
     expect(withCalendar.length).toBeGreaterThan(0);
-    expect(withCalendar.filter(([key]) => critical.has(key)).map(([, item]) => item.file)).toEqual(
-      [],
-    );
-    expect(manifest[MODULE_ENTRY]!.imports ?? []).not.toContain(CALENDAR_ADAPTER);
+    for (const adapter of adapters) expect(manifest[adapter], adapter).toBeTruthy();
+    expect(withCalendar.filter((key) => !withAdapters.has(key))).toEqual([]);
+    expect(withCalendar.filter((key) => moduleChunks.has(key) || critical.has(key))).toEqual([]);
   });
 
   it("react-day-picker viaja solo en chunks diferidos, fuera del JS crítico", () => {
