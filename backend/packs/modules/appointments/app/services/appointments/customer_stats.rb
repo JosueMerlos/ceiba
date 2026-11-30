@@ -1,0 +1,19 @@
+module Appointments
+  # A customer's figures at a branch, in ONE aggregate query over the same rows the history lists, so the four can never
+  # disagree with each other or with the history. `rescheduled` is left out of `total` because the new appointment already
+  # counts; `last_visit_at` is the most recent attended one. Must run inside a tenant context.
+  class CustomerStats
+    Figures = Data.define(:total, :attended, :no_show, :last_visit_at)
+
+    def self.call(branch:, customer_id:)
+      attended = Appointment.sanitize_sql([ "status IN (?)", Appointment::ATTENDED_STATUSES ])
+      row = Appointment.of_customer_at(branch, customer_id).pick(
+        Arel.sql("COUNT(*) FILTER (WHERE status <> 'rescheduled')"),
+        Arel.sql("COUNT(*) FILTER (WHERE #{attended})"),
+        Arel.sql("COUNT(*) FILTER (WHERE status = 'no_show')"),
+        Arel.sql("MAX(starts_at) FILTER (WHERE #{attended})")
+      )
+      Figures.new(*row)
+    end
+  end
+end

@@ -17,11 +17,7 @@ module Api
 
         private
 
-        # Same filters as the branch endpoint: only live services, with the service preloaded for its currency.
-        def company_overrides
-          ::Appointments::BranchServiceOverride.where(company_id: Current.context.company.id)
-                                               .joins(:service).merge(::Appointments::Service.unarchived).preload(:service)
-        end
+        def company_overrides = ::Appointments::BranchServiceOverride.listable.where(company_id: Current.context.company.id)
       end
     end
   end

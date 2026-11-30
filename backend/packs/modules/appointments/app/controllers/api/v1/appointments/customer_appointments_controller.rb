@@ -19,8 +19,7 @@ module Api
         private
 
         def history
-          ::Appointments::Appointment.where(company_id: Current.context.company.id, branch_id: Current.context.branch.id, customer_id: params[:customer_id])
-                                     .includes(:services_snapshot)
+          ::Appointments::Appointment.of_customer_at(Current.context.branch, params[:customer_id]).includes(:services_snapshot)
         end
 
         def serialize(appointments)

@@ -4,6 +4,8 @@ module Appointments
   class Appointment < ApplicationRecord
     # Only these statuses give the slot back; every other one (including no_show and completed) still occupies the agenda.
     RELEASING_STATUSES = %w[cancelled rescheduled].freeze
+    # The customer showed up: the outcome that counts as a visit.
+    ATTENDED_STATUSES = %w[completed checked_in].freeze
 
     SOURCES = %w[panel public_booking].freeze
 
@@ -24,5 +26,7 @@ module Appointments
     scope :blocking, -> { where.not(status: RELEASING_STATUSES) }
     # Half-open: a blocking interval that ends exactly at `from`, or starts exactly at `to`, does not overlap.
     scope :overlapping, ->(from, to) { where("blocks_from < ? AND blocks_to > ?", to, from) }
+    # A customer's appointments at ONE branch: what the profile's history and figures read.
+    scope :of_customer_at, ->(branch, customer_id) { where(company_id: branch.company_id, branch_id: branch.id, customer_id:) }
   end
 end

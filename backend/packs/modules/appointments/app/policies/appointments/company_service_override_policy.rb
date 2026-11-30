@@ -9,13 +9,7 @@ module Appointments
     # usable here: this permission folds a branch grant up into the company, so filtering by company would hand a branch
     # role its sibling branches. Asking `can?` per branch is exactly the union of the per-branch endpoints.
     class Scope < Access::BasePolicy::Scope
-      def resolve
-        permission_reach = reach("appointments.service.read")
-        return scope if permission_reach.organization?
-
-        branch_ids = readable_branch_ids
-        branch_ids.empty? ? scope.none : scope.where(branch_id: branch_ids)
-      end
+      def resolve = scope.where(branch_id: readable_branch_ids)
 
       private
 
