@@ -2,23 +2,25 @@ import { formatCurrency, useTranslation } from "@ceiba/i18n";
 import {
   Badge,
   Button,
+  badgeVariants,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  cn,
 } from "@ceiba/ui";
-import type { Service, ServiceOverride } from "../api/catalog";
+import type { ReactNode } from "react";
+import type { Service, VariationIndex } from "../api/catalog";
 
 interface ServicesTableProps {
   services: readonly Service[];
   selectedId: string | null;
   /** Archive and restore need `appointments.service.manage`; the caller decides. */
   canManage: boolean;
-  /** Company-wide overrides: under "All branches" they tell which services vary per branch. */
-  overrides?: readonly ServiceOverride[];
-  onShowVariations?(service: Service): void;
+  /** Under "All branches": the company's overrides, to tell which services vary per branch, and the way into them. */
+  variations?: { byService: VariationIndex; onShow(service: Service): void };
   onSelect(id: string): void;
   onArchive(service: Service): void;
   onRestore(service: Service): void;
@@ -29,21 +31,20 @@ const statusOf = (service: Service) =>
 
 const BADGE = { active: "default", paused: "muted", archived: "outline" } as const;
 
-/** How many branches set their own value for this service: the label counts them, column by column. */
-const FIELD = { duration: "duration_minutes", price: "price_minor" } as const;
+type VariedField = "duration_minutes" | "price_minor";
+
+/** How many branches set their own value of this field for the service. */
 const branchesWith = (
-  overrides: readonly ServiceOverride[] | undefined,
+  variations: VariationIndex | undefined,
   serviceId: string,
-  field: (typeof FIELD)[keyof typeof FIELD],
-) =>
-  (overrides ?? []).filter((item) => item.service_id === serviceId && item[field] != null).length;
+  field: VariedField,
+) => [...(variations?.get(serviceId)?.values() ?? [])].filter((item) => item[field] != null).length;
 
 export function ServicesTable({
   services,
   selectedId,
   canManage,
-  overrides,
-  onShowVariations,
+  variations,
   onSelect,
   onArchive,
   onRestore,
@@ -65,8 +66,9 @@ export function ServicesTable({
       <TableBody>
         {services.map((service) => {
           const status = statusOf(service);
-          const durationVariations = branchesWith(overrides, service.id, FIELD.duration);
-          const priceVariations = branchesWith(overrides, service.id, FIELD.price);
+          const varied = (field: VariedField) =>
+            branchesWith(variations?.byService, service.id, field);
+          const show = () => variations?.onShow(service);
           return (
             <TableRow
               key={service.id}
@@ -89,26 +91,14 @@ export function ServicesTable({
                 ) : null}
               </TableCell>
               <TableCell className="tabular-nums">
-                <span className="flex flex-col items-start gap-1">
-                  <span>{t("catalog.services.minutes", { count: service.duration_minutes })}</span>
-                  {onShowVariations && durationVariations > 0 ? (
-                    <VariationTag
-                      count={durationVariations}
-                      onClick={() => onShowVariations(service)}
-                    />
-                  ) : null}
-                </span>
+                <VariedValue count={varied("duration_minutes")} onShow={show}>
+                  {t("catalog.services.minutes", { count: service.duration_minutes })}
+                </VariedValue>
               </TableCell>
               <TableCell className="text-right tabular-nums">
-                <span className="flex flex-col items-end gap-1">
-                  <span>{formatCurrency(service.price_minor / 100, service.currency)}</span>
-                  {onShowVariations && priceVariations > 0 ? (
-                    <VariationTag
-                      count={priceVariations}
-                      onClick={() => onShowVariations(service)}
-                    />
-                  ) : null}
-                </span>
+                <VariedValue count={varied("price_minor")} onShow={show} align="end">
+                  {formatCurrency(service.price_minor / 100, service.currency)}
+                </VariedValue>
               </TableCell>
               <TableCell>
                 <Badge variant={BADGE[status]}>{t(`catalog.services.status.${status}`)}</Badge>
@@ -146,17 +136,36 @@ export function ServicesTable({
   );
 }
 
-/** "varía en 2 sucursales": the way into the per-branch table, only where a branch sets its own value. */
-function VariationTag({ count, onClick }: { count: number; onClick(): void }) {
+/** A company value and, when some branches set their own, the "varies in N branches" way into them. */
+function VariedValue({
+  count,
+  onShow,
+  align = "start",
+  children,
+}: {
+  count: number;
+  onShow(): void;
+  align?: "start" | "end";
+  children: ReactNode;
+}) {
   const { t } = useTranslation("appointments");
   return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      onClick={onClick}
-      className="rounded-full bg-[var(--appointment-pending-bg)] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[var(--appointment-pending-fg)] hover:underline focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
-    >
-      {t("catalog.variation.varies", { count })}
-    </button>
+    <span className={cn("flex flex-col gap-1", align === "end" ? "items-end" : "items-start")}>
+      <span>{children}</span>
+      {count > 0 ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          data-variant="override"
+          onClick={onShow}
+          className={cn(
+            badgeVariants({ variant: "override" }),
+            "hover:underline focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none",
+          )}
+        >
+          {t("catalog.variation.varies", { count })}
+        </button>
+      ) : null}
+    </span>
   );
 }

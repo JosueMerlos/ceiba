@@ -287,7 +287,7 @@ describe("overrides de toda la empresa", () => {
         }),
         { wrapper },
       );
-      await waitFor(() => expect(result.current.company.data).toHaveLength(1));
+      await waitFor(() => expect(result.current.company.data?.get("s1")?.size).toBe(1));
 
       await act(() =>
         action === "put"

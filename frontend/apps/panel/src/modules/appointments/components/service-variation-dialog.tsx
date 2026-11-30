@@ -21,8 +21,8 @@ import type { Branch, Service, ServiceOverride } from "../api/catalog";
 interface ServiceVariationDialogProps {
   /** The service whose per-branch values are shown; `null` keeps the dialog closed. */
   service: Service | null;
-  /** Company-wide overrides: the caller fetches them only under "All branches". */
-  overrides: readonly ServiceOverride[];
+  /** This service's overrides by branch (from the company-wide index). */
+  overrides: ReadonlyMap<string, ServiceOverride> | undefined;
   branches: readonly Branch[];
   onOpenChange(open: boolean): void;
 }
@@ -67,9 +67,7 @@ export function ServiceVariationDialog({
             </TableHeader>
             <TableBody>
               {branches.map((branch) => {
-                const override = overrides.find(
-                  (item) => item.service_id === service.id && item.branch_id === branch.id,
-                );
+                const override = overrides?.get(branch.id);
                 return (
                   <TableRow key={branch.id}>
                     <TableCell className="font-semibold">{branch.name}</TableCell>
@@ -97,7 +95,7 @@ export function ServiceVariationDialog({
 
         <DialogFooter className="items-center gap-3 sm:justify-between">
           <span className="mr-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Badge variant="muted">{t("catalog.variation.own")}</Badge>
+            <Badge variant="override">{t("catalog.variation.own")}</Badge>
             {t("catalog.variation.ownNote")}
           </span>
           <Button type="button" onClick={() => onOpenChange(false)}>
@@ -110,8 +108,8 @@ export function ServiceVariationDialog({
 }
 
 /**
- * A branch's value: when it has its own, the value stands out and the company's base follows struck through. Duration
- * reads left to right (own, then base); price reads base, then own, because it is right aligned.
+ * A branch's value: when it has its own, it stands out and the company's base follows struck through. The DOM always
+ * reads own, then base; the right-aligned price column only reverses them on screen.
  */
 function Value({
   own,
@@ -124,29 +122,16 @@ function Value({
   base: string;
   align?: "start" | "end";
 }) {
-  const struck = <span className="text-xs text-muted-foreground line-through">{base}</span>;
-  const current = (
-    <span
-      className={cn(
-        own && "rounded-full bg-[var(--appointment-pending-bg)] px-2 py-0.5 font-semibold",
-        own && "text-[var(--appointment-pending-fg)]",
-        !own && "text-muted-foreground",
-      )}
-    >
-      {value}
-    </span>
-  );
-
+  if (!own) return <span className="text-muted-foreground">{value}</span>;
   return (
     <span
       className={cn(
         "flex flex-wrap items-center gap-2",
-        align === "end" ? "justify-end" : "justify-start",
+        align === "end" ? "flex-row-reverse justify-start" : "justify-start",
       )}
     >
-      {own && align === "end" ? struck : null}
-      {current}
-      {own && align === "start" ? struck : null}
+      <Badge variant="override">{value}</Badge>
+      <del className="text-xs text-muted-foreground">{base}</del>
     </span>
   );
 }

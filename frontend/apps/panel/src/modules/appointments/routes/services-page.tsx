@@ -113,8 +113,11 @@ export function ServicesPage() {
             services={result.data}
             selectedId={selected?.id ?? null}
             canManage={canManage}
-            overrides={allBranches ? companyOverrides.data : undefined}
-            onShowVariations={allBranches ? setVariation : undefined}
+            variations={
+              allBranches && companyOverrides.data
+                ? { byService: companyOverrides.data, onShow: setVariation }
+                : undefined
+            }
             onSelect={panel.select}
             onArchive={archiveService}
             onRestore={restoreService}
@@ -125,7 +128,7 @@ export function ServicesPage() {
       {allBranches ? (
         <ServiceVariationDialog
           service={variation}
-          overrides={companyOverrides.data ?? []}
+          overrides={variation ? companyOverrides.data?.get(variation.id) : undefined}
           branches={branches.data?.data ?? []}
           onOpenChange={(open) => {
             if (!open) setVariation(null);
