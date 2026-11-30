@@ -42,17 +42,6 @@ describe("build de producción del panel", () => {
 
   const read = (file: string) => readFileSync(join(outDir, file), "utf8");
   const entry = () => Object.values(manifest).find((chunk) => chunk.isEntry)!;
-  const criticalChunks = () => {
-    const critical = new Set<string>();
-    const visit = (key: string) => {
-      if (critical.has(key)) return;
-      critical.add(key);
-      for (const child of manifest[key]?.imports ?? []) visit(child);
-    };
-    visit(Object.keys(manifest).find((key) => manifest[key]!.isEntry)!);
-    return critical;
-  };
-
   // Every chunk the browser must download before the app can render: the entry plus whatever it imports STATICALLY
   // (transitively). Dynamic imports are not here: those are the deferred ones.
   const criticalChunks = () => {
