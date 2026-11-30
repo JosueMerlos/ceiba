@@ -42,6 +42,19 @@ describe("build de producción del panel", () => {
   const read = (file: string) => readFileSync(join(outDir, file), "utf8");
   const entry = () => Object.values(manifest).find((chunk) => chunk.isEntry)!;
 
+  // Every chunk the browser must download before the app can render: the entry plus whatever it imports STATICALLY
+  // (transitively). Dynamic imports are not here: those are the deferred ones.
+  const criticalChunks = () => {
+    const critical = new Set<string>();
+    const visit = (key: string) => {
+      if (critical.has(key)) return;
+      critical.add(key);
+      for (const child of manifest[key]?.imports ?? []) visit(child);
+    };
+    visit(Object.keys(manifest).find((key) => manifest[key]!.isEntry)!);
+    return critical;
+  };
+
   it("el módulo appointments es un chunk dinámico distinto del de arranque", () => {
     const appointments = Object.values(manifest).find(
       (chunk) => chunk.isDynamicEntry && chunk.src?.includes("modules/appointments/"),
@@ -62,24 +75,23 @@ describe("build de producción del panel", () => {
     expect(entry().dynamicImports ?? []).toContain(MODULE_ENTRY);
   });
 
-  it("la librería del calendario solo viaja en el chunk de su adaptador", () => {
-    const adapter = manifest[CALENDAR_ADAPTER]!;
-    const withCalendar = Object.values(manifest).filter(
-      (item) => item.file.endsWith(".js") && read(item.file).includes(CALENDAR_MARKER),
+  it("la librería del calendario viaja solo en chunks diferidos, nunca en el JS crítico", () => {
+    const critical = criticalChunks();
+    const withCalendar = Object.entries(manifest).filter(
+      ([, item]) => item.file.endsWith(".js") && read(item.file).includes(CALENDAR_MARKER),
     );
 
-    expect(withCalendar.map((item) => item.file)).toEqual([adapter.file]);
+    // The two adapters share the library (and its teardown chain), so it may sit in their own chunk or in a chunk they
+    // both import; what matters is that startup does not pull any of them.
+    expect(withCalendar.length).toBeGreaterThan(0);
+    expect(withCalendar.filter(([key]) => critical.has(key)).map(([, item]) => item.file)).toEqual(
+      [],
+    );
     expect(manifest[MODULE_ENTRY]!.imports ?? []).not.toContain(CALENDAR_ADAPTER);
   });
 
   it("react-day-picker viaja solo en chunks diferidos, fuera del JS crítico", () => {
-    const critical = new Set<string>();
-    const visit = (key: string) => {
-      if (critical.has(key)) return;
-      critical.add(key);
-      for (const child of manifest[key]?.imports ?? []) visit(child);
-    };
-    visit(Object.keys(manifest).find((key) => manifest[key]!.isEntry)!);
+    const critical = criticalChunks();
     const withDayPicker = Object.entries(manifest).filter(
       ([, item]) => item.file.endsWith(".js") && read(item.file).includes(DAY_PICKER_MARKER),
     );
