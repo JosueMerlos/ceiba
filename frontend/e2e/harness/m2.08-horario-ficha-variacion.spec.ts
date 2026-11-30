@@ -61,7 +61,10 @@ const blocks = (page: Page) =>
 const serviceRow = (page: Page) =>
   page.getByRole("row").filter({ has: page.getByRole("button", { name: "Ver Limpieza dental" }) });
 const variationTag = (page: Page) =>
-  serviceRow(page).getByRole("cell").nth(2).getByRole("button", { name: /^varía en/ });
+  serviceRow(page)
+    .getByRole("cell")
+    .nth(2)
+    .getByRole("button", { name: /^varía en/ });
 const variationLabel = (count: number) =>
   count === 1 ? "varía en 1 sucursal" : `varía en ${count} sucursales`;
 
@@ -217,10 +220,7 @@ test("AC6: la ficha del cliente nuevo enseña cifras en cero y estados vacíos; 
   await expect(stat("Última visita")).toContainText("—");
 
   // Nothing ahead: the profile opens on the past, and both tabs say they are empty.
-  await expect(page.getByRole("tab", { name: "Pasadas" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("tab", { name: "Pasadas" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Sin citas pasadas.")).toBeVisible();
   await page.getByRole("tab", { name: "Próximas" }).click();
   await expect(page.getByText("Sin citas próximas.")).toBeVisible();
@@ -333,7 +333,9 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
       .getByRole("region", { name: `En ${overrideBranch}` })
       .getByRole("button", { name: "Quitar personalización" })
       .click();
-    await expect(page.getByText("La sucursal vuelve a usar los valores del servicio.")).toBeVisible();
+    await expect(
+      page.getByText("La sucursal vuelve a usar los valores del servicio."),
+    ).toBeVisible();
     await switchBranch(page, ALL_BRANCHES);
     if (before === 0) await expect(variationTag(page)).toHaveCount(0);
     else await expect(variationTag(page)).toHaveAccessibleName(variationLabel(before));
