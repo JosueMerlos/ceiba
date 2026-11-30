@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { branch, ids, meFixture } from "../../test/fixtures";
 import { renderApp } from "../../test/render-app";
 import { server, signedInBackend } from "../../test/server";
@@ -26,9 +26,10 @@ const BACKEND = (
     me: meFixture({ role: "receptionist", modules, permissions, extraPermissions }),
   });
 
-/** A visit that is always in the past, whatever the day the suite runs. */
+// The suite runs on a frozen day, so "past" and "upcoming" never depend on when it runs.
+const NOW = "2026-12-28T15:00:00.000Z";
 const past = (overrides: Parameters<typeof visitFixture>[0] = {}) =>
-  visitFixture({ status: "completed", starts_at: "2020-12-20T18:00:00.000Z", ...overrides });
+  visitFixture({ status: "completed", starts_at: "2026-12-20T18:00:00.000Z", ...overrides });
 
 const backend = ({
   modules = ["appointments"],
@@ -57,8 +58,21 @@ const backend = ({
 };
 
 const statsRegion = () => screen.findByRole("region", { name: "Resumen de citas" });
-const cell = (region: HTMLElement, label: string) =>
-  within(region).getByText(label).parentElement!.textContent;
+/** Each figure is a term and its definition in a description list. */
+const figures = (region: HTMLElement) => {
+  const terms = within(region).getAllByRole("term");
+  const definitions = within(region).getAllByRole("definition");
+  expect(terms).toHaveLength(definitions.length);
+  return Object.fromEntries(
+    terms.map((term, index) => [term.textContent, definitions[index]!.textContent]),
+  );
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(NOW));
+});
+afterEach(() => vi.useRealTimers());
 
 describe("ficha de cliente", () => {
   it("muestra nombre, contacto en chips y desde cuándo es cliente, en la zona de la sucursal", async () => {
@@ -77,17 +91,15 @@ describe("ficha de cliente", () => {
         total: 6,
         attended: 3,
         no_show: 1,
-        last_visit_at: "2020-11-10T18:00:00.000Z",
+        last_visit_at: "2026-11-10T18:00:00.000Z",
       }),
     });
     await renderApp({ route: ROUTE });
 
-    const stats = await statsRegion();
-    expect(cell(stats, "Citas")).toContain("6");
-    expect(cell(stats, "Asistió")).toContain("3 de 4");
-    expect(cell(stats, "No asistió")).toContain("1");
+    const shown = figures(await statsRegion());
+    expect(shown).toMatchObject({ Citas: "6", Asistió: "3 de 4", "No asistió": "1" });
     // The formatted date carries non-breaking spaces between its parts.
-    expect(cell(stats, "Última visita")).toMatch(/mar\s+10\s+nov\s+2020/);
+    expect(shown["Última visita"]).toMatch(/mar\s+10\s+nov\s+2026/);
   });
 
   it("AC6: un cliente nuevo ve la misma estructura con cifras en cero y las dos pestañas vacías", async () => {
@@ -97,11 +109,12 @@ describe("ficha de cliente", () => {
     });
     const { user } = await renderApp({ route: ROUTE });
 
-    const stats = await statsRegion();
-    expect(cell(stats, "Citas")).toContain("0");
-    expect(cell(stats, "Asistió")).toContain("0 de 0");
-    expect(cell(stats, "No asistió")).toContain("0");
-    expect(cell(stats, "Última visita")).toContain("—");
+    expect(figures(await statsRegion())).toEqual({
+      Citas: "0",
+      Asistió: "0 de 0",
+      "No asistió": "0",
+      "Última visita": "—",
+    });
 
     const history = await screen.findByRole("region", { name: "Citas" });
     // With nothing ahead the profile opens on the history, not on an empty tab.
@@ -117,23 +130,23 @@ describe("ficha de cliente", () => {
       visits: [
         past({
           id: "n",
-          starts_at: "2020-11-10T18:00:00.000Z",
+          starts_at: "2026-11-10T18:00:00.000Z",
           services: [service("Corte de noviembre")],
         }),
         past({
           id: "d1",
-          starts_at: "2020-12-04T18:00:00.000Z",
+          starts_at: "2026-12-04T18:00:00.000Z",
           services: [service("Corte de diciembre")],
         }),
         past({
           id: "d2",
-          starts_at: "2020-12-20T18:00:00.000Z",
+          starts_at: "2026-12-20T18:00:00.000Z",
           services: [service("Peinado de diciembre")],
         }),
         visitFixture({
           id: "f",
           status: "confirmed",
-          starts_at: "2999-06-15T16:00:00.000Z",
+          starts_at: "2027-01-15T16:00:00.000Z",
           services: [service("Cita futura")],
         }),
       ],
@@ -151,8 +164,8 @@ describe("ficha de cliente", () => {
       within(pastPanel)
         .getAllByRole("heading", { level: 3 })
         .map((node) => node.textContent),
-    ).toEqual(["diciembre de 2020", "noviembre de 2020"]);
-    // Three tables (one per month): keep the body rows, drop each month's header row.
+    ).toEqual(["diciembre de 2026", "noviembre de 2026"]);
+    // One table per month: keep the body rows, drop each month's header row.
     const rows = within(pastPanel)
       .getAllByRole("row")
       .filter((row) => within(row).queryAllByRole("cell").length > 0);
@@ -160,6 +173,64 @@ describe("ficha de cliente", () => {
     expect(rows[0]!.textContent).toContain("Peinado de diciembre");
     expect(rows[1]!.textContent).toContain("Corte de diciembre");
     expect(rows[2]!.textContent).toContain("Corte de noviembre");
+  });
+
+  it("una confirmada que ya pasó y una cancelada futura van las dos a Pasadas", async () => {
+    backend({
+      visits: [
+        visitFixture({
+          id: "c",
+          status: "confirmed",
+          starts_at: "2026-12-27T18:00:00.000Z",
+          services: [service("Confirmada de ayer")],
+        }),
+        visitFixture({
+          id: "x",
+          status: "cancelled",
+          starts_at: "2027-01-05T18:00:00.000Z",
+          services: [service("Cancelada de enero")],
+        }),
+      ],
+    });
+    await renderApp({ route: ROUTE });
+
+    const history = await screen.findByRole("region", { name: "Citas" });
+    // Nothing ahead, so it opens on Pasadas with both.
+    const pastPanel = await within(history).findByRole("tabpanel", { name: "Pasadas" });
+    expect(within(pastPanel).getByText("Confirmada de ayer")).toBeTruthy();
+    expect(within(pastPanel).getByText("Cancelada de enero")).toBeTruthy();
+    expect(
+      within(history).getByRole("tab", { name: "Próximas" }).getAttribute("aria-selected"),
+    ).toBe("false");
+  });
+
+  it("las pestañas se recorren con las flechas", async () => {
+    backend({
+      visits: [
+        past(),
+        visitFixture({ id: "f", status: "confirmed", starts_at: "2027-01-15T16:00:00.000Z" }),
+      ],
+    });
+    const { user } = await renderApp({ route: ROUTE });
+
+    const history = await screen.findByRole("region", { name: "Citas" });
+    const upcoming = await within(history).findByRole("tab", { name: "Próximas" });
+    upcoming.focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(
+      within(history).getByRole("tab", { name: "Pasadas" }).getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  it("si las cifras no cargan lo dice y deja reintentar, sin ocultarlo", async () => {
+    backend();
+    server.use(http.get(statsUrl(), () => HttpResponse.json({}, { status: 500 })));
+    await renderApp({ route: ROUTE });
+
+    const stats = await statsRegion();
+    expect(within(stats).getByRole("alert")).toBeTruthy();
+    expect(within(stats).getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
   it("el historial usa la fecha de la sucursal aunque el navegador esté en otra zona, con su estado", async () => {
