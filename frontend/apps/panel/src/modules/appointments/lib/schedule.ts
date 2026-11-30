@@ -43,16 +43,16 @@ export const isUsableSlot = (range: Range) => slotProblem(range) === null;
 
 export const slotMinutes = ({ start, end }: Range) => minutesOfClock(end) - minutesOfClock(start);
 
-/** A new slot right after the day's last one, or at 9:00 on a closed day; never past the end of the day. */
+/**
+ * A new slot right after the day's last one, or at 9:00 on a closed day; never past the end of the day. When less than
+ * the minimum length is left before midnight there is no room, and the week stays as it was.
+ */
 export function addSlotTo(drafts: readonly SlotDraft[], weekday: number, key: string): SlotDraft[] {
   const ends = drafts
     .filter((slot) => slot.weekday === weekday && HHMM.test(slot.end))
     .map((slot) => minutesOfClock(slot.end));
-  // A day that already ends at midnight gets its last minimum-length slot, never an empty one.
-  const start = Math.min(
-    ends.length > 0 ? Math.max(...ends) : NEW_SLOT_START,
-    DAY_LAST_MINUTE - MIN_SLOT_MINUTES,
-  );
+  const start = ends.length > 0 ? Math.max(...ends) : NEW_SLOT_START;
+  if (start + MIN_SLOT_MINUTES > DAY_LAST_MINUTE) return [...drafts];
   const end = clampToDay(start + NEW_SLOT_MINUTES);
   return [...drafts, { key, weekday, start: clockAt(start), end: clockAt(end) }];
 }

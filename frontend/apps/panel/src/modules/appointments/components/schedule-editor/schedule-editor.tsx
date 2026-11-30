@@ -68,9 +68,10 @@ export function ScheduleEditor({
   const { drafts, mode, attempted, popover } = state;
 
   const editable = mode === "edit" && onSave !== undefined;
-  const payload = toPayload(drafts);
   const saved = useMemo(() => JSON.stringify(toPayload(toDrafts(slots))), [slots]);
-  const dirty = JSON.stringify(payload) !== saved;
+  // What the popover holds is already a change: a footer that only advances or closes must not drop it.
+  const shown = draftsWithPopover(drafts, popover);
+  const dirty = popoverProblem(popover) !== null || JSON.stringify(toPayload(shown)) !== saved;
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const problems = editable || attempted ? validateSlots(drafts) : NO_PROBLEMS;

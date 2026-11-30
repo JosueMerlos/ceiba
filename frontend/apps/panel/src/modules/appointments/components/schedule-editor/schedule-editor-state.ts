@@ -96,7 +96,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, drafts: moveSlot(state.drafts, action.key, action.weekday, action.start) };
     case "resize":
       return { ...state, drafts: resizeSlot(state.drafts, action.key, action.end) };
+    // A range being fixed in the popover stays until it is valid, removed or dropped with Escape.
     case "askCopy":
+      if (popoverProblem(state.popover)) return state;
       return { ...state, copyFrom: action.weekday, popover: null };
     case "copy": {
       if (state.copyFrom === null) return state;
@@ -110,6 +112,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, drafts, lastKey, copyFrom: null };
     }
     case "open": {
+      if (popoverProblem(state.popover)) return state;
       const slot = state.drafts.find((item) => item.key === action.key);
       if (!slot) return state;
       const { key, start, end } = slot;

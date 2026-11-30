@@ -38,7 +38,8 @@ export function SlotPopover({
         aria-label={t("catalog.schedule.popover.title")}
         align="start"
         // Clicking elsewhere (even «Guardar horario») keeps what was typed: a usable range is applied, an invalid one
-        // keeps the popover open with its error. Only Escape or «Quitar» drop it.
+        // keeps the popover open with its error (opening another block or copying a day waits for it too). Escape,
+        // «Quitar» and «Descartar» drop it.
         onInteractOutside={(event) => {
           if (problem) event.preventDefault();
           else onDone();
