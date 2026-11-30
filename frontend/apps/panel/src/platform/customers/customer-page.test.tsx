@@ -59,8 +59,8 @@ const backend = ({
 
 const statsRegion = () => screen.findByRole("region", { name: "Resumen de citas" });
 /** Each figure is a term and its definition in a description list. */
-const figures = (region: HTMLElement) => {
-  const terms = within(region).getAllByRole("term");
+const figures = async (region: HTMLElement) => {
+  const terms = await within(region).findAllByRole("term");
   const definitions = within(region).getAllByRole("definition");
   expect(terms).toHaveLength(definitions.length);
   return Object.fromEntries(
@@ -96,7 +96,7 @@ describe("ficha de cliente", () => {
     });
     await renderApp({ route: ROUTE });
 
-    const shown = figures(await statsRegion());
+    const shown = await figures(await statsRegion());
     expect(shown).toMatchObject({ Citas: "6", Asistió: "3 de 4", "No asistió": "1" });
     // The formatted date carries non-breaking spaces between its parts.
     expect(shown["Última visita"]).toMatch(/mar\s+10\s+nov\s+2026/);
@@ -109,7 +109,7 @@ describe("ficha de cliente", () => {
     });
     const { user } = await renderApp({ route: ROUTE });
 
-    expect(figures(await statsRegion())).toEqual({
+    expect(await figures(await statsRegion())).toEqual({
       Citas: "0",
       Asistió: "0 de 0",
       "No asistió": "0",
@@ -229,7 +229,7 @@ describe("ficha de cliente", () => {
     await renderApp({ route: ROUTE });
 
     const stats = await statsRegion();
-    expect(within(stats).getByRole("alert")).toBeTruthy();
+    expect(await within(stats).findByRole("alert")).toBeTruthy();
     expect(within(stats).getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
