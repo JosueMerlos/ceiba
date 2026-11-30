@@ -127,7 +127,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
     const { user, onSave } = await renderEditor();
 
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
-    await user.click(await block(rangeName("09:00", "13:00")));
+    fireEvent.click(await block(rangeName("09:00", "13:00")));
     const popover = await screen.findByRole("dialog", { name: "Editar franja" });
     setTime(within(popover).getByLabelText("Hasta"), "14:00");
     // Radix starts listening for outside clicks on the next tick, as in a browser.
@@ -143,7 +143,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
     const { user, onSave } = await renderEditor();
 
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
-    await user.click(await block(rangeName("09:00", "13:00")));
+    fireEvent.click(await block(rangeName("09:00", "13:00")));
     const popover = await screen.findByRole("dialog", { name: "Editar franja" });
     setTime(within(popover).getByLabelText("Hasta"), "08:00");
     await new Promise((resolve) => setTimeout(resolve, 0));
