@@ -1,15 +1,11 @@
-import { formatClock } from "@ceiba/i18n";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { scheduleSlot } from "../../../../test/fixtures";
 import { renderWithI18n } from "../../../../test/render-with-i18n";
+import { rangeName } from "../../../../test/schedule-blocks";
 import { ScheduleEditor } from "./schedule-editor";
 
 const MONDAY = scheduleSlot("s1", 1, "09:00", "13:00");
-const escaping = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** On screen a time carries non-breaking spaces, so a block's name is matched with the formatted text itself. */
-const rangeName = (start: string, end: string) =>
-  new RegExp(`${escaping(formatClock(start))} – ${escaping(formatClock(end))}`);
 const addTo = (day: string) =>
   within(screen.getByRole("group", { name: day })).getByRole("button", {
     name: "Agregar franja",
@@ -45,7 +41,18 @@ describe("ScheduleEditor: una semana en bloques", () => {
     expect(screen.getAllByText("Cerrado")).toHaveLength(5);
     expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Agregar franja" })).toBeNull();
-    expect(screen.getByText("Solo lectura")).toBeTruthy();
+    expect(screen.getByText("Solo lectura").getAttribute("data-slot")).toBe("badge");
+    expect(screen.getByText("2 días · 6 h por semana")).toBeTruthy();
+  });
+
+  it("el resumen de la semana sigue a lo que se edita, con horas fraccionarias", async () => {
+    const { user } = await renderEditor({ slots: [scheduleSlot("s1", 1, "09:00", "13:30")] });
+    expect(screen.getByText("1 día · 4,5 h por semana")).toBeTruthy();
+
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(addTo("Martes"));
+
+    expect(screen.getByText("2 días · 8,5 h por semana")).toBeTruthy();
   });
 
   it("«Editar horario» pasa a edición y «Descartar» vuelve al horario guardado", async () => {
@@ -88,14 +95,17 @@ describe("ScheduleEditor: una semana en bloques", () => {
     expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
   });
 
-  it("si el guardado falla, la edición sigue abierta para corregir", async () => {
-    const onSave = vi.fn().mockResolvedValue(false);
-    const { user } = await renderWithI18n(<ScheduleEditor slots={[MONDAY]} onSave={onSave} />);
+  it("si el guardado falla, la edición sigue abierta y conserva lo editado", async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error("422"));
+    const { user } = await renderEditor({ onSave });
 
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    await user.click(addTo("Martes"));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
 
+    expect(onSave).toHaveBeenCalledOnce();
     expect(await screen.findByRole("button", { name: "Guardar horario" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: rangeName("09:00", "13:00") })).toHaveLength(2);
   });
 
   it("AC3: el popover del bloque cambia el fin sin arrastrar", async () => {
@@ -182,6 +192,10 @@ describe("ScheduleEditor: una semana en bloques", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Lunes: Esta franja se cruza con otra del mismo día.",
     );
+    // The blocks themselves say they are wrong, not only their color.
+    for (const name of [rangeName("09:00", "13:00"), rangeName("12:00", "15:00")]) {
+      expect((await block(name)).getAttribute("aria-invalid")).toBe("true");
+    }
   });
 
   it("corregir el solape limpia el error y deja guardar", async () => {
@@ -198,27 +212,20 @@ describe("ScheduleEditor: una semana en bloques", () => {
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
 
     expect(screen.queryByRole("alert")).toBeNull();
+    expect((await block(rangeName("13:00", "15:00"))).getAttribute("aria-invalid")).toBeNull();
     expect(onSave).toHaveBeenCalledOnce();
   });
 
-  it("con la validación del cliente apagada, el solape llega a guardar (lo decide el servidor)", async () => {
-    const { user, onSave } = await renderEditor({
-      validateClient: false,
-      slots: [MONDAY, scheduleSlot("s2", 1, "12:00", "15:00")],
+  it("muestra cada error que devolvió el servidor en un solo aviso", async () => {
+    await renderEditor({
+      serverMessages: ["se cruza con otro horario del profesional", "fuera del horario"],
     });
 
-    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
-    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
-
-    expect(onSave).toHaveBeenCalledOnce();
-  });
-
-  it("muestra los errores que devolvió el servidor", async () => {
-    await renderEditor({ serverMessages: ["se cruza con otro horario del profesional"] });
-
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "se cruza con otro horario del profesional",
-    );
+    const alert = await screen.findByRole("alert");
+    expect([...alert.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
+      "No se pudo guardar el horario: se cruza con otro horario del profesional",
+      "No se pudo guardar el horario: fuera del horario",
+    ]);
   });
 
   it("guardar sin franjas pide confirmar que la sucursal quedará cerrada", async () => {
@@ -227,7 +234,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
     expect(onSave).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(/la sucursal quedará cerrada/i)).toBeTruthy();
 
     await user.click(within(dialog).getByRole("button", { name: "Dejar cerrada" }));
@@ -240,11 +247,11 @@ describe("ScheduleEditor: una semana en bloques", () => {
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
     await user.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }),
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar" }),
     );
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   describe("dentro de un modal (formId)", () => {
@@ -258,7 +265,6 @@ describe("ScheduleEditor: una semana en bloques", () => {
             slots={[MONDAY]}
             onSave={onSave}
             formId="schedule"
-            defaultMode="edit"
             {...props}
           />
           <button type="submit" form="schedule">

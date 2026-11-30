@@ -1,4 +1,3 @@
-import { formatClock } from "@ceiba/i18n";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -10,6 +9,7 @@ import {
 } from "../../../test/catalog-backend";
 import { branch, ids, meFixture, scheduleSlot, validationProblem } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { rangeName } from "../../../test/schedule-blocks";
 import { server, signedInBackend } from "../../../test/server";
 
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
@@ -40,10 +40,6 @@ const asManager = (permissions = MANAGER_PERMISSIONS) =>
   });
 
 const day = async (name: string) => screen.findByRole("group", { name });
-const escaping = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** On screen a time carries non-breaking spaces, so a block's name is matched with the formatted text itself. */
-const rangeName = (start: string, end: string) =>
-  new RegExp(`${escaping(formatClock(start))} – ${escaping(formatClock(end))}`);
 // The field commits what is typed when it loses focus, as a person tabbing out of it.
 const setTime = (input: HTMLElement, value: string) => {
   fireEvent.change(input, { target: { value } });
@@ -148,7 +144,7 @@ describe("Horario de la sucursal", () => {
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
     expect(backend.puts).toHaveLength(0);
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Dejar cerrada" }),
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Dejar cerrada" }),
     );
 
     await waitFor(() => expect(backend.puts).toEqual([{ slots: [] }]));
