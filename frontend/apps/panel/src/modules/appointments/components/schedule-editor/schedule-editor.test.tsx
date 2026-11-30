@@ -47,12 +47,12 @@ describe("ScheduleEditor: una semana en bloques", () => {
 
   it("el resumen de la semana sigue a lo que se edita, con horas fraccionarias", async () => {
     const { user } = await renderEditor({ slots: [scheduleSlot("s1", 1, "09:00", "13:30")] });
-    expect(screen.getByText("1 día · 4,5 h por semana")).toBeTruthy();
+    expect(screen.getByText("1 día · 4.5 h por semana")).toBeTruthy();
 
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
     await user.click(addTo("Martes"));
 
-    expect(screen.getByText("2 días · 8,5 h por semana")).toBeTruthy();
+    expect(screen.getByText("2 días · 8.5 h por semana")).toBeTruthy();
   });
 
   it("«Editar horario» pasa a edición y «Descartar» vuelve al horario guardado", async () => {
@@ -261,12 +261,7 @@ describe("ScheduleEditor: una semana en bloques", () => {
       const onSave = vi.fn().mockResolvedValue(true);
       const view = await renderWithI18n(
         <>
-          <ScheduleEditor
-            slots={[MONDAY]}
-            onSave={onSave}
-            formId="schedule"
-            {...props}
-          />
+          <ScheduleEditor slots={[MONDAY]} onSave={onSave} formId="schedule" {...props} />
           <button type="submit" form="schedule">
             Pie del modal
           </button>

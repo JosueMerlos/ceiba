@@ -143,7 +143,9 @@ describe("acciones sobre la semana", () => {
       () => `k${++next}`,
     );
 
-    expect(result.filter((slot) => slot.weekday === 2).map(({ start, end }) => [start, end])).toEqual([
+    expect(
+      result.filter((slot) => slot.weekday === 2).map(({ start, end }) => [start, end]),
+    ).toEqual([
       ["09:00", "13:00"],
       ["14:00", "18:00"],
     ]);

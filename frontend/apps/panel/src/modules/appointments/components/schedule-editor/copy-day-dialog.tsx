@@ -11,24 +11,26 @@ import {
   Label,
 } from "@ceiba/ui";
 import { useId, useState } from "react";
-import { WEEK_ORDER } from "../../lib/schedule";
+import { useWeekdayLabels, WEEK_ORDER } from "../../lib/schedule";
 
 interface CopyDayDialogProps {
-  open: boolean;
-  /** The weekday being copied, Sunday is 0. */
-  source: number;
+  /** The weekday being copied (Sunday is 0); `null` keeps the dialog closed. */
+  source: number | null;
   onOpenChange(open: boolean): void;
   onCopy(targets: readonly number[]): void;
 }
 
 /** Copies one day's hours to the days picked: the target days end up with exactly the source's slots. */
-export function CopyDayDialog({ open, source, onOpenChange, onCopy }: CopyDayDialogProps) {
+export function CopyDayDialog({ source, onOpenChange, onCopy }: CopyDayDialogProps) {
+  if (source === null) return null;
+  return <CopyDayForm source={source} onOpenChange={onOpenChange} onCopy={onCopy} />;
+}
+
+function CopyDayForm({ source, onOpenChange, onCopy }: CopyDayDialogProps & { source: number }) {
   const { t } = useTranslation(["appointments", "common"]);
+  const labels = useWeekdayLabels();
   const [targets, setTargets] = useState<number[]>([]);
   const id = useId();
-  const labels = Object.fromEntries(
-    WEEK_ORDER.map((weekday) => [weekday, t(`catalog.schedule.days.${weekday}`)]),
-  ) as Record<number, string>;
   const sourceName = labels[source] ?? "";
 
   const toggle = (weekday: number, checked: boolean) =>
@@ -37,7 +39,7 @@ export function CopyDayDialog({ open, source, onOpenChange, onCopy }: CopyDayDia
     );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent closeLabel={t("common:close")}>
         <DialogHeader>
           <DialogTitle>{t("catalog.schedule.copy.title", { day: sourceName })}</DialogTitle>

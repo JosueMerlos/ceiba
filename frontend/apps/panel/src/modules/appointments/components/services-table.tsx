@@ -156,7 +156,7 @@ function VariationTag({ count, onClick }: { count: number; onClick(): void }) {
       onClick={onClick}
       className="rounded-full bg-[var(--appointment-pending-bg)] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[var(--appointment-pending-fg)] hover:underline focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
     >
-      {t(count === 1 ? "catalog.variation.variesOne" : "catalog.variation.variesOther", { count })}
+      {t("catalog.variation.varies", { count })}
     </button>
   );
 }

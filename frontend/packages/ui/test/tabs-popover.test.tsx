@@ -32,7 +32,9 @@ describe("Tabs", () => {
     render(<Visits />);
 
     expect(screen.getByRole("tablist", { name: "Citas" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Próximas" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Próximas" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
     expect(screen.getByRole("tabpanel").textContent).toBe("Lista de próximas");
   });
 
@@ -45,7 +47,9 @@ describe("Tabs", () => {
     await userEvent.keyboard("{End}");
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Todas" }));
     await userEvent.keyboard("{Home}");
-    expect(screen.getByRole("tab", { name: "Próximas" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Próximas" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
     await userEvent.keyboard("{ArrowLeft}");
     expect(screen.getByRole("tabpanel").textContent).toBe("Lista completa");
   });

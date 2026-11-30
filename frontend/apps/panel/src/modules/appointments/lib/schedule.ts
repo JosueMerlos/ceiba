@@ -32,7 +32,7 @@ const DEFAULT_WINDOW = { startMinute: 6 * 60, endMinute: 21 * 60 };
 type Range = Pick<SlotDraft, "start" | "end">;
 
 /** "HH:MM" of a minute of the day. */
-const clockAt = (minutes: number) => clockOfMinutes(minutes).slice(0, 5);
+export const clockAt = (minutes: number) => clockOfMinutes(minutes).slice(0, 5);
 const clampToDay = (minutes: number) => Math.min(Math.max(minutes, 0), DAY_LAST_MINUTE);
 
 /** Why a range cannot be part of the week yet, or null when it can. */
@@ -43,7 +43,7 @@ export function slotProblem({ start, end }: Range): Exclude<SlotProblem, "overla
 
 export const isUsableSlot = (range: Range) => slotProblem(range) === null;
 
-const slotMinutes = ({ start, end }: Range) => minutesOfClock(end) - minutesOfClock(start);
+export const slotMinutes = ({ start, end }: Range) => minutesOfClock(end) - minutesOfClock(start);
 
 /** A new slot right after the day's last one, or at 9:00 on a closed day; never past the end of the day. */
 export function addSlotTo(drafts: readonly SlotDraft[], weekday: number, key: string): SlotDraft[] {

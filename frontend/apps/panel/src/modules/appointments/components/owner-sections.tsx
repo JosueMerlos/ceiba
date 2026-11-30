@@ -66,21 +66,18 @@ export function ScheduleSection({
           slots={slotList}
           serverMessages={serverMessages}
           formId={formId}
-          defaultMode={formId ? "edit" : "read"}
           onDirtyChange={onDirtyChange}
           onSave={
             save
               ? async (payload) => {
-                  try {
-                    await save.mutateAsync(payload);
-                    setServerMessages([]);
-                    toast.success(t("catalog.schedule.saved"));
-                    onSaved?.();
-                    return true;
-                  } catch (error) {
+                  // The editor stays in edit when this rejects; the reason is shown through serverMessages.
+                  await save.mutateAsync(payload).catch((error: unknown) => {
                     setServerMessages(apiErrorMessages(error, t));
-                    return false;
-                  }
+                    throw error;
+                  });
+                  setServerMessages([]);
+                  toast.success(t("catalog.schedule.saved"));
+                  onSaved?.();
                 }
               : undefined
           }

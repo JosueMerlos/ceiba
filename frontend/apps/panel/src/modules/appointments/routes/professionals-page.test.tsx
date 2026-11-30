@@ -14,6 +14,7 @@ import {
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
 import { fillWallClock } from "../../../test/date-time-fields";
+import { rangeName } from "../../../test/schedule-blocks";
 import { server, signedInBackend } from "../../../test/server";
 import {
   STAFF_MANAGER_PERMISSIONS,
@@ -164,7 +165,10 @@ describe("Profesionales: lista y gates", () => {
     expect(await within(panel).findByText("Corte clásico")).toBeTruthy();
     expect(within(panel).getByText("Sucursal Centro")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
-    expect(await within(schedule).findByText("8:00 a. m. – 12:00 p. m.")).toBeTruthy();
+    // The block, not the day header that repeats its hours.
+    expect(
+      await within(schedule).findByRole("button", { name: rangeName("08:00", "12:00") }),
+    ).toBeTruthy();
     expect(within(panel).queryByRole("textbox")).toBeNull();
     expect(within(panel).queryByRole("checkbox")).toBeNull();
     expect(within(panel).queryByRole("button", { name: /Guardar|Agregar|Editar/ })).toBeNull();

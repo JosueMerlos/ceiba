@@ -1,4 +1,4 @@
-import { formatCurrency, formatDuration, useTranslation } from "@ceiba/i18n";
+import { formatCurrency, formatDuration, useTranslation, type TFunction } from "@ceiba/i18n";
 import { Badge, Button, PageHeader, ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
 import { useMemo, useState } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
@@ -177,7 +177,7 @@ export function ServicesPage() {
   );
 }
 
-function serviceDetails(service: Service, t: ReturnType<typeof useTranslation>["t"]) {
+function serviceDetails(service: Service, t: TFunction<["appointments", "common"]>) {
   const status = statusOf(service);
   return [
     {
