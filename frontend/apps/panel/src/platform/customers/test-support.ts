@@ -26,6 +26,8 @@ export const customerStats = (
   attended: 1,
   no_show: 0,
   last_visit_at: "2026-11-02T03:30:00.000Z",
+  upcoming: 0,
+  past: 1,
   ...overrides,
 });
 
