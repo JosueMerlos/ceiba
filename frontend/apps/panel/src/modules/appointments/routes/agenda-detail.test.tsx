@@ -8,7 +8,7 @@ import {
 } from "../../../test/agenda-backend";
 import { branch, ids, meFixture } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
-import { signedInBackend } from "../../../test/server";
+import { server, signedInBackend } from "../../../test/server";
 
 const route = "/agenda?date=2026-11-18";
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
@@ -127,6 +127,13 @@ describe("Detalle de la cita como en el prototipo", () => {
     first.unmount();
 
     asProfessional();
+    // Any customer URL counts, handled or not: the proof must not depend on which endpoint a change would call.
+    const customerRequests: string[] = [];
+    const listen = ({ request }: { request: Request }) => {
+      if (/\/customers(\/|\?|$)/.test(new URL(request.url).pathname))
+        customerRequests.push(request.url);
+    };
+    server.events.on("request:start", listen);
     const own = agendaBackend({
       appointments: [{ ...nineToTen, professional_id: "p1" }],
       details: { "cita-1": detail({ professional_id: "p1" }) },
@@ -145,6 +152,24 @@ describe("Detalle de la cita como en el prototipo", () => {
     expect(within(mine.panel).queryByRole("link", { name: "Ver ficha del cliente" })).toBeNull();
     expect(own.customerReads).toEqual([]);
     expect(own.customerQueries).toEqual([]);
+    expect(customerRequests).toEqual([]);
+    server.events.removeListener("request:start", listen);
+  });
+
+  it("si el permiso de /me ya no vale (403), la fila dice «No disponible» y la agenda sigue", async () => {
+    asReception();
+    agendaBackend({
+      appointments: [nineToTen],
+      details: { "cita-1": detail() },
+      customerReadStatus: 403,
+      services,
+    });
+    await renderApp({ route });
+
+    const { panel } = await openDetail();
+
+    expect(await within(panel).findByText("No disponible")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Luis Pérez" })).toBeTruthy();
   });
 
   it("si el cliente no se puede leer (404), la fila dice «No disponible» y el panel sigue", async () => {

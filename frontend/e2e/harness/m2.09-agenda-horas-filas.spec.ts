@@ -245,6 +245,7 @@ test.describe("agenda del día con horas en filas", () => {
     await page.keyboard.press("Escape");
     await expect(detail).toHaveCount(0);
     await expect(card).not.toHaveAttribute("aria-current", "true");
+    await expect(card).toBeFocused();
 
     await page.getByRole("button", { name: /^Llegadas/ }).click();
     const arrivals = page.getByRole("complementary", { name: "Próximas llegadas" });
@@ -280,6 +281,21 @@ test.describe("agenda del día con horas en filas", () => {
       "compact",
     );
     await shot(page, testInfo, "56-agenda-compacta");
+
+    // The search fades what does not match, without asking the API.
+    const searchRequests: string[] = [];
+    const track = (request: { url(): string }) => {
+      if (/[?&](q|search|term)=/.test(request.url())) searchRequests.push(request.url());
+    };
+    page.on("request", track);
+    const firstName = (await page.locator(".agenda-card__name").first().textContent())!.trim();
+    await page.getByRole("searchbox", { name: "Buscar cliente o profesional" }).fill(firstName);
+    await expect(page.locator(".agenda-card[data-dimmed=true]").first()).toBeVisible();
+    await expect(page.locator(".agenda-card:not([data-dimmed])").first()).toContainText(firstName);
+    page.off("request", track);
+    expect(searchRequests, "la búsqueda no consulta la API").toEqual([]);
+    await shot(page, testInfo, "58-busqueda");
+    await page.getByRole("searchbox", { name: "Buscar cliente o profesional" }).fill("");
     await page.getByRole("button", { name: "Vista cómoda" }).click();
 
     await page.getByRole("button", { name: "Recursos", exact: true }).click();

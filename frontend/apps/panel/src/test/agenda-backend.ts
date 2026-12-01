@@ -214,7 +214,8 @@ export function agendaBackend({
     http.get(`${CATALOG}/branches/:branchId/customers/:id`, ({ params }) => {
       state.customerReads.push(String(params.id));
       if (customerReadStatus) {
-        return HttpResponse.json(problem(customerReadStatus, "platform.customer.not_found"), {
+        const code = customerReadStatus === 403 ? "forbidden" : "platform.customer.not_found";
+        return HttpResponse.json(problem(customerReadStatus, code), {
           status: customerReadStatus,
         });
       }

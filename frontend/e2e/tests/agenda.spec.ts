@@ -124,6 +124,12 @@ test.describe("agenda del staff", () => {
 
       const session = await secondSession(browser, PROFESSIONAL, day, "Europe/Madrid");
       professional.context = session.context;
+      const customerRequests: string[] = [];
+      session.page.on("request", (request) => {
+        if (/\/customers(\/|\?|$)/.test(new URL(request.url()).pathname)) {
+          customerRequests.push(request.url());
+        }
+      });
       await expect(session.page.getByRole("group", { name: DON_EFRAIN })).toBeVisible();
       await expect(session.page.getByRole("group", { name: RAMIRO })).toHaveCount(0);
       await expect(session.page.getByRole("button", { name: "Nueva cita" })).toHaveCount(0);
@@ -139,6 +145,7 @@ test.describe("agenda del staff", () => {
       // The customer's phone and file are for those who may read the customer, not the professional.
       await expect(panel.getByText("Teléfono")).toHaveCount(0);
       await expect(panel.getByRole("link", { name: "Ver ficha del cliente" })).toHaveCount(0);
+      expect(customerRequests, "el profesional no pide datos del cliente").toEqual([]);
       const more = panel.getByRole("button", { name: "Más acciones" });
       if (await more.count()) {
         await more.click();
