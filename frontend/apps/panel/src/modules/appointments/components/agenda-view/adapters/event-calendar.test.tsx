@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { SLOT_WIDTH } from "../card-tier";
+import { HOUR_HEIGHT } from "../card-tier";
 import { AgendaDensityContext } from "../density";
 import type { AgendaDensity, AgendaViewEvent, AgendaViewProps } from "../types";
 import EventCalendarAdapter from "./event-calendar";
@@ -24,7 +24,8 @@ const event = (overrides: Partial<AgendaViewEvent> = {}): AgendaViewEvent => ({
   tone: "confirmed",
   title: "Ana Ruiz",
   subtitle: "Corte de dama",
-  meta: "9:00 a. m. a 10:00 a. m. · Confirmada",
+  meta: "9:00 a. m. a 10:00 a. m., Confirmada",
+  caption: "9:00 – 10:00",
   movable: true,
   ...overrides,
 });
@@ -35,8 +36,8 @@ function props(overrides: Partial<AgendaViewProps> = {}): AgendaViewProps {
     date: DAY,
     timeZone: "America/Managua",
     resources: [
-      { id: "rosa", title: "Rosa Martínez", detail: "0 citas" },
-      { id: "luis", title: "Luis Pérez", detail: "1 cita" },
+      { id: "rosa", title: "Rosa Martínez", detail: "0 citas · 0 h" },
+      { id: "luis", title: "Luis Pérez", detail: "1 cita · 1 h" },
     ],
     events: [event()],
     blocks: [],
@@ -47,12 +48,12 @@ function props(overrides: Partial<AgendaViewProps> = {}): AgendaViewProps {
   };
 }
 
-/** The library lays rows out on a grid: an event's row is the row header at the same grid line. */
-function rowOf(card: HTMLElement) {
-  const placed = card.closest<HTMLElement>(".ec-event")!;
-  const line = Number(/grid-area:\s*(\d+)/.exec(placed.getAttribute("style") ?? "")?.[1]);
-  const heads = placed.closest(".ec-body")!.querySelectorAll(".ec-row-head");
-  return heads[line - 1]?.querySelector("[role=group]")?.getAttribute("aria-label");
+/** The library places each card on a grid column; its header is the column header with the same index. */
+function columnOf(card: HTMLElement) {
+  const placed = card.closest<HTMLElement>(".ec-event, .ec-bg-event")!;
+  const column = /grid-column:\s*(\d+)/.exec(placed.getAttribute("style") ?? "")?.[1];
+  const head = document.querySelector(`.ec-col-head[aria-colindex="${column}"]`);
+  return head?.querySelector("[role=group]")?.getAttribute("aria-label");
 }
 
 const withDensity = (density: AgendaDensity, view: AgendaViewProps) => (
@@ -63,108 +64,270 @@ const withDensity = (density: AgendaDensity, view: AgendaViewProps) => (
 
 const card = (name: RegExp | string) => screen.findByRole("button", { name });
 
-describe("EventCalendarAdapter: día en filas", () => {
-  it("pinta cada profesional en una fila y la cita en la suya, a la hora de la sucursal", async () => {
+/** The parts of a card a sighted user reads; the rest is only for screen readers. */
+const visibleParts = (node: HTMLElement) =>
+  [...node.querySelectorAll<HTMLElement>("[data-part]")]
+    .filter((part) => !part.classList.contains("sr-only"))
+    .map((part) => part.dataset.part);
+
+const visibleText = (node: HTMLElement) =>
+  [...node.querySelectorAll<HTMLElement>("[data-part]")]
+    .filter((part) => !part.classList.contains("sr-only"))
+    .map((part) => part.textContent)
+    .join(" ");
+
+const at = (start: string, minutes: number) => {
+  const [hours, mins] = start.split(":").map(Number);
+  const end = hours! * 60 + mins! + minutes;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return {
+    start: `${DAY}T${start}:00`,
+    end: `${DAY}T${pad(Math.floor(end / 60))}:${pad(end % 60)}:00`,
+  };
+};
+
+describe("EventCalendarAdapter: día con horas en filas", () => {
+  it("pinta cada profesional en una columna y la cita en la suya, en la fila de la hora de la sucursal", async () => {
     render(<EventCalendarAdapter {...props()} />);
 
     expect(await screen.findByRole("group", { name: "Rosa Martínez" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Luis Pérez" })).toBeTruthy();
     const appointment = await card(/Ana Ruiz/);
-    expect(rowOf(appointment)).toBe("Luis Pérez");
-    expect(appointment.closest(".ec-timeline")).toBeTruthy();
-    // 9:00 at the branch, one hour after an 8:00 opening: two 30-minute slots from the start of the row. In Madrid's
-    // zone a calendar reading the browser's clock would draw it hours away.
+    expect(columnOf(appointment)).toBe("Luis Pérez");
+    expect(appointment.closest(".ec-time-grid")).toBeTruthy();
+    // 9:00 at the branch, one hour after an 8:00 opening. A calendar reading Madrid's clock would draw it hours away.
     const placed = appointment.closest<HTMLElement>(".ec-event")!;
-    expect(placed.style.insetInlineStart).toBe(`${2 * SLOT_WIDTH.comfortable}px`);
+    expect(placed.style.insetBlockStart).toBe(`${HOUR_HEIGHT.comfortable}px`);
   });
 
-  it("en compacta muestra iniciales, nombre o nombre y servicio según el ancho de la cita", async () => {
-    render(
-      withDensity(
-        "compact",
-        props({
-          events: [
-            event({
-              id: "corta",
-              title: "Eva Luna",
-              start: `${DAY}T09:00:00`,
-              end: `${DAY}T09:15:00`,
-            }),
-            event({
-              id: "media",
-              title: "Raúl Mora",
-              start: `${DAY}T10:00:00`,
-              end: `${DAY}T10:30:00`,
-            }),
-            event({
-              id: "larga",
-              title: "Ana Ruiz",
-              start: `${DAY}T11:00:00`,
-              end: `${DAY}T12:00:00`,
-            }),
-          ],
-        }),
-      ),
-    );
+  it("las columnas se estiran con un mínimo de 176 px", async () => {
+    render(<EventCalendarAdapter {...props()} />);
 
-    const short = await card(/Eva Luna/);
-    const visible = (node: HTMLElement) =>
-      [...node.querySelectorAll<HTMLElement>("[data-part]")]
-        .filter((part) => !part.classList.contains("sr-only"))
-        .map((part) => part.dataset.part);
-    expect(visible(short)).toEqual(["initials"]);
-    expect(within(short).getByText("EL")).toBeTruthy();
-    expect(short.querySelector(".agenda-card")?.getAttribute("title")).toContain("Eva Luna");
-
-    expect(visible(await card(/Raúl Mora/))).toEqual(["name"]);
-    expect(visible(await card(/Ana Ruiz/))).toEqual(["name", "service"]);
+    await card(/Ana Ruiz/);
+    const main = document.querySelector<HTMLElement>(".ec-main")!;
+    expect(main.style.getPropertyValue("--ec-col-width")).toBe("minmax(176px, 1fr)");
   });
 
-  it("al cambiar de densidad vuelve a decidir el nivel sin remontar el calendario", async () => {
-    const short = [event({ id: "media", title: "Raúl Mora", end: `${DAY}T09:45:00` })];
-    const { rerender } = render(withDensity("comfortable", props({ events: short })));
-    const visible = async () =>
-      [...(await card(/Raúl Mora/)).querySelectorAll<HTMLElement>("[data-part]")]
-        .filter((part) => !part.classList.contains("sr-only"))
-        .map((part) => part.dataset.part);
-    await waitFor(async () => expect(await visible()).toEqual(["name", "service"]));
-    const calendar = document.querySelector(".ec");
-
-    rerender(withDensity("compact", props({ events: short })));
-    await waitFor(async () => expect(await visible()).toEqual(["name"]));
-    expect(document.querySelector(".ec")).toBe(calendar);
-  });
-
-  it("con recursos, las filas son los recursos y cada cita va en el suyo", async () => {
+  it("en cómoda, 15, 30, 45 y 60 min muestran línea mínima, cliente, cliente y servicio, y además la hora", async () => {
     render(
       <EventCalendarAdapter
         {...props({
-          resources: [
-            { id: "sillon-1", title: "Sillón 1", detail: "1 cita" },
-            { id: "cabina", title: "Cabina de uñas", detail: "1 cita" },
-          ],
           events: [
-            event({ id: "a", resourceId: "cabina", title: "Ana Ruiz" }),
+            event({ id: "a", title: "Eva Luna", ...at("08:00", 15) }),
+            event({ id: "b", title: "Raúl Mora", ...at("09:00", 30) }),
             event({
-              id: "b",
-              resourceId: "sillon-1",
-              title: "Luz Mora",
-              start: `${DAY}T11:00:00`,
-              end: `${DAY}T12:00:00`,
+              id: "c",
+              title: "María José López",
+              subtitle: "Manicure semipermanente",
+              ...at("10:00", 45),
+            }),
+            event({
+              id: "d",
+              title: "Karla Mendoza",
+              subtitle: "Manicure semipermanente",
+              caption: "11:00 – 12:00",
+              ...at("11:00", 60),
             }),
           ],
         })}
       />,
     );
 
-    expect(rowOf(await card(/Ana Ruiz/))).toBe("Cabina de uñas");
-    expect(rowOf(await card(/Luz Mora/))).toBe("Sillón 1");
+    const mini = await card(/Eva Luna/);
+    expect(visibleParts(mini)).toEqual(["name"]);
+    expect(mini.querySelector(".agenda-card")?.getAttribute("data-tier")).toBe("mini");
+    expect(visibleParts(await card(/Raúl Mora/))).toEqual(["name"]);
+    const two = await card(/María José López/);
+    expect(visibleParts(two)).toEqual(["name", "service"]);
+    expect(within(two).getByText("María José López").dataset.part).toBe("name");
+    expect(within(two).getByText("Manicure semipermanente").dataset.part).toBe("service");
+    const full = await card(/Karla Mendoza/);
+    expect(visibleParts(full)).toEqual(["name", "service", "caption"]);
+    expect(visibleText(full)).toContain("11:00 – 12:00");
   });
 
-  it("la línea de ahora lleva la hora de la sucursal en el encabezado", async () => {
+  it("en compacta, 45 min muestran el cliente y 60 min cliente y servicio", async () => {
+    render(
+      withDensity(
+        "compact",
+        props({
+          events: [
+            event({ id: "a", title: "Eva Luna", ...at("09:00", 45) }),
+            event({ id: "b", title: "Raúl Mora", ...at("10:00", 60) }),
+          ],
+        }),
+      ),
+    );
+
+    const eva = await card(/Eva Luna/);
+    expect(visibleParts(eva)).toEqual(["name"]);
+    expect(eva.closest<HTMLElement>(".ec-event")!.style.blockSize).toBe(`${(45 * HOUR_HEIGHT.compact) / 60}px`);
+    expect(visibleParts(await card(/Raúl Mora/))).toEqual(["name", "service"]);
+  });
+
+  it("al cambiar de densidad vuelve a decidir el nivel sin remontar el calendario", async () => {
+    const short = [event({ id: "media", title: "Raúl Mora", ...at("09:00", 60) })];
+    const { rerender } = render(withDensity("comfortable", props({ events: short })));
+    await waitFor(async () =>
+      expect(visibleParts(await card(/Raúl Mora/))).toEqual(["name", "service", "caption"]),
+    );
+    const calendar = document.querySelector(".ec");
+
+    rerender(withDensity("compact", props({ events: short })));
+    await waitFor(async () =>
+      expect(visibleParts(await card(/Raúl Mora/))).toEqual(["name", "service"]),
+    );
+    expect(document.querySelector(".ec")).toBe(calendar);
+    const placed = (await card(/Raúl Mora/)).closest<HTMLElement>(".ec-event")!;
+    expect(placed.style.blockSize).toBe(`${HOUR_HEIGHT.compact}px`);
+  });
+
+  it("con recursos, las columnas son los recursos y cada cita muestra su profesional", async () => {
+    render(
+      <EventCalendarAdapter
+        {...props({
+          resources: [
+            { id: "sillon-1", title: "Sillón 1", detail: "1 cita · 1 h", kind: "resource" },
+            { id: "cabina", title: "Cabina de uñas", detail: "1 cita · 1 h", kind: "resource" },
+          ],
+          events: [
+            event({ id: "a", resourceId: "cabina", title: "Ana Ruiz", caption: "Rosa Martínez · 9:00" }),
+            event({ id: "b", resourceId: "sillon-1", title: "Luz Mora", ...at("11:00", 60) }),
+          ],
+        })}
+      />,
+    );
+
+    const ana = await card(/Ana Ruiz/);
+    expect(columnOf(ana)).toBe("Cabina de uñas");
+    expect(visibleText(ana)).toContain("Rosa Martínez · 9:00");
+    expect(columnOf(await card(/Luz Mora/))).toBe("Sillón 1");
+  });
+
+  it("la esquina superior izquierda queda vacía: sin el conteo de profesionales", async () => {
+    render(<EventCalendarAdapter {...props()} />);
+
+    await card(/Ana Ruiz/);
+    expect(document.querySelector(".ec-time-grid")).toBeTruthy();
+    const corner = document.querySelector(".ec-header .ec-sidebar")!;
+    expect(corner.textContent?.trim()).toBe("");
+  });
+
+  it("la línea de ahora es horizontal y su hora va en la columna de horas", async () => {
     render(<EventCalendarAdapter {...props({ now: `${DAY}T10:40:00` })} />);
 
-    const label = await screen.findByText("10:40 a. m.");
-    expect(label.closest(".ec-header")).toBeTruthy();
+    const label = await screen.findByText("10:40");
+    expect(label.closest(".ec-body .ec-sidebar")).toBeTruthy();
+    // 2 h 40 min below an 8:00 start.
+    const offset = Number.parseFloat(label.style.getPropertyValue("--agenda-now-y"));
+    expect(offset).toBeCloseTo((160 * HOUR_HEIGHT.comfortable) / 60, 3);
+    const line = document.querySelector<HTMLElement>(".agenda-now")!.closest(".ec-bg-event")!;
+    expect(line).toBeTruthy();
+  });
+
+  it("una cita no_show muestra la franja corta sin el estado y su nombre accesible es completo", async () => {
+    render(
+      <EventCalendarAdapter
+        {...props({
+          events: [
+            event({
+              id: "faltó",
+              tone: "missed",
+              title: "María José López",
+              subtitle: "Corte y secado",
+              meta: "8:00 a. m. a 9:00 a. m., No asistió",
+              caption: "8:00 – 9:00",
+              ...at("08:00", 60),
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const missed = await card("María José López, Corte y secado, 8:00 a. m. a 9:00 a. m., No asistió");
+    const text = visibleText(missed);
+    expect(text).toContain("8:00 – 9:00");
+    expect(text).not.toMatch(/No asistió|a\. m\.|p\. m\./);
+    expect(missed.querySelector(".agenda-card")?.getAttribute("data-tone")).toBe("missed");
+    expect(missed.querySelector(".agenda-card__dot")).toBeTruthy();
+  });
+
+  it("las horas cerradas son bandas rayadas sin texto y la ausencia lleva su motivo", async () => {
+    render(
+      <EventCalendarAdapter
+        {...props({
+          blocks: [
+            { resourceId: "luis", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00`, kind: "closed" },
+            {
+              resourceId: "luis",
+              start: `${DAY}T14:00:00`,
+              end: `${DAY}T18:00:00`,
+              kind: "absence",
+              label: "Ausente desde las 2:00 p. m. · Cita médica",
+            },
+          ],
+        })}
+      />,
+    );
+
+    const absence = await screen.findByText("Ausente desde las 2:00 p. m. · Cita médica");
+    expect(absence.closest("[data-kind=absence]")).toBeTruthy();
+    expect(columnOf(absence)).toBe("Luis Pérez");
+    const closed = document.querySelector<HTMLElement>(".agenda-band[data-kind=closed]")!;
+    expect(closed.textContent).toBe("");
+    expect(closed.closest(".ec-bg-event")).toBeTruthy();
+  });
+
+  it("el encabezado de columna muestra avatar, nombre, «5 citas · 6 h» y la ocupación", async () => {
+    render(
+      <EventCalendarAdapter
+        {...props({
+          resources: [
+            {
+              id: "luis",
+              title: "Luis Pérez",
+              detail: "5 citas · 6 h",
+              occupancy: { percent: 67, label: "Ocupación: 67 %" },
+            },
+          ],
+        })}
+      />,
+    );
+
+    const head = await screen.findByRole("group", { name: "Luis Pérez" });
+    expect(within(head).getByText("LP")).toBeTruthy();
+    expect(within(head).getByText("5 citas · 6 h")).toBeTruthy();
+    const bar = within(head).getByRole("meter", { name: "Ocupación: 67 %" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("67");
+    expect(bar.querySelector<HTMLElement>("[data-part=fill]")!.style.width).toBe("67%");
+  });
+
+  it("la cita del detalle abierto queda marcada con aria-current y se desmarca al cerrarlo", async () => {
+    const view = (selected: boolean) =>
+      props({
+        events: [
+          event({ id: "a", title: "Ana Ruiz", selected }),
+          event({ id: "b", title: "Luz Mora", ...at("11:00", 60) }),
+        ],
+      });
+    const { rerender } = render(<EventCalendarAdapter {...view(true)} />);
+
+    await waitFor(async () => expect((await card(/Ana Ruiz/)).getAttribute("aria-current")).toBe("true"));
+    expect((await card(/Luz Mora/)).getAttribute("aria-current")).toBeNull();
+
+    rerender(<EventCalendarAdapter {...view(false)} />);
+    await waitFor(async () => expect((await card(/Ana Ruiz/)).getAttribute("aria-current")).toBeNull());
+  });
+
+  it("una cita que no coincide con la búsqueda se atenúa", async () => {
+    render(
+      <EventCalendarAdapter
+        {...props({ events: [event({ id: "a", title: "Ana Ruiz", dimmed: true })] })}
+      />,
+    );
+
+    expect((await card(/Ana Ruiz/)).querySelector(".agenda-card")?.getAttribute("data-dimmed")).toBe(
+      "true",
+    );
   });
 });

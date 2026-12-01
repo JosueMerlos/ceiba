@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatClock,
   formatClockRange,
+  formatShortClock,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -55,6 +56,12 @@ describe("formatos es-NI", () => {
       expect(formatClockRange("12:30", "13:15")).toBe(`12:30${NBSP}–${NBSP}1:15`);
       expect(formatClockRange("00:00", "00:30")).toBe(`12:00${NBSP}–${NBSP}12:30`);
       expect(formatClockRange("21:45", "22:00")).not.toMatch(/[ap]\./);
+    });
+
+    it("la hora corta suelta, para la tarjeta de un recurso: «9:00»", () => {
+      expect(formatShortClock("09:00")).toBe("9:00");
+      expect(formatShortClock("14:30")).toBe("2:30");
+      expect(formatShortClock("00:15")).toBe("12:15");
     });
 
     it("nunca deja espacios normales ni estrechos de ICU", () => {

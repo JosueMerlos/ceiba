@@ -1,32 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { cardTier, cardWidth, SLOT_WIDTH } from "./card-tier";
+import { cardHeight, cardTier, HOUR_HEIGHT } from "./card-tier";
 
 describe("cardTier", () => {
-  it("en compacta: 15 min son iniciales, 30 min el nombre y 60 min nombre y servicio", () => {
-    expect(cardTier(15, "compact")).toBe("initials");
-    expect(cardTier(30, "compact")).toBe("name");
-    expect(cardTier(60, "compact")).toBe("full");
-  });
-
-  it("en cómoda la misma cita gana espacio: 30 min muestran el nombre y 45 min ya caben con el servicio", () => {
-    expect(cardTier(15, "comfortable")).toBe("initials");
+  it("en cómoda: 15 min línea mínima, 30 min cliente, 45 min cliente y servicio, 60 min además la hora", () => {
+    expect(cardTier(15, "comfortable")).toBe("mini");
     expect(cardTier(30, "comfortable")).toBe("name");
-    expect(cardTier(45, "comfortable")).toBe("full");
+    expect(cardTier(45, "comfortable")).toBe("two");
+    expect(cardTier(60, "comfortable")).toBe("full");
   });
 
-  it("decide por el ancho en píxeles, con el borde exacto del nombre incluido", () => {
-    expect(cardWidth(30, "compact")).toBe(60);
-    expect(cardTier(30, "compact")).toBe("name");
-    // 28 min in compact: 28 × 64 / 30 − 4 ≈ 55.7 px, just below the name's 56 px.
-    expect(cardTier(28, "compact")).toBe("initials");
+  it("en compacta la misma cita es más baja: 45 min solo el cliente y 60 min cliente y servicio", () => {
+    expect(cardTier(45, "compact")).toBe("name");
+    expect(cardTier(60, "compact")).toBe("two");
+    expect(cardTier(90, "compact")).toBe("full");
   });
 
-  it("una duración nula o negativa nunca rompe: queda en iniciales", () => {
-    expect(cardTier(0, "compact")).toBe("initials");
-    expect(cardTier(-30, "comfortable")).toBe("initials");
+  it("decide por la altura en píxeles, con los bordes exactos de cada nivel", () => {
+    expect(cardHeight(60, "comfortable")).toBe(60);
+    expect(cardHeight(45, "compact")).toBe(32);
+    // Three lines need 52 px: 52 min in comfortable are 55.5 − 4 ≈ 51.5 px, 53 min ≈ 52.5 px.
+    expect(cardTier(52, "comfortable")).toBe("two");
+    expect(cardTier(53, "comfortable")).toBe("full");
+    // 38 px for two lines and 22 px for the name.
+    expect(cardTier(39, "comfortable")).toBe("name");
+    expect(cardTier(40, "comfortable")).toBe("two");
+    expect(cardTier(24, "comfortable")).toBe("mini");
+    expect(cardTier(25, "comfortable")).toBe("name");
   });
 
-  it("la compacta es más angosta que la cómoda", () => {
-    expect(SLOT_WIDTH.compact).toBeLessThan(SLOT_WIDTH.comfortable);
+  it("una duración nula o negativa nunca rompe: queda en la línea mínima", () => {
+    expect(cardTier(0, "compact")).toBe("mini");
+    expect(cardTier(-30, "comfortable")).toBe("mini");
+  });
+
+  it("la hora mide 64 px en cómoda (la de la semana) y 48 px en compacta", () => {
+    expect(HOUR_HEIGHT).toEqual({ comfortable: 64, compact: 48 });
   });
 });
