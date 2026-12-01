@@ -115,7 +115,7 @@ function BranchAgenda({ branch }: { branch: Branch }) {
     offersFreeGaps: narrow,
   });
   const filter = useStatusFilter(screen.events, !isWeek);
-  const search = useAgendaSearch(filter.shown, screen.searchTextOf, !isWeek);
+  const search = useAgendaSearch(filter.shown, screen.searchTextOf, !isWeek && !narrow);
   const { ref: agendaBoxRef, top: anchorTop } = useAnchorTop();
   // The phone list offers free gaps: what the chips hide is still taken there.
   const blocks = useMemo(
@@ -242,7 +242,7 @@ function BranchAgenda({ branch }: { branch: Branch }) {
       ) : (
         <AgendaDayFilters
           filter={filter}
-          search={search}
+          search={narrow ? null : search}
           density={narrow ? null : density}
           onDensityChange={setDensity}
         />

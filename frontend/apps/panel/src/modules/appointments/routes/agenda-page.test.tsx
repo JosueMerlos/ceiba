@@ -180,7 +180,7 @@ describe("Agenda: recepción", () => {
     // A 45-minute card has no room for its third line: whoever attends still reaches screen readers.
     expect(
       await screen.findByRole("button", {
-        name: "Ana Ruiz, Corte de dama, 9:00 a. m. a 9:45 a. m., con Rosa Martínez, Confirmada",
+        name: /^Ana Ruiz, Corte de dama, 9:00\sa\.\sm\. a 9:45\sa\.\sm\., con Rosa Martínez, Confirmada$/,
       }),
     ).toBeTruthy();
   });

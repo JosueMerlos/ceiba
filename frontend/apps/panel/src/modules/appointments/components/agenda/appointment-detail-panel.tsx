@@ -10,7 +10,7 @@ import {
   toast,
 } from "@ceiba/ui";
 import { ChevronDown, Ellipsis } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AgendaAppointment, AgendaProfessional } from "../../api/agenda";
 import { useStatusAction } from "../../api/agenda-mutations";
 import { useAppointmentDetail, useRescheduleChain } from "../../api/appointment-detail";
@@ -117,6 +117,16 @@ export function AppointmentDetailPanel({
   const detail = useAppointmentDetail(branch.id, appointment.id, canEdit);
   const chain = useRescheduleChain(branch.id, appointment.rescheduled_from_id ?? null, canEdit);
   const backToView = () => setMode("view");
+  // Choosing to cancel or reschedule removes the button that had the focus: it moves to the form's first field.
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (mode === "view") return;
+    formRef.current
+      ?.querySelector<HTMLElement>(
+        "button, input, textarea, select, [tabindex]:not([tabindex='-1'])",
+      )
+      ?.focus();
+  }, [mode]);
   const [primary, ...others] = actions.status;
   const runStatus = (action: StatusAction) =>
     statusAction.mutate(
@@ -221,23 +231,25 @@ export function AppointmentDetailPanel({
         </div>
       ) : null}
 
-      {mode === "cancel" ? (
-        <CancelForm
-          branchId={branch.id}
-          appointmentId={appointment.id}
-          onBack={backToView}
-          onDone={onClose}
-        />
-      ) : null}
-      {mode === "reschedule" ? (
-        <RescheduleForm
-          branch={branch}
-          appointment={appointment}
-          professionals={professionals}
-          onBack={backToView}
-          onDone={onClose}
-        />
-      ) : null}
+      <div ref={formRef} className="contents">
+        {mode === "cancel" ? (
+          <CancelForm
+            branchId={branch.id}
+            appointmentId={appointment.id}
+            onBack={backToView}
+            onDone={onClose}
+          />
+        ) : null}
+        {mode === "reschedule" ? (
+          <RescheduleForm
+            branch={branch}
+            appointment={appointment}
+            professionals={professionals}
+            onBack={backToView}
+            onDone={onClose}
+          />
+        ) : null}
+      </div>
 
       {readsCustomers ? <CustomerFileLink customerId={appointment.customer_id} /> : null}
 

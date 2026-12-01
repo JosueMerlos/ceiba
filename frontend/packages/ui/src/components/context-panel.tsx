@@ -71,7 +71,9 @@ function ContextPanel({
   if (!open) return null;
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === "Escape" && !event.defaultPrevented) {
+    // React bubbles keys from portals too: Escape in a menu opened from the panel closes the menu, not the panel.
+    const inside = event.target instanceof Node && event.currentTarget.contains(event.target);
+    if (event.key === "Escape" && inside && !event.defaultPrevented) {
       event.stopPropagation();
       onOpenChange(false);
     }

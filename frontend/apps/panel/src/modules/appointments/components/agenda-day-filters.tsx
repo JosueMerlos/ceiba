@@ -11,7 +11,8 @@ const DENSITY_ITEM =
 
 interface AgendaDayFiltersProps {
   filter: ReturnType<typeof useStatusFilter>;
-  search: Pick<ReturnType<typeof useAgendaSearch>, "query" | "setQuery">;
+  /** Null hides the search (the phone list does not fade cards, so a search there would do nothing). */
+  search: Pick<ReturnType<typeof useAgendaSearch>, "query" | "setQuery"> | null;
   /** Null hides the density choice (a phone draws a list, where it means nothing). */
   density: AgendaDensity | null;
   onDensityChange(density: AgendaDensity): void;
@@ -27,17 +28,19 @@ export function AgendaDayFilters({
   const { t } = useTranslation("appointments");
   return (
     <div className="-mt-2 mb-3 flex flex-wrap items-center gap-2">
-      <label className="flex h-[2.125rem] w-60 max-w-full items-center gap-2 rounded-[0.625rem] border px-2.5 text-muted-foreground focus-within:ring-3 focus-within:ring-ring/30">
-        <Search className="size-[0.9375rem] shrink-0" aria-hidden="true" />
-        <input
-          type="search"
-          value={search.query}
-          onChange={(event) => search.setQuery(event.target.value)}
-          placeholder={t("agenda.search")}
-          aria-label={t("agenda.search")}
-          className="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-foreground outline-none placeholder:text-muted-foreground"
-        />
-      </label>
+      {search ? (
+        <label className="flex h-[2.125rem] w-60 max-w-full items-center gap-2 rounded-[0.625rem] border px-2.5 text-muted-foreground focus-within:ring-3 focus-within:ring-ring/30">
+          <Search className="size-[0.9375rem] shrink-0" aria-hidden="true" />
+          <input
+            type="search"
+            value={search.query}
+            onChange={(event) => search.setQuery(event.target.value)}
+            placeholder={t("agenda.search")}
+            aria-label={t("agenda.search")}
+            className="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </label>
+      ) : null}
       <AgendaStatusChips
         counts={filter.counts}
         hidden={filter.hidden}

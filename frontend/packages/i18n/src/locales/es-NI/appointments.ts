@@ -27,6 +27,7 @@ export const appointments = {
     emptyOwn: "No tiene citas este día.",
     timeRange: "{{start}} a {{end}}",
     cardMeta: "{{range}}, {{status}}",
+    cardMetaWith: "{{range}}, con {{professional}}, {{status}}",
     columnMeta_one: "{{count}} cita · {{hours}} h",
     columnMeta_other: "{{count}} citas · {{hours}} h",
     occupancy: "Ocupación: {{percent}} %",

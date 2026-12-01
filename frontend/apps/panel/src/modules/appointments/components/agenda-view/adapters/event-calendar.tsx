@@ -317,6 +317,19 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
     }
   }, [calendar, selectedId, drawnKey]);
 
+  // A redraw while the detail was open (the minute tick, a new status, the search) replaced the card that opened it, so
+  // the panel cannot hand the focus back: when the detail closes and the focus fell to the page, the card takes it.
+  const openedId = useRef<string | null>(null);
+  useEffect(() => {
+    const closed = openedId.current;
+    openedId.current = selectedId;
+    const target = host.current;
+    if (!closed || selectedId || !target) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    target.querySelector<HTMLElement>(`[data-event-id="${CSS.escape(closed)}"]`)?.focus();
+  }, [selectedId]);
+
   // The time of the now line, in the hour column. The library owns that column, so the label is placed after it draws.
   useEffect(() => {
     const target = host.current;

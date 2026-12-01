@@ -182,11 +182,13 @@ export function useAgendaScreen({
       labelsOf: (appointment) => ({
         title: appointment.customer_name ?? t("agenda.customerFallback"),
         subtitle: serviceLabel(appointment),
-        meta: t("agenda.cardMeta", {
+        // By resource the column does not say who attends: screen readers hear it on every card, whatever its height.
+        meta: t(lens.ownerKind === "resource" ? "agenda.cardMetaWith" : "agenda.cardMeta", {
           range: t("agenda.timeRange", {
             start: clock(appointment.starts_at),
             end: clock(appointment.ends_at),
           }),
+          professional: professionalName(appointment.professional_id),
           status: t(`agenda.status.${appointment.status}`),
         }),
         caption: caption(appointment),
