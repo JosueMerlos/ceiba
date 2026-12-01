@@ -222,11 +222,18 @@ En el pack `platform/access` (`Api::V1::Access::*`, rutas en `packs/platform/acc
 ## Cifras del cliente y overrides de toda la empresa (M2.08)
 
 - **`GET /api/v1/organizations/:organization_id/companies/:company_id/appointments/branches/:branch_id/customers/:customer_id/appointment_stats`**
-  → `{ data: { total, attended, no_show, last_visit_at } }` (`CustomerAppointmentStats`). Solo las citas de la sucursal de la
+  → `{ data: { total, attended, no_show, last_visit_at, upcoming, past } }` (`CustomerAppointmentStats`). Solo las citas de la sucursal de la
   ruta; exige `appointments.appointment.read` ahí, igual que el historial, y un cliente de otra empresa es `404`. `total`
   excluye las `rescheduled` (la cita nueva ya cuenta), `attended` = `completed` + `checked_in`, `no_show` = `no_show` y
-  `last_visit_at` es la más reciente de las asistidas (`null` si no hay). Un solo agregado `COUNT(*) FILTER (…)` +
-  `MAX(starts_at) FILTER (…)`, sin datos personales.
+  `last_visit_at` es la más reciente de las asistidas (`null` si no hay). `upcoming` = `scheduled` o `confirmed` con
+  `starts_at` posterior a este instante; `past` = el resto de `total` (todo lo que no es próxima ni `rescheduled`, también una
+  `checked_in` futura o una cita exactamente en este instante), así que `upcoming + past = total`. Un solo agregado
+  `COUNT(*) FILTER (…)` + `MAX(starts_at) FILTER (…)`, sin datos personales.
+- **`GET …/branches/:branch_id/customers/:customer_id/appointments`** (historial) acepta `when` = `upcoming` | `past`.
+  Con `upcoming` lista las próximas por `starts_at` ascendente; con `past`, las pasadas descendente y sin las `rescheduled`;
+  sin `when` es el historial completo de siempre (descendente, con las `rescheduled`). La regla es la misma de las cifras
+  (scopes `upcoming_at`/`past_at` del modelo), de modo que cada lista tiene exactamente `upcoming` o `past` elementos. Un
+  `when` vacío, repetido o distinto de los dos valores responde `400` (`request.bad_request`); `403` y `404` como antes.
 - **`GET /api/v1/organizations/:organization_id/companies/:company_id/appointments/service_overrides`** → página de
   `ServiceOverride` (mismo serializer y mismos filtros que el listado por sucursal: sin servicios archivados, paginado por
   cursor). Exige `appointments.service.read` a alcance de empresa y devuelve **solo** los overrides de las sucursales donde

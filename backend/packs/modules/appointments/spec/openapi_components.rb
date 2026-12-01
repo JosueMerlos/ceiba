@@ -386,9 +386,11 @@ OpenapiComponents.register(
       total: { type: :integer, minimum: 0, description: "Todas las citas de la sucursal menos las reprogramadas" },
       attended: { type: :integer, minimum: 0, description: "`completed` + `checked_in`" },
       no_show: { type: :integer, minimum: 0 },
-      last_visit_at: { type: :string, format: "date-time", nullable: true, description: "La más reciente de las asistidas, en UTC; null si no hay" }
+      last_visit_at: { type: :string, format: "date-time", nullable: true, description: "La más reciente de las asistidas, en UTC; null si no hay" },
+      upcoming: { type: :integer, minimum: 0, description: "`scheduled` o `confirmed` y posteriores a este instante; son las que lista `when=upcoming`" },
+      past: { type: :integer, minimum: 0, description: "El resto de `total`: lo que lista `when=past`; `upcoming + past = total`" }
     },
-    required: %i[total attended no_show last_visit_at],
+    required: %i[total attended no_show last_visit_at upcoming past],
     additionalProperties: false
   },
   AppointmentInput: {

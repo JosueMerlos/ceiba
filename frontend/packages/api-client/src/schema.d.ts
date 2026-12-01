@@ -1569,7 +1569,7 @@ export interface paths {
         };
         /**
          * Cifras de las citas de un cliente en la sucursal
-         * @description Cuenta las citas del cliente EN LA SUCURSAL de la ruta: `total` (todas menos las reprogramadas), `attended` (`completed` + `checked_in`), `no_show` y `last_visit_at` (la más reciente de las asistidas, o `null`). Exige `appointments.appointment.read` en la sucursal, igual que el historial. Un cliente archivado conserva sus cifras.
+         * @description Cuenta las citas del cliente EN LA SUCURSAL de la ruta: `total` (todas menos las reprogramadas), `attended` (`completed` + `checked_in`), `no_show`, `last_visit_at` (la más reciente de las asistidas, o `null`), `upcoming` (programadas o confirmadas posteriores a este instante) y `past` (el resto sin las reprogramadas; `upcoming + past = total`). Exige `appointments.appointment.read` en la sucursal, igual que el historial. Un cliente archivado conserva sus cifras.
          */
         get: {
             parameters: {
@@ -1638,13 +1638,15 @@ export interface paths {
         };
         /**
          * Historial de citas de un cliente en la sucursal
-         * @description De la más reciente a la más antigua, paginado por cursor. Solo las citas de la sucursal de la ruta. Exige `appointments.appointment.read` en la sucursal. Un cliente archivado conserva su historial.
+         * @description Paginado por cursor. Solo las citas de la sucursal de la ruta. Sin `when`, todas (también las reprogramadas) de la más reciente a la más antigua. Con `when=upcoming`, las programadas o confirmadas posteriores a este instante, de la más cercana a la más lejana; con `when=past`, el resto sin las reprogramadas, de la más reciente a la más antigua. Exige `appointments.appointment.read` en la sucursal. Un cliente archivado conserva su historial.
          */
         get: {
             parameters: {
                 query?: {
                     limit?: number;
                     after?: string;
+                    /** @description Filtra por próximas (orden ascendente) o pasadas (orden descendente); un valor repetido, vacío o distinto responde 400. */
+                    when?: "upcoming" | "past";
                 };
                 header?: never;
                 path: {
@@ -1657,7 +1659,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description las citas con su estado y los nombres de profesional y servicio */
+                /** @description con when=past, solo las pasadas en orden descendente */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1667,6 +1669,24 @@ export interface paths {
                             data: components["schemas"]["CustomerAppointment"][];
                             page: components["schemas"]["PageInfo"];
                         };
+                    };
+                };
+                /** @description when distinto de upcoming o past */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description un profesional, que solo ve sus propias citas, no lee el historial del cliente */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
                 /** @description un cliente de otra empresa no existe para esta ruta */
@@ -6404,8 +6424,12 @@ export interface components {
              */
             last_visit_at: string | null;
             no_show: number;
+            /** @description El resto de `total`: lo que lista `when=past`; `upcoming + past = total` */
+            past: number;
             /** @description Todas las citas de la sucursal menos las reprogramadas */
             total: number;
+            /** @description `scheduled` o `confirmed` y posteriores a este instante; son las que lista `when=upcoming` */
+            upcoming: number;
         };
         /** @description Alta de un cliente */
         CustomerInput: {

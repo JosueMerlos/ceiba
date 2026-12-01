@@ -7,6 +7,9 @@ module Appointments
     # The customer showed up: the outcome that counts as a visit.
     ATTENDED_STATUSES = %w[completed checked_in].freeze
 
+    # Still to happen: booked or confirmed. Anything else that lies in the future (checked in, cancelled) is already settled.
+    UPCOMING_STATUSES = %w[scheduled confirmed].freeze
+
     SOURCES = %w[panel public_booking].freeze
 
     # Closed lists, mirrored by CHECKs: who cancelled and why are codes, never free text.
@@ -28,5 +31,12 @@ module Appointments
     scope :overlapping, ->(from, to) { where("blocks_from < ? AND blocks_to > ?", to, from) }
     # A customer's appointments at ONE branch: what the profile's history and figures read.
     scope :of_customer_at, ->(branch, customer_id) { where(company_id: branch.company_id, branch_id: branch.id, customer_id:) }
+    # The ONE rule for "upcoming" and "past", as SQL conditions, so the customer's lists and figures can never disagree. They
+    # split the non-rescheduled appointments (the new one already counts) and an appointment starting exactly at `now` is past.
+    def self.upcoming_condition(now) = sanitize_sql([ "status IN (?) AND starts_at > ?", UPCOMING_STATUSES, now ])
+    def self.past_condition(now) = sanitize_sql([ "status <> ? AND NOT (#{upcoming_condition(now)})", "rescheduled" ])
+
+    scope :upcoming_at, ->(now) { where(upcoming_condition(now)) }
+    scope :past_at, ->(now) { where(past_condition(now)) }
   end
 end
