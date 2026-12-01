@@ -10,6 +10,7 @@ import {
   minutesBetweenWalls,
   minutesOfWall,
   nextMinute,
+  timeOfWall,
 } from "../../../lib/agenda-time";
 import { element } from "../../../lib/calendar-dom";
 import {
@@ -21,7 +22,13 @@ import {
 import { cardTier, HOUR_HEIGHT, type CardTier } from "../card-tier";
 import { useAgendaViewDensity } from "../density";
 import "../agenda-view.css";
-import type { AgendaDensity, AgendaViewEvent, AgendaViewProps, AgendaViewResource } from "../types";
+import type {
+  AgendaDensity,
+  AgendaViewBlock,
+  AgendaViewEvent,
+  AgendaViewProps,
+  AgendaViewResource,
+} from "../types";
 
 const SLOT_MINUTES = 30;
 const WEEK_SLOT_HEIGHT_PX = 32;
@@ -33,7 +40,6 @@ const THREE_LINES_FROM_MINUTES = 60;
 const SCROLL_BEFORE_NOW_MINUTES = 60;
 
 const VIEW = { day: "resourceTimeGridDay", week: "timeGridWeek" } as const;
-const BLOCK_PREFIX = "block-";
 
 /** Slot height and column width of each view: only the day follows the density. */
 const slotHeight = (mode: AgendaViewProps["mode"], density: AgendaDensity) =>
@@ -101,9 +107,9 @@ function weekCard(event: AgendaViewEvent) {
 }
 
 /** A closed stretch or an absence: a striped band, with the absence's text when it has one. */
-function band(block: AgendaViewProps["blocks"][number]) {
+function band(block: AgendaViewBlock) {
   const node = element("div", "agenda-band", block.label ?? "");
-  node.dataset.kind = block.kind ?? "closed";
+  node.dataset.kind = block.kind;
   return node;
 }
 
@@ -134,6 +140,10 @@ function columnHeader(resource: AgendaViewResource) {
   return header;
 }
 
+/** The appointment or the block a calendar event was built from. */
+const parts = (event: Calendar.Event) =>
+  event.extendedProps as { card?: AgendaViewEvent; block?: AgendaViewBlock };
+
 /** The outline of the card whose detail is open, for sight and for screen readers. */
 function markSelected(node: HTMLElement, selected: boolean | undefined) {
   if (selected) node.setAttribute("aria-current", "true");
@@ -152,20 +162,24 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
   const { mode, date, resources, events, blocks, range, stepMinutes, now } = props;
   const density = useAgendaViewDensity();
   const host = useRef<HTMLDivElement>(null);
-  const latest = useLatest({ ...props, density });
+  const selectedId = props.events.find((event) => event.selected)?.id ?? null;
+  const latest = useLatest({ ...props, density, selectedId });
 
   const calendarEvents = useMemo(() => {
-    const cards = events.map((event) => ({
-      id: event.id,
-      resourceIds: [event.resourceId],
-      start: event.start,
-      end: event.end,
-      title: event.title,
-      startEditable: event.movable,
+    // What a card shows travels with it; its selection does not (see the redraw key below).
+    const cards = events.map(({ selected: _selected, ...card }) => ({
+      id: card.id,
+      extendedProps: { card },
+      resourceIds: [card.resourceId],
+      start: card.start,
+      end: card.end,
+      title: card.title,
+      startEditable: card.movable,
       durationEditable: false,
     }));
     const closed = blocks.map((block, index) => ({
-      id: `${BLOCK_PREFIX}${index}`,
+      id: `block-${index}`,
+      extendedProps: { block },
       resourceIds: [block.resourceId],
       start: block.start,
       end: block.end,
@@ -221,14 +235,10 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
         return { domNodes: column ? [columnHeader(column)] : [] };
       },
       eventContent: ({ event }: { event: Calendar.Event }) => {
-        const current = latest.current;
-        const id = String(event.id);
-        if (id.startsWith(BLOCK_PREFIX)) {
-          const block = current.blocks[Number(id.slice(BLOCK_PREFIX.length))];
-          return { domNodes: block ? [band(block)] : [] };
-        }
-        const card = current.events.find((item) => item.id === id);
+        const { card, block } = parts(event);
+        if (block) return { domNodes: [band(block)] };
         if (!card) return { domNodes: [] };
+        const current = latest.current;
         if (current.mode === "week") return { domNodes: [weekCard(card)] };
         const tier = cardTier(minutesBetweenWalls(card.start, card.end), current.density);
         return { domNodes: [dayCard(card, tier)] };
@@ -236,13 +246,11 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
       eventDidMount: ({ event, el }: { event: Calendar.Event; el: HTMLElement }) => {
         const id = String(event.id);
         el.dataset.eventId = id;
-        markSelected(el, latest.current.events.find((item) => item.id === id)?.selected);
+        markSelected(el, id === latest.current.selectedId);
       },
       eventClick: ({ event }: { event: Calendar.Event }) => {
-        const id = String(event.id);
-        if (latest.current.events.some((item) => item.id === id)) {
-          latest.current.onOpenEvent?.(id);
-        }
+        const { card } = parts(event);
+        if (card) latest.current.onOpenEvent?.(card.id);
       },
       dateClick: ({ date: clicked, resource }: { date: Date; resource?: { id: unknown } }) => {
         const slot = toSlot(clicked, resource);
@@ -285,9 +293,9 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
   // Compared by content: a refetch or a late label lookup builds equal arrays, and redrawing them would replace the cards
   // under the pointer and swallow a click. The cards' texts are read from `events` when drawn, so they are in the key.
   useCalendarOption(calendar, "resources", calendarResources, JSON.stringify(calendarResources));
-  // Selection is left out: it only outlines a card (below), and redrawing would replace the card that opened the detail,
-  // which then could not take the focus back when the detail closes.
-  const drawnKey = JSON.stringify([calendarEvents, events.map(({ selected: _, ...rest }) => rest)]);
+  // Selection is left out of the cards: it only outlines one (below), and redrawing would replace the card that opened
+  // the detail, which then could not take the focus back when the detail closes.
+  const drawnKey = JSON.stringify(calendarEvents);
   useCalendarOption(calendar, "events", calendarEvents, drawnKey);
   const latestEvents = useLatest(calendarEvents);
   const drawnDensity = useRef(density);
@@ -301,7 +309,6 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
     calendar.setOption("events", [...latestEvents.current]);
   }, [calendar, mode, density, latestEvents]);
 
-  const selectedId = events.find((event) => event.selected)?.id ?? null;
   useEffect(() => {
     const target = host.current;
     if (!calendar || !target) return;
@@ -316,7 +323,7 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
     if (!calendar || !target || mode !== "day" || !now) return;
     const offset = nowOffset(now, { startMinute, endMinute }, density);
     if (offset === null) return;
-    const label = element("span", "agenda-now-label", formatShortClock(now.slice(11, 16)));
+    const label = element("span", "agenda-now-label", formatShortClock(timeOfWall(now)));
     label.setAttribute("aria-hidden", "true");
     label.style.setProperty("--agenda-now-y", `${offset}px`);
     // The library may rebuild its columns (another day, range or density): the label goes back whenever it is gone.

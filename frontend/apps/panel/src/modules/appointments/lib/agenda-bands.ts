@@ -1,5 +1,6 @@
-import { formatClock, type TFunction } from "@ceiba/i18n";
+import type { TFunction } from "@ceiba/i18n";
 import type { AgendaBlock } from "./agenda-model";
+import { clockOfWall } from "./agenda-time";
 
 const SPAN_KEY = {
   professional: { allDay: "absentAllDay", from: "absentFrom", between: "absentBetween" },
@@ -17,9 +18,9 @@ export function bandLabel(
   t: TFunction<"appointments">,
 ): string | undefined {
   if (block.kind !== "absence") return undefined;
-  const text = t(`agenda.band.${SPAN_KEY[ownerKind][block.span ?? "between"]}`, {
-    start: formatClock(block.start.slice(11, 16)),
-    end: formatClock(block.end.slice(11, 16)),
+  const text = t(`agenda.band.${SPAN_KEY[ownerKind][block.span]}`, {
+    start: clockOfWall(block.start),
+    end: clockOfWall(block.end),
   });
   const reason = block.reason?.trim();
   return reason ? t("agenda.band.withReason", { text, reason }) : text;

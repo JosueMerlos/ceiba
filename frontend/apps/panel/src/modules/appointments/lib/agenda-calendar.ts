@@ -57,7 +57,7 @@ export function toCalendarResources({
 }: {
   columns: readonly AgendaColumn[];
   events: readonly AgendaViewEvent[];
-  /** The column's open hours that day, in minutes; null while unknown or without hours. */
+  /** The column's open hours that day, in minutes (0 when closed all day); null while unknown. */
   openMinutesOf(id: string): number | null;
   kind: "professional" | "resource";
   labels: ColumnLabels;
@@ -73,13 +73,15 @@ export function toCalendarResources({
   return columns.map(({ id, title }) => {
     const { count, minutes } = booked.get(id) ?? { count: 0, minutes: 0 };
     const open = openMinutesOf(id);
-    const percent = open ? Math.min(FULL_PERCENT, Math.round((minutes / open) * FULL_PERCENT)) : 0;
-    return {
+    const column: AgendaViewResource = {
       id,
       title,
       detail: labels.detail(count, Math.round((minutes / MINUTES_PER_HOUR) * 10) / 10),
       kind,
-      occupancy: { percent, label: labels.occupancy(percent) },
     };
+    // Unknown hours draw no bar; known hours with nothing open that day draw an empty one.
+    if (open === null) return column;
+    const percent = open ? Math.min(FULL_PERCENT, Math.round((minutes / open) * FULL_PERCENT)) : 0;
+    return { ...column, occupancy: { percent, label: labels.occupancy(percent) } };
   });
 }

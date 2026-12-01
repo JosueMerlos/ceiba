@@ -1,6 +1,7 @@
 import { useTranslation } from "@ceiba/i18n";
 import { ToggleGroup, ToggleGroupItem } from "@ceiba/ui";
 import { Rows2, Rows4, Search } from "lucide-react";
+import type { useAgendaSearch } from "../lib/use-agenda-search";
 import type { useStatusFilter } from "../lib/use-status-filter";
 import { AgendaStatusChips } from "./agenda-status-chips";
 import type { AgendaDensity } from "./agenda-view/types";
@@ -10,13 +11,19 @@ const DENSITY_ITEM =
 
 interface AgendaDayFiltersProps {
   filter: ReturnType<typeof useStatusFilter>;
+  search: Pick<ReturnType<typeof useAgendaSearch>, "query" | "setQuery">;
   /** Null hides the density choice (a phone draws a list, where it means nothing). */
   density: AgendaDensity | null;
   onDensityChange(density: AgendaDensity): void;
 }
 
 /** The day's second row: the search, the status chips and, on a wide screen, the density. */
-export function AgendaDayFilters({ filter, density, onDensityChange }: AgendaDayFiltersProps) {
+export function AgendaDayFilters({
+  filter,
+  search,
+  density,
+  onDensityChange,
+}: AgendaDayFiltersProps) {
   const { t } = useTranslation("appointments");
   return (
     <div className="-mt-2 mb-3 flex flex-wrap items-center gap-2">
@@ -24,8 +31,8 @@ export function AgendaDayFilters({ filter, density, onDensityChange }: AgendaDay
         <Search className="size-[0.9375rem] shrink-0" aria-hidden="true" />
         <input
           type="search"
-          value={filter.query}
-          onChange={(event) => filter.setQuery(event.target.value)}
+          value={search.query}
+          onChange={(event) => search.setQuery(event.target.value)}
           placeholder={t("agenda.search")}
           aria-label={t("agenda.search")}
           className="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-foreground outline-none placeholder:text-muted-foreground"

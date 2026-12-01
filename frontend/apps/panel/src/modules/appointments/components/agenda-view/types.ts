@@ -12,9 +12,12 @@ export interface AgendaViewResource {
   detail: string;
   /** Drawn as a person (round avatar) or a place (square one). Defaults to a person. */
   kind?: "professional" | "resource";
-  /** How much of the day's hours is booked, with its accessible text. Absent: no bar. */
+  /** How much of the day's hours is booked, with its accessible text. Absent while the hours are unknown: no bar. */
   occupancy?: { percent: number; label: string };
 }
+
+/** A block as drawn: the band's text, already translated, when it has one (an absence). */
+export type AgendaViewBlock = AgendaBlock & { label?: string };
 
 export interface AgendaViewEvent {
   id: string;
@@ -48,7 +51,7 @@ export interface AgendaViewProps {
   timeZone: string;
   resources: readonly AgendaViewResource[];
   events: readonly AgendaViewEvent[];
-  blocks: readonly AgendaBlock[];
+  blocks: readonly AgendaViewBlock[];
   range: MinuteRange;
   stepMinutes: number;
   /** Where the current-time line goes, when the visible range includes today. */

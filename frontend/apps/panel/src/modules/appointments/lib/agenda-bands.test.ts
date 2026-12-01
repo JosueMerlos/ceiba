@@ -56,7 +56,7 @@ describe("bandLabel", () => {
     );
   });
 
-  it("las horas cerradas (y un bloque sin tipo) no llevan texto", () => {
+  it("las horas cerradas y el tiempo ocupado no llevan texto", () => {
     expect(
       label(
         { resourceId: "p1", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00`, kind: "closed" },
@@ -66,7 +66,7 @@ describe("bandLabel", () => {
     ).toBeUndefined();
     expect(
       label(
-        { resourceId: "p1", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00` },
+        { resourceId: "p1", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00`, kind: "busy" },
         "professional",
         t,
       ),

@@ -23,19 +23,14 @@ export interface MinuteRange {
   endMinute: number;
 }
 
-export interface AgendaBlock {
-  resourceId: string;
-  start: WallClock;
-  end: WallClock;
-  /** Closed hours or an absence. Without it, time that is only busy (e.g. hidden appointments): no band text. */
-  kind?: "closed" | "absence";
-  /** An absence's free-text reason. */
-  reason?: string | null;
-  /** How an absence sits in the day's open hours, which decides how its band reads. */
-  span?: "allDay" | "from" | "between";
-  /** The band's text, already translated by the screen. */
-  label?: string;
-}
+/**
+ * Time that cannot be booked: closed hours, busy time (appointments the chips hide) or an absence, which carries its
+ * reason and how it sits in the day's open hours (that decides how its band reads).
+ */
+export type AgendaBlock = { resourceId: string; start: WallClock; end: WallClock } & (
+  | { kind: "closed" | "busy" }
+  | { kind: "absence"; reason: string | null; span: "allDay" | "from" | "between" }
+);
 
 export interface AgendaColumn {
   id: string;
@@ -254,7 +249,12 @@ export function closeUnknownHours({
   return [
     ...blocks,
     ...unknown.flatMap((resourceId) =>
-      days.map((day) => ({ resourceId, start: `${day}T${start}`, end: `${day}T${end}` })),
+      days.map((day): AgendaBlock => ({
+        resourceId,
+        start: `${day}T${start}`,
+        end: `${day}T${end}`,
+        kind: "closed",
+      })),
     ),
   ];
 }

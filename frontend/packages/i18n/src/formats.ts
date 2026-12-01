@@ -57,22 +57,18 @@ export function formatClock(clock: string): string {
   return normalizeSpaces(timeFormat("UTC").format(Date.UTC(1970, 0, 1, hours, minutes)));
 }
 
-const clockDigits = (clock: string) => {
-  const [hours = 0, minutes = 0] = clock.split(":").map(Number);
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")}`;
-};
-
 /**
  * "9:00" for a wall-clock time "09:00". Only for grids with an hour axis, which already tells morning from afternoon;
  * everything else (and every accessible name) uses `formatClock`.
  */
 export function formatShortClock(clock: string): string {
-  return clockDigits(clock);
+  const [hours = 0, minutes = 0] = clock.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")}`;
 }
 
 /** The short span "9:00 – 10:00", under the same rule as `formatShortClock`. */
 export function formatClockRange(start: string, end: string): string {
-  return `${clockDigits(start)}${NBSP}–${NBSP}${clockDigits(end)}`;
+  return `${formatShortClock(start)}${NBSP}–${NBSP}${formatShortClock(end)}`;
 }
 
 /** "lun 14 dic 2026": the date of an instant in the branch's zone. */

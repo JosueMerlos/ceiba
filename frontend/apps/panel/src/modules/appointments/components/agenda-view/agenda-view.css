@@ -348,7 +348,7 @@
   display: none;
 }
 
-/* Phone list: the same status colors as the timeline, on a full-width row. */
+/* Phone list: the same status colors as the day grid, on a full-width row. */
 .agenda-card.agenda-list__card {
   flex-direction: row;
   gap: 0.75rem;

@@ -44,19 +44,22 @@ describe("toCalendarResources", () => {
     });
   });
 
-  it("sin horario ese día la barra queda vacía; nunca pasa de 100 %", () => {
-    const [empty, full] = toCalendarResources({
+  it("cerrado ese día la barra queda vacía, sin horario conocido no hay barra, y nunca pasa de 100 %", () => {
+    const open: Record<string, number | null> = { luis: 0, ana: null, rosa: 60 };
+    const [closed, unknown, full] = toCalendarResources({
       columns: [
         { id: "luis", title: "Luis Pérez" },
+        { id: "ana", title: "Ana Gómez" },
         { id: "rosa", title: "Rosa Martínez" },
       ],
       events: [...luis, booking("rosa", "08:00:00", "12:00:00")],
-      openMinutesOf: (id) => (id === "luis" ? null : 60),
+      openMinutesOf: (id) => open[id] ?? null,
       kind: "professional",
       labels,
     });
 
-    expect(empty?.occupancy?.percent).toBe(0);
+    expect(closed?.occupancy?.percent).toBe(0);
+    expect(unknown?.occupancy).toBeUndefined();
     expect(full?.occupancy?.percent).toBe(100);
   });
 

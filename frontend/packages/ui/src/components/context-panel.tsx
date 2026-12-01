@@ -5,6 +5,12 @@ import { Button } from "./button";
 
 const DEFAULT_ANCHOR_TOP_PX = 16;
 
+// The floating card is tighter than the docked column, which has a whole screen side to breathe in.
+const SPACING = {
+  floating: { header: "px-4 pt-4", body: "gap-3 px-4 pt-3 pb-4", footer: "px-4 py-3" },
+  docked: { header: "px-5 pt-5", body: "gap-4 px-5 py-4", footer: "px-5 py-4" },
+} as const;
+
 interface ContextPanelProps {
   /** Also the target of the close button's `aria-controls`. */
   id: string;
@@ -48,6 +54,7 @@ function ContextPanel({
   children,
 }: ContextPanelProps) {
   const floating = variant === "floating";
+  const spacing = SPACING[variant];
   const titleId = `${id}-title`;
 
   useEffect(() => {
@@ -90,13 +97,7 @@ function ContextPanel({
         className,
       )}
     >
-      <div
-        className={cn(
-          "flex gap-2",
-          eyebrow ? "items-start" : "items-center",
-          floating ? "px-4 pt-4" : "px-5 pt-5",
-        )}
-      >
+      <div className={cn("flex gap-2", eyebrow ? "items-start" : "items-center", spacing.header)}>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
           {eyebrow}
           <h2 id={titleId} className="w-full truncate font-display text-lg font-semibold">
@@ -117,18 +118,12 @@ function ContextPanel({
       </div>
       <div
         data-slot="context-panel-body"
-        className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto",
-          floating ? "gap-3 px-4 pt-3 pb-4" : "gap-4 px-5 py-4",
-        )}
+        className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", spacing.body)}
       >
         {children}
       </div>
       {footer ? (
-        <div
-          data-slot="context-panel-footer"
-          className={cn("flex gap-2 border-t", floating ? "px-4 py-3" : "px-5 py-4")}
-        >
+        <div data-slot="context-panel-footer" className={cn("flex gap-2 border-t", spacing.footer)}>
           {footer}
         </div>
       ) : null}

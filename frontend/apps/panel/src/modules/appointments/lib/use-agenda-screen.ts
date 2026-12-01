@@ -28,7 +28,14 @@ import {
   type AgendaColumn,
 } from "./agenda-model";
 import { useAgendaPermissions } from "./agenda-permissions";
-import { addDays, mondayOf, toWallClock, todayInZone, type PlainDate } from "./agenda-time";
+import {
+  addDays,
+  mondayOf,
+  timeOfWall,
+  toWallClock,
+  todayInZone,
+  type PlainDate,
+} from "./agenda-time";
 import { useAgendaAvailability } from "./use-agenda-availability";
 
 const DEFAULT_STEP_MINUTES = 15;
@@ -159,7 +166,7 @@ export function useAgendaScreen({
 
   const events = useMemo(() => {
     const clock = (iso: string) => formatTime(iso, timeZone);
-    const wall = (iso: string) => toWallClock(iso, timeZone).slice(11, 16);
+    const wall = (iso: string) => timeOfWall(toWallClock(iso, timeZone));
     // By resource the column does not say who attends, so the third line does.
     const caption = (appointment: AgendaAppointment) =>
       lens.ownerKind === "resource"

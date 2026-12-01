@@ -293,7 +293,14 @@ describe("closeUnknownHours", () => {
   const DAY = "2026-11-18";
 
   it("cierra el día entero de quien todavía no tiene horario cargado y respeta lo conocido", () => {
-    const known = [{ resourceId: "rosa", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00` }];
+    const known = [
+      {
+        resourceId: "rosa",
+        start: `${DAY}T12:00:00`,
+        end: `${DAY}T13:00:00`,
+        kind: "closed" as const,
+      },
+    ];
     expect(
       closeUnknownHours({
         blocks: known,
@@ -302,11 +309,21 @@ describe("closeUnknownHours", () => {
         days: [DAY],
         range,
       }),
-    ).toEqual([...known, { resourceId: "luis", start: `${DAY}T08:00:00`, end: `${DAY}T18:00:00` }]);
+    ).toEqual([
+      ...known,
+      { resourceId: "luis", start: `${DAY}T08:00:00`, end: `${DAY}T18:00:00`, kind: "closed" },
+    ]);
   });
 
   it("con todo conocido devuelve los mismos bloques", () => {
-    const blocks = [{ resourceId: "luis", start: `${DAY}T08:00:00`, end: `${DAY}T09:00:00` }];
+    const blocks = [
+      {
+        resourceId: "luis",
+        start: `${DAY}T08:00:00`,
+        end: `${DAY}T09:00:00`,
+        kind: "closed" as const,
+      },
+    ];
     expect(
       closeUnknownHours({
         blocks,

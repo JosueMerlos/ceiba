@@ -277,6 +277,8 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
               start: `${DAY}T14:00:00`,
               end: `${DAY}T18:00:00`,
               kind: "absence",
+              reason: "Cita médica",
+              span: "from",
               label: "Ausente desde las 2:00 p. m. · Cita médica",
             },
           ],

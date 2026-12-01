@@ -103,9 +103,10 @@ async function inColumn(page: Page, card: Locator, name: string) {
 }
 
 /** Whether a card starts in the hour row labelled `HH:00` in the hour column: its position, not its text. */
-async function inHour(page: Page, card: Locator, day: string, hour: string) {
+async function inHour(page: Page, card: Locator, hour: string) {
   const row = page.locator(
-    `.ec-body .ec-sidebar .ec-slot:has(time[datetime="${day}T${hour}:00:00"])`,
+    // The library stamps the hour labels with a date of its own: only the time of day identifies the row.
+    `.ec-body .ec-sidebar .ec-slot:has(time[datetime$="T${hour}:00:00"])`,
   );
   const slot = (await row.boundingBox())!;
   const box = (await card.boundingBox())!;
@@ -255,7 +256,7 @@ test.describe("agenda del día", () => {
           hourCycle: "h23",
           timeZone: "America/Managua",
         }).format(new Date(item.starts_at));
-        expect(await inHour(page, card, pilotDay(), hourColumn)).toBe(true);
+        expect(await inHour(page, card, hourColumn)).toBe(true);
       }
       await shot(page, testInfo, "45-agenda-columnas-madrid");
     });
