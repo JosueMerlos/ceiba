@@ -188,7 +188,7 @@ interface PageHeaderProps {
 
 function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div data-slot="page-header" className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="grid gap-1">
         <h1 className="font-display text-2xl font-semibold md:text-3xl">{title}</h1>
         {description ? <p className="max-w-prose text-muted-foreground">{description}</p> : null}

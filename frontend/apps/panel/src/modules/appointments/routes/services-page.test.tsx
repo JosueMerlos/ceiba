@@ -186,6 +186,8 @@ describe("Servicios", () => {
       asManager();
       servicesBackend({ services: [corte] });
       const { user } = await openServices();
+      // Nor does it apply Tailwind: the sheet's area is the panel's positioned frame through its `relative` class.
+      document.querySelector("main")!.parentElement!.style.position = "relative";
 
       await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
       const panel = await screen.findByRole("complementary", { name: "Corte clásico" });

@@ -15,3 +15,11 @@ export function AsidePortal({ children }: { children: ReactNode }) {
   const slot = useContext(AsideSlotContext);
   return slot ? createPortal(children, slot) : null;
 }
+
+/** Where the slot's floating panels are measured from: the first positioned ancestor of the slot. */
+export function asideFrame(slot: HTMLElement | null) {
+  let current = slot?.parentElement ?? null;
+  while (current && getComputedStyle(current).position === "static")
+    current = current.parentElement;
+  return current;
+}

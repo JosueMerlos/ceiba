@@ -3,7 +3,7 @@ import { LoadingState, PageBody, PageFrame, PageHeader } from "@ceiba/ui";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ContextBranchGate } from "../../../platform/context/context-branch-gate";
 import { useMe } from "../../../platform/me/me-provider";
-import { useAsideSlot } from "../../../platform/shell/aside-slot";
+import { asideFrame, useAsideSlot } from "../../../platform/shell/aside-slot";
 import type { Branch } from "../api/catalog";
 import { AgendaPanelAnchorContext } from "../components/agenda/agenda-side-panel";
 import { AppointmentDetailPanel } from "../components/agenda/appointment-detail-panel";
@@ -57,14 +57,6 @@ export function AgendaPage() {
   );
 }
 
-/** Where an absolutely placed child of `node` is measured from: its first positioned ancestor. */
-function containingBlock(node: HTMLElement | null) {
-  let current = node?.parentElement ?? null;
-  while (current && getComputedStyle(current).position === "static")
-    current = current.parentElement;
-  return current;
-}
-
 /**
  * The agenda box's top edge, measured from where the floating panels are placed (the containing block of the shell's
  * panel slot), so they open level with the grid instead of over the page's header.
@@ -75,7 +67,7 @@ function useAnchorTop() {
   const [top, setTop] = useState<number>();
   useLayoutEffect(() => {
     const box = ref.current;
-    const frame = containingBlock(slot);
+    const frame = asideFrame(slot);
     if (!box || !frame) return;
     const measure = () =>
       setTop(Math.round(box.getBoundingClientRect().top - frame.getBoundingClientRect().top));

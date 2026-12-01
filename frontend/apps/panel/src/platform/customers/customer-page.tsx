@@ -75,7 +75,7 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   }
 
   return (
-    <div className="flex flex-col gap-[18px]">
+    <div className="flex flex-col gap-[18px] text-sm">
       <Link
         to="/customers"
         className="flex w-max items-center gap-1 text-[0.8125rem] font-semibold text-primary hover:underline"

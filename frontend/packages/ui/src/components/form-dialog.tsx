@@ -277,7 +277,8 @@ function TabsDialog(props: FormDialogTabsProps) {
 function StepsDialog(props: FormDialogStepsProps) {
   const current = props.steps.findIndex((item) => item.id === props.step);
   const last = current === props.steps.length - 1;
-  const canSkip = props.steps[current]?.optional && props.onSkip;
+  // On the last step skipping and finishing are the same act, so only the finish button remains.
+  const canSkip = props.steps[current]?.optional && props.onSkip && !last;
   const advanceOnly = props.dirty === false && props.onContinue !== undefined;
   return (
     <FormDialogShell

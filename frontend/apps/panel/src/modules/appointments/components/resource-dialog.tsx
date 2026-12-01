@@ -130,18 +130,11 @@ export function EditResourceDialog({
 
   // Hours and absences have a form only once their data loaded: until then the footer has nothing to submit.
   const footer = {
-    data: { editable: true, label: t("catalog.resourceForm.save"), pending: update.isPending },
-    schedule: {
-      editable: reads.schedule.isSuccess,
-      label: t("catalog.schedule.save"),
-      pending: writes.pending.schedule,
-    },
-    timeOffs: {
-      editable: reads.timeOffs.isSuccess,
-      label: t("catalog.timeOffForm.create"),
-      pending: writes.pending.timeOffs,
-    },
+    data: { editable: true, pending: update.isPending },
+    schedule: { editable: reads.schedule.isSuccess, pending: writes.pending.schedule },
+    timeOffs: { editable: reads.timeOffs.isSuccess, pending: writes.pending.timeOffs },
   }[tab];
+  const label = (id: Section) => t(`catalog.resources.sections.${id}`);
 
   return (
     <FormDialog
@@ -151,7 +144,7 @@ export function EditResourceDialog({
       className="sm:max-w-[800px]"
       leading={initials(resource.name)}
       title={resource.name}
-      tabs={sections.map((id) => ({ id, label: t(`catalog.resources.sections.${id}`) }))}
+      tabs={sections.map((id) => ({ id, label: label(id) }))}
       tab={tab}
       onTabChange={(next) => {
         setTab(next as Section);
@@ -159,8 +152,9 @@ export function EditResourceDialog({
       }}
       dirty={dirty}
       formId={footer.editable ? formId : undefined}
-      saveLabel={footer.label}
+      saveLabel={tab === "timeOffs" ? t("catalog.timeOffForm.create") : labels.tabs.saveLabel}
       pending={footer.pending}
+      note={t("common:formDialog.tabNote", { tab: label(tab) })}
     >
       {tab === "data" ? (
         <ResourceForm
