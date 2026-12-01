@@ -1,7 +1,9 @@
 import { X } from "lucide-react";
-import { useEffect, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { Button } from "./button";
+
+const DEFAULT_ANCHOR_TOP_PX = 16;
 
 interface ContextPanelProps {
   /** Also the target of the close button's `aria-controls`. */
@@ -15,6 +17,11 @@ interface ContextPanelProps {
   footer?: ReactNode;
   /** `floating` (default) overlays the sheet without taking its width; `docked` is a column beside it from `lg`. */
   variant?: "floating" | "docked";
+  /**
+   * Floating only: pixels from the top of the sheet's area to the card's top edge (default 16). A screen whose own
+   * header holds the panel's toggles passes where its content starts, so the card never covers them.
+   */
+  anchorTop?: number;
   className?: string;
   children: ReactNode;
 }
@@ -33,9 +40,11 @@ function ContextPanel({
   closeLabel,
   footer,
   variant = "floating",
+  anchorTop = DEFAULT_ANCHOR_TOP_PX,
   className,
   children,
 }: ContextPanelProps) {
+  const floating = variant === "floating";
   const titleId = `${id}-title`;
 
   useEffect(() => {
@@ -65,10 +74,14 @@ function ContextPanel({
       data-slot="context-panel"
       data-variant={variant}
       onKeyDown={onKeyDown}
+      style={
+        floating ? ({ "--context-panel-top": `${anchorTop}px` } as CSSProperties) : undefined
+      }
       className={cn(
         "z-40 flex flex-col rounded-2xl border bg-background",
-        variant === "floating"
-          ? "absolute inset-y-2 right-2 w-[min(22rem,calc(100%-1rem))] shadow-lg"
+        floating
+          ? // A card as tall as its content, capped by the sheet: only its body scrolls past the cap.
+            "absolute top-(--context-panel-top) right-4 max-h-[calc(100%-var(--context-panel-top)-1rem)] w-[min(20rem,calc(100%-2rem))] shadow-lg"
           : [
               "fixed inset-y-2 right-2 w-[min(22rem,calc(100vw-1rem))] shadow-lg",
               "lg:static lg:inset-y-auto lg:right-auto lg:z-auto lg:h-full lg:w-80 lg:shrink-0 lg:shadow-none",
@@ -76,14 +89,14 @@ function ContextPanel({
         className,
       )}
     >
-      <div className="flex items-center gap-2 px-5 pt-5">
+      <div className={cn("flex items-center gap-2", floating ? "px-4 pt-4" : "px-5 pt-5")}>
         <h2 id={titleId} className="min-w-0 flex-1 truncate font-display text-lg font-semibold">
           {title}
         </h2>
         <Button
           variant="ghost"
           size="icon"
-          className="size-8 bg-sidebar"
+          className="size-8 shrink-0 bg-sidebar"
           aria-label={closeLabel}
           aria-expanded="true"
           aria-controls={id}
@@ -92,8 +105,23 @@ function ContextPanel({
           <X aria-hidden="true" />
         </Button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">{children}</div>
-      {footer ? <div className="flex gap-2 border-t px-5 py-4">{footer}</div> : null}
+      <div
+        data-slot="context-panel-body"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-y-auto",
+          floating ? "gap-3 px-4 pt-3 pb-4" : "gap-4 px-5 py-4",
+        )}
+      >
+        {children}
+      </div>
+      {footer ? (
+        <div
+          data-slot="context-panel-footer"
+          className={cn("flex gap-2 border-t", floating ? "px-4 py-3" : "px-5 py-4")}
+        >
+          {footer}
+        </div>
+      ) : null}
     </aside>
   );
 }
