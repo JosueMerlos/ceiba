@@ -84,6 +84,7 @@ export function staffBackend({
     timeOffs: { ...timeOffs },
     contacts: { ...contacts },
     professionalReads: [] as string[],
+    professionalLists: 0,
     companyTimeOffs: { ...companyTimeOffs },
     createdProfessionals: [] as unknown[],
     patchedProfessionals: [] as { id: string; body: unknown }[],
@@ -162,9 +163,12 @@ export function staffBackend({
   ];
 
   server.use(
-    http.get(`${STAFF}/professionals`, () =>
-      HttpResponse.json(page(state.professionals.filter((item) => item.archived_at === null))),
-    ),
+    http.get(`${STAFF}/professionals`, () => {
+      state.professionalLists += 1;
+      return HttpResponse.json(
+        page(state.professionals.filter((item) => item.archived_at === null)),
+      );
+    }),
     http.post(`${STAFF}/professionals`, async ({ request }) => {
       const body = (await request.json()) as {
         display_name: string;

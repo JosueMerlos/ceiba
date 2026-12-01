@@ -1,3 +1,4 @@
+import { formatClock } from "@ceiba/i18n";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { delay, http, HttpResponse } from "msw";
@@ -165,10 +166,7 @@ describe("Profesionales: lista y gates", () => {
     expect(await within(panel).findByText("Corte clásico")).toBeTruthy();
     expect(within(panel).getByText("Sucursal Centro")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
-    // The block, not the day header that repeats its hours.
-    expect(
-      await within(schedule).findByRole("button", { name: rangeName("08:00", "12:00") }),
-    ).toBeTruthy();
+    expect(await within(schedule).findByText(rangeName("08:00", "12:00"))).toBeTruthy();
     expect(within(panel).queryByRole("textbox")).toBeNull();
     expect(within(panel).queryByRole("checkbox")).toBeNull();
     expect(within(panel).queryByRole("button", { name: /Guardar|Agregar|Editar/ })).toBeNull();
@@ -997,5 +995,90 @@ describe("Profesionales: sin sucursales (ausencias pendientes y aviso al asignar
       within(confirm).getByText(/Si este profesional tiene ausencias registradas/),
     ).toBeTruthy();
     expect(backend.companyTimeOffReads).toBe(0);
+  });
+});
+
+describe("Profesionales: detalle compacto", () => {
+  const week = [
+    ...[1, 2, 3, 4, 5].flatMap((day) => [
+      scheduleSlot(`m${day}`, day, "08:00", "12:00"),
+      scheduleSlot(`t${day}`, day, "13:00", "18:00"),
+    ]),
+    scheduleSlot("s6", 6, "08:00", "13:00"),
+  ];
+
+  const asReception = () =>
+    signedInBackend({
+      me: meFixture({
+        role: "receptionist",
+        permissions: STAFF_READER_PERMISSIONS,
+        branch: centro,
+      }),
+      branches: [centro],
+    });
+
+  it("la recepción ve la tarjeta flotante con el horario resumido en tres líneas, sin grilla ni scroll", async () => {
+    asReception();
+    servicesBackend({ services: [corte] });
+    staffBackend({ professionals: [efrain], schedules: { p1: week } });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    expect(panel.getAttribute("data-variant")).toBe("floating");
+    // The status reads as the card's subtitle, not as a labelled pair.
+    expect(
+      within(panel).getByText("Activo").closest("[data-slot=context-panel-subtitle]"),
+    ).not.toBeNull();
+
+    const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
+    const terms = await within(schedule).findAllByRole("term");
+    expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+      [
+        "Lun–Vie",
+        `${formatClock("08:00")} – ${formatClock("12:00")}, ${formatClock("13:00")} – ${formatClock("18:00")}`,
+      ],
+      ["Sáb", `${formatClock("08:00")} – ${formatClock("13:00")}`],
+      ["Dom", "Cerrado"],
+    ]);
+    expect(panel.querySelector(".ec")).toBeNull();
+    expect(panel.querySelector("[data-slot=schedule-timeline]")).toBeNull();
+    expect(within(schedule).queryByRole("button")).toBeNull();
+    expect(within(panel).queryByText(/por semana/)).toBeNull();
+  });
+
+  it("la fila queda marcada con aria-current mientras el detalle está abierto y deja de estarlo al cerrar", async () => {
+    asReception();
+    servicesBackend({ services: [corte] });
+    staffBackend({
+      professionals: [efrain, professional("p2", "Sandra Gómez", { branch_ids: [ids.branchA] })],
+    });
+    const { user } = await openProfessionals();
+
+    const row = (await screen.findByRole("button", { name: "Ver Don Efraín" })).closest("tr")!;
+    const other = screen.getByRole("button", { name: "Ver Sandra Gómez" }).closest("tr")!;
+    expect(row.getAttribute("aria-current")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Ver Don Efraín" }));
+    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(other.getAttribute("aria-current")).toBeNull();
+
+    await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    expect(row.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("el pie «Editar profesional» ocupa el ancho de la tarjeta y solo lo ve quien gestiona", async () => {
+    asCompanyManager();
+    servicesBackend({ services: [corte] });
+    staffBackend({ professionals: [efrain] });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    expect(within(panel).getByRole("button", { name: "Editar profesional" }).className).toMatch(
+      /\bw-full\b/,
+    );
   });
 });

@@ -9,9 +9,17 @@ import {
   READER_PERMISSIONS,
   servicesBackend,
 } from "../../../test/catalog-backend";
-import { branch, ids, meFixture, service, serviceOverride } from "../../../test/fixtures";
+import {
+  branch,
+  ids,
+  meFixture,
+  professional,
+  service,
+  serviceOverride,
+} from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
 import { server, signedInBackend } from "../../../test/server";
+import { staffBackend } from "../../../test/staff-backend";
 
 const corte = service("s1", "Corte clásico", { duration_minutes: 30, price_minor: 20000 });
 const tinte = service("s2", "Tinte", { active: false });
@@ -490,5 +498,153 @@ describe("Servicios", () => {
       expect(within(row).queryByRole("button", { name: /^varía en/ })).toBeNull();
       expect(backend.companyOverrideQueries).toHaveLength(0);
     });
+  });
+});
+
+describe("Servicios: detalle compacto", () => {
+  const PROFESSIONAL_READ = [...MANAGER_PERMISSIONS, "appointments.professional.read"];
+  const efrain = professional("p1", "Don Efraín", {
+    branch_ids: [ids.branchA],
+    service_ids: ["s1"],
+  });
+  const ana = professional("p2", "Ana García", {
+    branch_ids: [ids.branchA],
+    service_ids: ["s1", "s2"],
+  });
+  const lejos = professional("p3", "Rosa Molina", {
+    branch_ids: [ids.branchA2],
+    service_ids: ["s1"],
+  });
+  const otro = professional("p4", "Luis Pérez", { branch_ids: [ids.branchA], service_ids: ["s2"] });
+
+  const tile = (panel: HTMLElement, label: string) =>
+    within(panel).getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+
+  it("pinta la categoría como subtítulo, Duración y Precio en baldosas y el pie «Editar servicio» de ancho completo", async () => {
+    asManager();
+    servicesBackend({ services: [{ ...corte, category: "Cortes" }] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+
+    expect(
+      within(panel).getByText("Cortes").closest("[data-slot=context-panel-subtitle]"),
+    ).not.toBeNull();
+    expect(
+      within(panel)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Duración", "Precio"]);
+    expect(tile(panel, "Duración")).toBe("30 min");
+    expect(tile(panel, "Precio")).toBe(money(200));
+    expect(
+      within(panel).getByText("Duración", { selector: "dt" }).parentElement!.className,
+    ).toMatch(/\bbg-sidebar\b/);
+    // Zero buffers and the active status say nothing: they are left out.
+    expect(within(panel).queryByText("Preparación antes")).toBeNull();
+    expect(within(panel).queryByText("Tiempo libre después")).toBeNull();
+    expect(within(panel).queryByText("Estado")).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Editar servicio" }).className).toMatch(
+      /\bw-full\b/,
+    );
+  });
+
+  it("sin categoría el subtítulo dice «Sin categoría»; preparación, tiempo libre y un estado no activo sí se muestran", async () => {
+    asManager();
+    const paused = service("s5", "Tinte largo", {
+      active: false,
+      buffer_before_minutes: 10,
+      buffer_after_minutes: 15,
+    });
+    servicesBackend({ services: [paused] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Pausados" }));
+    await user.click(await screen.findByRole("button", { name: "Ver Tinte largo" }));
+    const panel = await screen.findByRole("complementary", { name: "Tinte largo" });
+
+    expect(
+      within(panel).getByText("Sin categoría").closest("[data-slot=context-panel-subtitle]"),
+    ).not.toBeNull();
+    expect(tile(panel, "Preparación antes")).toBe("10 min");
+    expect(tile(panel, "Tiempo libre después")).toBe("15 min");
+    expect(tile(panel, "Estado")).toBe("Pausado");
+  });
+
+  it("«Lo prestan» nombra solo a los profesionales de la sucursal del contexto que prestan el servicio", async () => {
+    signedInBackend({ me: meFixture({ role: "company_manager", permissions: PROFESSIONAL_READ }) });
+    servicesBackend({ services: [corte] });
+    staffBackend({ professionals: [efrain, ana, lejos, otro] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+
+    expect(await within(panel).findByText("Lo prestan: Don Efraín, Ana García")).toBeTruthy();
+    expect(within(panel).queryByText(/Rosa Molina|Luis Pérez/)).toBeNull();
+  });
+
+  it("sin professional.read no pide profesionales ni pinta «Lo prestan»", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    staffBackend({ professionals: [efrain] });
+    const urls: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      urls.push(new URL(request.url).pathname);
+    });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    server.events.removeAllListeners();
+
+    expect(within(panel).queryByText(/Lo prestan/)).toBeNull();
+    expect(urls.filter((url) => url.endsWith("/professionals"))).toEqual([]);
+  });
+
+  it("sin profesionales que lo presten en la sucursal, la línea «Lo prestan» no se pinta", async () => {
+    signedInBackend({ me: meFixture({ role: "company_manager", permissions: PROFESSIONAL_READ }) });
+    servicesBackend({ services: [corte] });
+    const backend = staffBackend({ professionals: [lejos, otro] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    await waitFor(() => expect(backend.professionalLists).toBeGreaterThan(0));
+
+    expect(within(panel).queryByText(/Lo prestan/)).toBeNull();
+  });
+
+  it("la recepción no tiene pie en la tarjeta: nada de «Editar servicio»", async () => {
+    signedInBackend({ me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS }) });
+    servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+
+    expect(within(panel).queryByRole("button", { name: "Editar servicio" })).toBeNull();
+    expect(panel.querySelector("[data-slot=context-panel-footer]")).toBeNull();
+  });
+
+  it("la fila queda marcada con aria-current mientras el detalle está abierto y deja de estarlo al cerrar", async () => {
+    asManager();
+    servicesBackend({ services: [corte, service("s4", "Barba")] });
+    const { user } = await openServices();
+
+    const row = (await screen.findByRole("button", { name: "Ver Corte clásico" })).closest("tr")!;
+    const other = screen.getByRole("button", { name: "Ver Barba" }).closest("tr")!;
+    expect(row.getAttribute("aria-current")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
+    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(other.getAttribute("aria-current")).toBeNull();
+
+    await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    expect(row.getAttribute("aria-current")).toBeNull();
   });
 });

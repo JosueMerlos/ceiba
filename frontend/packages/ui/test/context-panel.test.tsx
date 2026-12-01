@@ -123,6 +123,37 @@ describe("ContextPanel", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("el subtítulo va bajo el título, describe el panel y no entra en su nombre", () => {
+    render(
+      <ContextPanel
+        id="detalle"
+        open
+        onOpenChange={() => {}}
+        title="Corte de dama"
+        subtitle="Cortes"
+        closeLabel="Cerrar"
+      >
+        x
+      </ContextPanel>,
+    );
+
+    const panel = screen.getByRole("complementary", { name: "Corte de dama" });
+    const subtitle = within(panel).getByText("Cortes");
+    expect(subtitle.getAttribute("data-slot")).toBe("context-panel-subtitle");
+    expect(subtitle.previousElementSibling).toBe(
+      within(panel).getByRole("heading", { name: "Corte de dama" }),
+    );
+    expect(panel.getAttribute("aria-describedby")).toBe(subtitle.id);
+  });
+
+  it("sin subtítulo el panel no se describe con nada", () => {
+    render(<Harness initiallyOpen />);
+
+    const panel = screen.getByRole("complementary", { name: "Corte de cabello" });
+    expect(panel.getAttribute("aria-describedby")).toBeNull();
+    expect(panel.querySelector("[data-slot=context-panel-subtitle]")).toBeNull();
+  });
+
   it("el título del panel se enlaza por un id con sufijo -title", () => {
     render(<Harness initiallyOpen />);
 

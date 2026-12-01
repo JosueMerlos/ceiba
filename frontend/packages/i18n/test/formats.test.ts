@@ -5,7 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   formatClock,
   formatClockRange,
+  formatCompactClockRange,
+  formatHourLabel,
   formatShortClock,
+  formatZoneLabel,
+  formatZoneName,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -64,6 +68,33 @@ describe("formatos es-NI", () => {
       expect(formatShortClock("00:15")).toBe("12:15");
     });
 
+    it("la etiqueta de una hora del eje va sin «:00»: «6 a. m.», «12 p. m.», «8 p. m.»", () => {
+      expect(formatHourLabel(6)).toBe(`6${NBSP}a.${NBSP}m.`);
+      expect(formatHourLabel(11)).toBe(`11${NBSP}a.${NBSP}m.`);
+      expect(formatHourLabel(12)).toBe(`12${NBSP}p.${NBSP}m.`);
+      expect(formatHourLabel(13)).toBe(`1${NBSP}p.${NBSP}m.`);
+      expect(formatHourLabel(20)).toBe(`8${NBSP}p.${NBSP}m.`);
+      expect(formatHourLabel(0)).toBe(`12${NBSP}a.${NBSP}m.`);
+    });
+
+    it("la franja compacta lleva a. m. o p. m. solo al final: «8:00 – 12:00 p. m.»", () => {
+      expect(formatCompactClockRange("08:00", "12:00")).toBe(
+        `8:00${NBSP}–${NBSP}12:00${NBSP}p.${NBSP}m.`,
+      );
+      expect(formatCompactClockRange("13:00", "18:00")).toBe(
+        `1:00${NBSP}–${NBSP}6:00${NBSP}p.${NBSP}m.`,
+      );
+      expect(formatCompactClockRange("08:00", "11:30")).toBe(
+        `8:00${NBSP}–${NBSP}11:30${NBSP}a.${NBSP}m.`,
+      );
+    });
+
+    it("la franja compacta que acaba a medianoche («24:00») termina en «12:00 a. m.»", () => {
+      expect(formatCompactClockRange("20:00", "24:00")).toBe(
+        `8:00${NBSP}–${NBSP}12:00${NBSP}a.${NBSP}m.`,
+      );
+    });
+
     it("nunca deja espacios normales ni estrechos de ICU", () => {
       const outputs = [
         formatTime("2026-12-14T15:00:00Z", MANAGUA),
@@ -71,6 +102,46 @@ describe("formatos es-NI", () => {
         formatDateTime("2026-12-14T15:00:00Z", MANAGUA),
       ];
       for (const text of outputs) expect(text).not.toMatch(/\d [ap]\.|[ap]\. m\.|\u202f/);
+    });
+  });
+
+  describe("zona", () => {
+    const DECEMBER = "2026-12-14T15:00:00Z";
+
+    it("nombra la zona con su ciudad y el desfase en UTC: «Hora de Managua (UTC−6)»", () => {
+      expect(formatZoneLabel(MANAGUA, DECEMBER)).toBe("Hora de Managua (UTC\u22126)");
+    });
+
+    it("una ciudad de dos palabras lleva espacio en lugar de «_»", () => {
+      expect(formatZoneLabel("America/El_Salvador", DECEMBER)).toBe(
+        "Hora de El Salvador (UTC\u22126)",
+      );
+      expect(formatZoneLabel("America/Argentina/Buenos_Aires", DECEMBER)).toBe(
+        "Hora de Buenos Aires (UTC\u22123)",
+      );
+    });
+
+    it("un desfase positivo lleva «+» y nunca «GMT»", () => {
+      expect(formatZoneLabel("Europe/Madrid", DECEMBER)).toBe("Hora de Madrid (UTC+1)");
+    });
+
+    it("el desfase de media hora sale con minutos: «UTC+5:30»", () => {
+      expect(formatZoneLabel("Asia/Kolkata", DECEMBER)).toBe("Hora de Kolkata (UTC+5:30)");
+    });
+
+    it("el desfase cero es solo «UTC»", () => {
+      expect(formatZoneLabel("Atlantic/Reykjavik", DECEMBER)).toBe("Hora de Reykjavik (UTC)");
+    });
+
+    it("el desfase es el del instante dado (horario de verano)", () => {
+      expect(formatZoneLabel("Europe/Madrid", "2026-07-01T12:00:00Z")).toBe(
+        "Hora de Madrid (UTC+2)",
+      );
+    });
+
+    it("la variante corta es solo la ciudad: «Hora de Managua»", () => {
+      expect(formatZoneName(MANAGUA)).toBe("Hora de Managua");
+      expect(formatZoneName("America/El_Salvador")).toBe("Hora de El Salvador");
     });
   });
 
