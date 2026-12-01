@@ -177,6 +177,12 @@ describe("Agenda: recepción", () => {
     expect(await column("Sillón 1")).toBeTruthy();
     expect(await column("Sin recurso")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Rosa Martínez" })).toBeNull();
+    // A 45-minute card has no room for its third line: whoever attends still reaches screen readers.
+    expect(
+      await screen.findByRole("button", {
+        name: "Ana Ruiz, Corte de dama, 9:00 a. m. a 9:45 a. m., con Rosa Martínez, Confirmada",
+      }),
+    ).toBeTruthy();
   });
 
   it("la semana pide de lunes a domingo para un profesional", async () => {
@@ -518,6 +524,8 @@ describe("Agenda: celular", () => {
     expect(document.querySelector(".ec")).toBeNull();
     expect(screen.getAllByRole("button", { name: "Nueva cita" })).toHaveLength(1);
     expect(screen.queryByRole("group", { name: "Densidad" })).toBeNull();
+    // The phone list does not fade cards: a search box there would do nothing.
+    expect(screen.queryByRole("searchbox", { name: "Buscar cliente o profesional" })).toBeNull();
   });
 
   const wednesdayHours = (id: string) => [

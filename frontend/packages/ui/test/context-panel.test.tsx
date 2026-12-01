@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { ContextPanel } from "../src";
 
@@ -231,6 +232,21 @@ describe("ContextPanel", () => {
       expect(
         badge.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+    });
+
+    it("Escape en algo abierto desde el panel (un menú en un portal) no cierra el panel", async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <ContextPanel id="d" open onOpenChange={onOpenChange} title="Detalle" closeLabel="Cerrar">
+          {createPortal(<button type="button">Cancelar cita</button>, document.body)}
+        </ContextPanel>,
+      );
+      const user = userEvent.setup();
+
+      screen.getByRole("button", { name: "Cancelar cita" }).focus();
+      await user.keyboard("{Escape}");
+
+      expect(onOpenChange).not.toHaveBeenCalled();
     });
 
     it("acoplado no recibe el tope de alto ni el ancla de la tarjeta (regresión de Marca)", () => {

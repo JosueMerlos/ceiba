@@ -339,6 +339,21 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
     );
   });
 
+  it("al cerrar el detalle el foco vuelve a la tarjeta aunque la grilla se haya redibujado", async () => {
+    const view = (selected: boolean, now: string) =>
+      props({ now, events: [event({ id: "a", title: "Ana Ruiz", selected })] });
+    const { rerender } = render(<EventCalendarAdapter {...view(true, `${DAY}T10:40:00`)} />);
+    const opened = await card(/Ana Ruiz/);
+    opened.focus();
+
+    // The minute tick moves the now line, and the cards are drawn again.
+    rerender(<EventCalendarAdapter {...view(true, `${DAY}T10:41:00`)} />);
+    await waitFor(() => expect(opened.isConnected).toBe(false));
+    rerender(<EventCalendarAdapter {...view(false, `${DAY}T10:41:00`)} />);
+
+    await waitFor(async () => expect(document.activeElement).toBe(await card(/Ana Ruiz/)));
+  });
+
   it("una cita que no coincide con la búsqueda se atenúa", async () => {
     render(
       <EventCalendarAdapter
