@@ -1,8 +1,7 @@
-import { useTranslation } from "@ceiba/i18n";
+import { formatDayMonth, useTranslation } from "@ceiba/i18n";
 import { LoadingState } from "@ceiba/ui";
 import { QueryError } from "../ui/query-error";
 import type { CustomerAppointmentStats, useCustomerStats } from "./api";
-import { formatDayMonth } from "./lib";
 
 /**
  * The four figures of the branch: total, attended of those with an outcome, missed, and the last attended one. A

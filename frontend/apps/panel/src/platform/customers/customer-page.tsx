@@ -1,4 +1,4 @@
-import { formatDate, formatTime, useTranslation } from "@ceiba/i18n";
+import { dateBlock, formatDate, formatSinceMonth, formatTime, useTranslation } from "@ceiba/i18n";
 import { Badge, Button, buttonVariants, LoadingState, toast } from "@ceiba/ui";
 import { ChevronLeft, Pencil, Phone, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -16,9 +16,9 @@ import {
   type CustomerAppointment,
 } from "./api";
 import { CustomerDialog } from "./customer-dialog";
-import { CustomerHistory, serviceNames } from "./customer-history";
+import { CustomerHistory } from "./customer-history";
 import { StatsStrip } from "./customer-stats";
-import { dateBlock, daysFromToday, formatPhone, formatSinceMonth, localDate } from "./lib";
+import { daysFromToday, formatPhone, localDate, serviceNames } from "./lib";
 import { useCustomerVisits } from "./use-customer-visits";
 
 /** /customers/:customerId: who the customer is, their figures and history at the working branch, and their notes. */

@@ -10,6 +10,7 @@ import { Button, ConfirmDialog, LoadingState } from "@ceiba/ui";
 import { lazy, Suspense, useMemo, useReducer, type ReactNode } from "react";
 import {
   isUsableSlot,
+  sameWeek,
   slotMinutes,
   toDrafts,
   toPayload,
@@ -76,10 +77,10 @@ export function ScheduleEditor({
   const { drafts, mode, attempted, popover } = state;
 
   const editable = mode === "edit" && onSave !== undefined;
-  const saved = useMemo(() => JSON.stringify(toPayload(toDrafts(slots))), [slots]);
+  const saved = useMemo(() => toDrafts(slots), [slots]);
   // What the popover holds is already a change: a footer that only advances or closes must not drop it.
   const shown = draftsWithPopover(drafts, popover);
-  const dirty = popoverProblem(popover) !== null || JSON.stringify(toPayload(shown)) !== saved;
+  const dirty = popoverProblem(popover) !== null || !sameWeek(shown, saved);
 
   const problems = editable || attempted ? validateSlots(drafts) : NO_PROBLEMS;
   const rangeProblem = popoverProblem(popover);

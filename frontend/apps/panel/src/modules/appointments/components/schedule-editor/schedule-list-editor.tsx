@@ -1,5 +1,11 @@
 import type { components } from "@ceiba/api-client";
-import { formatClock, formatCompactClockRange, formatZoneName, useTranslation } from "@ceiba/i18n";
+import {
+  formatClock,
+  formatCompactClockRange,
+  formatList,
+  formatZoneName,
+  useTranslation,
+} from "@ceiba/i18n";
 import { Button, ConfirmDialog, Switch, toast } from "@ceiba/ui";
 import { CircleAlert, Copy, Plus, X } from "lucide-react";
 import {
@@ -13,6 +19,7 @@ import {
 } from "react";
 import { BranchTimeRangeField } from "../../../../platform/forms/branch-fields";
 import {
+  sameWeek,
   toDrafts,
   toPayload,
   validateSlots,
@@ -46,7 +53,6 @@ export interface ScheduleListEditorProps {
 }
 
 const byStart = (a: SlotDraft, b: SlotDraft) => a.start.localeCompare(b.start);
-const listFormat = new Intl.ListFormat("es", { type: "conjunction" });
 
 /**
  * Weekly hours as a list of days, for modals: a switch per day and each slot as a time pill. Same reducer, validations
@@ -73,8 +79,8 @@ export function ScheduleListEditor({
   const [pendingCopy, setPendingCopy] = useState<readonly WeeklyScheduleSlot[] | null>(null);
   const [copying, setCopying] = useState(false);
 
-  const saved = useMemo(() => JSON.stringify(toPayload(toDrafts(slots))), [slots]);
-  const dirty = JSON.stringify(toPayload(drafts)) !== saved;
+  const saved = useMemo(() => toDrafts(slots), [slots]);
+  const dirty = !sameWeek(drafts, saved);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   // A pill shows its problem as soon as it has one: a picked time is a deliberate choice, not half-typed text.
@@ -347,7 +353,7 @@ function dayProblems(
   }
   const overlapping = slots.filter((slot) => problems.get(slot.key) === "overlap");
   if (overlapping.length > 0) {
-    found.push({ kind: "overlap", ranges: listFormat.format(overlapping.map(range)) });
+    found.push({ kind: "overlap", ranges: formatList(overlapping.map(range)) });
   }
   return found;
 }

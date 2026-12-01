@@ -133,6 +133,57 @@ export function formatDuration(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
+const longDateFormat = formatterByZone({ day: "numeric", month: "long", year: "numeric" });
+const shortMonthFormat = formatterByZone({ month: "short" });
+
+/** Day, month (long and short) and year of an instant in the branch's zone. */
+function partsOf(value: Instant, timeZone: string) {
+  const date = toDate(value);
+  const parts = Object.fromEntries(
+    longDateFormat(timeZone)
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    day: parts.day ?? "",
+    long: parts.month ?? "",
+    // Engines differ on the period after the short month ("nov" or "nov."): drop it, and each format adds its own.
+    short: shortMonthFormat(timeZone).format(date).replace(/\.$/, ""),
+    year: parts.year ?? "",
+  };
+}
+
+/** "nov. 2026": a month and its year, as in since when someone is a customer. */
+export function formatSinceMonth(value: Instant, timeZone: string): string {
+  const { short, year } = partsOf(value, timeZone);
+  return `${short}. ${year}`;
+}
+
+/** "11 nov.": a day of the current stretch of time, where the year goes without saying. */
+export function formatDayMonth(value: Instant, timeZone: string): string {
+  const { day, short } = partsOf(value, timeZone);
+  return `${day} ${short}.`;
+}
+
+/** "Noviembre 2026": the heading of a month in a list. */
+export function formatMonthHeading(value: Instant, timeZone: string): string {
+  const { long, year } = partsOf(value, timeZone);
+  return `${long.charAt(0).toLocaleUpperCase(defaultLocale)}${long.slice(1)} ${year}`;
+}
+
+/** A calendar-sheet date: "nov" over "24". */
+export function dateBlock(value: Instant, timeZone: string): { month: string; day: string } {
+  const { day, short } = partsOf(value, timeZone);
+  return { month: short, day };
+}
+
+const listFormat = new Intl.ListFormat(defaultLocale, { type: "conjunction" });
+
+/** "a, b y c": items already formatted, joined as a sentence reads them. */
+export function formatList(items: readonly string[]): string {
+  return listFormat.format(items);
+}
+
 /** "lun 14 dic 2026, 9:00 a. m." */
 export function formatDateTime(value: Instant, timeZone: string): string {
   return `${formatDate(value, timeZone)}, ${formatTime(value, timeZone)}`;

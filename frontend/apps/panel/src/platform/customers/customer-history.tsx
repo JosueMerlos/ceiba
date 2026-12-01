@@ -1,4 +1,4 @@
-import { formatTime, useTranslation } from "@ceiba/i18n";
+import { dateBlock, formatTime, useTranslation } from "@ceiba/i18n";
 import {
   Button,
   buttonVariants,
@@ -20,8 +20,8 @@ import {
   type useCustomerHistory,
   type useCustomerStats,
 } from "./api";
-import { dateBlock } from "./lib";
-import { groupByMonth, type CustomerVisits } from "./use-customer-visits";
+import { groupByMonth, serviceNames } from "./lib";
+import type { CustomerVisits } from "./use-customer-visits";
 
 const TABS: readonly HistoryWhen[] = ["upcoming", "past"];
 
@@ -36,9 +36,6 @@ const STATUS_CLASS: Record<CustomerAppointment["status"], string> = {
   rescheduled: "bg-card text-muted-foreground ring-1 ring-border ring-inset",
   no_show: "bg-[var(--appointment-missed-bg)] text-[var(--appointment-missed-fg)]",
 };
-
-export const serviceNames = (visit: CustomerAppointment) =>
-  visit.services.map((service) => service.name).join(", ");
 
 interface CustomerHistoryProps {
   agendaActive: boolean;

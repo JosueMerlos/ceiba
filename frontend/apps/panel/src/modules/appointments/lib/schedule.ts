@@ -193,6 +193,21 @@ export function toPayload(drafts: readonly SlotDraft[]): SchedulePayload {
   return { slots };
 }
 
+/** Whether two weeks hold the same slots, whatever their order or UI keys: what a save would send is the same. */
+export function sameWeek(a: readonly SlotDraft[], b: readonly SlotDraft[]): boolean {
+  const left = toPayload(a).slots;
+  const right = toPayload(b).slots;
+  return (
+    left.length === right.length &&
+    left.every(
+      (slot, index) =>
+        slot.weekday === right[index]!.weekday &&
+        slot.starts_at_local === right[index]!.starts_at_local &&
+        slot.ends_at_local === right[index]!.ends_at_local,
+    )
+  );
+}
+
 /**
  * Problems the client can see before sending. Slots that merely touch (13:00 end, 13:00 start) are fine; slots with a
  * missing or reversed time are excluded from the overlap check so one mistake is reported once. Overlaps against the
