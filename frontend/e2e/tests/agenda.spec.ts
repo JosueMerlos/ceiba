@@ -101,6 +101,7 @@ test.describe("agenda del staff", () => {
   }) => {
     const stamp = Date.now();
     const customer = `e2e-propia-${stamp}`;
+    const phone = uniquePhone(stamp, 3);
     await openAgenda(page, RECEPTION, day);
     const professional = {
       context: null as Awaited<ReturnType<typeof secondSession>>["context"] | null,
@@ -111,9 +112,15 @@ test.describe("agenda del staff", () => {
         professional: DON_EFRAIN,
         service: "Corte clásico",
         customer,
-        phone: uniquePhone(stamp, 3),
+        phone,
       });
       const managuaCard = (await appointmentCard(page, customer).textContent()) ?? "";
+      // Reception may read the customer: the detail shows the phone and the link to the file.
+      await openAppointment(page, customer);
+      const detail = sidePanel(page, customer);
+      await expect(detail.getByText(`+505 ${phone.slice(0, 4)} ${phone.slice(4)}`)).toBeVisible();
+      await expect(detail.getByRole("link", { name: "Ver ficha del cliente" })).toBeVisible();
+      await page.keyboard.press("Escape");
 
       const session = await secondSession(browser, PROFESSIONAL, day, "Europe/Madrid");
       professional.context = session.context;
@@ -128,8 +135,16 @@ test.describe("agenda del staff", () => {
       await card.click();
       const panel = sidePanel(session.page, customer);
       await expect(panel.getByRole("button", { name: "Confirmar", exact: true })).toBeVisible();
-      await expect(panel.getByRole("button", { name: "Cancelar cita" })).toHaveCount(0);
       await expect(panel.getByRole("button", { name: "Reprogramar" })).toHaveCount(0);
+      // The customer's phone and file are for those who may read the customer, not the professional.
+      await expect(panel.getByText("Teléfono")).toHaveCount(0);
+      await expect(panel.getByRole("link", { name: "Ver ficha del cliente" })).toHaveCount(0);
+      const more = panel.getByRole("button", { name: "Más acciones" });
+      if (await more.count()) {
+        await more.click();
+        await expect(session.page.getByRole("menuitem", { name: "Cancelar cita" })).toHaveCount(0);
+        await session.page.keyboard.press("Escape");
+      }
     } finally {
       await professional.context?.close();
       await cancelIfPresent(page, customer);

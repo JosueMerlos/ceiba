@@ -27,7 +27,7 @@ export const sidePanel = (page: Page, name: string) => page.getByRole("complemen
  * open is closed first, with its own button.
  */
 export async function openAppointment(page: Page, customer: string) {
-  const close = page.getByRole("button", { name: "Cerrar panel" });
+  const close = page.getByRole("button", { name: /^Cerrar (panel|detalle|próximas llegadas)$/ });
   if (await close.isVisible()) await close.click();
   await appointmentCard(page, customer).click();
 }
@@ -80,7 +80,8 @@ export async function bookNewCustomer(
 export async function cancelAppointment(page: Page, customer: string) {
   await openAppointment(page, customer);
   const panel = sidePanel(page, customer);
-  await panel.getByRole("button", { name: "Cancelar cita" }).click();
+  await panel.getByRole("button", { name: "Más acciones" }).click();
+  await page.getByRole("menuitem", { name: "Cancelar cita" }).click();
   await panel.getByRole("combobox", { name: "Motivo" }).click();
   await page.getByRole("option", { name: "Decisión del negocio" }).click();
   await panel.getByRole("button", { name: "Confirmar cancelación" }).click();
@@ -91,7 +92,7 @@ export async function cancelAppointment(page: Page, customer: string) {
 export async function cancelIfPresent(page: Page, customer: string) {
   // The time grid is a lazy chunk drawn after the column headers: counting cards before it would find none.
   await page
-    .getByText(/\d{1,2}:\d{2}\sa\.\sm\./)
+    .getByText(/\d{1,2}(:\d{2})?\sa\.\sm\./)
     .filter({ visible: true })
     .first()
     .waitFor();

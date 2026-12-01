@@ -210,6 +210,8 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
       // The agenda's box has a fixed height; the calendar scrolls inside it and keeps its hour header in place.
       height: "100%",
       slotDuration: { minutes: SLOT_MINUTES },
+      // "8 a. m.": the axis of the prototype; the minutes are always :00 on an hour line.
+      slotLabelFormat: { hour: "numeric" },
       slotHeight: slotHeight(latest.current.mode, latest.current.density),
       columnWidth: columnWidth(latest.current.mode),
       slotEventOverlap: false,

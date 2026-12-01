@@ -49,8 +49,8 @@
   border-inline-start: 1px solid var(--muted);
 }
 
+/* The library keeps this column sticky; being sticky, it is also the now label's containing block. */
 .agenda-view .ec-day-view .ec-body .ec-sidebar {
-  position: relative;
   min-inline-size: 4rem;
   border-inline-end: 1px solid var(--border);
 }
