@@ -3,7 +3,7 @@ import type { WeeklyScheduleSlot } from "../api/shared";
 import { summarizeWeek, toDrafts, type DaySummary, type Weekday } from "../lib/schedule";
 
 /**
- * A week of hours in a few lines ("Lun–Vie  8:00 a. m. – 12:00 p. m., …"), for places too narrow for the hour grid such
+ * A week of hours in a few lines ("Lun–Vie: 8:00 a. m. – 12:00 p. m., …"), for places too narrow for the hour grid such
  * as a catalog's detail card. Read only.
  */
 export function ScheduleSummary({ slots }: { slots: readonly WeeklyScheduleSlot[] }) {
@@ -29,7 +29,9 @@ export function ScheduleSummary({ slots }: { slots: readonly WeeklyScheduleSlot[
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[0.8125rem]">
       {rows.map((row) => (
         <div key={row.days.join("-")} className="contents">
-          <dt className="font-semibold">{daysLabel(row)}</dt>
+          <dt className="font-semibold">
+            {t("catalog.schedule.summaryDay", { days: daysLabel(row) })}
+          </dt>
           {row.ranges.length === 0 ? (
             <dd className="text-muted-foreground">{t("catalog.schedule.closedDay")}</dd>
           ) : (
