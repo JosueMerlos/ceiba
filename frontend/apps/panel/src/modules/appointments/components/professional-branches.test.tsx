@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { branch, ids } from "../../../test/fixtures";
 import { renderWithI18n } from "../../../test/render-with-i18n";
@@ -10,7 +10,7 @@ const branches = [
 ];
 
 describe("ProfessionalBranches", () => {
-  it("marca las sucursales asignadas", async () => {
+  it("cada sucursal es un chip que dice si está asignada, con check en las asignadas (AC12)", async () => {
     await renderWithI18n(
       <ProfessionalBranches
         branches={branches}
@@ -20,15 +20,17 @@ describe("ProfessionalBranches", () => {
         onUnassign={vi.fn()}
       />,
     );
-    expect(
-      screen.getByRole("checkbox", { name: "Sucursal Centro" }).getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(
-      screen.getByRole("checkbox", { name: "Sucursal Norte" }).getAttribute("aria-checked"),
-    ).toBe("false");
+    const group = screen.getByRole("group", { name: "Sucursales donde atiende" });
+    const centro = within(group).getByRole("button", { name: "Sucursal Centro" });
+    const norte = within(group).getByRole("button", { name: "Sucursal Norte" });
+    expect(centro.getAttribute("aria-pressed")).toBe("true");
+    expect(norte.getAttribute("aria-pressed")).toBe("false");
+    expect(centro.querySelector("svg")).not.toBeNull();
+    expect(norte.querySelector("svg")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("marcar una sucursal pide asignarla; desmarcar una asignada pide quitarla", async () => {
+  it("pulsar un chip sin asignar pide asignarla; pulsar uno asignado pide quitarla", async () => {
     const onAssign = vi.fn();
     const onUnassign = vi.fn();
     const { user } = await renderWithI18n(
@@ -41,13 +43,13 @@ describe("ProfessionalBranches", () => {
       />,
     );
 
-    await user.click(screen.getByRole("checkbox", { name: "Sucursal Norte" }));
+    await user.click(screen.getByRole("button", { name: "Sucursal Norte" }));
     expect(onAssign).toHaveBeenCalledWith(ids.branchA2);
-    await user.click(screen.getByRole("checkbox", { name: "Sucursal Centro" }));
+    await user.click(screen.getByRole("button", { name: "Sucursal Centro" }));
     expect(onUnassign).toHaveBeenCalledWith(ids.branchA);
   });
 
-  it("sin permiso de asignar las casillas están deshabilitadas (gate)", async () => {
+  it("sin permiso de asignar los chips están deshabilitados (gate)", async () => {
     const onAssign = vi.fn();
     const { user } = await renderWithI18n(
       <ProfessionalBranches
@@ -58,7 +60,7 @@ describe("ProfessionalBranches", () => {
         onUnassign={vi.fn()}
       />,
     );
-    const box = screen.getByRole("checkbox", { name: "Sucursal Centro" });
+    const box = screen.getByRole("button", { name: "Sucursal Centro" });
     expect(box).toHaveProperty("disabled", true);
     await user.click(box);
     expect(onAssign).not.toHaveBeenCalled();

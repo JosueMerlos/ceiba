@@ -52,6 +52,8 @@ interface StaffBackendOptions {
   resources?: Resource[];
   /** Weekly slots by owner id (professional or resource). */
   schedules?: Record<string, Slot[]>;
+  /** Weekly slots of each branch by branch id: what «Usar horario de la sucursal» copies. */
+  branchSchedules?: Record<string, Slot[]>;
   /** Absences by owner id, as the branch-scoped lists return them. */
   timeOffs?: Record<string, TimeOff[]>;
   /** Absences of professionals as the company-scope route returns them. */
@@ -71,6 +73,7 @@ export function staffBackend({
   professionals = [],
   resources = [],
   schedules = {},
+  branchSchedules = {},
   timeOffs = {},
   companyTimeOffs = {},
   companyTimeOffsForbidden = false,
@@ -97,6 +100,7 @@ export function staffBackend({
     deletedTimeOffs: [] as { owner: string; id: string }[],
     deletedCompanyTimeOffs: [] as { owner: string; id: string }[],
     companyTimeOffReads: 0,
+    branchScheduleReads: [] as string[],
     createdResources: [] as { branchId: string; body: unknown }[],
     patchedResources: [] as { id: string; body: unknown }[],
     archivedResources: [] as string[],
@@ -259,6 +263,10 @@ export function staffBackend({
           : item,
       );
       return new HttpResponse(null, { status: 204 });
+    }),
+    http.get(`${STAFF}/branches/:branchId/schedule`, ({ params }) => {
+      state.branchScheduleReads.push(String(params.branchId));
+      return HttpResponse.json({ data: branchSchedules[String(params.branchId)] ?? [] });
     }),
     http.get(`${STAFF}/branches/:branchId/:kind/:ownerId/schedule`, ({ params }) =>
       HttpResponse.json({ data: schedules[String(params.ownerId)] ?? [] }),

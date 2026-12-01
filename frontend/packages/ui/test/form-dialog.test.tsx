@@ -471,3 +471,116 @@ describe("FormDialog con un TimeField", () => {
     expect(screen.getByTestId("estado").textContent).toBe("abierto");
   });
 });
+
+describe("FormDialog con avatar (leading)", () => {
+  function LeadingHarness({ step = "servicios" }: { step?: string }) {
+    return (
+      <FormDialog
+        open
+        onOpenChange={() => {}}
+        leading="MR"
+        title="Marlon Ruiz"
+        description="Creado. Complete lo que falta para poder agendarle."
+        closeLabel="Cerrar"
+        steps={STEPS}
+        step={step}
+        onBack={() => {}}
+        onSkip={() => {}}
+        formId="form-paso"
+        backLabel="Atrás"
+        skipLabel="Omitir por ahora"
+        continueLabel="Guardar y continuar"
+        finishLabel="Terminar"
+        stepsLabel="Pasos"
+        note="Paso 2 de 3. Puede completarlo después."
+      >
+        <form id="form-paso" />
+      </FormDialog>
+    );
+  }
+  const modal = () => screen.getByRole("dialog", { name: "Marlon Ruiz" });
+
+  it("el encabezado es una fila con el avatar, el título y la descripción como subtítulo", () => {
+    render(<LeadingHarness />);
+
+    const avatar = modal().querySelector<HTMLElement>('[data-slot="form-dialog-avatar"]')!;
+    expect(avatar.textContent).toBe("MR");
+    expect(avatar.getAttribute("aria-hidden")).toBe("true");
+    const heading = within(modal()).getByRole("heading", { name: "Marlon Ruiz" });
+    const subtitle = within(modal()).getByText(
+      "Creado. Complete lo que falta para poder agendarle.",
+    );
+    // Avatar, title and subtitle share one row; the subtitle still describes the dialog.
+    const row = avatar.parentElement!;
+    expect(row.contains(heading)).toBe(true);
+    expect(row.contains(subtitle)).toBe(true);
+    expect(modal().getAttribute("aria-describedby")).toBe(subtitle.id);
+  });
+
+  it("el indicador de pasos va sin borde inferior y marca hechos, actual y pendientes", () => {
+    render(<LeadingHarness />);
+
+    const list = within(modal()).getByRole("list", { name: "Pasos" });
+    expect(list.className).not.toContain("border-b");
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.getAttribute("data-state")),
+    ).toEqual(["done", "current", "pending"]);
+  });
+
+  it("el pie va en orden: nota, «Omitir por ahora», «Atrás» y el principal", () => {
+    render(<LeadingHarness />);
+
+    const footer = modal().querySelector<HTMLElement>('[data-slot="form-dialog-footer"]')!;
+    expect([...footer.children].map((child) => child.textContent)).toEqual([
+      "Paso 2 de 3. Puede completarlo después.",
+      "Omitir por ahora",
+      "Atrás",
+      "Guardar y continuar",
+    ]);
+  });
+});
+
+describe("FormDialog sin avatar queda como estaba (regresión)", () => {
+  const HEADER = "grid gap-1.5 px-6 pt-6 pr-12";
+  const FOOTER =
+    "flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end";
+
+  it("un diálogo simple (cliente, servicio) conserva su encabezado y su pie", () => {
+    render(
+      <FormDialog
+        open
+        onOpenChange={() => {}}
+        title="Nuevo cliente"
+        description="Solo el nombre es obligatorio."
+        closeLabel="Cerrar"
+        note="Se guarda al crear."
+        footer={<button type="submit">Crear cliente</button>}
+      >
+        <form />
+      </FormDialog>,
+    );
+    const plain = screen.getByRole("dialog", { name: "Nuevo cliente" });
+
+    expect(plain.querySelector('[data-slot="form-dialog-avatar"]')).toBeNull();
+    expect(within(plain).getByRole("heading", { name: "Nuevo cliente" }).parentElement!.className).toBe(
+      HEADER,
+    );
+    expect(plain.querySelector('[data-slot="form-dialog-footer"]')!.className).toBe(FOOTER);
+  });
+
+  it("las pestañas y los pasos sin avatar conservan su encabezado y el borde bajo los pasos", () => {
+    const { unmount } = render(<TabsHarness />);
+    expect(dialog().querySelector('[data-slot="form-dialog-avatar"]')).toBeNull();
+    expect(within(dialog()).getByRole("heading", { name: "Editar profesional" }).parentElement!.className).toBe(
+      HEADER,
+    );
+    unmount();
+
+    render(<StepsHarness />);
+    const steps = screen.getByRole("dialog", { name: "Nuevo profesional" });
+    expect(within(steps).getByRole("list", { name: "Pasos" }).className).toContain("border-b");
+    expect(steps.querySelector('[data-slot="form-dialog-footer"]')!.className).toBe(FOOTER);
+  });
+});

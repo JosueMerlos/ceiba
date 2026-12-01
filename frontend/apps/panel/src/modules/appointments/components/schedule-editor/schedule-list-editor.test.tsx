@@ -1,0 +1,231 @@
+import { formatClock } from "@ceiba/i18n";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { scheduleSlot } from "../../../../test/fixtures";
+import { renderWithI18n } from "../../../../test/render-with-i18n";
+import { ScheduleListEditor } from "./schedule-list-editor";
+
+const MONDAY = scheduleSlot("s1", 1, "09:00", "13:00");
+const WEEK = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+
+const day = (name: string) => screen.getByRole("group", { name });
+// Times on screen carry non-breaking spaces; the texts compared here are written with plain ones.
+const spaced = (text: string | null) => (text ?? "").replace(/\s+/g, " ");
+// The field commits what is typed when it loses focus, as a person tabbing out of it.
+const setTime = (input: HTMLElement, value: string) => {
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
+};
+const times = (name: string) =>
+  within(day(name))
+    .queryAllByRole("combobox")
+    .map((field) => (field as HTMLInputElement).value);
+
+async function renderList(props: Partial<React.ComponentProps<typeof ScheduleListEditor>> = {}) {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const view = await renderWithI18n(
+    <>
+      <ScheduleListEditor
+        slots={[MONDAY]}
+        onSave={onSave}
+        formId="schedule"
+        branchName="Sucursal Centro"
+        timeZone="America/Managua"
+        {...props}
+      />
+      <button type="submit" form="schedule">
+        Pie del modal
+      </button>
+    </>,
+  );
+  return { onSave, ...view };
+}
+
+describe("ScheduleListEditor: la semana como lista de días", () => {
+  it("siete días en orden con interruptor, franjas en pastillas y «No atiende» en el día apagado (AC12)", async () => {
+    await renderList();
+
+    expect(screen.getByRole("heading", { name: "Horario semanal en Sucursal Centro" })).toBeTruthy();
+    expect(screen.getByText("Hora de Managua")).toBeTruthy();
+    expect(screen.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(
+      WEEK,
+    );
+
+    const monday = day("Lunes");
+    expect(
+      within(monday).getByRole("switch", { name: "Atiende el lunes" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(within(monday).getByRole("combobox", { name: "Lunes: desde" })).toHaveProperty(
+      "value",
+      formatClock("09:00"),
+    );
+    expect(within(monday).getByRole("combobox", { name: "Lunes: hasta" })).toHaveProperty(
+      "value",
+      formatClock("13:00"),
+    );
+    expect(within(monday).getAllByRole("button", { name: "Quitar franja" })).toHaveLength(1);
+    expect(within(monday).getByRole("button", { name: "Agregar franja" })).toBeTruthy();
+
+    const sunday = day("Domingo");
+    expect(
+      within(sunday).getByRole("switch", { name: "Atiende el domingo" }).getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(within(sunday).getByText("No atiende")).toBeTruthy();
+    expect(within(sunday).queryByRole("combobox")).toBeNull();
+    expect(within(sunday).queryByRole("button", { name: "Agregar franja" })).toBeNull();
+
+    // A list, not the hour grid: nothing of the calendar library and nothing that scrolls sideways.
+    expect(document.querySelector(".ec")).toBeNull();
+    expect(document.querySelector("[data-slot=schedule-timeline]")).toBeNull();
+  });
+
+  it("agregar suma una franja tras la última; quitar todas deja el día en «No atiende»", async () => {
+    const { user } = await renderList();
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Agregar franja" }));
+    expect(times("Lunes")).toEqual([
+      formatClock("09:00"),
+      formatClock("13:00"),
+      formatClock("13:00"),
+      formatClock("17:00"),
+    ]);
+
+    await user.click(within(day("Lunes")).getAllByRole("button", { name: "Quitar franja" })[0]!);
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Quitar franja" }));
+
+    expect(within(day("Lunes")).getByText("No atiende")).toBeTruthy();
+    expect(
+      within(day("Lunes")).getByRole("switch", { name: "Atiende el lunes" }).getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("false");
+  });
+
+  it("apagar un día lo deja sin franjas; encenderlo restaura las que tenía o crea una de 9 a 5", async () => {
+    const { user } = await renderList();
+
+    await user.click(within(day("Lunes")).getByRole("switch", { name: "Atiende el lunes" }));
+    expect(within(day("Lunes")).getByText("No atiende")).toBeTruthy();
+    expect(times("Lunes")).toEqual([]);
+
+    await user.click(within(day("Lunes")).getByRole("switch", { name: "Atiende el lunes" }));
+    expect(times("Lunes")).toEqual([formatClock("09:00"), formatClock("13:00")]);
+
+    await user.click(within(day("Martes")).getByRole("switch", { name: "Atiende el martes" }));
+    expect(times("Martes")).toEqual([formatClock("09:00"), formatClock("17:00")]);
+  });
+
+  it("dos franjas que se cruzan marcan el error en ese día y no se envía (AC14)", async () => {
+    const { user, onSave } = await renderList();
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Agregar franja" }));
+    const starts = within(day("Lunes")).getAllByRole("combobox", { name: "Lunes: desde" });
+    setTime(starts[1]!, "12:00");
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    const alert = within(day("Lunes")).getByRole("alert");
+    expect(spaced(alert.textContent)).toBe("Las franjas 9:00 – 1:00 p. m. y 12:00 – 5:00 p. m. se cruzan.");
+    expect(starts[1]!.getAttribute("aria-invalid")).toBe("true");
+    expect(within(day("Martes")).queryByRole("alert")).toBeNull();
+  });
+
+  it("una franja que termina antes de empezar lo dice con sus horas y bloquea el guardado", async () => {
+    const { user, onSave } = await renderList();
+
+    setTime(within(day("Lunes")).getByRole("combobox", { name: "Lunes: hasta" }), "08:00");
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(spaced(within(day("Lunes")).getByRole("alert").textContent)).toBe(
+      "La franja 9:00 – 8:00 a. m. termina antes de empezar.",
+    );
+  });
+
+  it("guardar envía la semana completa con el mismo PUT que los bloques", async () => {
+    const { user, onSave } = await renderList();
+
+    await user.click(within(day("Martes")).getByRole("switch", { name: "Atiende el martes" }));
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave).toHaveBeenCalledWith({
+      slots: [
+        { weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00" },
+        { weekday: 2, starts_at_local: "09:00", ends_at_local: "17:00" },
+      ],
+    });
+  });
+
+  it("avisa cuando difiere de lo guardado y cuando vuelve a coincidir", async () => {
+    const onDirtyChange = vi.fn();
+    const { user } = await renderList({ onDirtyChange });
+
+    await user.click(within(day("Martes")).getByRole("switch", { name: "Atiende el martes" }));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await user.click(within(day("Martes")).getByRole("switch", { name: "Atiende el martes" }));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("sin permiso de editar, la semana se lee sin interruptores, horas editables ni botones", async () => {
+    await renderList({ onSave: undefined, formId: undefined });
+
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /franja|sucursal/i })).toBeNull();
+    expect(spaced(within(day("Lunes")).getByText(/9:00/).textContent)).toBe(
+      "9:00 a. m. – 1:00 p. m.",
+    );
+    expect(within(day("Domingo")).getByText("No atiende")).toBeTruthy();
+  });
+
+  describe("«Usar horario de la sucursal»", () => {
+    const branchWeek = [
+      scheduleSlot("b1", 3, "08:00", "12:00"),
+      scheduleSlot("b2", 3, "13:00", "17:00"),
+    ];
+
+    it("con franjas propias pide confirmar; al confirmar reemplaza la semana sin guardar", async () => {
+      const onDirtyChange = vi.fn();
+      const loadBranchSchedule = vi.fn().mockResolvedValue(branchWeek);
+      const { user, onSave } = await renderList({ loadBranchSchedule, onDirtyChange });
+
+      await user.click(screen.getByRole("button", { name: "Usar horario de la sucursal" }));
+      const confirm = await screen.findByRole("alertdialog", {
+        name: "¿Usar el horario de la sucursal?",
+      });
+      await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+      expect(times("Lunes")).toEqual([formatClock("09:00"), formatClock("13:00")]);
+
+      await user.click(screen.getByRole("button", { name: "Usar horario de la sucursal" }));
+      await user.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Reemplazar" }),
+      );
+
+      await waitFor(() => expect(within(day("Lunes")).getByText("No atiende")).toBeTruthy());
+      expect(times("Miércoles")).toEqual([
+        formatClock("08:00"),
+        formatClock("12:00"),
+        formatClock("13:00"),
+        formatClock("17:00"),
+      ]);
+      expect(onSave).not.toHaveBeenCalled();
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    });
+
+    it("sin franjas propias reemplaza al momento, sin preguntar", async () => {
+      const loadBranchSchedule = vi.fn().mockResolvedValue(branchWeek);
+      const { user } = await renderList({ slots: [], loadBranchSchedule });
+
+      await user.click(screen.getByRole("button", { name: "Usar horario de la sucursal" }));
+
+      await waitFor(() => expect(times("Miércoles")).toHaveLength(4));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("no aparece si no se puede leer el horario de la sucursal ni en lectura", async () => {
+      await renderList();
+      expect(screen.queryByRole("button", { name: "Usar horario de la sucursal" })).toBeNull();
+    });
+  });
+});

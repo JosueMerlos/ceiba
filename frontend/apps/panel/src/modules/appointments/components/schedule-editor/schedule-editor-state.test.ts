@@ -128,4 +128,40 @@ describe("estado del editor de horarios", () => {
     expect(byDay(0)).toEqual([["10:00", "12:00"]]);
     expect(copied.copyFrom).toBeNull();
   });
+
+  describe("acciones del editor en lista", () => {
+    const tuesday: SlotDraft = { key: "t", weekday: 2, start: "15:00", end: "18:00" };
+
+    it("«change» pone el rango tal como se eligió, aunque quede al revés (la validación lo dice)", () => {
+      const state = initialEditorState([monday, tuesday], "edit");
+
+      const changed = editorReducer(state, { type: "change", key: "a", start: "14:00", end: "13:00" });
+
+      expect(changed.drafts).toEqual([{ ...monday, start: "14:00", end: "13:00" }, tuesday]);
+    });
+
+    it("«remove» quita solo esa franja", () => {
+      const state = initialEditorState([monday, tuesday], "edit");
+
+      expect(editorReducer(state, { type: "remove", key: "a" }).drafts).toEqual([tuesday]);
+    });
+
+    it("«replace» deja exactamente las franjas dadas, con claves nuevas y sin tocar la semana de entrada", () => {
+      const state = initialEditorState([monday], "edit");
+      const branch = [
+        { weekday: 3, start: "08:00", end: "12:00" },
+        { weekday: 3, start: "13:00", end: "17:00" },
+      ];
+
+      const replaced = editorReducer(state, { type: "replace", slots: branch });
+
+      expect(replaced.drafts.map(({ weekday, start, end }) => ({ weekday, start, end }))).toEqual(
+        branch,
+      );
+      expect(new Set(replaced.drafts.map((slot) => slot.key)).size).toBe(2);
+      expect(replaced.drafts.some((slot) => slot.key === "a")).toBe(false);
+      expect(replaced.entry).toEqual([monday]);
+    });
+  });
 });
+
