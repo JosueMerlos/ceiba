@@ -122,9 +122,9 @@ test("AC1/AC3: el gerente dibuja el lunes, lo ajusta en el popover, lo copia y g
     // Monday's hours to the rest of the working week.
     await timeline(page)
       .getByRole("group", { name: "Lunes" })
-      .getByRole("button", { name: "Copiar Lunes a otros días" })
+      .getByRole("button", { name: "Copiar lunes a otros días" })
       .click();
-    const copy = page.getByRole("dialog", { name: "Copiar Lunes a otros días" });
+    const copy = page.getByRole("dialog", { name: "Copiar lunes a otros días" });
     for (const day of ["Martes", "Miércoles", "Jueves", "Viernes"]) {
       await copy.getByRole("checkbox", { name: day }).check();
     }

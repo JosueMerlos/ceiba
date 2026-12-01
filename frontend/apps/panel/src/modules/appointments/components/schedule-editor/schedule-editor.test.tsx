@@ -10,6 +10,8 @@ const addTo = (day: string) =>
   within(screen.getByRole("group", { name: day })).getByRole("button", {
     name: "Agregar franja",
   });
+// Times on screen carry non-breaking spaces; the texts compared here are written with plain ones.
+const spaced = (text: string | null) => (text ?? "").replace(/\s+/g, " ");
 const block = (range: RegExp) => screen.findByRole("button", { name: range });
 // The field commits what is typed when it loses focus, as a person tabbing out of it.
 const setTime = (input: HTMLElement, value: string) => {
@@ -37,7 +39,9 @@ describe("ScheduleEditor: una semana en bloques", () => {
     expect(await screen.findByRole("button", { name: rangeName("09:00", "13:00") })).toBeTruthy();
     expect(screen.getByRole("button", { name: rangeName("10:00", "12:00") })).toBeTruthy();
     // The day header sums each day up next to its name; a closed day says so and its row is a "Cerrado" band.
-    expect(within(screen.getByRole("group", { name: "Lunes" })).getByText("4 h · 1 franja")).toBeTruthy();
+    expect(
+      within(screen.getByRole("group", { name: "Lunes" })).getByText("4 h · 1 franja"),
+    ).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "Martes" })).getByText("Cerrado")).toBeTruthy();
     expect(document.querySelectorAll('[data-slot="schedule-closed"]')).toHaveLength(5);
     expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
@@ -359,7 +363,9 @@ describe("ScheduleEditor: una semana en bloques", () => {
       await renderEditor({ slots: WEEK, onSave: undefined });
 
       const axis = screen.getByTestId("schedule-axis");
-      expect([...axis.querySelectorAll("[data-hour]")].map((tick) => tick.textContent)).toEqual([
+      expect(
+        [...axis.querySelectorAll("[data-hour]")].map((tick) => spaced(tick.textContent)),
+      ).toEqual([
         "6 a. m.",
         "7 a. m.",
         "8 a. m.",
@@ -376,7 +382,9 @@ describe("ScheduleEditor: una semana en bloques", () => {
         "7 p. m.",
         "8 p. m.",
       ]);
-      expect(within(screen.getByRole("group", { name: "Lunes" })).getByText("9 h · 2 franjas")).toBeTruthy();
+      expect(
+        within(screen.getByRole("group", { name: "Lunes" })).getByText("9 h · 2 franjas"),
+      ).toBeTruthy();
       const first = await block(rangeName("08:00", "12:00"));
       expect(first.getAttribute("aria-label")).toMatch(/^Lunes, /);
       expect(within(first).getByText("8:00 – 12:00 p. m.")).toBeTruthy();
@@ -384,18 +392,19 @@ describe("ScheduleEditor: una semana en bloques", () => {
       // The library's own day title over the axis is gone: the only day names are the rows'.
       expect(screen.queryByText(/^lunes/)).toBeNull();
       const legend = screen.getByRole("list", { name: "Leyenda" });
-      expect(within(legend).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-        "Abierto",
-        "Cerrado",
-      ]);
+      expect(
+        within(legend)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual(["Abierto", "Cerrado"]);
     });
 
     it("una franja a las 5:00 a. m. ensancha el eje para que se vea", async () => {
       await renderEditor({ slots: [scheduleSlot("e", 1, "05:00", "09:00")], onSave: undefined });
 
       const ticks = [...screen.getByTestId("schedule-axis").querySelectorAll("[data-hour]")];
-      expect(ticks[0]!.textContent).toBe("5 a. m.");
-      expect(ticks.at(-1)!.textContent).toBe("8 p. m.");
+      expect(spaced(ticks[0]!.textContent)).toBe("5 a. m.");
+      expect(spaced(ticks.at(-1)!.textContent)).toBe("8 p. m.");
     });
 
     it("AC8: en edición cada día tiene interruptor y copiar, los bloques asas, y el pie avisa de cambios solo tras el primero", async () => {
@@ -404,13 +413,21 @@ describe("ScheduleEditor: una semana en bloques", () => {
 
       await edit(user);
 
-      for (const day of ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]) {
+      for (const day of [
+        "lunes",
+        "martes",
+        "miércoles",
+        "jueves",
+        "viernes",
+        "sábado",
+        "domingo",
+      ]) {
         expect(screen.getByRole("switch", { name: `Abierto el ${day}` })).toBeTruthy();
         expect(screen.getByRole("button", { name: `Copiar ${day} a otros días` })).toBeTruthy();
       }
-      expect(screen.getByRole("switch", { name: "Abierto el lunes" }).getAttribute("aria-checked")).toBe(
-        "true",
-      );
+      expect(
+        screen.getByRole("switch", { name: "Abierto el lunes" }).getAttribute("aria-checked"),
+      ).toBe("true");
       expect(
         screen.getByRole("switch", { name: "Abierto el domingo" }).getAttribute("aria-checked"),
       ).toBe("false");
@@ -424,7 +441,9 @@ describe("ScheduleEditor: una semana en bloques", () => {
       expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
       expect(screen.getByRole("button", { name: "Copiar lunes a lunes–viernes" })).toBeTruthy();
       expect(
-        within(screen.getByRole("list", { name: "Leyenda" })).getByText("Franja nueva al arrastrar"),
+        within(screen.getByRole("list", { name: "Leyenda" })).getByText(
+          "Franja nueva al arrastrar",
+        ),
       ).toBeTruthy();
       expect(screen.getByRole("button", { name: "Descartar" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Guardar horario" })).toBeTruthy();
@@ -433,9 +452,9 @@ describe("ScheduleEditor: una semana en bloques", () => {
       await user.click(screen.getByRole("switch", { name: "Abierto el domingo" }));
 
       expect(screen.getByText("Cambios sin guardar")).toBeTruthy();
-      expect(screen.getByRole("switch", { name: "Abierto el domingo" }).getAttribute("aria-checked")).toBe(
-        "true",
-      );
+      expect(
+        screen.getByRole("switch", { name: "Abierto el domingo" }).getAttribute("aria-checked"),
+      ).toBe("true");
       expect(await block(rangeName("09:00", "17:00"))).toBeTruthy();
     });
 
@@ -444,7 +463,9 @@ describe("ScheduleEditor: una semana en bloques", () => {
       await edit(user);
 
       await user.click(screen.getByRole("switch", { name: "Abierto el sábado" }));
-      expect(within(screen.getByRole("group", { name: "Sábado" })).getByText("Cerrado")).toBeTruthy();
+      expect(
+        within(screen.getByRole("group", { name: "Sábado" })).getByText("Cerrado"),
+      ).toBeTruthy();
       await user.click(screen.getByRole("switch", { name: "Abierto el sábado" }));
       await user.click(screen.getByRole("button", { name: "Guardar horario" }));
 

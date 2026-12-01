@@ -324,7 +324,21 @@ export const appointments = {
       readOnly: "Solo lectura",
       weekTotal_one: "{{count}} día · {{hours}} h por semana",
       weekTotal_other: "{{count}} días · {{hours}} h por semana",
-      hintEdit: "Arrastre sobre un día para crear una franja; toque un bloque para ajustarlo.",
+      hintEdit:
+        "Arrastre en un día vacío para crear una franja; arrastre los bordes para ajustarla.",
+      dayHours_one: "{{hours}} h · {{count}} franja",
+      dayHours_other: "{{hours}} h · {{count}} franjas",
+      axisDay: "Día",
+      openDay: "Abierto el {{day}}",
+      block: "{{day}}, {{range}}",
+      unsaved: "Cambios sin guardar",
+      copyWeekdays: "Copiar lunes a lunes–viernes",
+      legend: {
+        label: "Leyenda",
+        open: "Abierto",
+        closed: "Cerrado",
+        drag: "Franja nueva al arrastrar",
+      },
       copyDay: "Copiar {{day}} a otros días",
       copy: {
         title: "Copiar {{day}} a otros días",
@@ -517,8 +531,9 @@ export const appointments = {
       },
     },
     branchSchedule: {
-      title: "Horario de {{branch}}",
-      back: "Volver a sucursales",
+      title: "Horario de atención",
+      trail: "Ruta",
+      branches: "Sucursales",
       empty: {
         title: "Configure el horario: la sucursal está cerrada hasta entonces",
         description:

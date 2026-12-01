@@ -1,6 +1,7 @@
 import {
   addSlotTo,
   copyDay,
+  reopenedDay,
   moveSlot,
   resizeSlot,
   slotProblem,
@@ -28,6 +29,8 @@ export interface EditorState {
   /** The weekday whose hours are being copied. */
   copyFrom: number | null;
   confirmingClosed: boolean;
+  /** The week as it was when editing began: switching a day back on restores its slots from here. */
+  entry: SlotDraft[];
   /** Counter behind the keys of new slots (UI keys only: the server gives new ids on every replace). */
   lastKey: number;
 }
@@ -38,9 +41,11 @@ export type EditorAction =
   | { type: "add"; weekday: number }
   | { type: "create"; weekday: number; start: string; end: string }
   | { type: "move"; key: string; weekday: number; start: string }
-  | { type: "resize"; key: string; end: string }
+  | { type: "resize"; key: string; start?: string; end: string }
+  | { type: "toggleDay"; weekday: number; on: boolean }
   | { type: "askCopy"; weekday: number | null }
-  | { type: "copy"; targets: readonly number[] }
+  /** From the day asked about with `askCopy`, or straight from `from`. */
+  | { type: "copy"; targets: readonly number[]; from?: number }
   | { type: "open"; key: string; anchor: DOMRect }
   | { type: "popoverChange"; start: string; end: string }
   | { type: "popoverCommit" }
@@ -54,6 +59,7 @@ export type EditorAction =
 
 export const initialEditorState = (drafts: SlotDraft[], mode: EditorMode): EditorState => ({
   drafts,
+  entry: drafts,
   mode,
   attempted: false,
   saving: false,
@@ -83,7 +89,7 @@ function withNewKey(state: EditorState, build: (key: string) => SlotDraft[]): Ed
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case "edit":
-      return { ...state, mode: "edit" };
+      return { ...state, mode: "edit", entry: state.drafts };
     case "reset":
       return { ...initialEditorState(action.drafts, action.mode), lastKey: state.lastKey };
     case "add":
@@ -95,20 +101,26 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "move":
       return { ...state, drafts: moveSlot(state.drafts, action.key, action.weekday, action.start) };
     case "resize":
-      return { ...state, drafts: resizeSlot(state.drafts, action.key, action.end) };
+      return {
+        ...state,
+        drafts: resizeSlot(state.drafts, action.key, action.end, action.start),
+      };
+    case "toggleDay": {
+      const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
+      if (!action.on) return { ...state, drafts: others, popover: null };
+      let lastKey = state.lastKey;
+      const restored = reopenedDay(state.entry, action.weekday, () => `new-${++lastKey}`);
+      return { ...state, drafts: [...others, ...restored], lastKey };
+    }
     // A range being fixed in the popover stays until it is valid, removed or dropped with Escape.
     case "askCopy":
       if (popoverProblem(state.popover)) return state;
       return { ...state, copyFrom: action.weekday, popover: null };
     case "copy": {
-      if (state.copyFrom === null) return state;
+      const from = action.from ?? state.copyFrom;
+      if (from === null) return state;
       let lastKey = state.lastKey;
-      const drafts = copyDay(
-        state.drafts,
-        state.copyFrom,
-        action.targets,
-        () => `new-${++lastKey}`,
-      );
+      const drafts = copyDay(state.drafts, from, action.targets, () => `new-${++lastKey}`);
       return { ...state, drafts, lastKey, copyFrom: null };
     }
     case "open": {

@@ -40,7 +40,8 @@ const asManager = (permissions = MANAGER_PERMISSIONS) =>
   });
 
 const asReceptionist = () =>
-  signedInBackend({ me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS }),
+  signedInBackend({
+    me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS }),
     branches: [centro],
   });
 
@@ -73,9 +74,7 @@ describe("Horario de la sucursal", () => {
         name: "Configure el horario: la sucursal está cerrada hasta entonces",
       }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Horario de atención" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Horario de atención" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Editar horario" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
   });
@@ -170,7 +169,8 @@ describe("Horario de la sucursal", () => {
     await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
     const monday = await day("Lunes");
-    expect(await within(monday).findByText("9:00 a. m. – 1:00 p. m.")).toBeTruthy();
+    expect(await within(monday).findByText("4 h · 1 franja")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: rangeName("09:00", "13:00") })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
     expect(screen.queryByLabelText("Desde")).toBeNull();
@@ -190,7 +190,9 @@ describe("Horario de la sucursal", () => {
       scheduleBackend(DESIGN_WEEK);
       await renderApp({ route: `/branches/${ids.branchA}/schedule` });
 
-      expect(await screen.findByRole("heading", { level: 1, name: "Horario de atención" })).toBeTruthy();
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Horario de atención" }),
+      ).toBeTruthy();
       const trail = screen.getByRole("navigation", { name: "Ruta" });
       expect(within(trail).getByRole("link", { name: "Sucursales" }).getAttribute("href")).toBe(
         "/branches",
@@ -213,13 +215,14 @@ describe("Horario de la sucursal", () => {
       expect(within(await day("Sábado")).getByText("5 h · 1 franja")).toBeTruthy();
       expect(within(await day("Domingo")).getByText("Cerrado")).toBeTruthy();
       const first = (
-        await screen.findAllByRole("button", { name: /^Lunes, .*8:00 a\. m\./ })
+        await screen.findAllByRole("button", { name: rangeName("08:00", "12:00") })
       )[0]!;
+      expect(first.getAttribute("aria-label")).toMatch(/^Lunes, /);
       expect(within(first).getByText("8:00 – 12:00 p. m.")).toBeTruthy();
       expect(within(first).getByText("4 h")).toBeTruthy();
       expect(document.querySelectorAll('[data-slot="schedule-closed"]')).toHaveLength(1);
-      expect(screen.getByTestId("schedule-axis").querySelector("[data-hour]")!.textContent).toBe(
-        "6 a. m.",
+      expect(screen.getByTestId("schedule-axis").querySelector("[data-hour]")!.textContent).toMatch(
+        /^6\sa\.\sm\.$/,
       );
       expect(screen.queryByText(/^lunes/)).toBeNull();
       expect(screen.getByRole("list", { name: "Leyenda" })).toBeTruthy();

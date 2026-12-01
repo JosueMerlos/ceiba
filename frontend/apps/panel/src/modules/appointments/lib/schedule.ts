@@ -77,13 +77,38 @@ export function moveSlot(
   });
 }
 
-/** A new end for the slot: at least the minimum length, at most the end of the day. */
-export function resizeSlot(drafts: readonly SlotDraft[], key: string, end: string): SlotDraft[] {
+/**
+ * New edges for the slot (the start only when it was dragged): at least the minimum length, within the day. A start
+ * pushed past the end stops the minimum length before it.
+ */
+export function resizeSlot(
+  drafts: readonly SlotDraft[],
+  key: string,
+  end: string,
+  start?: string,
+): SlotDraft[] {
   return drafts.map((slot) => {
     if (slot.key !== key) return slot;
+    if (start !== undefined) {
+      const latest = minutesOfClock(slot.end) - MIN_SLOT_MINUTES;
+      return { ...slot, start: clockAt(Math.max(Math.min(minutesOfClock(start), latest), 0)) };
+    }
     const minimum = minutesOfClock(slot.start) + MIN_SLOT_MINUTES;
     return { ...slot, end: clockAt(clampToDay(Math.max(minutesOfClock(end), minimum))) };
   });
+}
+
+const REOPENED_DAY = { start: "09:00", end: "17:00" };
+
+/** A day switched back on: the slots it had in `entry`, or one 9:00–17:00 slot when it had none. */
+export function reopenedDay(
+  entry: readonly SlotDraft[],
+  weekday: number,
+  newKey: () => string,
+): SlotDraft[] {
+  const before = entry.filter((slot) => slot.weekday === weekday);
+  const ranges = before.length > 0 ? before : [REOPENED_DAY];
+  return ranges.map(({ start, end }) => ({ key: newKey(), weekday, start, end }));
 }
 
 /** The target days end up with exactly the source day's slots. */
