@@ -1,7 +1,7 @@
 import { formatCurrency } from "@ceiba/i18n";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   BRANCH_MANAGER_PERMISSIONS,
   CATALOG,
@@ -171,6 +171,29 @@ describe("Servicios", () => {
 
     await waitFor(() => expect(backend.archived).toEqual(["s1"]));
     await waitFor(() => expect(screen.queryByText("Corte clásico")).toBeNull());
+  });
+
+  it("la tarjeta de detalle empieza bajo el encabezado de la página, sin tapar «Nuevo servicio»", async () => {
+    // jsdom has no layout: the sheet starts 8 px down and the page header ends 104 px down.
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.dataset.slot === "page-header"
+          ? new DOMRect(0, 40, 900, 64)
+          : new DOMRect(0, 8, 1000, 800);
+      });
+    try {
+      asManager();
+      servicesBackend({ services: [corte] });
+      const { user } = await openServices();
+
+      await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+      const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+
+      expect(panel.style.getPropertyValue("--context-panel-top")).toBe("96px");
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it("una fila abre su detalle; 'Editar servicio' abre el modal precargado y guarda por PATCH", async () => {

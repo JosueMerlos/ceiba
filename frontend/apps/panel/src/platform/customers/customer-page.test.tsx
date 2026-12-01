@@ -100,6 +100,18 @@ const monthsOf = (panel: HTMLElement) =>
     .getAllByRole("heading", { level: 3 })
     .map((node) => node.textContent);
 const rowsOf = (panel: HTMLElement) => within(panel).getAllByRole("listitem");
+/**
+ * The font-size utility a node renders with: its own or the nearest ancestor's (jsdom computes no Tailwind). Undefined
+ * means the browser's 16 px default.
+ */
+const fontSizeOf = (node: Element) => {
+  const size = /^text-(xs|sm|base|lg|\d?xl|\[[\d.]+(rem|px)\])$/;
+  for (let current: Element | null = node; current; current = current.parentElement) {
+    const found = [...current.classList].find((name) => size.test(name));
+    if (found) return found;
+  }
+  return undefined;
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -203,6 +215,42 @@ describe("ficha de cliente", () => {
     expect(within(channels[0]!).getByText("Sin consentimiento")).toBeTruthy();
     expect(within(channels[1]!).getByText("Correo")).toBeTruthy();
     expect(within(channels[1]!).getByText("Sin consentimiento")).toBeTruthy();
+  });
+
+  it("el texto de la ficha va a 14 px: notas, canales, banda, filas y la invitación a agendar", async () => {
+    backend({
+      upcoming: [ahead({ id: "u1", services: [service("Corte de dama")] })],
+      pastVisits: [past({ id: "p1" })],
+    });
+    await renderApp({ route: ROUTE });
+
+    const band = await screen.findByRole("region", { name: "Próxima cita" });
+    const upcoming = await within(await historyRegion()).findByRole("tabpanel", {
+      name: /Próximas/,
+    });
+    const row = rowsOf(upcoming)[0]!;
+    const notes = screen.getByRole("region", { name: "Notas del negocio" });
+    const reminders = screen.getByRole("region", { name: "Recordatorios" });
+    for (const node of [
+      within(notes).getByText("Sin notas."),
+      within(reminders).getByText("WhatsApp"),
+      within(reminders).getByText("Correo"),
+      within(band).getByText(/Corte de dama con Rosa Martínez/),
+      within(band).getByRole("link", { name: "Reprogramar" }),
+      within(band).getByRole("link", { name: "Cancelar" }),
+      within(row).getByText("Corte de dama"),
+      within(row).getByText("Rosa Martínez"),
+    ]) {
+      expect([node.textContent, fontSizeOf(node)]).toEqual([node.textContent, "text-sm"]);
+    }
+  });
+
+  it("la invitación a agendar del cliente nuevo va a 14 px", async () => {
+    backend({ upcoming: [], pastVisits: [] });
+    await renderApp({ route: ROUTE });
+
+    const history = await historyRegion();
+    expect(fontSizeOf(await within(history).findByText("Agende su primera cita"))).toBe("text-sm");
   });
 
   it("«Editar notas» abre «Editar datos» con las notas actuales", async () => {

@@ -73,3 +73,35 @@ describe("Modal de recurso: horario en lista (AC15)", () => {
     expect(within(monday).getAllByRole("combobox")).toHaveLength(2);
   });
 });
+
+const footerOf = (dialog: HTMLElement) =>
+  dialog.querySelector<HTMLElement>('[data-slot="form-dialog-footer"]')!;
+
+describe("Modal de recurso al editar: pie como el del profesional", () => {
+  it("cada pestaña avisa qué se guarda y su acción es «Guardar cambios» (Ausencias agrega)", async () => {
+    asManager();
+    staffBackend({
+      resources: [sillon],
+      schedules: { r1: [scheduleSlot("a", 1, "09:00", "13:00")] },
+    });
+    const { user } = await renderApp({ route: "/resources" });
+
+    await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
+    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    await user.click(within(panel).getByRole("button", { name: "Editar recurso" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sillón 1" });
+    const tabs = within(dialog).getByRole("tablist", { name: "Secciones" });
+    const footerTexts = () => [...footerOf(dialog).children].map((child) => child.textContent);
+
+    expect(footerTexts()).toEqual(["Se guarda solo la pestaña Datos.", "Guardar cambios"]);
+
+    await user.click(within(tabs).getByRole("tab", { name: "Horario" }));
+    await expectListEditor(dialog);
+    expect(footerTexts()).toEqual(["Se guarda solo la pestaña Horario.", "Guardar cambios"]);
+
+    await user.click(within(tabs).getByRole("tab", { name: "Ausencias" }));
+    await within(dialog).findByRole("group", { name: "Desde" });
+    expect(within(footerOf(dialog)).getByText("Se guarda solo la pestaña Ausencias.")).toBeTruthy();
+    expect(within(footerOf(dialog)).getByRole("button", { name: "Agregar ausencia" })).toBeTruthy();
+  });
+});

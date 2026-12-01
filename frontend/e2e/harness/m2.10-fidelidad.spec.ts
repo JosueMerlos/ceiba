@@ -549,6 +549,7 @@ test("AC16/AC12/AC13/AC1: crea el profesional, usa el horario de la sucursal y s
   await expect(dialog.locator('li[aria-current="step"]')).toContainText("Ausencias");
   await expect(dialog.getByText("Paso 4 de 4. Puede completarlo después.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Terminar" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Omitir por ahora" })).toHaveCount(0);
   await settledShot(page, testInfo, "m2.10-16b-profesional-paso-4");
   await dialog.getByRole("button", { name: "Terminar" }).click();
   await expect(dialog).toHaveCount(0);

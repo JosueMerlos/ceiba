@@ -128,7 +128,8 @@ describe("Recursos", () => {
       const dialog = await fillData(user);
       await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
       const created = await screen.findByRole("dialog", { name: "Camilla 1" });
-      await user.click(within(created).getByRole("button", { name: "Omitir por ahora" }));
+      // Hours are the last step: skipping them is finishing without changes.
+      await user.click(within(created).getByRole("button", { name: "Terminar" }));
 
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(backend.createdResources).toHaveLength(1);
@@ -268,7 +269,7 @@ describe("Recursos", () => {
       await user.click(within(dialog).getByRole("tab", { name: "Horario" }));
       const tuesday = await within(dialog).findByRole("group", { name: "Martes" });
       await user.click(within(tuesday).getByRole("switch", { name: "Atiende el martes" }));
-      await user.click(within(dialog).getByRole("button", { name: "Guardar horario" }));
+      await user.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
 
       await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
       expect(backend.schedulePuts[0]!.owner).toBe("r1");

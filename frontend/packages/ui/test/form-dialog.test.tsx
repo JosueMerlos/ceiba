@@ -239,6 +239,9 @@ describe("FormDialog en modo pasos", () => {
     await user.click(within(steps()).getByRole("button", { name: "Omitir por ahora" }));
     expect(onSkip).toHaveBeenCalledOnce();
     expect(within(steps()).getByLabelText("Campo de ausencias")).toBeTruthy();
+    // The last step is optional too, but there skipping and finishing are the same act: only Terminar remains.
+    expect(within(steps()).queryByRole("button", { name: "Omitir por ahora" })).toBeNull();
+    expect(within(steps()).getByRole("button", { name: "Terminar" })).toBeTruthy();
 
     await user.click(within(steps()).getByRole("button", { name: "Atrás" }));
     expect(within(steps()).getByLabelText("Campo de servicios")).toBeTruthy();

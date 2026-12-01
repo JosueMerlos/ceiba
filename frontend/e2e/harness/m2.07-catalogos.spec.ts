@@ -121,15 +121,19 @@ test("AC1-AC4 company_manager: crea el profesional en pasos, omite el resto y ed
   expect(body.data.phone).toBe("+50588881234");
   expect(body.data.email).toBe(professionalEmail);
 
-  // Step 2 (services) is reached and the rest can be skipped: the record already exists.
+  // Step 2 (services) is reached and the rest can be skipped or finished: the record already exists.
   const steps = page.getByRole("dialog", { name: professionalName });
   const current = steps.locator('li[aria-current="step"]');
   await expect(current).toContainText("Servicios");
   await shot(page, testInfo, "m2.07-02-empresa-paso-servicios");
-  for (const label of ["Servicios", "Sucursal y horario", "Ausencias"]) {
+  for (const label of ["Servicios", "Sucursal y horario"]) {
     await expect(current).toContainText(label);
     await steps.getByRole("button", { name: "Omitir por ahora" }).click();
   }
+  // The last step has nothing to skip to: finishing it without an absence closes the dialog.
+  await expect(current).toContainText("Ausencias");
+  await expect(steps.getByRole("button", { name: "Omitir por ahora" })).toHaveCount(0);
+  await steps.getByRole("button", { name: "Terminar" }).click();
   await expect(steps).toHaveCount(0);
   await expect(page.getByRole("button", { name: `Ver ${professionalName}` })).toBeVisible();
 
