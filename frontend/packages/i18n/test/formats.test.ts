@@ -4,6 +4,7 @@ process.env.TZ = "Europe/Madrid";
 import { describe, expect, it } from "vitest";
 import {
   formatClock,
+  formatClockRange,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -46,6 +47,14 @@ describe("formatos es-NI", () => {
       expect(formatClock("21:30")).toBe(`9:30${NBSP}p.${NBSP}m.`);
       expect(formatClock("00:05")).toBe(`12:05${NBSP}a.${NBSP}m.`);
       expect(formatClock("09:00")).toBe(`9:00${NBSP}a.${NBSP}m.`);
+    });
+
+    it("la franja corta de una grilla con eje de horas va sin a. m. ni p. m.", () => {
+      expect(formatClockRange("09:00", "10:00")).toBe(`9:00${NBSP}–${NBSP}10:00`);
+      expect(formatClockRange("08:00", "09:00")).toBe(`8:00${NBSP}–${NBSP}9:00`);
+      expect(formatClockRange("12:30", "13:15")).toBe(`12:30${NBSP}–${NBSP}1:15`);
+      expect(formatClockRange("00:00", "00:30")).toBe(`12:00${NBSP}–${NBSP}12:30`);
+      expect(formatClockRange("21:45", "22:00")).not.toMatch(/[ap]\./);
     });
 
     it("nunca deja espacios normales ni estrechos de ICU", () => {

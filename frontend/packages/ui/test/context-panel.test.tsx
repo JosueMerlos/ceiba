@@ -157,10 +157,73 @@ describe("ContextPanel", () => {
 
       const panel = screen.getByRole("complementary", { name: "Corte de cabello" });
       expect(panel.getAttribute("data-variant")).toBe("floating");
-      expect(classes(panel)).toEqual(expect.arrayContaining(["absolute", "right-2", "shadow-lg"]));
+      expect(classes(panel)).toEqual(expect.arrayContaining(["absolute", "right-4", "shadow-lg"]));
       // A docked column would take width from the sheet in every breakpoint.
       expect(panel.className).not.toMatch(/(^|\s)(lg:)?(sticky|shrink-0|w-80)(\s|$)/);
       expect(panel.className).not.toMatch(/lg:(sticky|static|w-80|shadow-none)/);
+    });
+
+    it("flotante es una tarjeta compacta: arriba a la derecha, alto según su contenido y con tope", () => {
+      render(<Harness initiallyOpen footer />);
+
+      const panel = screen.getByRole("complementary", { name: "Corte de cabello" });
+      // Stretching top to bottom is the full-height drawer the prototype does not have.
+      expect(panel.className).not.toMatch(/(^|\s)(inset-y-\S+|bottom-\S+|h-full)(\s|$)/);
+      expect(classes(panel)).toEqual(
+        expect.arrayContaining([
+          "top-(--context-panel-top)",
+          "w-[min(20rem,calc(100%-2rem))]",
+          "max-h-[calc(100%-var(--context-panel-top)-1rem)]",
+        ]),
+      );
+      expect(panel.style.getPropertyValue("--context-panel-top")).toBe("16px");
+    });
+
+    it("solo el cuerpo se desplaza: el título y el pie quedan fijos dentro de la tarjeta", () => {
+      render(<Harness initiallyOpen footer />);
+
+      const panel = screen.getByRole("complementary", { name: "Corte de cabello" });
+      const body = within(panel).getByLabelText("Nombre").closest("[data-slot=context-panel-body]");
+      const footer = within(panel)
+        .getByRole("button", { name: "Guardar cambios" })
+        .closest("[data-slot=context-panel-footer]");
+      expect(body?.className).toContain("overflow-y-auto");
+      expect(body?.className).toContain("min-h-0");
+      expect(footer).not.toBeNull();
+      expect(body?.contains(footer!)).toBe(false);
+    });
+
+    it("anchorTop baja la tarjeta (p. ej. bajo el encabezado de la agenda) y su tope de alto con ella", () => {
+      render(
+        <ContextPanel id="d" open onOpenChange={() => {}} title="Detalle" closeLabel="Cerrar" anchorTop={122}>
+          x
+        </ContextPanel>,
+      );
+
+      const panel = screen.getByRole("complementary", { name: "Detalle" });
+      expect(panel.style.getPropertyValue("--context-panel-top")).toBe("122px");
+    });
+
+    it("acoplado no recibe el tope de alto ni el ancla de la tarjeta (regresión de Marca)", () => {
+      render(
+        <ContextPanel
+          id="marca"
+          variant="docked"
+          open
+          onOpenChange={() => {}}
+          title="Marca"
+          closeLabel="Cerrar"
+          anchorTop={122}
+        >
+          x
+        </ContextPanel>,
+      );
+
+      const panel = screen.getByRole("complementary", { name: "Marca" });
+      expect(panel.className).not.toContain("max-h-");
+      expect(panel.className).not.toContain("--context-panel-top");
+      expect(panel.style.getPropertyValue("--context-panel-top")).toBe("");
+      expect(classes(panel)).toEqual(expect.arrayContaining(["inset-y-2", "right-2"]));
     });
 
     it("acoplado ocupa su columna desde lg, a todo el alto y sin self-start", () => {
