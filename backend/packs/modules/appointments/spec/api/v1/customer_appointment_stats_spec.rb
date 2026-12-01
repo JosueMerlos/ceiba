@@ -31,7 +31,8 @@ RSpec.describe "API v1: cifras de citas de un cliente" do
     get "Cifras de las citas de un cliente en la sucursal" do
       tags "Citas"
       description "Cuenta las citas del cliente EN LA SUCURSAL de la ruta: `total` (todas menos las reprogramadas), `attended` " \
-                  "(`completed` + `checked_in`), `no_show` y `last_visit_at` (la más reciente de las asistidas, o `null`). Exige " \
+                  "(`completed` + `checked_in`), `no_show`, `last_visit_at` (la más reciente de las asistidas, o `null`), `upcoming` " \
+                  "(programadas o confirmadas posteriores a este instante) y `past` (el resto sin las reprogramadas; `upcoming + past = total`). Exige " \
                   "`appointments.appointment.read` en la sucursal, igual que el historial. Un cliente archivado conserva sus cifras."
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
@@ -47,7 +48,7 @@ RSpec.describe "API v1: cifras de citas de un cliente" do
             checked_in: visit(Time.utc(2026, 11, 18, 15), "checked_in"),
             no_show: visit(Time.utc(2026, 11, 9, 15), "no_show"),
             cancelled: visit(Time.utc(2026, 11, 5, 15), "cancelled"),
-            future: visit(Time.utc(2026, 12, 1, 15), "scheduled"),
+            future: visit(Time.current + 2.days, "scheduled"),
             rescheduled: visit(Time.utc(2026, 11, 10, 15), "rescheduled")
           }
         end
@@ -55,7 +56,8 @@ RSpec.describe "API v1: cifras de citas de un cliente" do
         run_test! do |response|
           expect(response.parsed_body["data"]).to eq(
             "total" => 6, "attended" => 3, "no_show" => 1,
-            "last_visit_at" => visits[:completed_new].starts_at.iso8601(3)
+            "last_visit_at" => visits[:completed_new].starts_at.iso8601(3),
+            "upcoming" => 1, "past" => 5
           )
         end
       end
@@ -65,7 +67,7 @@ RSpec.describe "API v1: cifras de citas de un cliente" do
         let!(:other_customer_visit) { visit(Time.utc(2026, 11, 2, 15), "completed", who: create_in(world.organization, :customer, company: world.company_a)) }
 
         run_test! do |zero|
-          expect(zero.parsed_body["data"]).to eq("total" => 0, "attended" => 0, "no_show" => 0, "last_visit_at" => nil)
+          expect(zero.parsed_body["data"]).to eq("total" => 0, "attended" => 0, "no_show" => 0, "last_visit_at" => nil, "upcoming" => 0, "past" => 0)
 
           # The zero is the filter, not an empty table: the other customer's own figures do count their visit.
           get "/api/v1/organizations/#{organization_id}/companies/#{company_id}/appointments/branches/#{branch_id}/customers/" \

@@ -46,6 +46,48 @@ RSpec.describe Appointments::Appointment do
     def a_collection_starting_with(columns) = satisfy { |candidate| candidate.first(columns.size) == columns }
   end
 
+  describe "próximas y pasadas" do
+    def now = Time.utc(2026, 11, 20, 12)
+    let(:rows) do
+      {
+        scheduled_future: [ "scheduled", now + 1.day ], confirmed_future: [ "confirmed", now + 2.days ], checked_in_future: [ "checked_in", now + 3.days ],
+        confirmed_now: [ "confirmed", now ], completed_past: [ "completed", now - 1.day ], no_show_past: [ "no_show", now - 2.days ],
+        cancelled_past: [ "cancelled", now - 3.days ], cancelled_future: [ "cancelled", now + 4.days ], scheduled_past: [ "scheduled", now - 4.days ],
+        rescheduled_past: [ "rescheduled", now - 5.days ], rescheduled_future: [ "rescheduled", now + 5.days ]
+      }.transform_values { |status, starts_at| create(:appointment, professional:, branch:, status:, starts_at:) }
+    end
+
+    it "upcoming_at devuelve solo las programadas o confirmadas posteriores a now" do
+      with_tenant(organization) do
+        expect(described_class.upcoming_at(now)).to match_array(rows.values_at(:scheduled_future, :confirmed_future))
+      end
+    end
+
+    it "past_at devuelve todo lo que no es próxima ni reprogramada, incluida la confirmada exactamente en now" do
+      with_tenant(organization) do
+        expect(described_class.past_at(now)).to match_array(
+          rows.values_at(:checked_in_future, :confirmed_now, :completed_past, :no_show_past, :cancelled_past, :cancelled_future, :scheduled_past)
+        )
+      end
+    end
+
+    it "las reprogramadas no están en ninguna de las dos" do
+      with_tenant(organization) do
+        rescheduled = rows.values_at(:rescheduled_past, :rescheduled_future)
+
+        expect(described_class.upcoming_at(now) + described_class.past_at(now)).not_to include(*rescheduled)
+      end
+    end
+
+    it "próximas y pasadas son disjuntas y suman todas las no reprogramadas" do
+      with_tenant(organization) do
+        rows
+
+        expect(described_class.upcoming_at(now).ids + described_class.past_at(now).ids).to match_array(described_class.where.not(status: "rescheduled").ids)
+      end
+    end
+  end
+
   describe ".blocking" do
     it "excluye las citas canceladas y reprogramadas y conserva el resto", :aggregate_failures do
       with_tenant(organization) do
