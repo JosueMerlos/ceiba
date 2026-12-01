@@ -211,6 +211,26 @@ describe("ContextPanel", () => {
       expect(panel.style.getPropertyValue("--context-panel-top")).toBe("122px");
     });
 
+    it("lo que va sobre el título (una insignia) no entra en el nombre del panel ni del título", () => {
+      render(
+        <ContextPanel
+          id="d"
+          open
+          onOpenChange={() => {}}
+          title="Ana Ruiz"
+          eyebrow={<span>Confirmada</span>}
+          closeLabel="Cerrar"
+        >
+          x
+        </ContextPanel>,
+      );
+
+      const panel = screen.getByRole("complementary", { name: "Ana Ruiz" });
+      const heading = within(panel).getByRole("heading", { name: "Ana Ruiz" });
+      const badge = within(panel).getByText("Confirmada");
+      expect(badge.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it("acoplado no recibe el tope de alto ni el ancla de la tarjeta (regresión de Marca)", () => {
       render(
         <ContextPanel
