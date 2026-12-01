@@ -1,13 +1,8 @@
 /* The calendar's look, in the design system's tokens. The library's classes are only touched here. */
 .agenda-view {
-  --agenda-row-height: 60px;
   height: 100%;
   min-height: 0;
   font-size: 0.875rem;
-}
-
-.agenda-view[data-density="compact"] {
-  --agenda-row-height: 40px;
 }
 
 /* The library declares its variables on this element, so they cannot be inherited from the wrapper. */
@@ -41,71 +36,102 @@
   height: 100%;
 }
 
-/* Day view: people (or resources) in rows, hours in columns. The library scrolls both axes inside the box and keeps the
-   hour header and the row names in place. */
-/* One day on screen: the page title already names it, so the day row of the header goes. */
-.agenda-view .ec-timeline .ec-header .ec-col-head {
-  display: none;
+/* Day view: hours in rows, people (or resources) in columns. The library scrolls both axes inside the box and keeps the
+   hour column and the column headers in place. */
+.agenda-view .ec-day-view .ec-header .ec-sidebar {
+  border-inline-end: 1px solid var(--border);
 }
 
-.agenda-view .ec-timeline .ec-sidebar {
-  width: 13rem;
+.agenda-view .ec-day-view .ec-col-head {
+  block-size: 3.5rem;
+  padding: 0;
+  text-align: start;
+  border-inline-start: 1px solid var(--muted);
 }
 
-.agenda-view .ec-timeline .ec-day,
-.agenda-view .ec-timeline .ec-row-head {
-  min-height: var(--agenda-row-height);
+/* The library keeps this column sticky; being sticky, it is also the now label's containing block. */
+.agenda-view .ec-day-view .ec-body .ec-sidebar {
+  min-inline-size: 4rem;
+  border-inline-end: 1px solid var(--border);
 }
 
-.agenda-view .ec-timeline .ec-event {
-  block-size: calc(var(--agenda-row-height) - 0.5rem);
-  margin-block-start: 0.25rem !important;
-}
-
-.agenda-view .ec-timeline .ec-slot {
-  font-size: 0.75rem;
+.agenda-view .ec-day-view .ec-body .ec-sidebar .ec-slot {
+  padding-inline-end: 0.5rem;
+  font-size: 0.71875rem;
   color: var(--muted-foreground);
+  text-align: end;
 }
 
-.agenda-view .ec-timeline .agenda-now {
-  width: 2px !important;
-  height: auto !important;
+.agenda-view .ec-day-view .ec-day {
+  border-inline-start: 1px solid var(--muted);
+}
+
+.agenda-view .ec-day-view .ec-event {
+  padding: 0.125rem 0.25rem;
 }
 
 .agenda-now-label {
   position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: calc(var(--ec-sidebar-width, 0px) + var(--agenda-now-x));
+  inset-block-start: var(--agenda-now-y);
+  inset-inline-start: 0.25rem;
   z-index: 4;
-  padding: 0.0625rem 0.375rem;
-  font-size: 0.6875rem;
+  display: grid;
+  place-items: center;
+  block-size: 1.125rem;
+  padding: 0 0.3125rem;
+  font-size: 0.65625rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1.4;
   color: var(--destructive-foreground);
-  white-space: nowrap;
   pointer-events: none;
   background: var(--destructive);
   border-radius: 999px;
-  transform: translate(-50%, -50%);
+  transform: translateY(-50%);
 }
 
+/* Closed hours (lunch included) and absences: striped bands in the sheet's muted tone. */
 .agenda-view .agenda-block {
+  background: transparent;
+  opacity: 1;
+}
+
+.agenda-band {
+  block-size: 100%;
   background: repeating-linear-gradient(
     135deg,
-    var(--muted) 0,
-    var(--muted) 0.25rem,
-    transparent 0.25rem,
-    transparent 0.5rem
+    var(--sidebar) 0 0.375rem,
+    var(--background) 0.375rem 0.75rem
   );
-  opacity: 1;
+}
+
+.agenda-band[data-kind="absence"] {
+  box-sizing: border-box;
+  margin: 0.125rem 0.25rem;
+  block-size: calc(100% - 0.25rem);
+  padding: 0.625rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--muted) 0 0.375rem,
+    var(--sidebar) 0.375rem 0.75rem
+  );
+  border: 1px dashed var(--input);
+  border-radius: 0.5rem;
 }
 
 .agenda-view .agenda-now {
   z-index: 3;
-  height: 2px !important;
+  min-block-size: 2px !important;
+  block-size: 2px !important;
   background: var(--destructive);
   opacity: 1;
+}
+
+.agenda-view .ec-event[aria-current="true"] .agenda-card {
+  box-shadow: 0 0 0 2px var(--primary);
 }
 
 .agenda-card {
@@ -199,47 +225,62 @@
   font-size: 0.75rem;
 }
 
-/* Too narrow for a name: the initials, centered; the tooltip and the accessible name carry the rest. */
-.agenda-card[data-tier="initials"] {
-  align-items: center;
-  justify-content: center;
-  padding: 0;
+.agenda-card[data-dimmed="true"] {
+  opacity: 0.28;
+  transition: opacity 0.15s;
 }
 
-.agenda-card__initials {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.agenda-card[data-tier] {
-  justify-content: center;
-}
-
-/* Compact rows have room for one line: the service follows the name instead of going under it. */
-.agenda-view[data-density="compact"] .agenda-card[data-tier="full"] {
-  flex-direction: row;
-  gap: 0.375rem;
-  align-items: center;
-  justify-content: flex-start;
-  padding-block: 0;
-}
-
-.agenda-view[data-density="compact"] .agenda-card[data-tier="full"] .agenda-card__line {
+.agenda-card__drawn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
   min-width: 0;
+}
+
+.agenda-card[data-tier] .agenda-card__line {
   opacity: 0.85;
 }
 
-.agenda-row {
-  display: flex;
-  gap: 0.625rem;
-  align-items: center;
-  min-width: 0;
-  padding: 0 0.25rem;
-  text-align: left;
+.agenda-card[data-tier] .agenda-card__meta {
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
 }
 
-.agenda-row__avatar {
+/* One line, vertically centered, when only the client fits. */
+.agenda-card[data-tier="name"],
+.agenda-card[data-tier="mini"] {
+  justify-content: center;
+  padding-block: 0;
+}
+
+.agenda-card[data-tier="mini"] {
+  padding-inline: 0.375rem;
+  border-radius: 0.3125rem;
+}
+
+.agenda-card[data-tier="mini"] .agenda-card__name {
+  font-size: 0.65625rem;
+  line-height: 1;
+}
+
+.agenda-card[data-tier="two"],
+.agenda-card[data-tier="full"] {
+  justify-content: flex-start;
+  padding: 0.3125rem 0.5rem;
+}
+
+.agenda-col {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  block-size: 100%;
+  min-width: 0;
+  padding: 0 0.625rem;
+  text-align: start;
+}
+
+.agenda-col__avatar {
   display: grid;
   flex: none;
   place-items: center;
@@ -252,26 +293,62 @@
   border-radius: 50%;
 }
 
-.agenda-row__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.2;
+.agenda-col[data-kind="resource"] .agenda-col__avatar {
+  color: var(--accent-foreground);
+  background: var(--accent);
+  border-radius: 0.5rem;
 }
 
-.agenda-row__name {
+.agenda-col__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.agenda-col__name {
   overflow: hidden;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.agenda-row__detail {
-  font-size: 0.75rem;
+.agenda-col__meta {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  font-size: 0.71875rem;
   color: var(--muted-foreground);
 }
 
-/* Phone list: the same status colors as the timeline, on a full-width row. */
+.agenda-col__detail {
+  white-space: nowrap;
+}
+
+.agenda-col__bar {
+  flex: 1;
+  max-width: 2.5rem;
+  height: 0.25rem;
+  overflow: hidden;
+  background: var(--muted);
+  border-radius: 0.25rem;
+}
+
+.agenda-col__fill {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: 0.25rem;
+}
+
+/* Compact trades the header's second line for more hours on screen, like the prototype. */
+.agenda-view[data-density="compact"] .agenda-col__meta {
+  display: none;
+}
+
+/* Phone list: the same status colors as the day grid, on a full-width row. */
 .agenda-card.agenda-list__card {
   flex-direction: row;
   gap: 0.75rem;

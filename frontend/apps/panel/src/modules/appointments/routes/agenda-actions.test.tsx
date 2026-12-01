@@ -200,9 +200,9 @@ describe("Próximas llegadas", () => {
       route: `/agenda?date=${new Date().toLocaleDateString("en-CA", { timeZone: "America/Managua" })}`,
     });
 
-    await user.click(await screen.findByRole("button", { name: /Próximas llegadas/ }));
+    await user.click(await screen.findByRole("button", { name: /^Llegadas/ }));
     const panel = await screen.findByRole("complementary", { name: "Próximas llegadas" });
-    await user.click(await within(panel).findByRole("button", { name: "Marcar llegada" }));
+    await user.click(await within(panel).findByRole("button", { name: "Llegó" }));
 
     await waitFor(() => expect(backend.writes[0]).toMatchObject({ action: "check_in" }));
   });
@@ -236,7 +236,8 @@ describe("Detalle y estados", () => {
     const { user } = await renderApp({ route });
 
     const panel = await openDetail();
-    await user.click(await within(panel).findByRole("button", { name: "Cancelar cita" }));
+    await user.click(await within(panel).findByRole("button", { name: "Más acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Cancelar cita" }));
     const confirm = within(panel).getByRole("button", { name: "Confirmar cancelación" });
     expect(confirm.hasAttribute("disabled")).toBe(true);
     await user.click(within(panel).getByRole("combobox", { name: "Motivo" }));
@@ -267,8 +268,13 @@ describe("Detalle y estados", () => {
     const panel = await openDetail();
 
     expect(await within(panel).findByRole("button", { name: "Marcar llegada" })).toBeTruthy();
-    expect(within(panel).queryByRole("button", { name: "Cancelar cita" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: "Reprogramar" })).toBeNull();
+    const more = within(panel).queryByRole("button", { name: "Más acciones" });
+    if (more) {
+      fireEvent.pointerDown(more, { button: 0, ctrlKey: false });
+      const menu = await screen.findByRole("menu");
+      expect(within(menu).queryByRole("menuitem", { name: "Cancelar cita" })).toBeNull();
+    }
   });
 
   it("mover por formulario llama a reprogramar con su clave", async () => {
@@ -380,6 +386,7 @@ describe("Detalle y estados", () => {
     const { user } = await renderApp({ route });
 
     const panel = await openDetail();
+    await user.click(await within(panel).findByRole("button", { name: /^Notas de la cita/ }));
     await user.type(await within(panel).findByLabelText("Notas"), "Trae su propio tinte");
     const readsBefore = backend.detailReads;
     await user.click(within(panel).getByRole("button", { name: "Marcar llegada" }));
@@ -403,6 +410,7 @@ describe("Detalle y estados", () => {
     const { user } = await renderApp({ route });
 
     const panel = await openDetail();
+    await user.click(await within(panel).findByRole("button", { name: /^Notas de la cita/ }));
     await user.type(await within(panel).findByLabelText("Notas"), "Alérgica al amoníaco");
     await user.click(within(panel).getByRole("button", { name: "Guardar notas" }));
 
@@ -430,6 +438,7 @@ describe("Detalle y estados", () => {
     const { user } = await renderApp({ route });
 
     const panel = await openDetail();
+    await user.click(await within(panel).findByRole("button", { name: /^Notas de la cita/ }));
     await user.type(await within(panel).findByLabelText("Notas"), "Primera visita");
     await user.click(within(panel).getByRole("button", { name: "Guardar notas" }));
 

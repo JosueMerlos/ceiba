@@ -11,6 +11,8 @@ export { Trans, useTranslation, I18nextProvider } from "react-i18next";
 export { defaultLocale } from "./config";
 export {
   formatClock,
+  formatClockRange,
+  formatShortClock,
   formatCurrency,
   formatDate,
   formatDateTime,

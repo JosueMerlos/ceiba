@@ -16,6 +16,7 @@ const event = (overrides: Partial<AgendaViewEvent>): AgendaViewEvent => ({
   title: "Ana Ruiz",
   subtitle: "Corte de dama",
   meta: "9:00 a. m. a 10:00 a. m., Confirmada",
+  caption: "9:00 – 10:00",
   movable: true,
   ...overrides,
 });
@@ -46,7 +47,7 @@ function props(overrides: Partial<AgendaViewProps> = {}): AgendaViewProps {
         end: at("10:45"),
       }),
     ],
-    blocks: [{ resourceId: "luis", start: at("12:00"), end: at("13:00") }],
+    blocks: [{ resourceId: "luis", start: at("12:00"), end: at("13:00"), kind: "closed" }],
     range: { startMinute: 8 * 60, endMinute: 14 * 60 },
     stepMinutes: 15,
     now: null,

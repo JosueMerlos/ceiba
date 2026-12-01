@@ -23,11 +23,14 @@ export interface MinuteRange {
   endMinute: number;
 }
 
-export interface AgendaBlock {
-  resourceId: string;
-  start: WallClock;
-  end: WallClock;
-}
+/**
+ * Time that cannot be booked: closed hours, busy time (appointments the chips hide) or an absence, which carries its
+ * reason and how it sits in the day's open hours (that decides how its band reads).
+ */
+export type AgendaBlock = { resourceId: string; start: WallClock; end: WallClock } & (
+  | { kind: "closed" | "busy" }
+  | { kind: "absence"; reason: string | null; span: "allDay" | "from" | "between" }
+);
 
 export interface AgendaColumn {
   id: string;
@@ -117,6 +120,15 @@ function closedWithin(open: readonly Interval[], { startMinute, endMinute }: Min
   return closed.filter(([start, end]) => start < end);
 }
 
+/** Whether an absence covers the day's open hours, runs until they end, or ends before. */
+function absenceSpan(open: readonly Interval[], start: number, end: number) {
+  const opens = open[0]?.[0];
+  const closes = open.at(-1)?.[1];
+  if (opens === undefined || closes === undefined) return "allDay" as const;
+  if (end < closes) return "between" as const;
+  return start <= opens ? ("allDay" as const) : ("from" as const);
+}
+
 export interface BlockColumn {
   id: string;
   openOn(weekday: number): readonly Interval[];
@@ -140,19 +152,29 @@ export function closedBlocks({
       const at = (minutes: number): WallClock => `${day}T${clockOfMinutes(minutes)}`;
       const dayStart = at(range.startMinute);
       const dayEnd = at(range.endMinute);
-      const closed = closedWithin(column.openOn(weekdayOf(day)), range).map(
-        ([start, end]): AgendaBlock => ({
-          resourceId: column.id,
-          start: at(start),
-          end: at(end),
-        }),
-      );
+      const open = column.openOn(weekdayOf(day));
+      const closed = closedWithin(open, range).map(([start, end]): AgendaBlock => ({
+        resourceId: column.id,
+        start: at(start),
+        end: at(end),
+        kind: "closed",
+      }));
       const absent = column.timeOffs.flatMap((timeOff): AgendaBlock[] => {
         const startWall = toWallClock(timeOff.starts_at, timeZone);
         const endWall = toWallClock(timeOff.ends_at, timeZone);
         const start = startWall > dayStart ? startWall : dayStart;
         const end = endWall < dayEnd ? endWall : dayEnd;
-        return start < end ? [{ resourceId: column.id, start, end }] : [];
+        if (start >= end) return [];
+        return [
+          {
+            resourceId: column.id,
+            start,
+            end,
+            kind: "absence",
+            reason: timeOff.reason ?? null,
+            span: absenceSpan(open, minutesOfWall(start), minutesOfWall(end) || 24 * HOUR),
+          },
+        ];
       });
       return [...closed, ...absent];
     }),
@@ -227,7 +249,12 @@ export function closeUnknownHours({
   return [
     ...blocks,
     ...unknown.flatMap((resourceId) =>
-      days.map((day) => ({ resourceId, start: `${day}T${start}`, end: `${day}T${end}` })),
+      days.map((day): AgendaBlock => ({
+        resourceId,
+        start: `${day}T${start}`,
+        end: `${day}T${end}`,
+        kind: "closed",
+      })),
     ),
   ];
 }

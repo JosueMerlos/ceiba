@@ -12,6 +12,10 @@ import {
 import { ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
 import { AGENDA_MODES, type AgendaMode } from "../lib/agenda-lens";
 
+// A segmented control like the prototype's: one track, the chosen option raised on it.
+const SEGMENT =
+  "h-[1.875rem] rounded-lg border-0 bg-transparent px-3 text-[0.8125rem] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:border-0 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs";
+
 interface AgendaToolbarProps {
   mode: AgendaMode;
   onModeChange(mode: AgendaMode): void;
@@ -50,33 +54,46 @@ export function AgendaToolbar({
           const next = AGENDA_MODES.find((item) => item === value);
           if (next) onModeChange(next);
         }}
+        className="h-9 flex-nowrap gap-0 rounded-[0.625rem] bg-sidebar p-[3px]"
       >
-        <ToggleGroupItem value="professionals">{t("agenda.viewProfessionals")}</ToggleGroupItem>
+        <ToggleGroupItem value="professionals" className={SEGMENT}>
+          {t("agenda.viewProfessionals")}
+        </ToggleGroupItem>
         {canViewResources ? (
-          <ToggleGroupItem value="resources">{t("agenda.viewResources")}</ToggleGroupItem>
+          <ToggleGroupItem value="resources" className={SEGMENT}>
+            {t("agenda.viewResources")}
+          </ToggleGroupItem>
         ) : null}
-        <ToggleGroupItem value="week">{t("agenda.viewWeek")}</ToggleGroupItem>
+        <ToggleGroupItem value="week" className={SEGMENT}>
+          {t("agenda.viewWeek")}
+        </ToggleGroupItem>
       </ToggleGroup>
 
-      <div className="flex items-center rounded-[var(--button-radius)] bg-sidebar p-0.5">
+      <div className="flex h-9 items-center rounded-[0.625rem] bg-sidebar p-[3px]">
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="size-9"
+          className="size-[1.875rem] rounded-lg"
           aria-label={t(isWeek ? "agenda.previousWeek" : "agenda.previousDay")}
           onClick={onPrevious}
         >
           <ChevronLeft aria-hidden="true" />
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onToday}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-[1.875rem] rounded-lg bg-background px-3 hover:bg-background"
+          onClick={onToday}
+        >
           {t("agenda.today")}
         </Button>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="size-9"
+          className="size-[1.875rem] rounded-lg"
           aria-label={t(isWeek ? "agenda.nextWeek" : "agenda.nextDay")}
           onClick={onNext}
         >
@@ -87,19 +104,22 @@ export function AgendaToolbar({
       <Button
         type="button"
         variant="outline"
+        className="h-9 rounded-[0.625rem] px-3 aria-expanded:border-accent-foreground/25 aria-expanded:bg-accent aria-expanded:text-accent-foreground"
         aria-expanded={arrivalsOpen}
         aria-controls={arrivalsPanelId}
         onClick={onToggleArrivals}
       >
         <Clock aria-hidden="true" />
-        {t("agenda.upcoming.title")}
-        <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
-          {arrivalsCount}
-        </span>
+        {t("agenda.arrivals")}
+        {arrivalsCount > 0 ? (
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums">
+            {arrivalsCount}
+          </span>
+        ) : null}
       </Button>
 
       {onNewAppointment ? (
-        <Button type="button" onClick={onNewAppointment}>
+        <Button type="button" className="h-9 rounded-[0.625rem] px-3.5" onClick={onNewAppointment}>
           <Plus aria-hidden="true" />
           {t("agenda.newAppointment")}
         </Button>

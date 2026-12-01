@@ -18,6 +18,8 @@ export function useAgendaPermissions() {
       readsSchedules: can("appointments.schedule.read"),
       readsOwnSchedule: can("appointments.schedule.read_own"),
       readsAbsences: can("appointments.time_off.read"),
+      // The customer's own record (their phone, their file): reception and managers, never a professional.
+      readsCustomers: can("platform.customer.read"),
     };
   }, [can]);
 }

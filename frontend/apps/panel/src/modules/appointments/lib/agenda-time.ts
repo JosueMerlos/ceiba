@@ -60,8 +60,11 @@ export const minutesBetweenWalls = (start: WallClock, end: WallClock) =>
 export const nextMinute = (wall: WallClock): WallClock =>
   new Date(Date.parse(`${wall}Z`) + MINUTE_MS).toISOString().slice(0, 19);
 
+/** "09:30" for a branch wall-clock time "2026-11-18T09:30:00". */
+export const timeOfWall = (wall: WallClock) => wall.slice(11, 16);
+
 /** "9:30 a. m." for a branch wall-clock time. */
-export const clockOfWall = (wall: WallClock) => formatClock(wall.slice(11, 16));
+export const clockOfWall = (wall: WallClock) => formatClock(timeOfWall(wall));
 
 export const clockOfMinutes = (minutes: number) =>
   `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}:00`;

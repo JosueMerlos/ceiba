@@ -1,15 +1,16 @@
-import { Interaction, ResourceTimeline, TimeGrid, type Calendar } from "@event-calendar/core";
+import { formatShortClock } from "@ceiba/i18n";
+import { Interaction, ResourceTimeGrid, TimeGrid, type Calendar } from "@event-calendar/core";
 import "@event-calendar/core/index.css";
 import { useEffect, useMemo, useRef } from "react";
 import { initials } from "../../../../../platform/shell/initials";
 import type { MinuteRange } from "../../../lib/agenda-model";
 import {
   clockOfMinutes,
-  clockOfWall,
   localDateToInstant,
   minutesBetweenWalls,
   minutesOfWall,
   nextMinute,
+  timeOfWall,
 } from "../../../lib/agenda-time";
 import { element } from "../../../lib/calendar-dom";
 import {
@@ -18,18 +19,33 @@ import {
   useEventCalendar,
   useLatest,
 } from "../../../lib/use-event-calendar";
-import { cardTier, SLOT_MINUTES, SLOT_WIDTH, type CardTier } from "../card-tier";
+import { cardTier, HOUR_HEIGHT, type CardTier } from "../card-tier";
 import { useAgendaViewDensity } from "../density";
 import "../agenda-view.css";
-import type { AgendaDensity, AgendaViewEvent, AgendaViewProps, AgendaViewResource } from "../types";
+import type {
+  AgendaDensity,
+  AgendaViewBlock,
+  AgendaViewEvent,
+  AgendaViewProps,
+  AgendaViewResource,
+} from "../types";
 
+const SLOT_MINUTES = 30;
 const WEEK_SLOT_HEIGHT_PX = 32;
+// Columns never narrower than a full client name and service; they stretch while they fit, then the grid scrolls.
+const DAY_COLUMN_WIDTH = "minmax(176px, 1fr)";
 const TWO_LINES_FROM_MINUTES = 45;
 const THREE_LINES_FROM_MINUTES = 60;
 // The day view opens scrolled to an hour before now, so the next arrivals are on screen.
 const SCROLL_BEFORE_NOW_MINUTES = 60;
 
-const VIEW = { day: "resourceTimelineDay", week: "timeGridWeek" } as const;
+const VIEW = { day: "resourceTimeGridDay", week: "timeGridWeek" } as const;
+
+/** Slot height and column width of each view: only the day follows the density. */
+const slotHeight = (mode: AgendaViewProps["mode"], density: AgendaDensity) =>
+  mode === "day" ? (HOUR_HEIGHT[density] * SLOT_MINUTES) / 60 : WEEK_SLOT_HEIGHT_PX;
+const columnWidth = (mode: AgendaViewProps["mode"]) =>
+  mode === "day" ? DAY_COLUMN_WIDTH : undefined;
 
 function part(name: string, className: string, text: string) {
   const node = element("span", className, text);
@@ -37,10 +53,14 @@ function part(name: string, className: string, text: string) {
   return node;
 }
 
+/** Everything a card says, in one sentence: its tooltip and its accessible name. */
+const fullLabel = (event: AgendaViewEvent) => [event.title, event.subtitle, event.meta].join(", ");
+
 function cardShell(event: AgendaViewEvent) {
   const card = element("div", "agenda-card");
   card.dataset.tone = event.tone;
-  card.title = [event.title, event.subtitle, event.meta].join(", ");
+  if (event.dimmed) card.dataset.dimmed = "true";
+  card.title = fullLabel(event);
   return card;
 }
 
@@ -55,23 +75,21 @@ function cardHeading(event: AgendaViewEvent) {
 }
 
 /**
- * A day card shows what fits its width: name and service, the name, or the initials. Screen readers always get all of
- * it. With `eventClick` set, the library's event element is already the focusable button around it.
+ * A day card shows what fits its height: client, service and time; client and service; the client; or a minimal line.
+ * The status is only its color and dot. What is drawn is hidden from screen readers, which get the whole sentence once.
+ * With `eventClick` set, the library's event element is already the focusable button around it.
  */
 function dayCard(event: AgendaViewEvent, tier: CardTier) {
   const card = cardShell(event);
   card.dataset.tier = tier;
-  if (tier === "initials") {
-    card.append(
-      part("initials", "agenda-card__initials", initials(event.title)),
-      element("span", "sr-only", event.title),
-    );
-  } else {
-    card.append(cardHeading(event));
-    if (tier === "full") card.append(part("service", "agenda-card__line", event.subtitle));
-    else card.append(element("span", "sr-only", event.subtitle));
+  const drawn = element("span", "agenda-card__drawn");
+  drawn.setAttribute("aria-hidden", "true");
+  drawn.append(cardHeading(event));
+  if (tier === "full" || tier === "two") {
+    drawn.append(part("service", "agenda-card__line", event.subtitle));
   }
-  card.append(element("span", "sr-only", event.meta));
+  if (tier === "full") drawn.append(part("caption", "agenda-card__meta", event.caption));
+  card.append(drawn, element("span", "sr-only", fullLabel(event)));
   return card;
 }
 
@@ -88,24 +106,55 @@ function weekCard(event: AgendaViewEvent) {
   return card;
 }
 
-function rowHeader(resource: AgendaViewResource) {
-  const header = element("span", "agenda-row");
+/** A closed stretch or an absence: a striped band, with the absence's text when it has one. */
+function band(block: AgendaViewBlock) {
+  const node = element("div", "agenda-band", block.label ?? "");
+  node.dataset.kind = block.kind;
+  return node;
+}
+
+/** The column's header: avatar, name, the day's appointments and hours, and how full the day is. */
+function columnHeader(resource: AgendaViewResource) {
+  const header = element("span", "agenda-col");
   header.setAttribute("role", "group");
   header.setAttribute("aria-label", resource.title);
-  const text = element("span", "agenda-row__text");
-  text.append(
-    element("span", "agenda-row__name", resource.title),
-    element("span", "agenda-row__detail", resource.detail),
-  );
-  header.append(element("span", "agenda-row__avatar", initials(resource.title)), text);
+  if (resource.kind === "resource") header.dataset.kind = "resource";
+  const text = element("span", "agenda-col__text");
+  const meta = element("span", "agenda-col__meta");
+  meta.append(element("span", "agenda-col__detail", resource.detail));
+  if (resource.occupancy) {
+    const bar = element("span", "agenda-col__bar");
+    bar.setAttribute("role", "meter");
+    bar.setAttribute("aria-label", resource.occupancy.label);
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-valuenow", String(resource.occupancy.percent));
+    const fill = element("span", "agenda-col__fill");
+    fill.dataset.part = "fill";
+    fill.style.width = `${resource.occupancy.percent}%`;
+    bar.append(fill);
+    meta.append(bar);
+  }
+  text.append(element("span", "agenda-col__name", resource.title), meta);
+  header.append(element("span", "agenda-col__avatar", initials(resource.title)), text);
   return header;
 }
 
-/** Where the current time sits in the day's hour header, in pixels from the first hour. */
+/** The appointment or the block a calendar event was built from. */
+const parts = (event: Calendar.Event) =>
+  event.extendedProps as { card?: AgendaViewEvent; block?: AgendaViewBlock };
+
+/** The outline of the card whose detail is open, for sight and for screen readers. */
+function markSelected(node: HTMLElement, selected: boolean | undefined) {
+  if (selected) node.setAttribute("aria-current", "true");
+  else node.removeAttribute("aria-current");
+}
+
+/** Where the current time sits in the day's hour column, in pixels from the first hour. */
 function nowOffset(now: string, range: MinuteRange, density: AgendaDensity) {
   const minutes = minutesOfWall(now);
   if (minutes < range.startMinute || minutes > range.endMinute) return null;
-  return ((minutes - range.startMinute) * SLOT_WIDTH[density]) / SLOT_MINUTES;
+  return ((minutes - range.startMinute) * HOUR_HEIGHT[density]) / 60;
 }
 
 /** `@event-calendar/core` behind AgendaView. It runs in UTC and receives the branch's wall clock as floating times. */
@@ -113,20 +162,24 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
   const { mode, date, resources, events, blocks, range, stepMinutes, now } = props;
   const density = useAgendaViewDensity();
   const host = useRef<HTMLDivElement>(null);
-  const latest = useLatest({ ...props, density });
+  const selectedId = props.events.find((event) => event.selected)?.id ?? null;
+  const latest = useLatest({ ...props, density, selectedId });
 
   const calendarEvents = useMemo(() => {
-    const cards = events.map((event) => ({
-      id: event.id,
-      resourceIds: [event.resourceId],
-      start: event.start,
-      end: event.end,
-      title: event.title,
-      startEditable: event.movable,
+    // What a card shows travels with it; its selection does not (see the redraw key below).
+    const cards = events.map(({ selected: _selected, ...card }) => ({
+      id: card.id,
+      extendedProps: { card },
+      resourceIds: [card.resourceId],
+      start: card.start,
+      end: card.end,
+      title: card.title,
+      startEditable: card.movable,
       durationEditable: false,
     }));
     const closed = blocks.map((block, index) => ({
       id: `block-${index}`,
+      extendedProps: { block },
       resourceIds: [block.resourceId],
       start: block.start,
       end: block.end,
@@ -154,7 +207,7 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
     [resources],
   );
 
-  const calendar = useEventCalendar(host, [ResourceTimeline, TimeGrid, Interaction], () => {
+  const calendar = useEventCalendar(host, [ResourceTimeGrid, TimeGrid, Interaction], () => {
     const toSlot = (start: Date, resource?: { id: unknown } | null) => {
       const startsAt = localDateToInstant(start, latest.current.timeZone);
       return startsAt ? { startsAt, resourceId: resource ? String(resource.id) : null } : null;
@@ -171,27 +224,33 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
       // The agenda's box has a fixed height; the calendar scrolls inside it and keeps its hour header in place.
       height: "100%",
       slotDuration: { minutes: SLOT_MINUTES },
-      slotHeight: WEEK_SLOT_HEIGHT_PX,
-      slotWidth: SLOT_WIDTH[latest.current.density],
+      // "8 a. m.": the axis of the prototype; the minutes are always :00 on an hour line.
+      slotLabelFormat: { hour: "numeric" },
+      slotHeight: slotHeight(latest.current.mode, latest.current.density),
+      columnWidth: columnWidth(latest.current.mode),
       slotEventOverlap: false,
       eventDurationEditable: false,
       resourceLabelContent: ({ resource }: { resource: { id: unknown } }) => {
-        const row = latest.current.resources.find((item) => item.id === String(resource.id));
-        return { domNodes: row ? [rowHeader(row)] : [] };
+        const column = latest.current.resources.find((item) => item.id === String(resource.id));
+        return { domNodes: column ? [columnHeader(column)] : [] };
       },
       eventContent: ({ event }: { event: Calendar.Event }) => {
-        const current = latest.current;
-        const card = current.events.find((item) => item.id === String(event.id));
+        const { card, block } = parts(event);
+        if (block) return { domNodes: [band(block)] };
         if (!card) return { domNodes: [] };
+        const current = latest.current;
         if (current.mode === "week") return { domNodes: [weekCard(card)] };
         const tier = cardTier(minutesBetweenWalls(card.start, card.end), current.density);
         return { domNodes: [dayCard(card, tier)] };
       },
-      eventClick: ({ event }: { event: Calendar.Event }) => {
+      eventDidMount: ({ event, el }: { event: Calendar.Event; el: HTMLElement }) => {
         const id = String(event.id);
-        if (latest.current.events.some((item) => item.id === id)) {
-          latest.current.onOpenEvent?.(id);
-        }
+        el.dataset.eventId = id;
+        markSelected(el, id === latest.current.selectedId);
+      },
+      eventClick: ({ event }: { event: Calendar.Event }) => {
+        const { card } = parts(event);
+        if (card) latest.current.onOpenEvent?.(card.id);
       },
       dateClick: ({ date: clicked, resource }: { date: Date; resource?: { id: unknown } }) => {
         const slot = toSlot(clicked, resource);
@@ -234,31 +293,56 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
   // Compared by content: a refetch or a late label lookup builds equal arrays, and redrawing them would replace the cards
   // under the pointer and swallow a click. The cards' texts are read from `events` when drawn, so they are in the key.
   useCalendarOption(calendar, "resources", calendarResources, JSON.stringify(calendarResources));
-  useCalendarOption(calendar, "events", calendarEvents, JSON.stringify([calendarEvents, events]));
+  // Selection is left out of the cards: it only outlines one (below), and redrawing would replace the card that opened
+  // the detail, which then could not take the focus back when the detail closes.
+  const drawnKey = JSON.stringify(calendarEvents);
+  useCalendarOption(calendar, "events", calendarEvents, drawnKey);
   const latestEvents = useLatest(calendarEvents);
   const drawnDensity = useRef(density);
   useEffect(() => {
     if (!calendar) return;
-    calendar.setOption("slotWidth", SLOT_WIDTH[density]);
+    calendar.setOption("slotHeight", slotHeight(mode, density));
+    calendar.setOption("columnWidth", columnWidth(mode));
     if (drawnDensity.current === density) return;
     drawnDensity.current = density;
     // A card's tier depends on the density, and the library only redraws card contents when the events are set again.
     calendar.setOption("events", [...latestEvents.current]);
-  }, [calendar, density, latestEvents]);
+  }, [calendar, mode, density, latestEvents]);
 
-  // The time of the now line, in the hour header. The library owns that header, so the label is placed after it draws.
+  useEffect(() => {
+    const target = host.current;
+    if (!calendar || !target) return;
+    for (const node of target.querySelectorAll<HTMLElement>("[data-event-id]")) {
+      markSelected(node, node.dataset.eventId === selectedId);
+    }
+  }, [calendar, selectedId, drawnKey]);
+
+  // A redraw while the detail was open (the minute tick, a new status, the search) replaced the card that opened it, so
+  // the panel cannot hand the focus back: when the detail closes and the focus fell to the page, the card takes it.
+  const openedId = useRef<string | null>(null);
+  useEffect(() => {
+    const closed = openedId.current;
+    openedId.current = selectedId;
+    const target = host.current;
+    if (!closed || selectedId || !target) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    target.querySelector<HTMLElement>(`[data-event-id="${CSS.escape(closed)}"]`)?.focus();
+  }, [selectedId]);
+
+  // The time of the now line, in the hour column. The library owns that column, so the label is placed after it draws.
   useEffect(() => {
     const target = host.current;
     if (!calendar || !target || mode !== "day" || !now) return;
     const offset = nowOffset(now, { startMinute, endMinute }, density);
     if (offset === null) return;
-    const label = element("span", "agenda-now-label", clockOfWall(now));
+    const label = element("span", "agenda-now-label", formatShortClock(timeOfWall(now)));
     label.setAttribute("aria-hidden", "true");
-    label.style.setProperty("--agenda-now-x", `${offset}px`);
-    // The library may rebuild its header (another day, range or density): the label goes back whenever it is gone.
+    label.style.setProperty("--agenda-now-y", `${offset}px`);
+    // The library may rebuild its columns (another day, range or density): the label goes back whenever it is gone.
     const place = () => {
       if (label.isConnected) return;
-      target.querySelector(".ec-timeline .ec-header")?.append(label);
+      target.querySelector(".ec-body .ec-sidebar")?.append(label);
     };
     const observer = new MutationObserver(place);
     observer.observe(target, { childList: true, subtree: true });

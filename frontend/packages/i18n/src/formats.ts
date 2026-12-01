@@ -57,6 +57,20 @@ export function formatClock(clock: string): string {
   return normalizeSpaces(timeFormat("UTC").format(Date.UTC(1970, 0, 1, hours, minutes)));
 }
 
+/**
+ * "9:00" for a wall-clock time "09:00". Only for grids with an hour axis, which already tells morning from afternoon;
+ * everything else (and every accessible name) uses `formatClock`.
+ */
+export function formatShortClock(clock: string): string {
+  const [hours = 0, minutes = 0] = clock.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")}`;
+}
+
+/** The short span "9:00 – 10:00", under the same rule as `formatShortClock`. */
+export function formatClockRange(start: string, end: string): string {
+  return `${formatShortClock(start)}${NBSP}–${NBSP}${formatShortClock(end)}`;
+}
+
 /** "lun 14 dic 2026": the date of an instant in the branch's zone. */
 export function formatDate(value: Instant, timeZone: string): string {
   // Built from parts: ICU puts a comma after the weekday ("lun, 14 dic 2026").

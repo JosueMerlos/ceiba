@@ -95,7 +95,7 @@ describe("Agenda: recepción", () => {
     });
     await renderApp({ route });
 
-    expect(await screen.findByText("2 citas, 1 por confirmar")).toBeTruthy();
+    expect(await screen.findByText("2 citas · 1 por confirmar · 0 no asistieron")).toBeTruthy();
   });
 
   it("un servicio archivado conserva su nombre y uno desconocido usa el texto de respaldo", async () => {
@@ -172,11 +172,17 @@ describe("Agenda: recepción", () => {
     });
     const { user } = await renderApp({ route });
 
-    await user.click(await screen.findByRole("button", { name: "Por recurso" }));
+    await user.click(await screen.findByRole("button", { name: "Recursos" }));
 
     expect(await column("Sillón 1")).toBeTruthy();
     expect(await column("Sin recurso")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Rosa Martínez" })).toBeNull();
+    // A 45-minute card has no room for its third line: whoever attends still reaches screen readers.
+    expect(
+      await screen.findByRole("button", {
+        name: /^Ana Ruiz, Corte de dama, 9:00\sa\.\sm\. a 9:45\sa\.\sm\., con Rosa Martínez, Confirmada$/,
+      }),
+    ).toBeTruthy();
   });
 
   it("la semana pide de lunes a domingo para un profesional", async () => {
@@ -251,12 +257,12 @@ describe("Agenda: recepción", () => {
       route: `/agenda?date=${todayInZone("America/Managua")}`,
     });
 
-    await user.click(await screen.findByRole("button", { name: /Próximas llegadas/ }));
+    await user.click(await screen.findByRole("button", { name: /^Llegadas/ }));
 
     const panel = await screen.findByRole("complementary", { name: "Próximas llegadas" });
     expect(within(panel).getByText("Ana Ruiz")).toBeTruthy();
-    expect(within(panel).getByText("Por confirmar")).toBeTruthy();
-    expect(within(panel).getByText(/Corte de dama con Rosa Martínez/)).toBeTruthy();
+    expect(within(panel).getByText("Corte de dama · Rosa Martínez")).toBeTruthy();
+    expect(within(panel).queryByText("Por confirmar")).toBeNull();
   });
 });
 
@@ -273,7 +279,7 @@ describe("Agenda: profesional", () => {
     expect(await column("Rosa Martínez")).toBeTruthy();
     await screen.findByRole("button", { name: /Ana Ruiz/ });
     expect(screen.queryByRole("button", { name: "Nueva cita" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Por recurso" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Recursos" })).toBeNull();
     expect(backend.professionalListCalls).toBe(0);
   });
 
@@ -337,7 +343,7 @@ describe("Agenda: panel flotante", () => {
     agendaBackend({ appointments: [agendaAppointment()] });
     await renderApp({ route });
 
-    const toggle = await screen.findByRole("button", { name: /Próximas llegadas/ });
+    const toggle = await screen.findByRole("button", { name: /^Llegadas/ });
     expect(await column("Rosa Martínez")).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "Próximas llegadas" })).toBeNull();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -518,6 +524,8 @@ describe("Agenda: celular", () => {
     expect(document.querySelector(".ec")).toBeNull();
     expect(screen.getAllByRole("button", { name: "Nueva cita" })).toHaveLength(1);
     expect(screen.queryByRole("group", { name: "Densidad" })).toBeNull();
+    // The phone list does not fade cards: a search box there would do nothing.
+    expect(screen.queryByRole("searchbox", { name: "Buscar cliente o profesional" })).toBeNull();
   });
 
   const wednesdayHours = (id: string) => [
@@ -585,5 +593,106 @@ describe("Agenda: celular", () => {
     expect(within(panel).getByRole("combobox", { name: "Profesional" }).textContent).toContain(
       "Luis Pérez",
     );
+  });
+});
+
+describe("Agenda: encabezado como en el prototipo", () => {
+  const statusChips = () => screen.getByRole("group", { name: "Filtrar por estado" });
+  const dimmed = (card: HTMLElement) =>
+    card.querySelector(".agenda-card")?.getAttribute("data-dimmed") === "true";
+
+  it("segmentado, búsqueda, chips con conteo, densidad con íconos, Llegadas y Nueva cita", async () => {
+    asReception();
+    agendaBackend({
+      appointments: [
+        agendaAppointment({ id: "a", status: "scheduled" }),
+        agendaAppointment({ id: "b", status: "scheduled", professional_id: "p2" }),
+        agendaAppointment({ id: "c", status: "checked_in", customer_name: "Eva Luna" }),
+        agendaAppointment({ id: "d", status: "no_show", customer_name: "Luz Mora" }),
+        agendaAppointment({ id: "e", status: "completed", customer_name: "Raúl Mora" }),
+      ],
+    });
+    await renderApp({ route });
+    await screen.findByRole("button", { name: /^Luz Mora/ });
+
+    const view = screen.getByRole("group", { name: "Vista de la agenda" });
+    const options = within(view).getAllByRole("button");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Profesionales",
+      "Recursos",
+      "Semana",
+    ]);
+    expect(options.filter((option) => option.getAttribute("aria-pressed") === "true")).toEqual([
+      options[0],
+    ]);
+    expect(screen.getByRole("searchbox", { name: "Buscar cliente o profesional" })).toBeTruthy();
+
+    const counts = within(statusChips())
+      .getAllByRole("button")
+      .map((chip) => chip.textContent);
+    expect(counts).toEqual([
+      "Todas5",
+      "Por confirmar2",
+      "Confirmadas0",
+      "Llegó1",
+      "No asistió1",
+      "Completadas1",
+    ]);
+
+    const density = screen.getByRole("group", { name: "Densidad" });
+    expect(within(density).getByRole("button", { name: "Vista cómoda" })).toBeTruthy();
+    expect(within(density).getByRole("button", { name: "Vista compacta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Llegadas/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Nueva cita" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Por profesional" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Por recurso" })).toBeNull();
+  });
+
+  it("buscar resalta por cliente o profesional sin tildes ni mayúsculas, se combina con los chips y no pide nada", async () => {
+    asReception();
+    const backend = agendaBackend({
+      professionals: [
+        { id: "p1", display_name: "Rosa Martínez", branch_ids: [ids.branchA], service_ids: ["s1"] },
+        { id: "p2", display_name: "Luis Pérez", branch_ids: [ids.branchA], service_ids: ["s1"] },
+      ],
+      appointments: [
+        agendaAppointment({ id: "a", customer_name: "Ana Ruiz" }),
+        agendaAppointment({ id: "b", customer_name: "Carla Martinez", professional_id: "p2" }),
+        agendaAppointment({
+          id: "c",
+          customer_name: "Eva Luna",
+          professional_id: "p2",
+          status: "completed",
+          starts_at: "2026-11-18T17:00:00.000Z",
+          ends_at: "2026-11-18T17:45:00.000Z",
+        }),
+      ],
+    });
+    const { user } = await renderApp({ route });
+    await screen.findByRole("button", { name: /^Eva Luna/ });
+    const requests = backend.appointmentQueries.length + backend.customerQueries.length;
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Buscar cliente o profesional" }),
+      "MARTI",
+    );
+
+    // "Ana Ruiz" is with Rosa Martínez; "Carla Martinez" matches herself; Eva Luna, with Luis, matches nothing.
+    await waitFor(async () =>
+      expect(dimmed(await screen.findByRole("button", { name: /^Eva Luna/ }))).toBe(true),
+    );
+    expect(dimmed(screen.getByRole("button", { name: /^Ana Ruiz/ }))).toBe(false);
+    expect(dimmed(screen.getByRole("button", { name: /^Carla Martinez/ }))).toBe(false);
+
+    await user.click(within(statusChips()).getByRole("button", { name: /^Confirmadas/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Ana Ruiz/ })).toBeNull());
+    expect(dimmed(screen.getByRole("button", { name: /^Eva Luna/ }))).toBe(true);
+
+    await user.click(within(statusChips()).getByRole("button", { name: /^Todas/ }));
+    await user.clear(screen.getByRole("searchbox", { name: "Buscar cliente o profesional" }));
+    await waitFor(async () =>
+      expect(dimmed(await screen.findByRole("button", { name: /^Eva Luna/ }))).toBe(false),
+    );
+    expect(backend.appointmentQueries.length + backend.customerQueries.length).toBe(requests);
   });
 });

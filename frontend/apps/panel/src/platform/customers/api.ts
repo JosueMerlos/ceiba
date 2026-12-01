@@ -66,12 +66,17 @@ export function useCustomersQuery(branchId: string, term: string) {
   });
 }
 
-export function useCustomerQuery(branchId: string, id: string) {
+export function useCustomerQuery(
+  branchId: string,
+  id: string,
+  options: { enabled?: boolean; throwOnError?: boolean } = {},
+) {
   const client = useApiClient();
   const { companyId, path } = useBranchScope(branchId);
   return useQuery({
     queryKey: customerKeys.one(companyId, id),
     queryFn: () => unwrap(client.GET(CUSTOMER, { params: { path: { ...path, id } } })),
+    ...options,
   });
 }
 

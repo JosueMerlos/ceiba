@@ -1,7 +1,15 @@
 import { X } from "lucide-react";
-import { useEffect, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { Button } from "./button";
+
+const DEFAULT_ANCHOR_TOP_PX = 16;
+
+// The floating card is tighter than the docked column, which has a whole screen side to breathe in.
+const SPACING = {
+  floating: { header: "px-4 pt-4", body: "gap-3 px-4 pt-3 pb-4", footer: "px-4 py-3" },
+  docked: { header: "px-5 pt-5", body: "gap-4 px-5 py-4", footer: "px-5 py-4" },
+} as const;
 
 interface ContextPanelProps {
   /** Also the target of the close button's `aria-controls`. */
@@ -9,12 +17,19 @@ interface ContextPanelProps {
   open: boolean;
   onOpenChange(open: boolean): void;
   title: ReactNode;
+  /** Shown above the title (e.g. a status badge) and left out of the panel's accessible name. */
+  eyebrow?: ReactNode;
   /** Accessible text of the close button (already translated by the app). */
   closeLabel: string;
   /** Pinned under the content, e.g. save / discard. */
   footer?: ReactNode;
   /** `floating` (default) overlays the sheet without taking its width; `docked` is a column beside it from `lg`. */
   variant?: "floating" | "docked";
+  /**
+   * Floating only: pixels from the top of the sheet's area to the card's top edge (default 16). A screen whose own
+   * header holds the panel's toggles passes where its content starts, so the card never covers them.
+   */
+  anchorTop?: number;
   className?: string;
   children: ReactNode;
 }
@@ -30,12 +45,16 @@ function ContextPanel({
   open,
   onOpenChange,
   title,
+  eyebrow,
   closeLabel,
   footer,
   variant = "floating",
+  anchorTop = DEFAULT_ANCHOR_TOP_PX,
   className,
   children,
 }: ContextPanelProps) {
+  const floating = variant === "floating";
+  const spacing = SPACING[variant];
   const titleId = `${id}-title`;
 
   useEffect(() => {
@@ -52,7 +71,9 @@ function ContextPanel({
   if (!open) return null;
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === "Escape" && !event.defaultPrevented) {
+    // React bubbles keys from portals too: Escape in a menu opened from the panel closes the menu, not the panel.
+    const inside = event.target instanceof Node && event.currentTarget.contains(event.target);
+    if (event.key === "Escape" && inside && !event.defaultPrevented) {
       event.stopPropagation();
       onOpenChange(false);
     }
@@ -65,10 +86,12 @@ function ContextPanel({
       data-slot="context-panel"
       data-variant={variant}
       onKeyDown={onKeyDown}
+      style={floating ? ({ "--context-panel-top": `${anchorTop}px` } as CSSProperties) : undefined}
       className={cn(
         "z-40 flex flex-col rounded-2xl border bg-background",
-        variant === "floating"
-          ? "absolute inset-y-2 right-2 w-[min(22rem,calc(100%-1rem))] shadow-lg"
+        floating
+          ? // A card as tall as its content, capped by the sheet: only its body scrolls past the cap.
+            "absolute top-(--context-panel-top) right-4 max-h-[calc(100%-var(--context-panel-top)-1rem)] w-[min(20rem,calc(100%-2rem))] shadow-lg"
           : [
               "fixed inset-y-2 right-2 w-[min(22rem,calc(100vw-1rem))] shadow-lg",
               "lg:static lg:inset-y-auto lg:right-auto lg:z-auto lg:h-full lg:w-80 lg:shrink-0 lg:shadow-none",
@@ -76,14 +99,17 @@ function ContextPanel({
         className,
       )}
     >
-      <div className="flex items-center gap-2 px-5 pt-5">
-        <h2 id={titleId} className="min-w-0 flex-1 truncate font-display text-lg font-semibold">
-          {title}
-        </h2>
+      <div className={cn("flex gap-2", eyebrow ? "items-start" : "items-center", spacing.header)}>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          {eyebrow}
+          <h2 id={titleId} className="w-full truncate font-display text-lg font-semibold">
+            {title}
+          </h2>
+        </div>
         <Button
           variant="ghost"
           size="icon"
-          className="size-8 bg-sidebar"
+          className="size-8 shrink-0 bg-sidebar"
           aria-label={closeLabel}
           aria-expanded="true"
           aria-controls={id}
@@ -92,8 +118,17 @@ function ContextPanel({
           <X aria-hidden="true" />
         </Button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">{children}</div>
-      {footer ? <div className="flex gap-2 border-t px-5 py-4">{footer}</div> : null}
+      <div
+        data-slot="context-panel-body"
+        className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", spacing.body)}
+      >
+        {children}
+      </div>
+      {footer ? (
+        <div data-slot="context-panel-footer" className={cn("flex gap-2 border-t", spacing.footer)}>
+          {footer}
+        </div>
+      ) : null}
     </aside>
   );
 }

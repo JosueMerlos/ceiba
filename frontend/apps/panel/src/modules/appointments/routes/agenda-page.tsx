@@ -1,9 +1,11 @@
 import { useTranslation } from "@ceiba/i18n";
 import { LoadingState, PageBody, PageFrame, PageHeader } from "@ceiba/ui";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ContextBranchGate } from "../../../platform/context/context-branch-gate";
 import { useMe } from "../../../platform/me/me-provider";
+import { useAsideSlot } from "../../../platform/shell/aside-slot";
 import type { Branch } from "../api/catalog";
+import { AgendaPanelAnchorContext } from "../components/agenda/agenda-side-panel";
 import { AppointmentDetailPanel } from "../components/agenda/appointment-detail-panel";
 import { NewAppointmentPanel } from "../components/agenda/new-appointment-panel";
 import { AgendaDateTitle } from "../components/agenda-date-title";
@@ -23,6 +25,7 @@ import { newAppointmentDefaults } from "../lib/new-appointment-defaults";
 import { useAgendaScreen } from "../lib/use-agenda-screen";
 import { useAgendaUrlState } from "../lib/use-agenda-url-state";
 import { useMoveAppointment } from "../lib/use-move-appointment";
+import { useAgendaSearch } from "../lib/use-agenda-search";
 import { useStatusFilter } from "../lib/use-status-filter";
 
 // The date is a calendar day, so it is formatted in UTC: no zone may move it to the neighboring day.
@@ -54,6 +57,37 @@ export function AgendaPage() {
   );
 }
 
+/** Where an absolutely placed child of `node` is measured from: its first positioned ancestor. */
+function containingBlock(node: HTMLElement | null) {
+  let current = node?.parentElement ?? null;
+  while (current && getComputedStyle(current).position === "static")
+    current = current.parentElement;
+  return current;
+}
+
+/**
+ * The agenda box's top edge, measured from where the floating panels are placed (the containing block of the shell's
+ * panel slot), so they open level with the grid instead of over the page's header.
+ */
+function useAnchorTop() {
+  const ref = useRef<HTMLDivElement>(null);
+  const slot = useAsideSlot();
+  const [top, setTop] = useState<number>();
+  useLayoutEffect(() => {
+    const box = ref.current;
+    const frame = containingBlock(slot);
+    if (!box || !frame) return;
+    const measure = () =>
+      setTop(Math.round(box.getBoundingClientRect().top - frame.getBoundingClientRect().top));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [slot]);
+  return { ref, top };
+}
+
 function BranchAgenda({ branch }: { branch: Branch }) {
   const { t } = useTranslation("appointments");
   const { principal } = useMe();
@@ -81,6 +115,8 @@ function BranchAgenda({ branch }: { branch: Branch }) {
     offersFreeGaps: narrow,
   });
   const filter = useStatusFilter(screen.events, !isWeek);
+  const search = useAgendaSearch(filter.shown, screen.searchTextOf, !isWeek && !narrow);
+  const { ref: agendaBoxRef, top: anchorTop } = useAnchorTop();
   // The phone list offers free gaps: what the chips hide is still taken there.
   const blocks = useMemo(
     () => (narrow ? [...screen.blocks, ...filter.hiddenBusy] : screen.blocks),
@@ -104,6 +140,20 @@ function BranchAgenda({ branch }: { branch: Branch }) {
     panel?.kind === "detail"
       ? screen.knownAppointments.find((item) => item.id === panel.appointmentId)
       : undefined;
+  const drawnEvents = useMemo(
+    () =>
+      selected
+        ? search.shown.map((event) =>
+            event.id === selected.id ? { ...event, selected: true } : event,
+          )
+        : search.shown,
+    [search.shown, selected],
+  );
+  const summary = t("agenda.summary", {
+    count: screen.visible.length,
+    pending: screen.pendingCount,
+    missed: screen.missedCount,
+  });
   const { canCreate } = permissions;
   const newAppointment =
     panel?.kind === "new"
@@ -142,7 +192,7 @@ function BranchAgenda({ branch }: { branch: Branch }) {
                 date={date}
                 timeZone={branch.time_zone}
                 resources={screen.viewResources}
-                events={filter.shown}
+                events={drawnEvents}
                 blocks={blocks}
                 range={screen.range}
                 stepMinutes={screen.stepMinutes}
@@ -162,10 +212,9 @@ function BranchAgenda({ branch }: { branch: Branch }) {
     <PageFrame>
       <PageHeader
         title={title}
-        description={t("agenda.summary", {
-          count: screen.visible.length,
-          pending: screen.pendingCount,
-        })}
+        description={
+          screen.nowLabel ? t("agenda.summaryNow", { summary, time: screen.nowLabel }) : summary
+        }
         actions={
           <AgendaToolbar
             mode={mode}
@@ -193,48 +242,53 @@ function BranchAgenda({ branch }: { branch: Branch }) {
       ) : (
         <AgendaDayFilters
           filter={filter}
+          search={narrow ? null : search}
           density={narrow ? null : density}
           onDensityChange={setDensity}
         />
       )}
-      <PageBody className="overflow-hidden">{renderAgenda()}</PageBody>
+      <PageBody ref={agendaBoxRef} className="overflow-hidden">
+        {renderAgenda()}
+      </PageBody>
       {narrow && canCreate ? <NewAppointmentFab onClick={openNew} /> : null}
-      {panel?.kind === "arrivals" ? (
-        <UpcomingArrivals
-          id={panelId}
-          branchId={branch.id}
-          arrivals={screen.arrivals}
-          timeZone={branch.time_zone}
-          professionalName={screen.professionalName}
-          serviceLabel={screen.serviceLabel}
-          onClose={closePanel}
-        />
-      ) : null}
-      {panel?.kind === "new" && newAppointment ? (
-        <NewAppointmentPanel
-          key={newAppointment.key}
-          id={panelId}
-          branch={branch}
-          professionals={screen.bookable}
-          initialProfessionalId={newAppointment.professionalId}
-          resources={screen.resources}
-          date={date}
-          slot={panel.slot}
-          onClose={closePanel}
-        />
-      ) : null}
-      {selected ? (
-        <AppointmentDetailPanel
-          key={selected.id}
-          id={panelId}
-          branch={branch}
-          appointment={selected}
-          professionals={screen.bookable}
-          professionalName={screen.professionalName}
-          serviceLabel={screen.serviceLabel}
-          onClose={closePanel}
-        />
-      ) : null}
+      <AgendaPanelAnchorContext.Provider value={anchorTop}>
+        {panel?.kind === "arrivals" ? (
+          <UpcomingArrivals
+            id={panelId}
+            branchId={branch.id}
+            arrivals={screen.arrivals}
+            timeZone={branch.time_zone}
+            professionalName={screen.professionalName}
+            serviceLabel={screen.serviceLabel}
+            onClose={closePanel}
+          />
+        ) : null}
+        {panel?.kind === "new" && newAppointment ? (
+          <NewAppointmentPanel
+            key={newAppointment.key}
+            id={panelId}
+            branch={branch}
+            professionals={screen.bookable}
+            initialProfessionalId={newAppointment.professionalId}
+            resources={screen.resources}
+            date={date}
+            slot={panel.slot}
+            onClose={closePanel}
+          />
+        ) : null}
+        {selected ? (
+          <AppointmentDetailPanel
+            key={selected.id}
+            id={panelId}
+            branch={branch}
+            appointment={selected}
+            professionals={screen.bookable}
+            professionalName={screen.professionalName}
+            serviceLabel={screen.serviceLabel}
+            onClose={closePanel}
+          />
+        ) : null}
+      </AgendaPanelAnchorContext.Provider>
     </PageFrame>
   );
 }

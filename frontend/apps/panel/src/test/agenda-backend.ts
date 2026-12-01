@@ -79,6 +79,8 @@ interface AgendaBackendOptions {
     ends_at: string;
   }[];
   customers?: { id: string; full_name: string; phone_e164: string }[];
+  /** Answers the read of one customer with this status instead of the customer. */
+  customerReadStatus?: number;
   /** Forces the answer of the next write: booking, moving or changing a status. */
   writeFailure?: { status: number; code: string };
   /** Someone else saves these notes first: the next save answers 409 and later reads return them. */
@@ -110,6 +112,7 @@ export function agendaBackend({
   resources = [{ id: "r1", name: "Sillón 1", active: true, archived_at: null }],
   availability = [],
   customers = [],
+  customerReadStatus,
   writeFailure,
   details = {},
   notesSavedByOther,
@@ -126,6 +129,8 @@ export function agendaBackend({
     professionalListCalls: 0,
     availabilityQueries: [] as URLSearchParams[],
     customerQueries: [] as URLSearchParams[],
+    /** Ids of every customer read one by one (the detail's phone). */
+    customerReads: [] as string[],
     writes: [] as { action: string; id: string | null; body: unknown; key: string | null }[],
     createdCustomers: [] as unknown[],
     scheduleOwners: [] as string[],
@@ -205,6 +210,18 @@ export function agendaBackend({
     http.get(`${CATALOG}/branches/${branchId}/customers`, ({ request }) => {
       state.customerQueries.push(new URL(request.url).searchParams);
       return HttpResponse.json(page(customers));
+    }),
+    http.get(`${CATALOG}/branches/:branchId/customers/:id`, ({ params }) => {
+      state.customerReads.push(String(params.id));
+      if (customerReadStatus) {
+        const code = customerReadStatus === 403 ? "forbidden" : "platform.customer.not_found";
+        return HttpResponse.json(problem(customerReadStatus, code), {
+          status: customerReadStatus,
+        });
+      }
+      const customer = customers.find((item) => item.id === params.id);
+      if (!customer) return HttpResponse.json(problem(404, "not_found"), { status: 404 });
+      return HttpResponse.json({ data: { ...customer, email: null, notes: null } });
     }),
     http.post(`${CATALOG}/branches/${branchId}/customers`, async ({ request }) => {
       const body = (await request.json()) as { full_name: string; phone_e164: string };

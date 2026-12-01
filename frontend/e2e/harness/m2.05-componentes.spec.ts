@@ -102,7 +102,8 @@ test("campos nuevos: fecha con calendario y hora «9:00 a. m.» sin inputs nativ
   ).toBe(0);
   await expect(
     page
-      .getByText(/\d{1,2}:\d{2}\sa\.\sm\./)
+      // The day's hour axis reads "8 a. m."; any other time on screen, "9:00 a. m.".
+      .getByText(/\d{1,2}(:\d{2})?\sa\.\sm\./)
       .filter({ visible: true })
       .first(),
   ).toBeVisible();

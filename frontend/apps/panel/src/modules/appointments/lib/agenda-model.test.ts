@@ -36,8 +36,8 @@ const appointment = (overrides: Partial<Appointment>): Appointment =>
 const slot = (weekday: number, starts: string, ends: string): Slot =>
   ({ id: `${weekday}${starts}`, weekday, starts_at_local: starts, ends_at_local: ends }) as Slot;
 
-const timeOff = (starts_at: string, ends_at: string): TimeOff =>
-  ({ id: "t1", starts_at, ends_at }) as TimeOff;
+const timeOff = (starts_at: string, ends_at: string, reason: string | null = null): TimeOff =>
+  ({ id: "t1", starts_at, ends_at, reason }) as TimeOff;
 
 describe("citas visibles en la grilla", () => {
   it("las canceladas y reprogramadas liberan el hueco y no se dibujan", () => {
@@ -114,8 +114,18 @@ describe("bloqueos", () => {
       range,
     });
     expect(blocks).toEqual([
-      { resourceId: "p1", start: "2026-11-18T08:00:00", end: "2026-11-18T09:00:00" },
-      { resourceId: "p1", start: "2026-11-18T12:00:00", end: "2026-11-18T18:00:00" },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T08:00:00",
+        end: "2026-11-18T09:00:00",
+        kind: "closed",
+      },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T12:00:00",
+        end: "2026-11-18T18:00:00",
+        kind: "closed",
+      },
     ]);
   });
 
@@ -133,8 +143,65 @@ describe("bloqueos", () => {
       range,
     });
     expect(blocks).toEqual([
-      { resourceId: "p1", start: "2026-11-18T08:00:00", end: "2026-11-18T10:00:00" },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T08:00:00",
+        end: "2026-11-18T10:00:00",
+        kind: "absence",
+        reason: null,
+        span: "between",
+      },
     ]);
+  });
+
+  it("una ausencia que sigue hasta el cierre es «desde», con su motivo", () => {
+    const blocks = closedBlocks({
+      columns: [
+        {
+          id: "p1",
+          openOn: () => [
+            [480, 720],
+            [780, 1080],
+          ],
+          // 2:00 p. m. to 7:00 p. m. in Managua (UTC−6): past the 6:00 p. m. closing.
+          timeOffs: [timeOff("2026-11-18T20:00:00Z", "2026-11-19T01:00:00Z", "Cita médica")],
+        },
+      ],
+      days: [WEDNESDAY],
+      timeZone: MANAGUA,
+      range,
+    });
+    expect(blocks).toContainEqual({
+      resourceId: "p1",
+      start: "2026-11-18T14:00:00",
+      end: "2026-11-18T18:00:00",
+      kind: "absence",
+      reason: "Cita médica",
+      span: "from",
+    });
+    // The lunch hour between the two open spans stays a closed band.
+    expect(blocks).toContainEqual({
+      resourceId: "p1",
+      start: "2026-11-18T12:00:00",
+      end: "2026-11-18T13:00:00",
+      kind: "closed",
+    });
+  });
+
+  it("una ausencia que cubre toda la jornada abierta es «todo el día», aunque empiece antes del rango", () => {
+    const blocks = closedBlocks({
+      columns: [
+        {
+          id: "p1",
+          openOn: () => [[540, 1020]],
+          timeOffs: [timeOff("2026-11-17T12:00:00Z", "2026-11-19T12:00:00Z")],
+        },
+      ],
+      days: [WEDNESDAY],
+      timeZone: MANAGUA,
+      range,
+    });
+    expect(blocks.find((block) => block.kind === "absence")?.span).toBe("allDay");
   });
 
   it("una ausencia de otro día no bloquea nada", () => {
@@ -226,7 +293,14 @@ describe("closeUnknownHours", () => {
   const DAY = "2026-11-18";
 
   it("cierra el día entero de quien todavía no tiene horario cargado y respeta lo conocido", () => {
-    const known = [{ resourceId: "rosa", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00` }];
+    const known = [
+      {
+        resourceId: "rosa",
+        start: `${DAY}T12:00:00`,
+        end: `${DAY}T13:00:00`,
+        kind: "closed" as const,
+      },
+    ];
     expect(
       closeUnknownHours({
         blocks: known,
@@ -235,11 +309,21 @@ describe("closeUnknownHours", () => {
         days: [DAY],
         range,
       }),
-    ).toEqual([...known, { resourceId: "luis", start: `${DAY}T08:00:00`, end: `${DAY}T18:00:00` }]);
+    ).toEqual([
+      ...known,
+      { resourceId: "luis", start: `${DAY}T08:00:00`, end: `${DAY}T18:00:00`, kind: "closed" },
+    ]);
   });
 
   it("con todo conocido devuelve los mismos bloques", () => {
-    const blocks = [{ resourceId: "luis", start: `${DAY}T08:00:00`, end: `${DAY}T09:00:00` }];
+    const blocks = [
+      {
+        resourceId: "luis",
+        start: `${DAY}T08:00:00`,
+        end: `${DAY}T09:00:00`,
+        kind: "closed" as const,
+      },
+    ];
     expect(
       closeUnknownHours({
         blocks,

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { RAMIRO, RECEPTION, nextWorkingDay, openAgenda, sidePanel } from "../tests/agenda-helpers";
 import { shot, signIn } from "../tests/helpers";
 
-// UI QA smoke for the agenda in rows: 15 professionals, a browser in another zone, the floating panel, the week and
+// UI QA smoke for the day agenda: 15 professionals, a browser in another zone, the floating panel, the week and
 // the phone list. The pilot scenarios need `SEED_DEMO_PASSWORD=<demo password> bin/rails demo:agenda_pilot`. The
 // 15-person salon is built in the browser on top of the pilot's real answers: nothing is written to the API.
 const PILOT_RECEPTION = "recepcion@piloto-interno.ceiba.test";
@@ -94,74 +94,78 @@ async function openPilot(page: Page) {
   await expect(page.locator(".agenda-card").first()).toBeVisible();
 }
 
-/** Whether a card is drawn in the row whose name is `row`: its vertical middle falls inside the row's label. */
-async function inRow(page: Page, card: Locator, row: string) {
-  const label = (await page.getByRole("group", { name: row, exact: true }).boundingBox())!;
+/** Whether a card is drawn in the column whose name is `name`: its horizontal middle falls inside the column's header. */
+async function inColumn(page: Page, card: Locator, name: string) {
+  const label = (await page.getByRole("group", { name, exact: true }).boundingBox())!;
   const box = (await card.boundingBox())!;
-  const middle = box.y + box.height / 2;
-  return middle > label.y && middle < label.y + label.height;
+  const middle = box.x + box.width / 2;
+  return middle > label.x && middle < label.x + label.width;
 }
 
-/** Whether a card starts inside the hour column labelled `HH:00` in the header: its position, not its text. */
-async function inHour(page: Page, card: Locator, day: string, hour: string) {
-  const column = page.locator(
-    `.ec-timeline .ec-header .ec-slot:has(time[datetime="${day}T${hour}:00:00"])`,
+/** Whether a card starts in the hour row labelled `HH:00` in the hour column: its position, not its text. */
+async function inHour(page: Page, card: Locator, hour: string) {
+  const row = page.locator(
+    // The library stamps the hour labels with a date of its own: only the time of day identifies the row.
+    `.ec-body .ec-sidebar .ec-slot:has(time[datetime$="T${hour}:00:00"])`,
   );
-  const slot = (await column.boundingBox())!;
+  const slot = (await row.boundingBox())!;
   const box = (await card.boundingBox())!;
-  return box.x >= slot.x - 2 && box.x < slot.x + slot.width;
+  // An hour is two 30-minute slots: the labelled one and the next.
+  return box.y >= slot.y - 2 && box.y < slot.y + 2 * slot.height;
 }
 
 const agendaBox = (page: Page) => page.locator("[data-slot=agenda-view]");
 
-test.describe("agenda en filas", () => {
-  test("con 15 profesionales todas las filas se alcanzan por dentro y el encabezado de horas queda fijo", async ({
+test.describe("agenda del día", () => {
+  test("con 15 profesionales todas las columnas se alcanzan por dentro y la columna de horas queda fija", async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await fifteenProfessionals(page);
     await openPilot(page);
-    await expect(page.locator(".agenda-row")).toHaveCount(ROWS);
-    await shot(page, testInfo, "40-agenda-15-filas");
+    await expect(page.locator(".agenda-col")).toHaveCount(ROWS);
+    await shot(page, testInfo, "40-agenda-15-columnas");
 
     const scroller = page.locator(".ec-main");
-    const header = page.locator(".ec-timeline .ec-header");
-    const headerBefore = (await header.boundingBox())!.y;
+    const hours = page.locator(".ec-body .ec-sidebar");
+    const hoursBefore = (await hours.boundingBox())!.x;
     const scrolled = await scroller.evaluate((main) => {
-      main.scrollTop = main.scrollHeight;
-      return main.scrollTop;
+      main.scrollLeft = main.scrollWidth;
+      return main.scrollLeft;
     });
     expect(scrolled, "la agenda debe desplazarse por dentro").toBeGreaterThan(0);
 
     const last = page.getByRole("group", { name: EXTRA_NAMES.at(-1)!, exact: true });
     const lastBox = (await last.boundingBox())!;
     const scrollerBox = (await scroller.boundingBox())!;
-    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(scrollerBox.y + scrollerBox.height + 1);
-    expect((await header.boundingBox())!.y).toBe(headerBefore);
+    expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(scrollerBox.x + scrollerBox.width + 1);
+    expect((await hours.boundingBox())!.x).toBe(hoursBefore);
     expect(
-      await page.evaluate(() => document.scrollingElement!.scrollHeight <= window.innerHeight),
+      await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth),
     ).toBe(true);
-    // On the pilot's own day the now line is drawn: its label in the header sits on it.
+    // On the pilot's own day the now line is drawn: its label in the hour column sits on it.
     const label = page.locator(".agenda-now-label");
     if (await label.isVisible()) {
       const labelBox = (await label.boundingBox())!;
       const line = (await page.locator(".agenda-now").first().boundingBox())!;
-      expect(Math.abs(labelBox.x + labelBox.width / 2 - (line.x + line.width / 2))).toBeLessThan(2);
+      expect(Math.abs(labelBox.y + labelBox.height / 2 - (line.y + line.height / 2))).toBeLessThan(
+        3,
+      );
     }
-    await shot(page, testInfo, "41-agenda-15-filas-desplazada");
+    await shot(page, testInfo, "41-agenda-15-columnas-desplazada");
 
     await page.getByRole("button", { name: "Vista compacta" }).click();
     await expect(agendaBox(page)).toHaveAttribute("data-density", "compact");
-    await shot(page, testInfo, "42-agenda-15-filas-compacta");
+    await shot(page, testInfo, "42-agenda-15-columnas-compacta");
     await page.getByRole("button", { name: "Vista cómoda" }).click();
   });
 
-  test("abrir Próximas llegadas no cambia el ancho de la agenda", async ({ page }, testInfo) => {
+  test("abrir Llegadas no cambia el ancho de la agenda", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openPilot(page);
     const before = (await agendaBox(page).boundingBox())!.width;
 
-    await page.getByRole("button", { name: /Próximas llegadas/ }).click();
+    await page.getByRole("button", { name: /^Llegadas/ }).click();
     await expect(page.getByRole("complementary", { name: "Próximas llegadas" })).toBeVisible();
 
     expect((await agendaBox(page).boundingBox())!.width).toBe(before);
@@ -201,7 +205,7 @@ test.describe("agenda en filas", () => {
   test.describe("con el navegador en Madrid", () => {
     test.use({ timezoneId: "Europe/Madrid" });
 
-    test("cada cita queda en la fila de su profesional y a la hora de Managua", async ({
+    test("cada cita queda en la columna de su profesional y a la hora de Managua", async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -246,15 +250,15 @@ test.describe("agenda en filas", () => {
           .getByRole("button", { name: new RegExp(`^${item.customer_name}[^:]*\\b${hour}\\s`) })
           .first();
         await expect(card).toContainText(hour);
-        expect(await inRow(page, card, names.get(item.professional_id)!)).toBe(true);
+        expect(await inColumn(page, card, names.get(item.professional_id)!)).toBe(true);
         const hourColumn = new Intl.DateTimeFormat("en-GB", {
           hour: "2-digit",
           hourCycle: "h23",
           timeZone: "America/Managua",
         }).format(new Date(item.starts_at));
-        expect(await inHour(page, card, pilotDay(), hourColumn)).toBe(true);
+        expect(await inHour(page, card, hourColumn)).toBe(true);
       }
-      await shot(page, testInfo, "45-agenda-filas-madrid");
+      await shot(page, testInfo, "45-agenda-columnas-madrid");
     });
   });
 

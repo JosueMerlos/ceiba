@@ -31,7 +31,7 @@ export function useStatusFilter(events: readonly AgendaViewEvent[], enabled: boo
         ? []
         : events
             .filter((event) => hidden.has(event.tone))
-            .map(({ resourceId, start, end }) => ({ resourceId, start, end })),
+            .map(({ resourceId, start, end }) => ({ resourceId, start, end, kind: "busy" })),
     [shown, events, hidden],
   );
   return {

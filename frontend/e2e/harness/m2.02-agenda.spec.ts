@@ -104,24 +104,13 @@ test.describe("smoke de la agenda", () => {
       const card = appointmentCard(page, customer);
       await card.scrollIntoViewIfNeeded();
       // Center the card in the grid, so there is room to drag it an hour either way.
-      const before = (await card.boundingBox())!;
-      await page.locator(".ec-main").evaluate(
-        (main, x) => {
-          const box = main.getBoundingClientRect();
-          main.scrollLeft += x - (box.left + box.width / 2);
-        },
-        before.x + before.width / 2,
-      );
+      // Ramiro's column and one hour later (64 px in the comfortable density), never onto the sticky hour column.
       const from = (await card.boundingBox())!;
-      const row = (await page.getByRole("group", { name: RAMIRO }).boundingBox())!;
-      const visible = (await page.locator(".ec-main").boundingBox())!;
-      const names = (await page.locator(".ec-timeline .ec-body .ec-sidebar").boundingBox())!;
-      // One hour away (two 30-minute slots of the comfortable density): later when it fits on screen, else earlier, never
-      // onto the sticky column of names.
-      const grab = from.x + from.width / 2;
-      const hour = grab + 176 < visible.x + visible.width ? 176 : -176;
-      expect(grab + hour, "el destino del arrastre debe quedar sobre las horas").toBeGreaterThan(
-        names.x + names.width,
+      const column = (await page.getByRole("group", { name: RAMIRO }).boundingBox())!;
+      const hours = (await page.locator(".ec-body .ec-sidebar").boundingBox())!;
+      const target = { x: column.x + column.width / 2, y: from.y + 8 + 64 };
+      expect(target.x, "el destino del arrastre debe quedar sobre las columnas").toBeGreaterThan(
+        hours.x + hours.width,
       );
 
       const moved = page.waitForResponse(
@@ -131,17 +120,17 @@ test.describe("smoke de la agenda", () => {
       await page.mouse.move(from.x + from.width / 2, from.y + 8);
       await page.mouse.down();
       await page.mouse.move(from.x + from.width / 2 + 12, from.y + 20, { steps: 4 });
-      await page.mouse.move(grab + hour, row.y + row.height / 2, { steps: 10 });
+      await page.mouse.move(target.x, target.y, { steps: 10 });
       await page.mouse.up();
 
       const response = await moved;
       expect(response.status()).toBe(201);
       await expect(page.getByText("Cita movida. Queda por confirmar.")).toBeVisible();
       const after = (await appointmentCard(page, customer).boundingBox())!;
-      // Another row (Ramiro's) and a later hour.
-      expect(after.y + after.height / 2).toBeGreaterThan(row.y);
-      expect(after.y + after.height / 2).toBeLessThan(row.y + row.height);
-      expect(Math.sign(after.x - from.x)).toBe(Math.sign(hour));
+      // Ramiro's column, an hour later.
+      expect(after.x + after.width / 2).toBeGreaterThan(column.x);
+      expect(after.x + after.width / 2).toBeLessThan(column.x + column.width);
+      expect(after.y).toBeGreaterThan(from.y);
       await shot(page, testInfo, "30-agenda-arrastre");
     } finally {
       await cancelIfPresent(page, customer);
@@ -149,7 +138,7 @@ test.describe("smoke de la agenda", () => {
     expect(problems).toEqual([]);
   });
 
-  test("Nueva cita toma el profesional de la fila clicada, y en la semana el de esa semana", async ({
+  test("Nueva cita toma el profesional de la columna clicada, y en la semana el de esa semana", async ({
     page,
   }, testInfo) => {
     const problems = watch(page);
@@ -159,17 +148,17 @@ test.describe("smoke de la agenda", () => {
         .getByRole("combobox", { name: "Profesional" })
         .textContent()) ?? "";
 
-    // The row names render before the hours: aim only once the hours are drawn.
+    // The column names render before the hours: aim only once the hours are drawn.
     await expect(
       page
-        .getByText(/11:00\sa\.\sm\./)
+        .getByText(/11\sa\.\sm\./)
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
-    // Two clicks at the same distance from the row names, so the same hour, in two different rows.
-    const beside = async (row: string) => {
-      const box = (await page.getByRole("group", { name: row }).boundingBox())!;
-      return { x: box.x + box.width + 260, y: box.y + box.height / 2 };
+    // Two clicks at the same distance below the column names, so the same hour, in two different columns.
+    const beside = async (column: string) => {
+      const box = (await page.getByRole("group", { name: column }).boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height + 200 };
     };
     const ramiro = await beside(RAMIRO);
     await page.mouse.click(ramiro.x, ramiro.y);
@@ -177,7 +166,7 @@ test.describe("smoke de la agenda", () => {
     const efrain = await beside(DON_EFRAIN);
     await page.mouse.click(efrain.x, efrain.y);
     expect(await professionalOf()).toContain(DON_EFRAIN);
-    await shot(page, testInfo, "34-agenda-fila-clicada");
+    await shot(page, testInfo, "34-agenda-columna-clicada");
 
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Semana", exact: true }).click();
@@ -219,7 +208,7 @@ test.describe("smoke de la agenda", () => {
         .join(":");
 
       await expect(appointmentCard(page, first.customer_name).first()).toContainText(hour);
-      expect(await page.locator(".agenda-row").count()).toBe(5);
+      expect(await page.locator(".agenda-col").count()).toBe(5);
       await shot(page, testInfo, "31-agenda-dia-madrid");
       expect(problems).toEqual([]);
     });
@@ -234,9 +223,9 @@ test.describe("smoke de la agenda", () => {
     await shot(page, testInfo, "32-agenda-360");
   });
 
-  test("el profesional del piloto solo ve su fila", async ({ page }, testInfo) => {
+  test("el profesional del piloto solo ve su columna", async ({ page }, testInfo) => {
     await openPilot(page, PILOT_PROFESSIONAL);
-    await expect(page.locator(".agenda-row")).toHaveCount(1);
+    await expect(page.locator(".agenda-col")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Nueva cita" })).toHaveCount(0);
     await shot(page, testInfo, "33-agenda-profesional");
   });
