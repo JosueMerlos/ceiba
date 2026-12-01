@@ -132,7 +132,9 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
 
     const dialog = await openEditSchedule(user);
 
-    expect(within(dialog).queryByRole("button", { name: "Usar horario de la sucursal" })).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Usar horario de la sucursal" }),
+    ).toBeNull();
     expect(within(dialog).queryByRole("switch")).toBeNull();
     expect(backend.branchScheduleReads).toEqual([]);
   });

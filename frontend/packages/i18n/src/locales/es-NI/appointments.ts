@@ -353,6 +353,26 @@ export const appointments = {
         done: "Listo",
       },
       slotRange: "{{start}} – {{end}}",
+      list: {
+        title: "Horario semanal en {{branch}}",
+        attends: "Atiende el {{day}}",
+        off: "No atiende",
+        start: "{{day}}: desde",
+        end: "{{day}}: hasta",
+        useBranch: "Usar horario de la sucursal",
+        useBranchFailed: "No se pudo leer el horario de la sucursal. Inténtelo de nuevo.",
+        replace: {
+          title: "¿Usar el horario de la sucursal?",
+          description:
+            "Las franjas de esta semana se cambiarán por las de {{branch}}. Nada se guarda hasta que pulse guardar.",
+          confirm: "Reemplazar",
+        },
+        errors: {
+          endBeforeStart: "La franja {{range}} termina antes de empezar.",
+          overlap: "Las franjas {{ranges}} se cruzan.",
+          required: "Complete la hora de inicio y la de fin de cada franja.",
+        },
+      },
       errors: {
         overlap: "Esta franja se cruza con otra del mismo día.",
         endBeforeStart: "La hora de fin debe ser posterior a la de inicio.",
@@ -431,6 +451,8 @@ export const appointments = {
       saveAndContinue: "Guardar y continuar",
       firstStepNote: "Paso 1 de {{total}}. Al continuar, el profesional queda creado.",
       stepNote: "Paso {{step}} de {{total}}. Puede completarlo después.",
+      firstStepSubtitle: "Empiece por sus datos; lo demás puede esperar.",
+      createdSubtitle: "Creado. Complete lo que falta para poder agendarle.",
     },
     professionalForm: {
       name: "Nombre para mostrar",
@@ -493,6 +515,8 @@ export const appointments = {
       edit: "Editar recurso",
       updated: "Recurso actualizado.",
       sections: { data: "Datos", schedule: "Horario", timeOffs: "Ausencias" },
+      firstStepSubtitle: "Empiece por sus datos; lo demás puede esperar.",
+      createdSubtitle: "Creado. Complete lo que falta para poder reservarlo.",
     },
     resourceForm: {
       name: "Nombre",

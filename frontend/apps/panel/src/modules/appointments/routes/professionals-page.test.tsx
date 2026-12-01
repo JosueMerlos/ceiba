@@ -295,7 +295,7 @@ describe("Profesionales: alta por pasos", () => {
     const created = await screen.findByRole("dialog", { name: "Marlon Ruiz" });
     await user.click(within(created).getByRole("button", { name: "Omitir por ahora" }));
 
-    await user.click(await within(created).findByRole("checkbox", { name: "Sucursal Centro" }));
+    await user.click(await within(created).findByRole("button", { name: "Sucursal Centro" }));
     await waitFor(() => expect(backend.assignments).toHaveLength(1));
     await within(created).findByRole("group", { name: "Lunes" });
     await user.click(within(created).getByRole("button", { name: "Guardar y continuar" }));
@@ -509,7 +509,7 @@ describe("Profesionales: edición en pestañas", () => {
     const { user } = await openProfessionals();
 
     const dialog = await openEdit(user, "Don Efraín");
-    await within(dialog).findByRole("checkbox", { name: "Sucursal Centro" });
+    await within(dialog).findByRole("button", { name: "Sucursal Centro" });
     expect(await within(dialog).findByRole("status")).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: /guardar/i })).toBeNull();
   });
@@ -537,7 +537,7 @@ describe("Profesionales: edición en pestañas", () => {
     const { user } = await openProfessionals();
 
     const dialog = await openEdit(user, "Don Efraín");
-    await within(dialog).findByRole("checkbox", { name: "Sucursal Centro" });
+    await within(dialog).findByRole("button", { name: "Sucursal Centro" });
     expect(within(dialog).queryByRole("group", { name: "Lunes" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /guardar/i })).toBeNull();
   });
@@ -587,14 +587,14 @@ describe("Profesionales: edición en pestañas", () => {
   });
 
   it("una pestaña sin nada que guardar no muestra un botón de guardar en el pie", async () => {
-    // Assigns branches but cannot edit hours: the branch tab only has the checkboxes, which apply at once.
+    // Assigns branches but cannot edit hours: the branch tab only has the chips, which apply at once.
     asBranchManager(BRANCH_MANAGER.filter((item) => item !== "appointments.schedule.manage"));
     servicesBackend();
     staffBackend({ professionals: [efrain, sandra] });
     const { user } = await openProfessionals();
 
     let dialog = await openEdit(user, "Don Efraín");
-    await within(dialog).findByRole("checkbox", { name: "Sucursal Centro" });
+    await within(dialog).findByRole("button", { name: "Sucursal Centro" });
     expect(within(dialog).queryByRole("button", { name: /guardar/i })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -811,7 +811,7 @@ describe("Profesionales: sucursal y horario", () => {
     const dialog = await openEdit(user, "Don Efraín");
     await openTab(user, dialog, "Sucursal y horario");
     const monday = await within(dialog).findByRole("group", { name: "Lunes" });
-    await user.click(within(monday).getByRole("button", { name: "Agregar franja" }));
+    await user.click(within(monday).getByRole("switch", { name: "Atiende el lunes" }));
     const save = within(footerOf(dialog)).getByRole("button", { name: "Guardar cambios" });
     await user.click(save);
 
@@ -820,7 +820,7 @@ describe("Profesionales: sucursal y horario", () => {
     await waitFor(() => expect(save.getAttribute("aria-busy")).toBeNull());
   });
 
-  it("las casillas de sucursal asignan y quitan al instante, sin diálogo", async () => {
+  it("los chips de sucursal asignan y quitan al instante, sin diálogo", async () => {
     asCompanyManager(STAFF_MANAGER_PERMISSIONS, [centro, norte]);
     servicesBackend();
     const backend = staffBackend({ professionals: [efrain] });
@@ -828,11 +828,12 @@ describe("Profesionales: sucursal y horario", () => {
 
     const dialog = await openEdit(user, "Don Efraín");
     await openTab(user, dialog, "Sucursal y horario");
-    await user.click(await within(dialog).findByRole("checkbox", { name: "Sucursal Norte" }));
+    const chips = await within(dialog).findByRole("group", { name: "Sucursales donde atiende" });
+    await user.click(within(chips).getByRole("button", { name: "Sucursal Norte" }));
     await waitFor(() =>
       expect(backend.assignments).toEqual([{ branchId: ids.branchA2, professionalId: "p1" }]),
     );
-    await user.click(within(dialog).getByRole("checkbox", { name: "Sucursal Centro" }));
+    await user.click(within(chips).getByRole("button", { name: "Sucursal Centro" }));
     await waitFor(() =>
       expect(backend.unassignments).toEqual([{ branchId: ids.branchA, professionalId: "p1" }]),
     );
@@ -860,7 +861,7 @@ describe("Profesionales: sucursal y horario", () => {
     ).toBeTruthy();
   });
 
-  it("sin professional.assign las casillas quedan deshabilitadas (gate)", async () => {
+  it("sin professional.assign los chips quedan deshabilitados (gate)", async () => {
     asCompanyManager(
       STAFF_MANAGER_PERMISSIONS.filter((item) => item !== "appointments.professional.assign"),
     );
@@ -870,7 +871,7 @@ describe("Profesionales: sucursal y horario", () => {
 
     const dialog = await openEdit(user, "Don Efraín");
     await openTab(user, dialog, "Sucursal y horario");
-    expect(await within(dialog).findByRole("checkbox", { name: "Sucursal Centro" })).toHaveProperty(
+    expect(await within(dialog).findByRole("button", { name: "Sucursal Centro" })).toHaveProperty(
       "disabled",
       true,
     );
@@ -967,7 +968,7 @@ describe("Profesionales: sin sucursales (ausencias pendientes y aviso al asignar
 
     const dialog = await openEdit(user, "Sandra Gómez");
     await openTab(user, dialog, "Sucursal y horario");
-    const box = await within(dialog).findByRole("checkbox", { name: "Sucursal Centro" });
+    const box = await within(dialog).findByRole("button", { name: "Sucursal Centro" });
     await waitFor(() => expect(box).toHaveProperty("disabled", false));
 
     await user.click(box);
@@ -994,7 +995,7 @@ describe("Profesionales: sin sucursales (ausencias pendientes y aviso al asignar
     const { user } = await openProfessionals();
 
     const dialog = await openEdit(user, "Sandra Gómez");
-    await user.click(await within(dialog).findByRole("checkbox", { name: "Sucursal Centro" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Sucursal Centro" }));
     const confirm = await screen.findByRole("dialog", { name: "Asignar a Sucursal Centro" });
     expect(
       within(confirm).getByText(/Si este profesional tiene ausencias registradas/),

@@ -7,15 +7,7 @@ import {
   useTranslation,
 } from "@ceiba/i18n";
 import { Button, ConfirmDialog, LoadingState } from "@ceiba/ui";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useMemo,
-  useReducer,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { lazy, Suspense, useMemo, useReducer, type ReactNode } from "react";
 import {
   isUsableSlot,
   slotMinutes,
@@ -51,13 +43,6 @@ export interface ScheduleEditorProps {
   slots: readonly WeeklyScheduleSlot[];
   /** Absent: the week is only shown. Rejects when the save failed: the editor stays in edit with the week as it is. */
   onSave?(payload: SchedulePayload): Promise<void>;
-  /**
-   * Inside a modal whose footer owns the only save button: the editor becomes `<form id={formId}>` and opens editable.
-   * Without it the week opens read-only, with «Editar horario».
-   */
-  formId?: string;
-  /** Whether the week on screen differs from the saved one (a modal asks before discarding it). */
-  onDirtyChange?(dirty: boolean): void;
   /** Already user-facing messages from a failed save (the 422 on `slots`). */
   serverMessages?: readonly string[];
   /** The page's breadcrumb and title, laid out with the week's totals and the edit button. */
@@ -79,15 +64,14 @@ const NO_PROBLEMS: ReadonlyMap<string, SlotProblem> = new Map();
 export function ScheduleEditor({
   slots,
   onSave,
-  formId,
-  onDirtyChange,
   serverMessages = [],
   heading,
   notice,
   timeZone,
 }: ScheduleEditorProps) {
   const { t } = useTranslation(["appointments", "common"]);
-  const restingMode: EditorMode = onSave && formId ? "edit" : "read";
+  // The week opens read-only; «Editar horario» switches to edit and a save or discard returns here.
+  const restingMode: EditorMode = "read";
   const [state, dispatch] = useReducer(editorReducer, undefined, () =>
     initialEditorState(toDrafts(slots), restingMode),
   );
@@ -98,7 +82,6 @@ export function ScheduleEditor({
   // What the popover holds is already a change: a footer that only advances or closes must not drop it.
   const shown = draftsWithPopover(drafts, popover);
   const dirty = popoverProblem(popover) !== null || JSON.stringify(toPayload(shown)) !== saved;
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const problems = editable || attempted ? validateSlots(drafts) : NO_PROBLEMS;
   const rangeProblem = popoverProblem(popover);
@@ -169,17 +152,8 @@ export function ScheduleEditor({
     void persist(toPayload(week));
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    save();
-  }
-
-  const Root = formId ? "form" : "div";
   return (
-    <Root
-      {...(formId ? { id: formId, onSubmit: submit, noValidate: true } : {})}
-      className="grid gap-4"
-    >
+    <div className="grid gap-4">
       <ScheduleHeader
         heading={heading}
         timeZone={timeZone}
@@ -223,7 +197,7 @@ export function ScheduleEditor({
         onCopyWeekdays={() => dispatch({ type: "copy", from: 1, targets: WEEKDAYS })}
       />
 
-      {editable && !formId ? (
+      {editable ? (
         <div className="sticky bottom-0 z-10 -mx-7 flex items-center gap-2.5 border-t border-muted bg-card px-7 py-3">
           {dirty ? (
             <span className="mr-auto flex items-center gap-1.5 text-[0.8125rem] text-override-foreground">
@@ -281,6 +255,6 @@ export function ScheduleEditor({
         cancelLabel={t("common:cancel")}
         onConfirm={() => void persist({ slots: [] })}
       />
-    </Root>
+    </div>
   );
 }

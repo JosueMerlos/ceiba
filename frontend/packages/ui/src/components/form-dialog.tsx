@@ -24,6 +24,11 @@ interface FormDialogBaseProps {
   onOpenChange(open: boolean): void;
   title: ReactNode;
   description?: ReactNode;
+  /**
+   * What the avatar circle holds (initials, an icon). Only with it the header becomes a row of avatar, title and the
+   * description as its subtitle, and the steps, footer and close button take the roomier record-modal layout.
+   */
+  leading?: ReactNode;
   closeLabel: string;
   className?: string;
   /** Short line at the start of the footer: what the button will save, or where the flow stands. */
@@ -107,6 +112,7 @@ function FormDialogShell({
   onOpenChange,
   title,
   description,
+  leading,
   closeLabel,
   className,
   note,
@@ -115,11 +121,17 @@ function FormDialogShell({
   children,
 }: ShellProps) {
   const [content, setContent] = useState<HTMLElement | null>(null);
+  const withAvatar = leading !== undefined;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         ref={setContent}
         closeLabel={closeLabel}
+        closeClassName={
+          withAvatar
+            ? "top-[23px] right-6 grid size-[34px] place-items-center rounded-[10px] bg-sidebar p-0 text-foreground"
+            : undefined
+        }
         data-slot="form-dialog"
         // Escape on a half-typed field cancels the typing (the field handles it), not the whole modal.
         onEscapeKeyDown={(event) => {
@@ -130,18 +142,51 @@ function FormDialogShell({
         className={cn("flex max-h-[calc(100svh-2rem)] flex-col gap-0 p-0 sm:max-w-3xl", className)}
       >
         <PortalContainerContext.Provider value={content}>
-          <div className="grid gap-1.5 px-6 pt-6 pr-12">
-            <DialogTitle>{title}</DialogTitle>
-            {description ? <DialogDescription>{description}</DialogDescription> : null}
-          </div>
+          {withAvatar ? (
+            <div className="flex items-center gap-3 px-6 pt-5 pr-16">
+              <span
+                aria-hidden="true"
+                data-slot="form-dialog-avatar"
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground [&_svg]:size-4"
+              >
+                {leading}
+              </span>
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="truncate text-xl">{title}</DialogTitle>
+                {description ? (
+                  <DialogDescription className="mt-0.5 text-[0.8125rem]">
+                    {description}
+                  </DialogDescription>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-1.5 px-6 pt-6 pr-12">
+              <DialogTitle>{title}</DialogTitle>
+              {description ? <DialogDescription>{description}</DialogDescription> : null}
+            </div>
+          )}
           {header}
           {children}
           {footer ? (
             <div
               data-slot="form-dialog-footer"
-              className="flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
+              className={
+                withAvatar
+                  ? "flex flex-col-reverse gap-2.5 border-t border-muted px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end [&>button]:h-10 [&>button]:rounded-[10px] [&>button]:font-semibold"
+                  : "flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
+              }
             >
-              {note ? <p className="text-xs text-muted-foreground sm:mr-auto">{note}</p> : null}
+              {note ? (
+                <p
+                  className={cn(
+                    "text-muted-foreground sm:mr-auto",
+                    withAvatar ? "text-[0.8125rem]" : "text-xs",
+                  )}
+                >
+                  {note}
+                </p>
+              ) : null}
               {footer}
             </div>
           ) : null}
@@ -237,14 +282,24 @@ function StepsDialog(props: FormDialogStepsProps) {
   return (
     <FormDialogShell
       {...props}
-      header={<StepIndicator steps={props.steps} current={current} label={props.stepsLabel} />}
+      header={
+        <StepIndicator
+          steps={props.steps}
+          current={current}
+          label={props.stepsLabel}
+          borderless={props.leading !== undefined}
+        />
+      }
       footer={
         <>
           {canSkip ? (
             <Button
               type="button"
               variant="ghost"
-              className={props.note ? undefined : "sm:mr-auto"}
+              className={cn(
+                !props.note && "sm:mr-auto",
+                props.leading !== undefined && "text-muted-foreground",
+              )}
               onClick={props.onSkip}
               disabled={props.pending}
             >
@@ -268,7 +323,7 @@ function StepsDialog(props: FormDialogStepsProps) {
         </>
       }
     >
-      <Body>{props.children}</Body>
+      <Body className={props.leading !== undefined ? "pt-4" : undefined}>{props.children}</Body>
     </FormDialogShell>
   );
 }
@@ -277,15 +332,21 @@ function StepIndicator({
   steps,
   current,
   label,
+  borderless,
 }: {
   steps: readonly FormDialogStep[];
   current: number;
   label: string;
+  /** The record-modal layout: the steps sit in the header with no rule below them. */
+  borderless: boolean;
 }) {
   return (
     <ol
       aria-label={label}
-      className="mt-4 grid auto-cols-fr grid-flow-col gap-3 border-b px-6 pb-4"
+      className={cn(
+        "mt-4 grid auto-cols-fr grid-flow-col",
+        borderless ? "gap-2 px-6" : "gap-3 border-b px-6 pb-4",
+      )}
     >
       {steps.map((item, index) => {
         const done = index < current;
@@ -294,10 +355,12 @@ function StepIndicator({
           <li
             key={item.id}
             aria-current={active ? "step" : undefined}
+            data-state={done ? "done" : active ? "current" : "pending"}
             className="grid min-w-0 gap-2"
           >
             <span
               aria-hidden="true"
+              data-slot="step-bar"
               className={cn("h-1 rounded-full", done || active ? "bg-primary" : "bg-muted")}
             />
             <span
@@ -313,7 +376,8 @@ function StepIndicator({
                   "grid size-5.5 shrink-0 place-items-center rounded-full text-[0.6875rem] font-bold",
                   done && "bg-primary text-primary-foreground",
                   active && "bg-foreground text-background",
-                  !done && !active && "bg-muted text-muted-foreground",
+                  !done && !active && (borderless ? "bg-sidebar" : "bg-muted"),
+                  !done && !active && "text-muted-foreground",
                 )}
               >
                 {done ? <Check className="size-3" /> : index + 1}

@@ -45,7 +45,9 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
   it("siete días en orden con interruptor, franjas en pastillas y «No atiende» en el día apagado (AC12)", async () => {
     await renderList();
 
-    expect(screen.getByRole("heading", { name: "Horario semanal en Sucursal Centro" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Horario semanal en Sucursal Centro" }),
+    ).toBeTruthy();
     expect(screen.getByText("Hora de Managua")).toBeTruthy();
     expect(screen.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(
       WEEK,
@@ -68,7 +70,9 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
 
     const sunday = day("Domingo");
     expect(
-      within(sunday).getByRole("switch", { name: "Atiende el domingo" }).getAttribute("aria-checked"),
+      within(sunday)
+        .getByRole("switch", { name: "Atiende el domingo" })
+        .getAttribute("aria-checked"),
     ).toBe("false");
     expect(within(sunday).getByText("No atiende")).toBeTruthy();
     expect(within(sunday).queryByRole("combobox")).toBeNull();
@@ -95,9 +99,9 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
 
     expect(within(day("Lunes")).getByText("No atiende")).toBeTruthy();
     expect(
-      within(day("Lunes")).getByRole("switch", { name: "Atiende el lunes" }).getAttribute(
-        "aria-checked",
-      ),
+      within(day("Lunes"))
+        .getByRole("switch", { name: "Atiende el lunes" })
+        .getAttribute("aria-checked"),
     ).toBe("false");
   });
 
@@ -125,7 +129,9 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
 
     expect(onSave).not.toHaveBeenCalled();
     const alert = within(day("Lunes")).getByRole("alert");
-    expect(spaced(alert.textContent)).toBe("Las franjas 9:00 – 1:00 p. m. y 12:00 – 5:00 p. m. se cruzan.");
+    expect(spaced(alert.textContent)).toBe(
+      "Las franjas 9:00 – 1:00 p. m. y 12:00 – 5:00 p. m. se cruzan.",
+    );
     expect(starts[1]!.getAttribute("aria-invalid")).toBe("true");
     expect(within(day("Martes")).queryByRole("alert")).toBeNull();
   });

@@ -110,7 +110,7 @@ describe("Recursos", () => {
       );
 
       const tuesday = await within(created).findByRole("group", { name: "Martes" });
-      await user.click(within(tuesday).getByRole("button", { name: "Agregar franja" }));
+      await user.click(within(tuesday).getByRole("switch", { name: "Atiende el martes" }));
       expect(within(created).queryAllByRole("button", { name: /guardar/i })).toHaveLength(0);
       await user.click(within(created).getByRole("button", { name: "Terminar" }));
 
@@ -267,7 +267,7 @@ describe("Recursos", () => {
       const dialog = await openEdit(user);
       await user.click(within(dialog).getByRole("tab", { name: "Horario" }));
       const tuesday = await within(dialog).findByRole("group", { name: "Martes" });
-      await user.click(within(tuesday).getByRole("button", { name: "Agregar franja" }));
+      await user.click(within(tuesday).getByRole("switch", { name: "Atiende el martes" }));
       await user.click(within(dialog).getByRole("button", { name: "Guardar horario" }));
 
       await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));

@@ -1,8 +1,10 @@
 import { useTranslation } from "@ceiba/i18n";
 import { FormDialog, toast } from "@ceiba/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useCan } from "../../../platform/permissions/can";
+import { initials } from "../../../platform/shell/initials";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";
 import { useEveryActiveServiceQuery, type Branch, type Service } from "../api/catalog";
@@ -96,7 +98,14 @@ export function NewProfessionalDialog({ branches, onOpenChange }: ProfessionalDi
       open
       onOpenChange={onOpenChange}
       {...labels.steps}
+      className="sm:max-w-[800px]"
+      leading={created ? initials(created.display_name) : <Plus />}
       title={created ? created.display_name : t("catalog.professionals.new")}
+      description={
+        created
+          ? t("catalog.professionals.createdSubtitle")
+          : t("catalog.professionals.firstStepSubtitle")
+      }
       steps={steps.map((id) => ({
         id,
         label: t(`catalog.professionals.sections.${id}`),
@@ -199,6 +208,8 @@ export function EditProfessionalDialog({
       open
       onOpenChange={onOpenChange}
       {...labels.tabs}
+      className="sm:max-w-[800px]"
+      leading={initials(professional.display_name)}
       title={professional.display_name}
       tabs={sections.map((id) => ({ id, label: label(id) }))}
       tab={tab}

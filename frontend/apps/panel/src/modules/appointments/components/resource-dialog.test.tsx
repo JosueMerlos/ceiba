@@ -56,7 +56,10 @@ describe("Modal de recurso: horario en lista (AC15)", () => {
 
   it("al editar, la pestaña Horario es la misma lista", async () => {
     asManager();
-    staffBackend({ resources: [sillon], schedules: { r1: [scheduleSlot("a", 1, "09:00", "13:00")] } });
+    staffBackend({
+      resources: [sillon],
+      schedules: { r1: [scheduleSlot("a", 1, "09:00", "13:00")] },
+    });
     const { user } = await renderApp({ route: "/resources" });
 
     await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));

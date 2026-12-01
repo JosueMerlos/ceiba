@@ -564,18 +564,19 @@ describe("FormDialog sin avatar queda como estaba (regresión)", () => {
     const plain = screen.getByRole("dialog", { name: "Nuevo cliente" });
 
     expect(plain.querySelector('[data-slot="form-dialog-avatar"]')).toBeNull();
-    expect(within(plain).getByRole("heading", { name: "Nuevo cliente" }).parentElement!.className).toBe(
-      HEADER,
-    );
+    expect(
+      within(plain).getByRole("heading", { name: "Nuevo cliente" }).parentElement!.className,
+    ).toBe(HEADER);
     expect(plain.querySelector('[data-slot="form-dialog-footer"]')!.className).toBe(FOOTER);
   });
 
   it("las pestañas y los pasos sin avatar conservan su encabezado y el borde bajo los pasos", () => {
     const { unmount } = render(<TabsHarness />);
     expect(dialog().querySelector('[data-slot="form-dialog-avatar"]')).toBeNull();
-    expect(within(dialog()).getByRole("heading", { name: "Editar profesional" }).parentElement!.className).toBe(
-      HEADER,
-    );
+    expect(
+      within(dialog()).getByRole("heading", { name: "Editar profesional" }).parentElement!
+        .className,
+    ).toBe(HEADER);
     unmount();
 
     render(<StepsHarness />);

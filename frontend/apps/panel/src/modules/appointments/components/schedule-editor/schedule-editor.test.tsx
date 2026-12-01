@@ -289,66 +289,6 @@ describe("ScheduleEditor: una semana en bloques", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  describe("dentro de un modal (formId)", () => {
-    async function renderInDialog(
-      props: Partial<React.ComponentProps<typeof ScheduleEditor>> = {},
-    ) {
-      const onSave = vi.fn().mockResolvedValue(undefined);
-      const view = await renderWithI18n(
-        <>
-          <ScheduleEditor slots={[MONDAY]} onSave={onSave} formId="schedule" {...props} />
-          <button type="submit" form="schedule">
-            Pie del modal
-          </button>
-        </>,
-      );
-      await screen.findByRole("group", { name: "Lunes" });
-      return { onSave, ...view };
-    }
-
-    it("no pinta su propio botón ni su modo lectura: el pie del modal envía el horario", async () => {
-      const { user, onSave } = await renderInDialog();
-
-      expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
-      await user.click(addTo("Martes"));
-      await user.click(screen.getByRole("button", { name: "Pie del modal" }));
-
-      expect(onSave).toHaveBeenCalledWith({
-        slots: [
-          { weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00" },
-          { weekday: 2, starts_at_local: "09:00", ends_at_local: "13:00" },
-        ],
-      });
-    });
-
-    it("un rango cambiado en el popover, aún sin «Listo», ya cuenta como cambio sin guardar", async () => {
-      const onDirtyChange = vi.fn();
-      await renderInDialog({ onDirtyChange });
-
-      fireEvent.click(await block(rangeName("09:00", "13:00")));
-      const popover = await screen.findByRole("dialog", { name: "Editar franja" });
-      setTime(within(popover).getByLabelText("Hasta"), "14:00");
-
-      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
-    });
-
-    it("avisa cuando el horario difiere del guardado y cuando vuelve a coincidir", async () => {
-      const onDirtyChange = vi.fn();
-      const { user } = await renderInDialog({ onDirtyChange });
-
-      await user.click(addTo("Martes"));
-      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
-
-      // Both days now hold the same hours: the second block is Tuesday's, the one the click added.
-      const blocks = await screen.findAllByRole("button", { name: rangeName("09:00", "13:00") });
-      fireEvent.click(blocks[1]!);
-      const popover = await screen.findByRole("dialog", { name: "Editar franja" });
-      await user.click(within(popover).getByRole("button", { name: "Quitar franja" }));
-      expect(onDirtyChange).toHaveBeenLastCalledWith(false);
-    });
-  });
-
   describe("fiel al diseño", () => {
     const WEEK = [
       scheduleSlot("m1", 1, "08:00", "12:00"),

@@ -43,6 +43,11 @@ export type EditorAction =
   | { type: "move"; key: string; weekday: number; start: string }
   | { type: "resize"; key: string; start?: string; end: string }
   | { type: "toggleDay"; weekday: number; on: boolean }
+  /** A range picked in the list editor, kept as chosen: the validation says when it is reversed. */
+  | { type: "change"; key: string; start: string; end: string }
+  | { type: "remove"; key: string }
+  /** The whole week becomes these ranges (another week copied in); the entry week stays as it was. */
+  | { type: "replace"; slots: readonly Omit<SlotDraft, "key">[] }
   | { type: "askCopy"; weekday: number | null }
   /** From the day asked about with `askCopy`, or straight from `from`. */
   | { type: "copy"; targets: readonly number[]; from?: number }
@@ -111,6 +116,20 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       let lastKey = state.lastKey;
       const restored = reopenedDay(state.entry, action.weekday, () => `new-${++lastKey}`);
       return { ...state, drafts: [...others, ...restored], lastKey };
+    }
+    case "change": {
+      const { key, start, end } = action;
+      return {
+        ...state,
+        drafts: state.drafts.map((slot) => (slot.key === key ? { ...slot, start, end } : slot)),
+      };
+    }
+    case "remove":
+      return { ...state, drafts: state.drafts.filter((slot) => slot.key !== action.key) };
+    case "replace": {
+      let lastKey = state.lastKey;
+      const drafts = action.slots.map((slot) => ({ ...slot, key: `new-${++lastKey}` }));
+      return { ...state, drafts, lastKey, popover: null, copyFrom: null };
     }
     // A range being fixed in the popover stays until it is valid, removed or dropped with Escape.
     case "askCopy":

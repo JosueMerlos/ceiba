@@ -44,21 +44,10 @@ interface ScheduleSectionProps extends Pick<
   slots: UseQueryResult<{ data: WeeklyScheduleSlot[] }>;
   /** Absent: the hours are only shown. */
   save?: SaveSchedule;
-  /** Inside a modal: the editor is that form and the modal's footer saves it. */
-  formId?: string;
-  onDirtyChange?(dirty: boolean): void;
-  onSaved?(): void;
 }
 
-/** Weekly hours of one owner (professional or resource) in one branch: loads, edits and shows the server's 422. */
-export function ScheduleSection({
-  slots,
-  save,
-  formId,
-  onDirtyChange,
-  onSaved,
-  ...layout
-}: ScheduleSectionProps) {
+/** A branch's weekly hours as blocks: loads, edits and shows the server's 422. */
+export function ScheduleSection({ slots, save, ...layout }: ScheduleSectionProps) {
   const { t } = useTranslation(["appointments", "common", "errors"]);
   const [serverMessages, setServerMessages] = useState<string[]>([]);
 
@@ -71,8 +60,6 @@ export function ScheduleSection({
           slots={slotList}
           {...layout}
           serverMessages={serverMessages}
-          formId={formId}
-          onDirtyChange={onDirtyChange}
           onSave={
             save
               ? async (payload) => {
@@ -83,7 +70,6 @@ export function ScheduleSection({
                   });
                   setServerMessages([]);
                   toast.success(t("catalog.schedule.saved"));
-                  onSaved?.();
                 }
               : undefined
           }

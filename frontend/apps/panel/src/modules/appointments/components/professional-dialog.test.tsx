@@ -21,7 +21,11 @@ const stepStates = (dialog: HTMLElement) =>
 
 async function startCreating() {
   signedInBackend({
-    me: meFixture({ role: "company_manager", permissions: STAFF_MANAGER_PERMISSIONS, branch: null }),
+    me: meFixture({
+      role: "company_manager",
+      permissions: STAFF_MANAGER_PERMISSIONS,
+      branch: null,
+    }),
     branches: [centro, altamira],
   });
   servicesBackend();
@@ -112,7 +116,9 @@ describe("Modal de profesional al crear, fiel al diseño", () => {
       within(chips).getByRole("button", { name: "Sucursal Centro" }).getAttribute("aria-pressed"),
     ).toBe("true");
     expect(within(dialog).getByText("Hora de Managua")).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Usar horario de la sucursal" })).toBeTruthy();
+    expect(
+      within(dialog).getByRole("button", { name: "Usar horario de la sucursal" }),
+    ).toBeTruthy();
     await within(dialog).findByRole("group", { name: "Lunes" });
     const days = within(dialog)
       .getAllByRole("group")
@@ -124,8 +130,9 @@ describe("Modal de profesional al crear, fiel al diseño", () => {
         name: "Quitar franja",
       }),
     ).toBeTruthy();
-    expect(within(within(dialog).getByRole("group", { name: "Martes" })).getByText("No atiende"))
-      .toBeTruthy();
+    expect(
+      within(within(dialog).getByRole("group", { name: "Martes" })).getByText("No atiende"),
+    ).toBeTruthy();
     expect(dialog.querySelector(".ec")).toBeNull();
     expect(dialog.querySelector("[data-slot=schedule-timeline]")).toBeNull();
     expect(within(dialog).queryByText(/Todo se guarda en la hora/)).toBeNull();

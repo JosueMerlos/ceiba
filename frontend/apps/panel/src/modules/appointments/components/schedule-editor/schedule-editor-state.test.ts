@@ -135,7 +135,12 @@ describe("estado del editor de horarios", () => {
     it("«change» pone el rango tal como se eligió, aunque quede al revés (la validación lo dice)", () => {
       const state = initialEditorState([monday, tuesday], "edit");
 
-      const changed = editorReducer(state, { type: "change", key: "a", start: "14:00", end: "13:00" });
+      const changed = editorReducer(state, {
+        type: "change",
+        key: "a",
+        start: "14:00",
+        end: "13:00",
+      });
 
       expect(changed.drafts).toEqual([{ ...monday, start: "14:00", end: "13:00" }, tuesday]);
     });
@@ -164,4 +169,3 @@ describe("estado del editor de horarios", () => {
     });
   });
 });
-

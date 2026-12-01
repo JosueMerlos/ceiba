@@ -50,13 +50,18 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
       await steps.getByRole("checkbox", { name: serviceName }).click();
       await steps.getByRole("button", { name: "Guardar y continuar" }).click();
 
-      await steps.getByRole("checkbox", { name: "Clínica Sonrisa Central" }).click();
+      const branchChip = steps
+        .getByRole("group", { name: "Sucursales donde atiende" })
+        .getByRole("button", { name: "Clínica Sonrisa Central" });
+      await branchChip.click();
       await expect(page.getByText("Profesional asignado a la sucursal.")).toBeVisible();
+      await expect(branchChip).toHaveAttribute("aria-pressed", "true");
+      // In the modal the week is a list: switching Monday on gives it a 9:00 a. m. – 5:00 p. m. slot.
       await steps
         .getByRole("group", { name: "Lunes" })
-        .getByRole("button", { name: "Agregar franja" })
-        // The keyboard's way to add a slot: it only shows while focused (the pointer drags one instead).
-        .press("Enter");
+        .getByRole("switch", { name: "Atiende el lunes" })
+        .click();
+      await expect(steps.getByRole("combobox", { name: "Lunes: hasta" })).toHaveValue(/^5:00/);
       await steps.getByRole("button", { name: "Guardar y continuar" }).click();
       await expect(page.getByText("Horario guardado.")).toBeVisible();
       await shot(page, testInfo, "11-catalogo-profesional-con-horario");

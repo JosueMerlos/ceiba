@@ -352,6 +352,18 @@ export function useBranchScheduleQuery(branchId: string | undefined) {
 }
 
 /**
+ * Reads a branch's weekly hours only when asked (copying them into someone's week), through the same cache as
+ * `useBranchScheduleQuery`: opening a modal costs no request for a copy that may never be made.
+ */
+export function useFetchBranchSchedule() {
+  const client = useApiClient();
+  const scope = useCatalogScope();
+  const queryClient = useQueryClient();
+  return async (branchId: string) =>
+    (await queryClient.fetchQuery(scheduleQuery(client, scope, branchId))).data;
+}
+
+/**
  * Schedules of several branches at once, only to tell "closed" from "has hours" in a list. A failure for one branch
  * (a manager does not read the others) must not take the page down, so these queries never throw to the boundary.
  */
