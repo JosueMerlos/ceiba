@@ -11,6 +11,8 @@ interface ContextPanelProps {
   open: boolean;
   onOpenChange(open: boolean): void;
   title: ReactNode;
+  /** Shown above the title (e.g. a status badge) and left out of the panel's accessible name. */
+  eyebrow?: ReactNode;
   /** Accessible text of the close button (already translated by the app). */
   closeLabel: string;
   /** Pinned under the content, e.g. save / discard. */
@@ -37,6 +39,7 @@ function ContextPanel({
   open,
   onOpenChange,
   title,
+  eyebrow,
   closeLabel,
   footer,
   variant = "floating",
@@ -87,10 +90,19 @@ function ContextPanel({
         className,
       )}
     >
-      <div className={cn("flex items-center gap-2", floating ? "px-4 pt-4" : "px-5 pt-5")}>
-        <h2 id={titleId} className="min-w-0 flex-1 truncate font-display text-lg font-semibold">
-          {title}
-        </h2>
+      <div
+        className={cn(
+          "flex gap-2",
+          eyebrow ? "items-start" : "items-center",
+          floating ? "px-4 pt-4" : "px-5 pt-5",
+        )}
+      >
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          {eyebrow}
+          <h2 id={titleId} className="w-full truncate font-display text-lg font-semibold">
+            {title}
+          </h2>
+        </div>
         <Button
           variant="ghost"
           size="icon"
