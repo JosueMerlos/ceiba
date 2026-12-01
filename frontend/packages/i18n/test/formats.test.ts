@@ -13,10 +13,15 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatDayMonth,
   formatDuration,
+  formatList,
+  formatMonthHeading,
   formatNumber,
   formatPlainDate,
+  formatSinceMonth,
   formatTime,
+  dateBlock,
 } from "../src";
 
 const NBSP = "\u00a0";
@@ -174,5 +179,35 @@ describe("formatDuration", () => {
     expect(formatDuration(60)).toBe("1 h");
     expect(formatDuration(90)).toBe("1 h 30 min");
     expect(formatDuration(480)).toBe("8 h");
+  });
+});
+
+describe("fechas de la ficha del cliente, en la zona de la sucursal", () => {
+  // 21:00 of 30 November in Managua, already 1 December in UTC and in Madrid.
+  const LATE = "2026-12-01T03:00:00Z";
+
+  it("formatSinceMonth: mes corto con punto y año", () => {
+    expect(formatSinceMonth(LATE, MANAGUA)).toBe("nov. 2026");
+  });
+
+  it("formatDayMonth: día y mes corto con punto, sin año", () => {
+    expect(formatDayMonth(LATE, MANAGUA)).toBe("30 nov.");
+    expect(formatDayMonth("2026-11-05T15:00:00Z", MANAGUA)).toBe("5 nov.");
+  });
+
+  it("formatMonthHeading: mes largo con mayúscula inicial y año", () => {
+    expect(formatMonthHeading(LATE, MANAGUA)).toBe("Noviembre 2026");
+  });
+
+  it("dateBlock: mes corto sin punto sobre el día", () => {
+    expect(dateBlock(LATE, MANAGUA)).toEqual({ month: "nov", day: "30" });
+  });
+});
+
+describe("formatList", () => {
+  it("une con comas y «y» antes del último", () => {
+    expect(formatList(["8:00 – 9:00 a. m."])).toBe("8:00 – 9:00 a. m.");
+    expect(formatList(["a", "b"])).toBe("a y b");
+    expect(formatList(["a", "b", "c"])).toBe("a, b y c");
   });
 });

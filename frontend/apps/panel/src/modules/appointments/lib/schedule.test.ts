@@ -6,6 +6,7 @@ import {
   moveSlot,
   resizeEnd,
   resizeStart,
+  sameWeek,
   slotProblem,
   summarizeWeek,
   toDrafts,
@@ -268,5 +269,20 @@ describe("summarizeWeek", () => {
 
   it("una semana sin franjas no tiene filas", () => {
     expect(summarizeWeek([])).toEqual([]);
+  });
+});
+
+describe("sameWeek", () => {
+  it("compara las franjas sin importar el orden ni las claves de la interfaz", () => {
+    const week = [draft("a", 1, "09:00", "13:00"), draft("b", 2, "14:00", "18:00")];
+
+    expect(sameWeek(week, [draft("x", 2, "14:00", "18:00"), draft("y", 1, "09:00", "13:00")])).toBe(
+      true,
+    );
+    expect(sameWeek(week, [draft("a", 1, "09:00", "13:00")])).toBe(false);
+    expect(sameWeek(week, [draft("a", 1, "09:00", "13:00"), draft("b", 2, "14:00", "18:15")])).toBe(
+      false,
+    );
+    expect(sameWeek([], [])).toBe(true);
   });
 });
