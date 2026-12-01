@@ -18,15 +18,15 @@ const workWeek = [1, 2, 3, 4, 5].flatMap((day) => [
 ]);
 
 describe("ScheduleSummary", () => {
-  it("resume la semana por días agrupados: «Lun–Vie», «Sáb» y «Dom» cerrado", async () => {
+  it("resume la semana por días agrupados: «Lun–Vie:», «Sáb:» y «Dom: Cerrado»", async () => {
     await renderWithI18n(
       <ScheduleSummary slots={[...workWeek, scheduleSlot("s", 6, "08:00", "13:00")]} />,
     );
 
     expect(rows()).toEqual([
-      ["Lun–Vie", `${range("08:00", "12:00")}, ${range("13:00", "18:00")}`],
-      ["Sáb", range("08:00", "13:00")],
-      ["Dom", "Cerrado"],
+      ["Lun–Vie:", `${range("08:00", "12:00")}, ${range("13:00", "18:00")}`],
+      ["Sáb:", range("08:00", "13:00")],
+      ["Dom:", "Cerrado"],
     ]);
     // The closed day reads dimmer than the open ones.
     expect(screen.getByText("Cerrado").className).toMatch(/text-muted-foreground/);
@@ -38,8 +38,8 @@ describe("ScheduleSummary", () => {
     );
 
     expect(rows().slice(1)).toEqual([
-      ["Sáb", "Cerrado"],
-      ["Dom", range("09:00", "13:00")],
+      ["Sáb:", "Cerrado"],
+      ["Dom:", range("09:00", "13:00")],
     ]);
   });
 

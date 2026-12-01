@@ -1040,11 +1040,11 @@ describe("Profesionales: detalle compacto", () => {
     const terms = await within(schedule).findAllByRole("term");
     expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
       [
-        "Lun–Vie",
+        "Lun–Vie:",
         `${formatClock("08:00")} – ${formatClock("12:00")}, ${formatClock("13:00")} – ${formatClock("18:00")}`,
       ],
-      ["Sáb", `${formatClock("08:00")} – ${formatClock("13:00")}`],
-      ["Dom", "Cerrado"],
+      ["Sáb:", `${formatClock("08:00")} – ${formatClock("13:00")}`],
+      ["Dom:", "Cerrado"],
     ]);
     expect(panel.querySelector(".ec")).toBeNull();
     expect(panel.querySelector("[data-slot=schedule-timeline]")).toBeNull();
