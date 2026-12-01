@@ -15,8 +15,8 @@ module Appointments
         Arel.sql("COUNT(*) FILTER (WHERE #{attended})"),
         Arel.sql("COUNT(*) FILTER (WHERE #{no_show})"),
         Arel.sql("MAX(starts_at) FILTER (WHERE #{attended})"),
-        Arel.sql("COUNT(*) FILTER (WHERE #{Appointment.upcoming_condition(now)})"),
-        Arel.sql("COUNT(*) FILTER (WHERE #{Appointment.past_condition(now)})")
+        Arel.star.count.filter(Appointment.upcoming_condition(now)),
+        Arel.star.count.filter(Appointment.past_condition(now))
       )
       Figures.new(*row)
     end
