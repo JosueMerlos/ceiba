@@ -74,9 +74,7 @@ function ContextPanel({
       data-slot="context-panel"
       data-variant={variant}
       onKeyDown={onKeyDown}
-      style={
-        floating ? ({ "--context-panel-top": `${anchorTop}px` } as CSSProperties) : undefined
-      }
+      style={floating ? ({ "--context-panel-top": `${anchorTop}px` } as CSSProperties) : undefined}
       className={cn(
         "z-40 flex flex-col rounded-2xl border bg-background",
         floating

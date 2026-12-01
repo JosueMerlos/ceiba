@@ -114,8 +114,18 @@ describe("bloqueos", () => {
       range,
     });
     expect(blocks).toEqual([
-      { resourceId: "p1", start: "2026-11-18T08:00:00", end: "2026-11-18T09:00:00", kind: "closed" },
-      { resourceId: "p1", start: "2026-11-18T12:00:00", end: "2026-11-18T18:00:00", kind: "closed" },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T08:00:00",
+        end: "2026-11-18T09:00:00",
+        kind: "closed",
+      },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T12:00:00",
+        end: "2026-11-18T18:00:00",
+        kind: "closed",
+      },
     ]);
   });
 
@@ -149,7 +159,10 @@ describe("bloqueos", () => {
       columns: [
         {
           id: "p1",
-          openOn: () => [[480, 720], [780, 1080]],
+          openOn: () => [
+            [480, 720],
+            [780, 1080],
+          ],
           // 2:00 p. m. to 7:00 p. m. in Managua (UTC−6): past the 6:00 p. m. closing.
           timeOffs: [timeOff("2026-11-18T20:00:00Z", "2026-11-19T01:00:00Z", "Cita médica")],
         },

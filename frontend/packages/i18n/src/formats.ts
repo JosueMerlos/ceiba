@@ -63,9 +63,14 @@ const clockDigits = (clock: string) => {
 };
 
 /**
- * "9:00 – 10:00" for two wall-clock times "09:00" and "10:00". Only for grids with an hour axis, which already tells
- * morning from afternoon; everything else (and every accessible name) uses `formatClock`.
+ * "9:00" for a wall-clock time "09:00". Only for grids with an hour axis, which already tells morning from afternoon;
+ * everything else (and every accessible name) uses `formatClock`.
  */
+export function formatShortClock(clock: string): string {
+  return clockDigits(clock);
+}
+
+/** The short span "9:00 – 10:00", under the same rule as `formatShortClock`. */
 export function formatClockRange(start: string, end: string): string {
   return `${clockDigits(start)}${NBSP}–${NBSP}${clockDigits(end)}`;
 }

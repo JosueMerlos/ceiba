@@ -26,6 +26,18 @@ export const appointments = {
     cardMeta: "{{range}}, {{status}}",
     appointmentCount_one: "{{count}} cita",
     appointmentCount_other: "{{count}} citas",
+    columnMeta_one: "{{count}} cita · {{hours}} h",
+    columnMeta_other: "{{count}} citas · {{hours}} h",
+    occupancy: "Ocupación: {{percent}} %",
+    band: {
+      absentAllDay: "Ausente todo el día",
+      absentFrom: "Ausente desde las {{start}}",
+      absentBetween: "Ausente de {{start}} a {{end}}",
+      outOfServiceAllDay: "Fuera de servicio todo el día",
+      outOfServiceFrom: "Fuera de servicio desde las {{start}}",
+      outOfServiceBetween: "Fuera de servicio de {{start}} a {{end}}",
+      withReason: "{{text}} · {{reason}}",
+    },
     currentTime: "Hora actual",
     dayTitlePrefix: "Agenda del",
     filters: {

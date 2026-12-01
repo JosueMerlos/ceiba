@@ -4,7 +4,12 @@ import { toCalendarResources } from "./agenda-calendar";
 
 const DAY = "2026-11-18";
 const booking = (resourceId: string, start: string, end: string) =>
-  ({ id: `${resourceId}${start}`, resourceId, start: `${DAY}T${start}`, end: `${DAY}T${end}` }) as AgendaViewEvent;
+  ({
+    id: `${resourceId}${start}`,
+    resourceId,
+    start: `${DAY}T${start}`,
+    end: `${DAY}T${end}`,
+  }) as AgendaViewEvent;
 
 const labels = {
   detail: (count: number, hours: number) => `${count} citas · ${hours} h`,

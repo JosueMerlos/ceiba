@@ -195,7 +195,14 @@ describe("ContextPanel", () => {
 
     it("anchorTop baja la tarjeta (p. ej. bajo el encabezado de la agenda) y su tope de alto con ella", () => {
       render(
-        <ContextPanel id="d" open onOpenChange={() => {}} title="Detalle" closeLabel="Cerrar" anchorTop={122}>
+        <ContextPanel
+          id="d"
+          open
+          onOpenChange={() => {}}
+          title="Detalle"
+          closeLabel="Cerrar"
+          anchorTop={122}
+        >
           x
         </ContextPanel>,
       );

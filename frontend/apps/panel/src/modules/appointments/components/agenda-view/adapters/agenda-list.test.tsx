@@ -16,6 +16,7 @@ const event = (overrides: Partial<AgendaViewEvent>): AgendaViewEvent => ({
   title: "Ana Ruiz",
   subtitle: "Corte de dama",
   meta: "9:00 a. m. a 10:00 a. m., Confirmada",
+  caption: "9:00 – 10:00",
   movable: true,
   ...overrides,
 });

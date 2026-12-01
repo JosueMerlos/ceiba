@@ -12,6 +12,7 @@ export { defaultLocale } from "./config";
 export {
   formatClock,
   formatClockRange,
+  formatShortClock,
   formatCurrency,
   formatDate,
   formatDateTime,

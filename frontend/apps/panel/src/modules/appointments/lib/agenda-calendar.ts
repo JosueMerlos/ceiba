@@ -2,12 +2,13 @@ import type { AgendaViewEvent, AgendaViewResource } from "../components/agenda-v
 import type { AgendaLens } from "./agenda-lens";
 import type { AgendaAppointment, AgendaColumn } from "./agenda-model";
 import { STATUS_TONE } from "./agenda-status";
-import { toWallClock } from "./agenda-time";
+import { minutesBetweenWalls, toWallClock } from "./agenda-time";
 
 export interface AppointmentLabels {
   title: string;
   subtitle: string;
   meta: string;
+  caption: string;
 }
 
 export function toCalendarEvents({
@@ -37,12 +38,48 @@ export function toCalendarEvents({
   }));
 }
 
-export function toCalendarResources(
-  columns: readonly AgendaColumn[],
-  events: readonly AgendaViewEvent[],
-  countLabel: (count: number) => string,
-): AgendaViewResource[] {
-  const counts = new Map<string, number>();
-  for (const { resourceId } of events) counts.set(resourceId, (counts.get(resourceId) ?? 0) + 1);
-  return columns.map(({ id, title }) => ({ id, title, detail: countLabel(counts.get(id) ?? 0) }));
+const MINUTES_PER_HOUR = 60;
+const FULL_PERCENT = 100;
+
+interface ColumnLabels {
+  /** "5 citas · 6 h", with the hours already rounded to one decimal. */
+  detail(count: number, hours: number): string;
+  occupancy(percent: number): string;
+}
+
+/** The column headers: who or what, how many appointments and hours, and how full their day is. */
+export function toCalendarResources({
+  columns,
+  events,
+  openMinutesOf,
+  kind,
+  labels,
+}: {
+  columns: readonly AgendaColumn[];
+  events: readonly AgendaViewEvent[];
+  /** The column's open hours that day, in minutes; null while unknown or without hours. */
+  openMinutesOf(id: string): number | null;
+  kind: "professional" | "resource";
+  labels: ColumnLabels;
+}): AgendaViewResource[] {
+  const booked = new Map<string, { count: number; minutes: number }>();
+  for (const event of events) {
+    const current = booked.get(event.resourceId) ?? { count: 0, minutes: 0 };
+    booked.set(event.resourceId, {
+      count: current.count + 1,
+      minutes: current.minutes + minutesBetweenWalls(event.start, event.end),
+    });
+  }
+  return columns.map(({ id, title }) => {
+    const { count, minutes } = booked.get(id) ?? { count: 0, minutes: 0 };
+    const open = openMinutesOf(id);
+    const percent = open ? Math.min(FULL_PERCENT, Math.round((minutes / open) * FULL_PERCENT)) : 0;
+    return {
+      id,
+      title,
+      detail: labels.detail(count, Math.round((minutes / MINUTES_PER_HOUR) * 10) / 10),
+      kind,
+      occupancy: { percent, label: labels.occupancy(percent) },
+    };
+  });
 }

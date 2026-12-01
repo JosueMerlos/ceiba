@@ -85,10 +85,19 @@ export function useAgendaAvailability({
     );
     const range = timeRange({ openings, appointments, timeZone });
     const blocks = closedBlocks({ columns: blockColumns, days, timeZone, range });
-    if (!closeUnknown) return { range, blocks };
+    // A column's open minutes on the first day shown: what its occupancy is measured against.
+    const firstWeekday = weekdayOf(days[0]!);
+    const openMinutes = new Map(
+      blockColumns.map((column) => [
+        column.id,
+        column.openOn(firstWeekday).reduce((sum, [start, end]) => sum + end - start, 0),
+      ]),
+    );
+    if (!closeUnknown) return { range, blocks, openMinutes };
     const knownIds = new Set(blockColumns.map((column) => column.id));
     return {
       range,
+      openMinutes,
       blocks: closeUnknownHours({
         blocks,
         ownerIds: columns.map(({ id }) => id),

@@ -161,7 +161,9 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
 
     const eva = await card(/Eva Luna/);
     expect(visibleParts(eva)).toEqual(["name"]);
-    expect(eva.closest<HTMLElement>(".ec-event")!.style.blockSize).toBe(`${(45 * HOUR_HEIGHT.compact) / 60}px`);
+    expect(eva.closest<HTMLElement>(".ec-event")!.style.blockSize).toBe(
+      `${(45 * HOUR_HEIGHT.compact) / 60}px`,
+    );
     expect(visibleParts(await card(/Raúl Mora/))).toEqual(["name", "service"]);
   });
 
@@ -191,7 +193,12 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
             { id: "cabina", title: "Cabina de uñas", detail: "1 cita · 1 h", kind: "resource" },
           ],
           events: [
-            event({ id: "a", resourceId: "cabina", title: "Ana Ruiz", caption: "Rosa Martínez · 9:00" }),
+            event({
+              id: "a",
+              resourceId: "cabina",
+              title: "Ana Ruiz",
+              caption: "Rosa Martínez · 9:00",
+            }),
             event({ id: "b", resourceId: "sillon-1", title: "Luz Mora", ...at("11:00", 60) }),
           ],
         })}
@@ -244,7 +251,9 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
       />,
     );
 
-    const missed = await card("María José López, Corte y secado, 8:00 a. m. a 9:00 a. m., No asistió");
+    const missed = await card(
+      "María José López, Corte y secado, 8:00 a. m. a 9:00 a. m., No asistió",
+    );
     const text = visibleText(missed);
     expect(text).toContain("8:00 – 9:00");
     expect(text).not.toMatch(/No asistió|a\. m\.|p\. m\./);
@@ -257,7 +266,12 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
       <EventCalendarAdapter
         {...props({
           blocks: [
-            { resourceId: "luis", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00`, kind: "closed" },
+            {
+              resourceId: "luis",
+              start: `${DAY}T12:00:00`,
+              end: `${DAY}T13:00:00`,
+              kind: "closed",
+            },
             {
               resourceId: "luis",
               start: `${DAY}T14:00:00`,
@@ -312,11 +326,15 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
       });
     const { rerender } = render(<EventCalendarAdapter {...view(true)} />);
 
-    await waitFor(async () => expect((await card(/Ana Ruiz/)).getAttribute("aria-current")).toBe("true"));
+    await waitFor(async () =>
+      expect((await card(/Ana Ruiz/)).getAttribute("aria-current")).toBe("true"),
+    );
     expect((await card(/Luz Mora/)).getAttribute("aria-current")).toBeNull();
 
     rerender(<EventCalendarAdapter {...view(false)} />);
-    await waitFor(async () => expect((await card(/Ana Ruiz/)).getAttribute("aria-current")).toBeNull());
+    await waitFor(async () =>
+      expect((await card(/Ana Ruiz/)).getAttribute("aria-current")).toBeNull(),
+    );
   });
 
   it("una cita que no coincide con la búsqueda se atenúa", async () => {
@@ -326,8 +344,8 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
       />,
     );
 
-    expect((await card(/Ana Ruiz/)).querySelector(".agenda-card")?.getAttribute("data-dimmed")).toBe(
-      "true",
-    );
+    expect(
+      (await card(/Ana Ruiz/)).querySelector(".agenda-card")?.getAttribute("data-dimmed"),
+    ).toBe("true");
   });
 });

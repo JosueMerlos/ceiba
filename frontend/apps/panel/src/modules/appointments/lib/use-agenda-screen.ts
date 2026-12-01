@@ -1,4 +1,10 @@
-import { formatTime, useTranslation } from "@ceiba/i18n";
+import {
+  formatClockRange,
+  formatNumber,
+  formatShortClock,
+  formatTime,
+  useTranslation,
+} from "@ceiba/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMe } from "../../../platform/me/me-provider";
 import {
@@ -11,6 +17,7 @@ import {
 } from "../api/agenda";
 import type { Branch } from "../api/catalog";
 import { appointmentActions } from "./agenda-actions";
+import { bandLabel } from "./agenda-bands";
 import { toCalendarEvents, toCalendarResources } from "./agenda-calendar";
 import { AGENDA_LENSES, type AgendaMode } from "./agenda-lens";
 import {
@@ -152,6 +159,12 @@ export function useAgendaScreen({
 
   const events = useMemo(() => {
     const clock = (iso: string) => formatTime(iso, timeZone);
+    const wall = (iso: string) => toWallClock(iso, timeZone).slice(11, 16);
+    // By resource the column does not say who attends, so the third line does.
+    const caption = (appointment: AgendaAppointment) =>
+      lens.ownerKind === "resource"
+        ? `${professionalName(appointment.professional_id)} · ${formatShortClock(wall(appointment.starts_at))}`
+        : formatClockRange(wall(appointment.starts_at), wall(appointment.ends_at));
     return toCalendarEvents({
       appointments: visible,
       columns,
@@ -169,16 +182,21 @@ export function useAgendaScreen({
           }),
           status: t(`agenda.status.${appointment.status}`),
         }),
+        caption: caption(appointment),
       }),
     });
-  }, [visible, columns, lens, timeZone, permissions.appointment, serviceLabel, t]);
+  }, [
+    visible,
+    columns,
+    lens,
+    timeZone,
+    permissions.appointment,
+    serviceLabel,
+    professionalName,
+    t,
+  ]);
 
-  const viewResources = useMemo(
-    () => toCalendarResources(columns, events, (count) => t("agenda.appointmentCount", { count })),
-    [columns, events, t],
-  );
-
-  const { blocks, range } = useAgendaAvailability({
+  const availability = useAgendaAvailability({
     branchId: branch.id,
     timeZone,
     lens,
@@ -188,6 +206,34 @@ export function useAgendaScreen({
     appointmentsReady: appointments.isSuccess,
     closeUnknown: offersFreeGaps,
   });
+  const { range, openMinutes } = availability;
+  const blocks = useMemo(
+    () =>
+      availability.blocks.map((block) => ({
+        ...block,
+        label: bandLabel(block, lens.ownerKind, t),
+      })),
+    [availability.blocks, lens.ownerKind, t],
+  );
+
+  const viewResources = useMemo(
+    () =>
+      toCalendarResources({
+        columns,
+        events,
+        openMinutesOf: (id) => openMinutes.get(id) ?? null,
+        kind: lens.ownerKind,
+        labels: {
+          detail: (count, hours) =>
+            t("agenda.columnMeta", {
+              count,
+              hours: formatNumber(hours, { maximumFractionDigits: 1 }),
+            }),
+          occupancy: (percent) => t("agenda.occupancy", { percent }),
+        },
+      }),
+    [columns, events, openMinutes, lens.ownerKind, t],
+  );
 
   const arrivals = useMemo(() => upcomingArrivals(todaysAll ?? [], now), [todaysAll, now]);
 

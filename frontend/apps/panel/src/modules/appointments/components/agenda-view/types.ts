@@ -8,8 +8,12 @@ export type AgendaDensity = "comfortable" | "compact";
 export interface AgendaViewResource {
   id: string;
   title: string;
-  /** Second line of the row (or, in the week, column) header. */
+  /** Second line of the column header: "5 citas · 6 h". */
   detail: string;
+  /** Drawn as a person (round avatar) or a place (square one). Defaults to a person. */
+  kind?: "professional" | "resource";
+  /** How much of the day's hours is booked, with its accessible text. Absent: no bar. */
+  occupancy?: { percent: number; label: string };
 }
 
 export interface AgendaViewEvent {
@@ -20,8 +24,15 @@ export interface AgendaViewEvent {
   tone: StatusTone;
   title: string;
   subtitle: string;
+  /** The time and status in words, for screen readers and the tooltip: "9:00 a. m. a 10:00 a. m., Confirmada". */
   meta: string;
+  /** The day card's third line: "9:00 – 10:00", or "Rosa Martínez · 9:00" by resource. The status is the color. */
+  caption: string;
   movable: boolean;
+  /** Its detail is open: the card is outlined and marked as current. */
+  selected?: boolean;
+  /** It does not match the search: still drawn, but faded. */
+  dimmed?: boolean;
 }
 
 export interface AgendaSlot {
