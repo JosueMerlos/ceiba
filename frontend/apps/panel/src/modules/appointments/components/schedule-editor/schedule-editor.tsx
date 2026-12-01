@@ -27,7 +27,6 @@ import {
   editorReducer,
   initialEditorState,
   popoverProblem,
-  type EditorMode,
 } from "./schedule-editor-state";
 import type { ScheduleBlock, ScheduleDay } from "./schedule-timeline";
 import { ScheduleHeader } from "./schedule-header";
@@ -70,10 +69,9 @@ export function ScheduleEditor({
   timeZone,
 }: ScheduleEditorProps) {
   const { t } = useTranslation(["appointments", "common"]);
-  // The week opens read-only; «Editar horario» switches to edit and a save or discard returns here.
-  const restingMode: EditorMode = "read";
+  // The week opens read-only; «Editar horario» switches to edit and a save or discard returns to read.
   const [state, dispatch] = useReducer(editorReducer, undefined, () =>
-    initialEditorState(toDrafts(slots), restingMode),
+    initialEditorState(toDrafts(slots), "read"),
   );
   const { drafts, mode, attempted, popover } = state;
 
@@ -133,7 +131,7 @@ export function ScheduleEditor({
     dispatch({ type: "saving" });
     try {
       await onSave(next);
-      dispatch({ type: "saved", mode: restingMode });
+      dispatch({ type: "saved", mode: "read" });
     } catch {
       // The caller already shows why (serverMessages); the week stays as it is to be fixed.
       dispatch({ type: "saveFailed" });
@@ -178,7 +176,8 @@ export function ScheduleEditor({
           onCopy={(weekday) => dispatch({ type: "askCopy", weekday })}
           onToggle={(weekday, on) => dispatch({ type: "toggleDay", weekday, on })}
           onSelect={(selection) => dispatch({ type: "create", ...selection })}
-          onResize={(key, end, start) => dispatch({ type: "resize", key, end, start })}
+          onResizeStart={(key, start) => dispatch({ type: "resizeStart", key, start })}
+          onResizeEnd={(key, end) => dispatch({ type: "resizeEnd", key, end })}
           onMove={(key, weekday, start) => dispatch({ type: "move", key, weekday, start })}
           onOpen={(key, element) =>
             dispatch({ type: "open", key, anchor: element.getBoundingClientRect() })
@@ -214,7 +213,7 @@ export function ScheduleEditor({
             type="button"
             variant="outline"
             className="h-[38px] rounded-[10px] px-4 font-semibold"
-            onClick={() => dispatch({ type: "reset", drafts: toDrafts(slots), mode: restingMode })}
+            onClick={() => dispatch({ type: "reset", drafts: toDrafts(slots), mode: "read" })}
           >
             {t("catalog.schedule.discard")}
           </Button>

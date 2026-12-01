@@ -3,7 +3,8 @@ import {
   copyDay,
   reopenedDay,
   moveSlot,
-  resizeSlot,
+  resizeEnd,
+  resizeStart,
   slotProblem,
   type SlotDraft,
 } from "../../lib/schedule";
@@ -41,7 +42,8 @@ export type EditorAction =
   | { type: "add"; weekday: number }
   | { type: "create"; weekday: number; start: string; end: string }
   | { type: "move"; key: string; weekday: number; start: string }
-  | { type: "resize"; key: string; start?: string; end: string }
+  | { type: "resizeStart"; key: string; start: string }
+  | { type: "resizeEnd"; key: string; end: string }
   | { type: "toggleDay"; weekday: number; on: boolean }
   /** A range picked in the list editor, kept as chosen: the validation says when it is reversed. */
   | { type: "change"; key: string; start: string; end: string }
@@ -105,11 +107,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
     case "move":
       return { ...state, drafts: moveSlot(state.drafts, action.key, action.weekday, action.start) };
-    case "resize":
-      return {
-        ...state,
-        drafts: resizeSlot(state.drafts, action.key, action.end, action.start),
-      };
+    case "resizeStart":
+      return { ...state, drafts: resizeStart(state.drafts, action.key, action.start) };
+    case "resizeEnd":
+      return { ...state, drafts: resizeEnd(state.drafts, action.key, action.end) };
     case "toggleDay": {
       const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
       if (!action.on) return { ...state, drafts: others, popover: null };

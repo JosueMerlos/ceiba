@@ -107,6 +107,37 @@ interface ShellProps extends Omit<FormDialogBaseProps, "children"> {
   children: ReactNode;
 }
 
+type Layout = "plain" | "record";
+
+// Every layout-dependent class lives here, so the record-modal look is one decision instead of a check per element.
+const LAYOUT = {
+  plain: {
+    close: undefined,
+    footer:
+      "flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end",
+    note: "text-xs",
+    skip: undefined,
+    body: undefined,
+    steps: "gap-3 border-b px-6 pb-4",
+    pendingDot: "bg-muted",
+  },
+  record: {
+    close:
+      "top-[23px] right-6 grid size-[34px] place-items-center rounded-[10px] bg-sidebar p-0 text-foreground",
+    footer:
+      "flex flex-col-reverse gap-2.5 border-t border-muted px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end [&>button]:h-10 [&>button]:rounded-[10px] [&>button]:font-semibold",
+    note: "text-[0.8125rem]",
+    skip: "text-muted-foreground",
+    body: "pt-4",
+    steps: "gap-2 px-6",
+    pendingDot: "bg-sidebar",
+  },
+} as const satisfies Record<Layout, Record<string, string | undefined>>;
+
+function layoutOf(leading: ReactNode): Layout {
+  return leading !== undefined ? "record" : "plain";
+}
+
 function FormDialogShell({
   open,
   onOpenChange,
@@ -121,18 +152,15 @@ function FormDialogShell({
   children,
 }: ShellProps) {
   const [content, setContent] = useState<HTMLElement | null>(null);
-  const withAvatar = leading !== undefined;
+  const layout = layoutOf(leading);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         ref={setContent}
         closeLabel={closeLabel}
-        closeClassName={
-          withAvatar
-            ? "top-[23px] right-6 grid size-[34px] place-items-center rounded-[10px] bg-sidebar p-0 text-foreground"
-            : undefined
-        }
+        closeClassName={LAYOUT[layout].close}
         data-slot="form-dialog"
+        data-layout={layout}
         // Escape on a half-typed field cancels the typing (the field handles it), not the whole modal.
         onEscapeKeyDown={(event) => {
           if (event.target instanceof Element && event.target.closest("[data-editing]")) {
@@ -142,26 +170,10 @@ function FormDialogShell({
         className={cn("flex max-h-[calc(100svh-2rem)] flex-col gap-0 p-0 sm:max-w-3xl", className)}
       >
         <PortalContainerContext.Provider value={content}>
-          {withAvatar ? (
-            <div className="flex items-center gap-3 px-6 pt-5 pr-16">
-              <span
-                aria-hidden="true"
-                data-slot="form-dialog-avatar"
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground [&_svg]:size-4"
-              >
-                {leading}
-              </span>
-              <div className="min-w-0 flex-1">
-                <DialogTitle className="truncate text-xl">{title}</DialogTitle>
-                {description ? (
-                  <DialogDescription className="mt-0.5 text-[0.8125rem]">
-                    {description}
-                  </DialogDescription>
-                ) : null}
-              </div>
-            </div>
+          {layout === "record" ? (
+            <RecordHeader leading={leading} title={title} description={description} />
           ) : (
-            <div className="grid gap-1.5 px-6 pt-6 pr-12">
+            <div data-slot="form-dialog-header" className="grid gap-1.5 px-6 pt-6 pr-12">
               <DialogTitle>{title}</DialogTitle>
               {description ? <DialogDescription>{description}</DialogDescription> : null}
             </div>
@@ -169,21 +181,9 @@ function FormDialogShell({
           {header}
           {children}
           {footer ? (
-            <div
-              data-slot="form-dialog-footer"
-              className={
-                withAvatar
-                  ? "flex flex-col-reverse gap-2.5 border-t border-muted px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end [&>button]:h-10 [&>button]:rounded-[10px] [&>button]:font-semibold"
-                  : "flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
-              }
-            >
+            <div data-slot="form-dialog-footer" className={LAYOUT[layout].footer}>
               {note ? (
-                <p
-                  className={cn(
-                    "text-muted-foreground sm:mr-auto",
-                    withAvatar ? "text-[0.8125rem]" : "text-xs",
-                  )}
-                >
+                <p className={cn("text-muted-foreground sm:mr-auto", LAYOUT[layout].note)}>
                   {note}
                 </p>
               ) : null}
@@ -193,6 +193,31 @@ function FormDialogShell({
         </PortalContainerContext.Provider>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A record's header: its avatar, then the title with the description as its subtitle, in one row. */
+function RecordHeader({
+  leading,
+  title,
+  description,
+}: Pick<FormDialogBaseProps, "leading" | "title" | "description">) {
+  return (
+    <div data-slot="form-dialog-header" className="flex items-center gap-3 px-6 pt-5 pr-16">
+      <span
+        aria-hidden="true"
+        data-slot="form-dialog-avatar"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground [&_svg]:size-4"
+      >
+        {leading}
+      </span>
+      <div className="min-w-0 flex-1">
+        <DialogTitle className="truncate text-xl">{title}</DialogTitle>
+        {description ? (
+          <DialogDescription className="mt-0.5 text-[0.8125rem]">{description}</DialogDescription>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -280,6 +305,7 @@ function StepsDialog(props: FormDialogStepsProps) {
   // On the last step skipping and finishing are the same act, so only the finish button remains.
   const canSkip = props.steps[current]?.optional && props.onSkip && !last;
   const advanceOnly = props.dirty === false && props.onContinue !== undefined;
+  const layout = layoutOf(props.leading);
   return (
     <FormDialogShell
       {...props}
@@ -288,7 +314,7 @@ function StepsDialog(props: FormDialogStepsProps) {
           steps={props.steps}
           current={current}
           label={props.stepsLabel}
-          borderless={props.leading !== undefined}
+          layout={layout}
         />
       }
       footer={
@@ -297,10 +323,7 @@ function StepsDialog(props: FormDialogStepsProps) {
             <Button
               type="button"
               variant="ghost"
-              className={cn(
-                !props.note && "sm:mr-auto",
-                props.leading !== undefined && "text-muted-foreground",
-              )}
+              className={cn(!props.note && "sm:mr-auto", LAYOUT[layout].skip)}
               onClick={props.onSkip}
               disabled={props.pending}
             >
@@ -324,7 +347,7 @@ function StepsDialog(props: FormDialogStepsProps) {
         </>
       }
     >
-      <Body className={props.leading !== undefined ? "pt-4" : undefined}>{props.children}</Body>
+      <Body className={LAYOUT[layout].body}>{props.children}</Body>
     </FormDialogShell>
   );
 }
@@ -333,21 +356,20 @@ function StepIndicator({
   steps,
   current,
   label,
-  borderless,
+  layout,
 }: {
   steps: readonly FormDialogStep[];
   current: number;
   label: string;
-  /** The record-modal layout: the steps sit in the header with no rule below them. */
-  borderless: boolean;
+  /** In the record layout the steps sit in the header with no rule below them. */
+  layout: Layout;
 }) {
   return (
     <ol
       aria-label={label}
-      className={cn(
-        "mt-4 grid auto-cols-fr grid-flow-col",
-        borderless ? "gap-2 px-6" : "gap-3 border-b px-6 pb-4",
-      )}
+      data-slot="form-dialog-steps"
+      data-layout={layout}
+      className={cn("mt-4 grid auto-cols-fr grid-flow-col", LAYOUT[layout].steps)}
     >
       {steps.map((item, index) => {
         const done = index < current;
@@ -377,7 +399,7 @@ function StepIndicator({
                   "grid size-5.5 shrink-0 place-items-center rounded-full text-[0.6875rem] font-bold",
                   done && "bg-primary text-primary-foreground",
                   active && "bg-foreground text-background",
-                  !done && !active && (borderless ? "bg-sidebar" : "bg-muted"),
+                  !done && !active && LAYOUT[layout].pendingDot,
                   !done && !active && "text-muted-foreground",
                 )}
               >

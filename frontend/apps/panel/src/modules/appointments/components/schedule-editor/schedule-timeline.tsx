@@ -67,7 +67,8 @@ export interface ScheduleTimelineProps {
   onCopy(weekday: number): void;
   onToggle(weekday: number, on: boolean): void;
   onSelect(selection: ScheduleSelection): void;
-  onResize(key: string, end: string, start?: string): void;
+  onResizeStart(key: string, start: string): void;
+  onResizeEnd(key: string, end: string): void;
   onMove(key: string, weekday: number, start: string): void;
   onOpen(key: string, element: HTMLElement): void;
 }
@@ -306,12 +307,13 @@ export default function ScheduleTimeline(props: ScheduleTimelineProps) {
       },
       eventResize: ({ event, oldEvent }: { event: Calendar.Event; oldEvent: Calendar.Event }) => {
         if (!latest.current.editable) return;
-        const movedStart = event.start.getTime() !== oldEvent.start.getTime();
-        latest.current.onResize(
-          String(event.id),
-          clockOf(event.end),
-          movedStart ? clockOf(event.start) : undefined,
-        );
+        const key = String(event.id);
+        // A resize drags one edge only: the one that changed is the one to apply.
+        if (event.start.getTime() !== oldEvent.start.getTime()) {
+          latest.current.onResizeStart(key, clockOf(event.start));
+        } else {
+          latest.current.onResizeEnd(key, clockOf(event.end));
+        }
       },
       eventDrop: (info: {
         event: Calendar.Event;

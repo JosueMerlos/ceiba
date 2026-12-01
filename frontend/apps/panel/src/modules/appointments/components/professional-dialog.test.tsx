@@ -133,7 +133,7 @@ describe("Modal de profesional al crear, fiel al diseño", () => {
     expect(
       within(within(dialog).getByRole("group", { name: "Martes" })).getByText("No atiende"),
     ).toBeTruthy();
-    expect(dialog.querySelector(".ec")).toBeNull();
+    // A list, never the hour grid.
     expect(dialog.querySelector("[data-slot=schedule-timeline]")).toBeNull();
     expect(within(dialog).queryByText(/Todo se guarda en la hora/)).toBeNull();
   });

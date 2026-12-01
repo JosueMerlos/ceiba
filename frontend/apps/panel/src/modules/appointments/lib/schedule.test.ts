@@ -4,7 +4,8 @@ import {
   copyDay,
   isUsableSlot,
   moveSlot,
-  resizeSlot,
+  resizeEnd,
+  resizeStart,
   slotProblem,
   summarizeWeek,
   toDrafts,
@@ -144,14 +145,14 @@ describe("acciones sobre la semana", () => {
     expect(validateSlots([moved!]).size).toBe(0);
   });
 
-  it("resizeSlot respeta un mínimo de 15 minutos y el final del día", () => {
-    expect(resizeSlot([monday], "a", "09:05")).toEqual([draft("a", 1, "09:00", "09:15")]);
-    expect(resizeSlot([monday], "a", "23:59")).toEqual([draft("a", 1, "09:00", "23:59")]);
+  it("resizeEnd respeta un mínimo de 15 minutos y el final del día", () => {
+    expect(resizeEnd([monday], "a", "09:05")).toEqual([draft("a", 1, "09:00", "09:15")]);
+    expect(resizeEnd([monday], "a", "23:59")).toEqual([draft("a", 1, "09:00", "23:59")]);
   });
 
-  it("resizeSlot desde el borde inicial mueve solo el inicio, sin pasar del fin menos 15 minutos", () => {
-    expect(resizeSlot([monday], "a", "13:00", "08:00")).toEqual([draft("a", 1, "08:00", "13:00")]);
-    expect(resizeSlot([monday], "a", "13:00", "12:55")).toEqual([draft("a", 1, "12:45", "13:00")]);
+  it("resizeStart mueve solo el inicio, sin pasar del fin menos 15 minutos", () => {
+    expect(resizeStart([monday], "a", "08:00")).toEqual([draft("a", 1, "08:00", "13:00")]);
+    expect(resizeStart([monday], "a", "12:55")).toEqual([draft("a", 1, "12:45", "13:00")]);
   });
 
   it("copyDay deja en los días elegidos exactamente las franjas del día origen, con claves nuevas", () => {

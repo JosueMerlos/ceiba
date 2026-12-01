@@ -104,13 +104,10 @@ export function ScheduleListEditor({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!onSave || validateSlots(drafts).size > 0) return;
-    dispatch({ type: "saving" });
     try {
       await onSave(toPayload(drafts));
-      dispatch({ type: "saved", mode: "edit" });
     } catch {
       // The caller already shows why (serverMessages); the week stays as it is to be fixed.
-      dispatch({ type: "saveFailed" });
     }
   }
 

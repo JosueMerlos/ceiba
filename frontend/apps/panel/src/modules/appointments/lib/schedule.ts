@@ -77,22 +77,19 @@ export function moveSlot(
   });
 }
 
-/**
- * New edges for the slot (the start only when it was dragged): at least the minimum length, within the day. A start
- * pushed past the end stops the minimum length before it.
- */
-export function resizeSlot(
-  drafts: readonly SlotDraft[],
-  key: string,
-  end: string,
-  start?: string,
-): SlotDraft[] {
+/** The slot's new start, within the day and never closer than the minimum length to its end. */
+export function resizeStart(drafts: readonly SlotDraft[], key: string, start: string): SlotDraft[] {
   return drafts.map((slot) => {
     if (slot.key !== key) return slot;
-    if (start !== undefined) {
-      const latest = minutesOfClock(slot.end) - MIN_SLOT_MINUTES;
-      return { ...slot, start: clockAt(Math.max(Math.min(minutesOfClock(start), latest), 0)) };
-    }
+    const latest = minutesOfClock(slot.end) - MIN_SLOT_MINUTES;
+    return { ...slot, start: clockAt(Math.max(Math.min(minutesOfClock(start), latest), 0)) };
+  });
+}
+
+/** The slot's new end, within the day and at least the minimum length after its start. */
+export function resizeEnd(drafts: readonly SlotDraft[], key: string, end: string): SlotDraft[] {
+  return drafts.map((slot) => {
+    if (slot.key !== key) return slot;
     const minimum = minutesOfClock(slot.start) + MIN_SLOT_MINUTES;
     return { ...slot, end: clockAt(clampToDay(Math.max(minutesOfClock(end), minimum))) };
   });

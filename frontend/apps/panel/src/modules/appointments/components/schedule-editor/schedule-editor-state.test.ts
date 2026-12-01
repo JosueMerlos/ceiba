@@ -103,7 +103,11 @@ describe("estado del editor de horarios", () => {
     });
 
     it("lo que se cambió después de entrar en edición no es lo que se restaura", () => {
-      const moved = editorReducer(entering([saturday]), { type: "resize", key: "s", end: "14:00" });
+      const moved = editorReducer(entering([saturday]), {
+        type: "resizeEnd",
+        key: "s",
+        end: "14:00",
+      });
       const off = editorReducer(moved, { type: "toggleDay", weekday: 6, on: false });
       const on = editorReducer(off, { type: "toggleDay", weekday: 6, on: true });
 

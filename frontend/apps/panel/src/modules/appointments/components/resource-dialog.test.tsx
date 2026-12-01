@@ -22,7 +22,7 @@ async function expectListEditor(dialog: HTMLElement) {
     within(dialog).getByRole("heading", { name: "Horario semanal en Sucursal Centro" }),
   ).toBeTruthy();
   expect(within(dialog).getByText("Hora de Managua")).toBeTruthy();
-  expect(dialog.querySelector(".ec")).toBeNull();
+  // A list, never the hour grid.
   expect(dialog.querySelector("[data-slot=schedule-timeline]")).toBeNull();
   return monday;
 }

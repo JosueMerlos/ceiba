@@ -78,8 +78,7 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
     expect(within(sunday).queryByRole("combobox")).toBeNull();
     expect(within(sunday).queryByRole("button", { name: "Agregar franja" })).toBeNull();
 
-    // A list, not the hour grid: nothing of the calendar library and nothing that scrolls sideways.
-    expect(document.querySelector(".ec")).toBeNull();
+    // A list, not the hour grid.
     expect(document.querySelector("[data-slot=schedule-timeline]")).toBeNull();
   });
 

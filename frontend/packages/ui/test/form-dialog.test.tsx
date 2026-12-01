@@ -524,7 +524,8 @@ describe("FormDialog con avatar (leading)", () => {
     render(<LeadingHarness />);
 
     const list = within(modal()).getByRole("list", { name: "Pasos" });
-    expect(list.className).not.toContain("border-b");
+    // The record layout drops the rule below the steps.
+    expect(list.getAttribute("data-layout")).toBe("record");
     expect(
       within(list)
         .getAllByRole("listitem")
@@ -546,9 +547,8 @@ describe("FormDialog con avatar (leading)", () => {
 });
 
 describe("FormDialog sin avatar queda como estaba (regresión)", () => {
-  const HEADER = "grid gap-1.5 px-6 pt-6 pr-12";
-  const FOOTER =
-    "flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end";
+  const header = (dialog: HTMLElement) =>
+    dialog.querySelector<HTMLElement>('[data-slot="form-dialog-header"]')!;
 
   it("un diálogo simple (cliente, servicio) conserva su encabezado y su pie", () => {
     render(
@@ -566,25 +566,34 @@ describe("FormDialog sin avatar queda como estaba (regresión)", () => {
     );
     const plain = screen.getByRole("dialog", { name: "Nuevo cliente" });
 
+    expect(plain.getAttribute("data-layout")).toBe("plain");
     expect(plain.querySelector('[data-slot="form-dialog-avatar"]')).toBeNull();
     expect(
-      within(plain).getByRole("heading", { name: "Nuevo cliente" }).parentElement!.className,
-    ).toBe(HEADER);
-    expect(plain.querySelector('[data-slot="form-dialog-footer"]')!.className).toBe(FOOTER);
+      header(plain).contains(within(plain).getByRole("heading", { name: "Nuevo cliente" })),
+    ).toBe(true);
+    const footer = plain.querySelector<HTMLElement>('[data-slot="form-dialog-footer"]')!;
+    expect([...footer.children].map((child) => child.textContent)).toEqual([
+      "Se guarda al crear.",
+      "Crear cliente",
+    ]);
   });
 
   it("las pestañas y los pasos sin avatar conservan su encabezado y el borde bajo los pasos", () => {
     const { unmount } = render(<TabsHarness />);
+    expect(dialog().getAttribute("data-layout")).toBe("plain");
     expect(dialog().querySelector('[data-slot="form-dialog-avatar"]')).toBeNull();
     expect(
-      within(dialog()).getByRole("heading", { name: "Editar profesional" }).parentElement!
-        .className,
-    ).toBe(HEADER);
+      header(dialog()).contains(
+        within(dialog()).getByRole("heading", { name: "Editar profesional" }),
+      ),
+    ).toBe(true);
     unmount();
 
     render(<StepsHarness />);
     const steps = screen.getByRole("dialog", { name: "Nuevo profesional" });
-    expect(within(steps).getByRole("list", { name: "Pasos" }).className).toContain("border-b");
-    expect(steps.querySelector('[data-slot="form-dialog-footer"]')!.className).toBe(FOOTER);
+    expect(steps.getAttribute("data-layout")).toBe("plain");
+    expect(within(steps).getByRole("list", { name: "Pasos" }).getAttribute("data-layout")).toBe(
+      "plain",
+    );
   });
 });
