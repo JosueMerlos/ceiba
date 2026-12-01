@@ -14,6 +14,8 @@ export type CustomerInput = Schemas["CustomerInput"];
 export type CustomerPatch = Schemas["CustomerPatch"];
 export type CustomerAppointment = Schemas["CustomerAppointment"];
 export type CustomerAppointmentStats = Schemas["CustomerAppointmentStats"];
+/** Which of the customer's appointments a history list holds: still ahead (soonest first) or the rest (newest first). */
+export type HistoryWhen = "upcoming" | "past";
 
 const CUSTOMERS =
   "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers";
@@ -32,8 +34,8 @@ export const customerKeys = {
   list: (companyId: string, branchId: string, term: string) =>
     [...customerKeys.all(companyId), "list", branchId, term] as const,
   one: (companyId: string, id: string) => [...customerKeys.all(companyId), "one", id] as const,
-  history: (companyId: string, branchId: string, id: string) =>
-    [...customerKeys.all(companyId), "history", branchId, id] as const,
+  history: (companyId: string, branchId: string, id: string, when: HistoryWhen) =>
+    [...customerKeys.all(companyId), "history", branchId, id, when] as const,
   stats: (companyId: string, branchId: string, id: string) =>
     [...customerKeys.all(companyId), "stats", branchId, id] as const,
 };
@@ -80,18 +82,24 @@ export function useCustomerQuery(
   });
 }
 
-export function useCustomerHistory(branchId: string, customerId: string, enabled: boolean) {
+/** One of the two lists of the customer's appointments at the branch; the server decides what is ahead. */
+export function useCustomerHistory(
+  branchId: string,
+  customerId: string,
+  when: HistoryWhen,
+  enabled: boolean,
+) {
   const client = useApiClient();
   const { companyId, path } = useBranchScope(branchId);
   return useInfiniteQuery({
-    queryKey: customerKeys.history(companyId, branchId, customerId),
+    queryKey: customerKeys.history(companyId, branchId, customerId, when),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       unwrap(
         client.GET(HISTORY, {
           params: {
             path: { ...path, customer_id: customerId },
-            query: { limit: PAGE_SIZE, ...(pageParam ? { after: pageParam } : {}) },
+            query: { when, limit: PAGE_SIZE, ...(pageParam ? { after: pageParam } : {}) },
           },
         }),
       ),

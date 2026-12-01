@@ -69,7 +69,7 @@ export const historyPage = (data: Visit[], nextCursor: string | null = null) => 
 
 /**
  * The history branched on `when`, like the server: each list answers on its own. `pages` maps a cursor (or "" for the
- * first page) to that page; every request is recorded so a test can tell which list was asked for.
+ * first page) to that page, and a missing page fails with 500; every request is recorded so a test can tell which list was asked for.
  */
 export function historyHandler(
   lists: Record<HistoryWhen, Record<string, ReturnType<typeof historyPage>>>,
@@ -83,6 +83,7 @@ export function historyHandler(
     requests.push({ when, after });
     if (when !== "upcoming" && when !== "past") return HttpResponse.json({}, { status: 400 });
     const found = lists[when][after ?? ""];
-    return found ? HttpResponse.json(found) : HttpResponse.json({}, { status: 404 });
+    // A page the test did not set up is a server failure of that list only.
+    return found ? HttpResponse.json(found) : HttpResponse.json({}, { status: 500 });
   });
 }

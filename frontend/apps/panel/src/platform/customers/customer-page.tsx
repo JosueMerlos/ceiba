@@ -1,6 +1,6 @@
-import { formatDateTime, useTranslation } from "@ceiba/i18n";
+import { formatDate, formatTime, useTranslation } from "@ceiba/i18n";
 import { Badge, Button, buttonVariants, LoadingState, toast } from "@ceiba/ui";
-import { ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, Pencil, Phone, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { ContextBranchGate } from "../context/context-branch-gate";
@@ -16,9 +16,9 @@ import {
   type CustomerAppointment,
 } from "./api";
 import { CustomerDialog } from "./customer-dialog";
-import { HistoryBody, serviceNames, type HistoryTab } from "./customer-history";
+import { CustomerHistory, serviceNames } from "./customer-history";
 import { StatsStrip } from "./customer-stats";
-import { formatMonth, formatPhone, localDate } from "./lib";
+import { dateBlock, daysFromToday, formatPhone, formatSinceMonth, localDate } from "./lib";
 import { useCustomerVisits } from "./use-customer-visits";
 
 /** /customers/:customerId: who the customer is, their figures and history at the working branch, and their notes. */
@@ -55,19 +55,18 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   const can = useCan();
   const me = useMe();
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<HistoryTab | null>(null);
   const update = useUpdateCustomer(branch.id);
 
   const archived = customer.archived_at !== null;
   const canEdit = !archived && can("platform.customer.update");
   const agendaActive = me.modules.some((module) => module.key === "appointments");
   const canReadHistory = agendaActive && can("appointments.appointment.read");
-  const canBook = agendaActive && can("appointments.appointment.create");
+  const canBook = !archived && agendaActive && can("appointments.appointment.create");
   const visits = useCustomerVisits(branch.id, customer.id, canReadHistory);
   const stats = useCustomerStats(branch.id, customer.id, canReadHistory);
-  const { next } = visits;
-  // Nothing ahead: the profile opens on the history instead of an empty tab.
-  const activeTab: HistoryTab = tab ?? (visits.upcoming.length > 0 ? "upcoming" : "past");
+  const timeZone = branch.time_zone;
+  const createdToday = daysFromToday(customer.created_at, new Date(), timeZone) === 0;
+  const edit = () => setEditing(true);
 
   async function save(body: Parameters<typeof update.mutateAsync>[0]["body"]) {
     await update.mutateAsync({ id: customer.id, body });
@@ -76,95 +75,130 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="flex flex-col gap-[18px]">
       <Link
         to="/customers"
-        className="flex w-max items-center gap-1 text-sm font-semibold text-primary hover:underline"
+        className="flex w-max items-center gap-1 text-[0.8125rem] font-semibold text-primary hover:underline"
       >
-        <ChevronLeft aria-hidden="true" className="size-4" />
+        <ChevronLeft aria-hidden="true" className="size-3.5" />
         {t("profile.back")}
       </Link>
 
       <header className="flex flex-wrap items-center gap-4">
         <span
           aria-hidden="true"
-          className="grid size-14 shrink-0 place-items-center rounded-full bg-accent font-display text-xl font-bold text-accent-foreground"
+          className="grid size-[52px] shrink-0 place-items-center rounded-full bg-accent font-display text-[1.1875rem] font-bold text-accent-foreground"
         >
           {initials(customer.full_name)}
         </span>
-        <div className="mr-auto grid gap-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-3xl font-semibold tracking-tight">
+        <div className="mr-auto flex min-w-0 flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-[1.625rem] font-semibold tracking-[-0.01em]">
               {customer.full_name}
             </h1>
+            {createdToday && !archived ? (
+              <Badge variant="override" className="px-2 py-[3px] font-bold">
+                {t("profile.newBadge")}
+              </Badge>
+            ) : null}
             {archived ? <Badge variant="muted">{t("profile.archivedBadge")}</Badge> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="rounded-full border px-2.5 py-1">
+          <div className="flex flex-wrap gap-1.5 text-[0.8125rem]">
+            <a
+              href={`tel:${customer.phone_e164}`}
+              className={`${CHIP} text-foreground hover:bg-muted`}
+            >
+              <Phone aria-hidden="true" className="size-[13px]" />
               {formatPhone(customer.phone_e164)}
+            </a>
+            {customer.email ? (
+              <span className={CHIP}>{customer.email}</span>
+            ) : canEdit ? (
+              <button
+                type="button"
+                onClick={edit}
+                className="flex h-[26px] items-center gap-1 rounded-full border border-dashed border-border bg-card px-2.5 text-muted-foreground hover:text-foreground"
+              >
+                <Plus aria-hidden="true" className="size-3" />
+                {t("profile.contact.addEmail")}
+              </button>
+            ) : null}
+            <span className={`${CHIP} text-muted-foreground`}>
+              <HollowDot className="size-[7px]" />
+              {t("profile.reminders.chip")}
             </span>
-            <span className="rounded-full border px-2.5 py-1">
-              {customer.email ?? t("profile.contact.noEmail")}
-            </span>
-            <span className="text-muted-foreground">
-              {t("profile.since", { month: formatMonth(customer.created_at, branch.time_zone) })}
+            <span className="flex h-[26px] items-center px-2.5 text-muted-foreground">
+              {createdToday
+                ? t("profile.createdToday", { time: formatTime(customer.created_at, timeZone) })
+                : t("profile.since", { month: formatSinceMonth(customer.created_at, timeZone) })}
             </span>
           </div>
         </div>
         {canEdit ? (
-          <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+          <Button type="button" variant="outline" className="font-semibold" onClick={edit}>
             {t("profile.edit")}
           </Button>
         ) : null}
-        {!archived && canBook ? (
-          <Link to="/agenda" className={buttonVariants()}>
+        {canBook ? (
+          <Link to="/agenda" className={buttonVariants({ className: "font-semibold" })}>
             <Plus aria-hidden="true" />
             {t("profile.newAppointment")}
           </Link>
         ) : null}
       </header>
 
-      {canReadHistory ? <StatsStrip stats={stats} timeZone={branch.time_zone} /> : null}
+      {canReadHistory ? <StatsStrip stats={stats} timeZone={timeZone} /> : null}
 
       <div className="flex flex-wrap items-start gap-6">
-        <div className="grid min-w-0 flex-[2_1_26rem] gap-6">
-          {next ? (
-            <NextVisit visit={next} timeZone={branch.time_zone} canReschedule={canBook} />
+        <div className="flex min-w-0 flex-[2_1_520px] flex-col gap-3.5">
+          {visits.next ? (
+            <NextVisit visit={visits.next} timeZone={timeZone} canBook={canBook} />
           ) : null}
-          <section aria-labelledby="customer-history" className="grid gap-3">
-            <h2 id="customer-history" className="font-display text-lg font-semibold">
-              {t("profile.history.title")}
-            </h2>
-            <HistoryBody
-              agendaActive={agendaActive}
-              canRead={canReadHistory}
-              visits={visits}
-              branch={branch}
-              tab={activeTab}
-              onTabChange={setTab}
-            />
-          </section>
+          <CustomerHistory
+            agendaActive={agendaActive}
+            canRead={canReadHistory}
+            stats={stats}
+            visits={visits}
+            timeZone={timeZone}
+            canBook={canBook}
+          />
         </div>
 
-        <div className="grid min-w-0 flex-[1_1_16rem] gap-4">
-          <SideCard id="customer-notes" title={t("profile.notes.title")}>
-            <p className="leading-relaxed whitespace-pre-line text-muted-foreground">
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-3">
+          <SideCard
+            id="customer-notes"
+            title={t("profile.notes.title")}
+            action={
+              canEdit ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={t("profile.notes.edit")}
+                  className="size-7 rounded-lg p-0 text-muted-foreground"
+                  onClick={edit}
+                >
+                  <Pencil aria-hidden="true" className="size-3.5" />
+                </Button>
+              ) : null
+            }
+          >
+            <p className="leading-normal whitespace-pre-line text-muted-foreground">
               {customer.notes ?? t("profile.notes.empty")}
             </p>
           </SideCard>
           <SideCard id="customer-reminders" title={t("profile.reminders.title")}>
-            <div className="flex items-start gap-2.5">
-              <span
-                aria-hidden="true"
-                className="mt-1.5 size-2 shrink-0 rounded-full border-[1.5px] border-muted-foreground"
-              />
-              <span className="grid gap-0.5">
-                <span className="font-semibold">{t("profile.reminders.none")}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t("profile.reminders.noneDetail")}
-                </span>
-              </span>
-            </div>
+            {/* No consent is recorded anywhere yet: every channel is still off. */}
+            <ul className="flex flex-col gap-2">
+              {REMINDER_CHANNELS.map((channel) => (
+                <li key={channel} className="flex items-center gap-2">
+                  <HollowDot className="size-2" />
+                  <span className="flex-1">{t(`profile.reminders.${channel}`)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("profile.reminders.noConsent")}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </SideCard>
         </div>
       </div>
@@ -181,51 +215,96 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   );
 }
 
+const REMINDER_CHANNELS: readonly ("whatsapp" | "email")[] = ["whatsapp", "email"];
+const CHIP = "flex h-[26px] items-center gap-1.5 rounded-full bg-sidebar px-2.5";
+
+function HollowDot({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`shrink-0 rounded-full border-[1.5px] border-muted-foreground/60 ${className}`}
+    />
+  );
+}
+
+/** The soonest visit ahead, with its date block; «Reprogramar» and «Cancelar» take the agenda to that day. */
 function NextVisit({
   visit,
   timeZone,
-  canReschedule,
+  canBook,
 }: {
   visit: CustomerAppointment;
   timeZone: string;
-  canReschedule: boolean;
+  canBook: boolean;
 }) {
   const { t } = useTranslation("customers");
+  const block = dateBlock(visit.starts_at, timeZone);
+  const days = daysFromToday(visit.starts_at, new Date(), timeZone);
+  const agenda = `/agenda?date=${localDate(visit.starts_at, timeZone)}`;
   return (
     <section
-      aria-labelledby="customer-next"
-      className="flex flex-wrap items-center gap-3.5 rounded-2xl bg-accent p-4 text-accent-foreground"
+      aria-label={t("profile.next.title")}
+      className="flex flex-wrap items-center gap-3 rounded-xl bg-accent px-3.5 py-3"
     >
-      <span className="grid min-w-48 flex-1 gap-0.5">
-        <h2 id="customer-next" className="text-sm font-semibold text-primary">
-          {t("profile.next.title")}
-        </h2>
-        <span className="text-base font-bold">{formatDateTime(visit.starts_at, timeZone)}</span>
-        <span className="text-sm">
+      <span className="flex w-11 flex-none flex-col items-center text-accent-foreground">
+        <span className="text-[0.6875rem] font-bold uppercase">{block.month}</span>
+        <span className="font-display text-xl leading-none font-bold">{block.day}</span>
+      </span>
+      <span className="flex min-w-[200px] flex-1 flex-col gap-px text-accent-foreground">
+        <span className="text-xs font-semibold text-primary">
+          {days === 0
+            ? t("profile.next.when.today")
+            : days === 1
+              ? t("profile.next.when.tomorrow")
+              : t("profile.next.when.later", { date: formatDate(visit.starts_at, timeZone) })}
+        </span>
+        <span className="font-bold">
           {t("profile.next.detail", {
+            time: formatTime(visit.starts_at, timeZone),
             services: serviceNames(visit),
             professional: visit.professional.display_name,
           })}
         </span>
       </span>
-      {canReschedule ? (
-        <Link
-          to={`/agenda?date=${localDate(visit.starts_at, timeZone)}`}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          {t("profile.reschedule")}
-        </Link>
+      {canBook ? (
+        <>
+          <Link
+            to={agenda}
+            className="inline-flex h-[34px] items-center rounded-[9px] border border-primary/35 bg-card px-3 font-semibold text-accent-foreground hover:bg-primary/10"
+          >
+            {t("profile.reschedule")}
+          </Link>
+          <Link
+            to={agenda}
+            className="inline-flex h-[34px] items-center rounded-[9px] px-2.5 font-semibold text-destructive hover:bg-destructive/10"
+          >
+            {t("profile.cancel")}
+          </Link>
+        </>
       ) : null}
     </section>
   );
 }
 
-function SideCard({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function SideCard({
+  id,
+  title,
+  action,
+  children,
+}: {
+  id: string;
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <section aria-labelledby={id} className="grid gap-2.5 rounded-2xl border p-4">
-      <h2 id={id} className="text-[0.9375rem] font-semibold">
-        {title}
-      </h2>
+    <section aria-labelledby={id} className="flex flex-col gap-2 rounded-[14px] border px-4 py-3.5">
+      <div className="flex min-h-7 items-center">
+        <h2 id={id} className="flex-1 text-sm font-semibold">
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );

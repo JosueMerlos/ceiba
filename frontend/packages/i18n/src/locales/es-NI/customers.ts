@@ -30,14 +30,22 @@ export const customers = {
   profile: {
     back: "Clientes",
     branchScope: "la ficha del cliente en una sucursal",
-    since: "Cliente desde {{month}}.",
+    since: "Cliente desde {{month}}",
+    createdToday: "Creado hoy, {{time}}",
+    newBadge: "Nuevo",
     archivedBadge: "Archivado",
     edit: "Editar datos",
     newAppointment: "Nueva cita",
     reschedule: "Reprogramar",
+    cancel: "Cancelar",
     next: {
       title: "Próxima cita",
-      detail: "{{services}} con {{professional}}",
+      when: {
+        today: "Próxima cita · hoy",
+        tomorrow: "Próxima cita · mañana",
+        later: "Próxima cita · {{date}}",
+      },
+      detail: "{{time}} · {{services}} con {{professional}}",
     },
     stats: {
       title: "Resumen de citas",
@@ -50,16 +58,17 @@ export const customers = {
     },
     history: {
       title: "Citas",
-      scope: "Solo las citas de {{branch}}.",
-      tabsLabel: "Próximas y pasadas",
+      tabsLabel: "Filtrar citas",
       tabs: { upcoming: "Próximas", past: "Pasadas" },
+      tabsCount: { upcoming: "Próximas · {{count}}", past: "Pasadas · {{count}}" },
       upcomingEmpty: "Sin citas próximas.",
       pastEmpty: "Sin citas pasadas.",
-      columns: {
-        date: "Fecha",
-        service: "Servicio",
-        professional: "Profesional",
-        status: "Estado",
+      none: "Ninguna todavía",
+      first: {
+        title: "Agende su primera cita",
+        description:
+          "Aquí verá sus próximas citas y el historial: con quién, qué servicio y cómo terminó cada una.",
+        action: "Agendar cita",
       },
       moduleOff: "El historial de citas aparece cuando la empresa usa la agenda.",
       noPermission: "Su rol no incluye el historial de citas.",
@@ -73,12 +82,14 @@ export const customers = {
         no_show: "No asistió",
       },
     },
-    notes: { title: "Notas del negocio", empty: "Sin notas." },
-    contact: { title: "Contacto", phone: "Teléfono", email: "Correo", noEmail: "Sin correo" },
+    notes: { title: "Notas del negocio", empty: "Sin notas.", edit: "Editar notas" },
+    contact: { addEmail: "Agregar correo" },
     reminders: {
       title: "Recordatorios",
-      none: "Sin consentimiento registrado",
-      noneDetail: "No recibe recordatorios hasta que acepte recibirlos.",
+      chip: "Sin recordatorios",
+      whatsapp: "WhatsApp",
+      email: "Correo",
+      noConsent: "Sin consentimiento",
     },
   },
 } as const;

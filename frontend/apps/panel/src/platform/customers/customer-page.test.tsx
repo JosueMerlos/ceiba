@@ -181,10 +181,7 @@ describe("ficha de cliente", () => {
 
     const history = await historyRegion();
     const tablist = within(history).getByRole("tablist", { name: "Filtrar citas" });
-    expect(within(tablist).getAllByRole("tab").map(read)).toEqual([
-      "Próximas · 4",
-      "Pasadas · 10",
-    ]);
+    expect(within(tablist).getAllByRole("tab").map(read)).toEqual(["Próximas · 4", "Pasadas · 10"]);
     const upcoming = await within(history).findByRole("tabpanel", { name: "Próximas · 4" });
     expect(monthsOf(upcoming)).toEqual(["Diciembre 2026", "Enero 2027"]);
     const first = rowsOf(upcoming)[0]!;
@@ -333,7 +330,11 @@ describe("ficha de cliente", () => {
         past: {
           "": historyPage([past({ id: "p1", services: [service("Pasada uno")] })], "c2"),
           c2: historyPage([
-            past({ id: "p2", starts_at: "2026-11-05T18:00:00.000Z", services: [service("Pasada dos")] }),
+            past({
+              id: "p2",
+              starts_at: "2026-11-05T18:00:00.000Z",
+              services: [service("Pasada dos")],
+            }),
           ]),
         },
       },
@@ -366,7 +367,10 @@ describe("ficha de cliente", () => {
     backend({
       stats: customerStats({ total: 2, upcoming: 1, past: 1 }),
       // No page for Pasadas: the server fails that list only.
-      lists: { upcoming: { "": historyPage([ahead({ services: [service("Futura")] })]) }, past: {} },
+      lists: {
+        upcoming: { "": historyPage([ahead({ services: [service("Futura")] })]) },
+        past: {},
+      },
     });
     const { user } = await renderApp({ route: ROUTE });
 
@@ -382,13 +386,29 @@ describe("ficha de cliente", () => {
   it("las dos listas se agrupan por mes en el orden del servidor", async () => {
     backend({
       upcoming: [
-        ahead({ id: "u1", starts_at: "2026-12-30T16:00:00.000Z", services: [service("Fin de año")] }),
+        ahead({
+          id: "u1",
+          starts_at: "2026-12-30T16:00:00.000Z",
+          services: [service("Fin de año")],
+        }),
         ahead({ id: "u2", starts_at: "2027-01-15T16:00:00.000Z", services: [service("Enero")] }),
       ],
       pastVisits: [
-        past({ id: "d2", starts_at: "2026-12-20T18:00:00.000Z", services: [service("Peinado de diciembre")] }),
-        past({ id: "d1", starts_at: "2026-12-04T18:00:00.000Z", services: [service("Corte de diciembre")] }),
-        past({ id: "n", starts_at: "2026-11-10T18:00:00.000Z", services: [service("Corte de noviembre")] }),
+        past({
+          id: "d2",
+          starts_at: "2026-12-20T18:00:00.000Z",
+          services: [service("Peinado de diciembre")],
+        }),
+        past({
+          id: "d1",
+          starts_at: "2026-12-04T18:00:00.000Z",
+          services: [service("Corte de diciembre")],
+        }),
+        past({
+          id: "n",
+          starts_at: "2026-11-10T18:00:00.000Z",
+          services: [service("Corte de noviembre")],
+        }),
       ],
     });
     const { user } = await renderApp({ route: ROUTE });
