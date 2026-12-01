@@ -125,7 +125,7 @@ Base de [ADR-0043](../adr/0043-rediseno-v2-del-panel.md) para M2.06–M2.08. Rec
 | `AppLayout` | sin cambios de props | Alto fijo: el marco es `h-svh overflow-hidden`, la barra lateral no se mueve y `<main>` (`#contenido-principal`) es un bloque con `overflow-y-auto`: cualquier pantalla se desplaza dentro de la hoja sin tocarla. No hay scroll de documento |
 | `PageFrame` + `PageBody` | `div` con `className` | Opcional, para encabezado fijo y cuerpo con scroll propio (agenda, tablas largas): `<PageFrame><PageHeader …/><PageBody>…</PageBody></PageFrame>`. `PageBody` es la única región que se desplaza |
 | `ContextPanel` | `+ variant: "floating" \| "docked"` (por defecto `floating`), `anchorTop?` (px, por defecto 16; solo flotante) y `eyebrow?` (M2.09) | Flotante (desde M2.09, [ADR-0043](../adr/0043-rediseno-v2-del-panel.md), enmienda de la elección 3): **tarjeta compacta** de 20 rem (320 px) anclada arriba a la derecha del contenedor de la hoja (`relative`), a `anchorTop` px del borde superior y a 16 px del derecho; su **alto es el de su contenido**, con tope `100% − anchorTop − 16 px`, y solo el cuerpo (`data-slot="context-panel-body"`, `overflow-y-auto`) se desplaza al superarlo; el pie (`data-slot="context-panel-footer"`) queda fijo. No le quita ancho a la hoja y nunca la recorre de arriba abajo. La agenda pasa como `anchorTop` el borde superior de su grilla, medido con `ResizeObserver` (`AgendaPanelAnchorContext`), para no tapar «Llegadas» ni «Nueva cita», como el prototipo. `eyebrow` va sobre el título (la insignia de estado del detalle de la cita) y no entra en el nombre accesible. `docked`: columna de `w-80` desde `lg` (solo Marca), sin cambios. Sigue no modal, con Escape dentro del panel, foco de vuelta y `aria-expanded`/`aria-controls`. Una pantalla no lo abre por su cuenta |
-| `FormDialog` | `open`, `onOpenChange`, `title`, `description?`, `closeLabel`, `note?` (línea corta al inicio del pie: qué guarda el botón o en qué paso va el flujo; M2.07), `children` (el formulario, `id={formId}`) y una de tres formas: **pasos** (`steps: {id,label,optional?}[]`, `step`, `stepsLabel`, `onBack`, `onSkip?`, `formId`, `backLabel`, `skipLabel`, `continueLabel`, `finishLabel`, `pending?`), **pestañas** (`tabs: {id,label}[]`, `tab`, `onTabChange`, `tabsLabel`, `dirty`, `formId`, `saveLabel`, `pending?`, `confirmTitle`, `confirmDescription`, `discardLabel`, `keepLabel`) o **simple** (`footer?`) | Grande (`sm:max-w-3xl`), encabezado y pie fijos, cuerpo con scroll (`data-slot="form-dialog-body"`), foco atrapado (Radix). Continuar/Guardar son `type="submit" form={formId}`: el `onSubmit` de la app valida, guarda y decide avanzar. Con `dirty`, cambiar de pestaña o cerrar (X, Escape, fondo) pide confirmar con `ConfirmDialog`. Un solo botón de guardar visible. Los popovers de los campos (lista de horas, calendario) se montan dentro del modal por `PortalContainerContext`: fuera de él, el bloqueo de scroll del modal congelaría su lista |
+| `FormDialog` | `open`, `onOpenChange`, `title`, `description?`, `closeLabel`, `note?` (línea corta al inicio del pie: qué guarda el botón o en qué paso va el flujo; M2.07), `children` (el formulario, `id={formId}`) `leading?` (M2.10: avatar; solo cuando se pasa, el encabezado es avatar + título + `description` como subtítulo y los diálogos sin él no cambian) y una de tres formas: **pasos** (`steps: {id,label,optional?}[]`, `step`, `stepsLabel`, `onBack`, `onSkip?`, `formId`, `backLabel`, `skipLabel`, `continueLabel`, `finishLabel`, `pending?`), **pestañas** (`tabs: {id,label}[]`, `tab`, `onTabChange`, `tabsLabel`, `dirty`, `formId`, `saveLabel`, `pending?`, `confirmTitle`, `confirmDescription`, `discardLabel`, `keepLabel`) o **simple** (`footer?`) | Grande (`sm:max-w-3xl`), encabezado y pie fijos, cuerpo con scroll (`data-slot="form-dialog-body"`), foco atrapado (Radix). Continuar/Guardar son `type="submit" form={formId}`: el `onSubmit` de la app valida, guarda y decide avanzar. Con `dirty`, cambiar de pestaña o cerrar (X, Escape, fondo) pide confirmar con `ConfirmDialog`. Un solo botón de guardar visible. Los popovers de los campos (lista de horas, calendario) se montan dentro del modal por `PortalContainerContext`: fuera de él, el bloqueo de scroll del modal congelaría su lista |
 | `TimeField` | `value` (`"HH:mm"` o `""`), `onChange`, `onBlur?`, `formatClock`, `listLabel`, `min="00:00"`, `max="23:59"`, `step=15`, `aria-*`, `id`, `name`, `disabled`, `ref` | Combobox de WAI-ARIA sobre Radix `Popover`: ↑/↓ mueven la opción activa, Enter o salir confirman, Escape cierra la lista (sin cerrar el modal). Se escribe «9», «930», «930p», «2:15 p. m.» (`parseClock`, sin sufijo = 24 h); se aceptan minutos fuera del paso. Lo inválido o fuera de rango deja el texto a la vista marcado con `aria-invalid` y emite `""`, para que la validación del formulario bloquee el guardado (nunca queda guardada la hora anterior). Escape cierra la lista y, con la lista cerrada, cancela lo escrito. Un clic en cualquier otro sitio confirma lo escrito antes de que nadie reaccione a ese clic (un modal que decide si pedir confirmación ve `dirty` al día). Si el valor cambia desde fuera (otra hora, un `reset`), lo escrito se descarta |
 | `TimeRangeField` | `value: {start,end}`, `onChange`, `startLabel`, `endLabel`, `formatClock`, `listLabel`, `aria-label?`, `fieldClassName?` | Dos `TimeField` en una franja compacta (la usa el editor de horarios); con `aria-label` es un grupo, sin él solo maqueta. No reordena un rango invertido (lo valida el formulario) |
 | `DurationField` | `value` (min), `onChange`, `formatDuration`, `decreaseLabel`, `increaseLabel`, `presetsLabel`, `min=5`, `max=480`, `step=5`, `presets=[15,30,45,60,90]` | −/+ deshabilitados en los límites; atajos con `aria-pressed`, solo los que caben en el rango |
@@ -135,7 +135,7 @@ Base de [ADR-0043](../adr/0043-rediseno-v2-del-panel.md) para M2.06–M2.08. Rec
 | `Tabs` + `TabsList` + `TabsTrigger` + `TabsContent` (M2.08) | Radix `Tabs` (`value`/`onValueChange` o `defaultValue`); `TabsList` con `aria-label` | Foco itinerante con flechas, Home y End y el cableado `tab`/`tabpanel`. Estilo subrayado por defecto (el de `FormDialog`); la ficha de cliente lo pasa a segmentado con `className` |
 | `Badge` `variant="override"` (M2.08) | igual que `Badge` | El valor propio de una sucursal sobre el base de la empresa. Lee el token semántico `--override`/`--override-foreground` (paleta sacuanjoche), no un token de estado de cita |
 
-**Formato único** ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)): `@ceiba/i18n` exporta `formatTime(instante, zona)` → «9:00 a. m.», `formatClock("21:30")` → «9:30 p. m.», `formatDate(instante, zona)` y `formatPlainDate("2026-12-14")` → «lun 14 dic 2026», y `formatDateTime` → «lun 14 dic 2026, 9:00 a. m.». Solo para grillas con eje de horas (M2.09, excepción de la elección 7): `formatShortClock("09:00")` → «9:00» y `formatClockRange("09:00", "10:00")` → «9:00 – 10:00»; el nombre accesible y el `title` de la tarjeta siguen con el formato completo. Normalizan a espacio duro (U+00A0) los espacios que inserta ICU (U+0020, U+00A0 o U+202F según el motor), así el texto es idéntico en Node y en los navegadores y nunca se parte. `shortClock` y `formatInZone` se retiraron.
+**Formato único** ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)): `@ceiba/i18n` exporta `formatTime(instante, zona)` → «9:00 a. m.», `formatClock("21:30")` → «9:30 p. m.», `formatDate(instante, zona)` y `formatPlainDate("2026-12-14")` → «lun 14 dic 2026», y `formatDateTime` → «lun 14 dic 2026, 9:00 a. m.». Solo para grillas con eje de horas (M2.09, excepción de la elección 7): `formatShortClock("09:00")` → «9:00» y `formatClockRange("09:00", "10:00")` → «9:00 – 10:00»; el nombre accesible y el `title` de la tarjeta siguen con el formato completo. Para la página de horario (M2.10): `formatHourLabel(6)` → «6 a. m.» (eje), `formatCompactClockRange("08:00", "12:00")` → «8:00 – 12:00 p. m.» (sufijo solo al final) y `formatZoneLabel(zona, instante)` → «Hora de Managua (UTC−6)» (ciudad del IANA y desfase actual con `Intl`, «GMT» normalizado a «UTC»), con su forma corta «Hora de Managua». Normalizan a espacio duro (U+00A0) los espacios que inserta ICU (U+0020, U+00A0 o U+202F según el motor), así el texto es idéntico en Node y en los navegadores y nunca se parte. `shortClock` y `formatInZone` se retiraron.
 
 **Guardia contra inputs nativos:** la regla `no-restricted-syntax` del config compartido rechaza `type="time"`, `type="date"` y `type="datetime-local"` (también `type={"date"}`) en `apps/*/src` y `packages/ui/src`, en el mismo bloque que las guardas de textos de UI (un segundo bloque con la misma regla las anularía). Probada en `packages/config/test/eslint.test.ts`.
 
@@ -143,7 +143,9 @@ Base de [ADR-0043](../adr/0043-rediseno-v2-del-panel.md) para M2.06–M2.08. Rec
 
 - **Crear y editar en `FormDialog`, leer en un panel flotante.** Servicios, profesionales, recursos y clientes se crean y
   editan en un modal central; la fila de la tabla abre `CatalogDetailPanel` (`modules/appointments/components`), un
-  `ContextPanel` flotante de solo lectura con los datos en pares `label`/`value`, secciones opcionales debajo (horario,
+  `ContextPanel` flotante de solo lectura con subtítulo (categoría, estado o tipo), los datos en baldosas (M2.10:
+  Duración y Precio en el servicio, «Lo prestan» con los profesionales de la sucursal que lo prestan, solo con
+  `appointments.professional.read`), secciones opcionales debajo (horario **resumido** con `ScheduleSummary`,
   ausencias, valores de la sucursal) y un `footer` con lo que el rol puede hacer («Editar …», «Restaurar»). Editar nunca
   ocurre en el panel. Quien solo lee (recepción) ve la insignia «Solo lectura» en lugar de «Nuevo …», sin columna de
   acciones ni botón en el pie.
@@ -209,6 +211,9 @@ Base de [ADR-0043](../adr/0043-rediseno-v2-del-panel.md) para M2.06–M2.08. Rec
   crítico propio porque también lo usa el detalle de la cita).
   `ResourceTimeGrid` viaja en el chunk diferido del adaptador de la agenda y `ResourceTimeline` sigue solo en el del
   editor de horarios. Quedan **~8 KiB**. Booking: 89.2 KiB.
+- **Medición de M2.10 (panel):** 212.0 KiB antes y **213.3 KiB** después (+1.3 KiB: los chunks compartidos se
+  reagrupan porque la grilla diferida del horario usa el `Switch` de `@ceiba/ui`). El editor en lista, el resumen y la
+  ficha viven en los chunks de sus rutas. Quedan **~6.7 KiB**.
 - **E2E** (`frontend/e2e`, Playwright 1.65.0): el servicio `e2e` de `compose.yaml` (perfil `e2e`, imagen `infra/docker/e2e.Dockerfile` con la misma versión de Playwright, comprobado por `check-versions.sh`) comparte la red del proxy (`network_mode: service:proxy`) y entra por `http://localhost:8080`, igual que un navegador. Corre contra los seeds de demo. `make e2e` o `bin/ci e2e`; en GitHub, el job `e2e` solo en `main` (sube el reporte y las capturas como artefacto). Los tests no escriben datos y cada uno inicia su propia sesión. Funciona con cualquier `PROXY_PORT` (Caddy escucha y publica en el mismo puerto; verificado con 38080) y la imagen no lleva etiqueta fija, así que varios entornos pueden convivir. Dependen de los **límites de Rack::Attack de desarrollo** (1000 logins por IP/15 min, `backend/config/middleware/rate_limiting.rb`): una corrida inicia ≈ 10 sesiones. Sin reintentos por defecto (`E2E_RETRIES`; el job de `main` usa 1). Seeds: `ana@multi-org.ceiba.test` está en dos organizaciones (cambio de organización), `luis@` en dos empresas, `rosa@` y `recepcion@barberia-guegu` en una sola.
 
 ## `AgendaView`: calendario detrás de un adaptador
@@ -244,23 +249,38 @@ interface AgendaViewProps {
   `useLatest` da a los callbacks que la librería guarda los props del último render. El DOM de sus callbacks sale de
   `lib/calendar-dom.ts` (`element`, `icon`).
 
-## Editor de horarios (M2.08)
+## Editores de horarios (M2.08, M2.10)
 
-`ScheduleEditor` (`modules/appointments/components/schedule-editor`) es el único editor del horario semanal: sucursal
-(página propia, con «Editar horario» y barra «Guardar horario»/«Descartar»), profesional y recurso (dentro de su modal,
-con `formId`: el pie del modal guarda y el editor abre en edición). Guarda con el `PUT …/schedule` de siempre.
+Dos presentaciones sobre el **mismo estado** (`useReducer` de `schedule-editor-state.ts` sobre las funciones puras de
+`lib/schedule.ts`), las mismas validaciones (`slotProblem`, `validateSlots`) y el mismo `PUT …/schedule`
+([ADR-0043](../adr/0043-rediseno-v2-del-panel.md), enmienda de la elección 10):
 
-- **Vista:** `ResourceTimeline` con los siete días como recursos (filas) y las horas en columnas, en un lunes de
-  referencia y en UTC: las horas son de pared, nunca instantes. Ventana de 6 a. m. a 9 p. m. que se amplía a la hora
-  completa de cualquier bloque que caiga fuera.
-- **Edición:** arrastrar en vacío crea, el asa ajusta el fin, arrastrar mueve; un clic abre `SlotPopover`
-  (Desde/Hasta/Quitar con `BranchTimeRangeField`); «Copiar día a…» deja los días elegidos con las franjas del origen.
-  Guardar sin franjas pide confirmación (`ConfirmDialog`).
-- **Estado:** `useReducer` (`schedule-editor-state.ts`) sobre funciones puras de `lib/schedule.ts` (`addSlotTo`,
-  `moveSlot`, `resizeSlot`, `copyDay`, `windowOf`, `weekTotals`, `slotProblem`): ninguna produce una hora fuera del
-  día (el último minuto es 23:59). El editor se remonta por `key` cuando cambia la semana guardada.
-- **Errores:** solapes y franjas inválidas se marcan antes de enviar (`ScheduleAlerts`, un aviso por día y el bloque con
-  `aria-invalid`); `onSave` rechaza cuando el servidor responde 422 y el editor sigue en edición con sus mensajes.
+- **Bloques (`ScheduleEditor`)**, solo en la página de horario de la sucursal (`routes/branch-schedule-page.tsx`):
+  miga «Sucursales / <sucursal>», «Horario de atención», chips de zona («Hora de Managua (UTC−6)») y total
+  («6 días · 50 h por semana»), «Editar horario» o la insignia «Solo lectura».
+  - **Vista:** `ResourceTimeline` con los siete días como filas y las horas en columnas, en un lunes de referencia y en
+    UTC (horas de pared). Ventana de 6 a. m. a 9 p. m. que `windowOf` amplía si una franja cae fuera. El **ancho de la
+    hora se recalcula del ancho de la grilla** (`ResizeObserver`) y el eje es propio, en porcentaje: la última hora toca
+    el borde derecho, sin scroll ni ancho vacío. La cabecera de recurso de la librería se oculta. Celda de día de
+    176 px con el nombre y «9 h · 2 franjas» o «Cerrado»; bloques en `primary/15` con borde `primary/35`, franja corta
+    («8:00 – 12:00 p. m.») y duración; los días cerrados son una banda rayada «Cerrado»; leyenda Abierto / Cerrado.
+  - **Edición:** interruptor «Abierto el <día>» (encender restaura las franjas que tenía al entrar en edición o crea
+    9:00 a. m. – 5:00 p. m.), «Copiar <día> a otros días», «Copiar lunes a lunes–viernes», asas en los dos bordes,
+    fantasma punteado al arrastrar en vacío, popover Desde / Hasta / «Quitar franja» / «Listo», pie fijo con
+    «● Cambios sin guardar», «Descartar» y «Guardar horario». Guardar sin franjas pide confirmar. «Agregar franja» solo
+    aparece con el foco (alta por teclado).
+  - La librería y la grilla viajan en un chunk diferido (`build.test.ts` lo vigila).
+- **Lista (`ScheduleListEditor`)**, en los modales de profesional y recurso (`OwnerScheduleTab`): un día por fila con
+  interruptor «Atiende el <día>», franjas como pastillas compactas (`TimeRangeField variant="inline"`) con «Quitar
+  franja», «+» punteado «Agregar franja», «No atiende» en el día apagado y el error en línea por día. Encabezado
+  «Horario semanal en <sucursal>», chip corto de la zona, `BranchSwitcher` con más de una sucursal y «Usar horario de
+  la sucursal» (lee el horario de la sucursal al pulsar, reemplaza las franjas sin guardar y pide confirmar si había).
+  No importa la librería de calendario.
+- **Resumen (`ScheduleSummary`)**, en los paneles de lectura del catálogo: `summarizeWeek` agrupa días consecutivos con
+  las mismas franjas («Lun–Vie: 8:00 a. m. – 12:00 p. m., 1:00 p. m. – 6:00 p. m.», «Dom: Cerrado»); sin franjas, una
+  sola línea «Sin horario».
+- **Errores:** solapes y franjas inválidas se marcan antes de enviar y bloquean el guardado; un 422 deja el editor en
+  edición con sus mensajes.
 
 ## Booking (`apps/booking`)
 
