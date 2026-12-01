@@ -71,6 +71,44 @@ export function formatClockRange(start: string, end: string): string {
   return `${formatShortClock(start)}${NBSP}–${NBSP}${formatShortClock(end)}`;
 }
 
+const hourFormat = formatterByZone({ hour: "numeric", hour12: true });
+
+/** "6 a. m.", "12 p. m.": an hour mark of a grid's axis, with no minutes. */
+export function formatHourLabel(hour: number): string {
+  return normalizeSpaces(hourFormat("UTC").format(Date.UTC(1970, 0, 1, hour)));
+}
+
+/**
+ * "8:00 – 12:00 p. m.": a block's span inside a grid with an hour axis. Only the end carries the period, even when the
+ * start falls in the other one: the axis already places the start.
+ */
+export function formatCompactClockRange(start: string, end: string): string {
+  return `${formatShortClock(start)}${NBSP}–${NBSP}${formatClock(end)}`;
+}
+
+const offsetFormat = formatterByZone({ timeZoneName: "shortOffset" });
+
+/** "Hora de Managua": the city of an IANA id ("America/El_Salvador" -> "El Salvador"), with no hand-kept list. */
+export function formatZoneName(timeZone: string): string {
+  const city = timeZone.split("/").at(-1) ?? timeZone;
+  return `Hora de ${city.replaceAll("_", " ")}`;
+}
+
+/** "Hora de Managua (UTC−6)": the zone and its offset at that instant (daylight saving moves it). */
+export function formatZoneLabel(timeZone: string, at: Instant): string {
+  const offset =
+    offsetFormat(timeZone)
+      .formatToParts(toDate(at))
+      .find((part) => part.type === "timeZoneName")?.value ?? "GMT";
+  // ICU writes "GMT-6", and the zero offset as "GMT" or "GMT+0" depending on the engine; the panel reads UTC, with a
+  // typographic minus and nothing after a zero offset.
+  const utc = offset
+    .replace(/^GMT(?:[+-]0)?$/, "GMT")
+    .replace(/^GMT/, "UTC")
+    .replace("-", "\u2212");
+  return `${formatZoneName(timeZone)} (${utc})`;
+}
+
 /** "lun 14 dic 2026": the date of an instant in the branch's zone. */
 export function formatDate(value: Instant, timeZone: string): string {
   // Built from parts: ICU puts a comma after the weekday ("lun, 14 dic 2026").

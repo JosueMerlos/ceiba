@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../../../test/catalog-backend";
@@ -396,7 +396,12 @@ describe("Recursos", () => {
     expect(panel.closest("[data-variant=floating]")).not.toBeNull();
     expect(within(panel).getByText("Sillón")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
-    expect(await within(schedule).findByText(rangeName("09:00", "13:00"))).toBeTruthy();
+    // The times carry non-breaking spaces: compare them as they are, not collapsed.
+    expect(
+      await within(schedule).findByText(rangeName("09:00", "13:00"), {
+        normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+      }),
+    ).toBeTruthy();
     const absences = await within(panel).findByRole("region", { name: "Ausencias" });
     expect(within(absences).queryByRole("group", { name: "Desde" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: /Editar|Guardar|Agregar/ })).toBeNull();

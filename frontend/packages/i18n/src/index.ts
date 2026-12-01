@@ -12,6 +12,8 @@ export { defaultLocale } from "./config";
 export {
   formatClock,
   formatClockRange,
+  formatCompactClockRange,
+  formatHourLabel,
   formatShortClock,
   formatCurrency,
   formatDate,
@@ -20,6 +22,8 @@ export {
   formatNumber,
   formatPlainDate,
   formatTime,
+  formatZoneLabel,
+  formatZoneName,
 } from "./formats";
 export type { i18n as I18n, TFunction } from "i18next";
 

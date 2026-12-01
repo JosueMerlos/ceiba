@@ -1,5 +1,5 @@
 import { useTranslation } from "@ceiba/i18n";
-import { Button, PageHeader, toast } from "@ceiba/ui";
+import { PageHeader, toast } from "@ceiba/ui";
 import { useMemo } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
@@ -9,6 +9,7 @@ import {
   useProfessionalsQuery,
   type Professional,
 } from "../api/professionals";
+import { CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import {
   EditProfessionalDialog,
@@ -101,9 +102,9 @@ export function ProfessionalsPage() {
           onClose={panel.close}
           footer={
             canEdit ? (
-              <Button type="button" variant="outline" onClick={() => dialog.openEdit(selected)}>
+              <CatalogPanelAction onClick={() => dialog.openEdit(selected)}>
                 {t("catalog.professionals.edit")}
-              </Button>
+              </CatalogPanelAction>
             ) : undefined
           }
         />

@@ -1,5 +1,4 @@
 import { useTranslation } from "@ceiba/i18n";
-import { Badge } from "@ceiba/ui";
 import type { ReactNode } from "react";
 import { useServicesQuery, type Branch } from "../api/catalog";
 import { professionalOwnerApi } from "../api/owners";
@@ -40,22 +39,17 @@ export function ProfessionalDetail({
       title={professional.display_name}
       onClose={onClose}
       footer={footer}
+      subtitle={t(`catalog.professionals.status.${professional.active ? "active" : "paused"}`)}
       details={[
-        {
-          label: t("catalog.professionals.columns.status"),
-          value: (
-            <Badge variant={professional.active ? "default" : "muted"}>
-              {t(`catalog.professionals.status.${professional.active ? "active" : "paused"}`)}
-            </Badge>
-          ),
-        },
         {
           label: t("catalog.professionals.columns.branches"),
           value: branches.length > 0 ? branches.join(", ") : t("catalog.professionals.noBranches"),
+          wide: true,
         },
         {
           label: t("catalog.professionals.columns.services"),
           value: serviceNames.length > 0 ? serviceNames.join(", ") : none,
+          wide: true,
         },
       ]}
     >

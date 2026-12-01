@@ -17,6 +17,8 @@ interface ContextPanelProps {
   open: boolean;
   onOpenChange(open: boolean): void;
   title: ReactNode;
+  /** One short line under the title (a category, a status); it describes the panel without joining its name. */
+  subtitle?: ReactNode;
   /** Shown above the title (e.g. a status badge) and left out of the panel's accessible name. */
   eyebrow?: ReactNode;
   /** Accessible text of the close button (already translated by the app). */
@@ -45,6 +47,7 @@ function ContextPanel({
   open,
   onOpenChange,
   title,
+  subtitle,
   eyebrow,
   closeLabel,
   footer,
@@ -56,6 +59,7 @@ function ContextPanel({
   const floating = variant === "floating";
   const spacing = SPACING[variant];
   const titleId = `${id}-title`;
+  const subtitleId = `${id}-subtitle`;
 
   useEffect(() => {
     if (!open) return;
@@ -83,6 +87,7 @@ function ContextPanel({
     <aside
       id={id}
       aria-labelledby={titleId}
+      aria-describedby={subtitle ? subtitleId : undefined}
       data-slot="context-panel"
       data-variant={variant}
       onKeyDown={onKeyDown}
@@ -99,12 +104,29 @@ function ContextPanel({
         className,
       )}
     >
-      <div className={cn("flex gap-2", eyebrow ? "items-start" : "items-center", spacing.header)}>
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+      <div
+        className={cn(
+          "flex gap-2",
+          eyebrow || subtitle ? "items-start" : "items-center",
+          spacing.header,
+        )}
+      >
+        <div
+          className={cn("flex min-w-0 flex-1 flex-col items-start", subtitle ? "gap-0.5" : "gap-1")}
+        >
           {eyebrow}
           <h2 id={titleId} className="w-full truncate font-display text-lg font-semibold">
             {title}
           </h2>
+          {subtitle ? (
+            <p
+              id={subtitleId}
+              data-slot="context-panel-subtitle"
+              className="w-full truncate text-xs text-muted-foreground"
+            >
+              {subtitle}
+            </p>
+          ) : null}
         </div>
         <Button
           variant="ghost"

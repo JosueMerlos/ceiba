@@ -7,12 +7,14 @@ import { AsidePortal } from "../../../platform/shell/aside-slot";
 export function CatalogAside({
   id,
   title,
+  subtitle,
   onClose,
   footer,
   children,
 }: {
   id: string;
   title: ReactNode;
+  subtitle?: ReactNode;
   onClose(): void;
   footer?: ReactNode;
   children: ReactNode;
@@ -27,6 +29,7 @@ export function CatalogAside({
           if (!open) onClose();
         }}
         title={title}
+        subtitle={subtitle}
         closeLabel={t("catalog.closePanel")}
         footer={footer}
       >

@@ -106,13 +106,14 @@ export function everyProfessionalTimeOffQuery(
   };
 }
 
-export function useProfessionalsQuery() {
+export function useProfessionalsQuery({ enabled = true } = {}) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
   return useQuery({
     queryKey: professionalKeys.all(organizationId, companyId),
     queryFn: () =>
       unwrap(client.GET(`${BASE}/professionals`, { params: { path, query: LIST_PAGE } })),
+    enabled,
   });
 }
 

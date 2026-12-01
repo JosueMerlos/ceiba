@@ -1,5 +1,5 @@
 import { formatClock } from "@ceiba/i18n";
-import { screen, waitFor, within } from "@testing-library/react";
+import { getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { delay, http, HttpResponse } from "msw";
 import { CATALOG, servicesBackend } from "../../../test/catalog-backend";
@@ -166,7 +166,12 @@ describe("Profesionales: lista y gates", () => {
     expect(await within(panel).findByText("Corte clásico")).toBeTruthy();
     expect(within(panel).getByText("Sucursal Centro")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
-    expect(await within(schedule).findByText(rangeName("08:00", "12:00"))).toBeTruthy();
+    // The times carry non-breaking spaces: compare them as they are, not collapsed.
+    expect(
+      await within(schedule).findByText(rangeName("08:00", "12:00"), {
+        normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+      }),
+    ).toBeTruthy();
     expect(within(panel).queryByRole("textbox")).toBeNull();
     expect(within(panel).queryByRole("checkbox")).toBeNull();
     expect(within(panel).queryByRole("button", { name: /Guardar|Agregar|Editar/ })).toBeNull();

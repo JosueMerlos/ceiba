@@ -16,6 +16,7 @@ export type SlotProblem = "required" | "endBeforeStart" | "overlap";
 
 /** The contract numbers Sunday 0 (Date#wday); the editor shows Monday first. */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+export type Weekday = (typeof WEEK_ORDER)[number];
 
 const HHMM = /^\d{2}:\d{2}$/;
 
@@ -118,6 +119,36 @@ export function weekTotals(drafts: readonly SlotDraft[]) {
     minutes: usable.reduce((sum, slot) => sum + slotMinutes(slot), 0),
   };
 }
+
+/** A run of consecutive days (Monday first) that share exactly the same slots; no slots means closed. */
+export interface DaySummary {
+  days: Weekday[];
+  ranges: Array<[string, string]>;
+}
+
+/**
+ * The week as a reader takes it in: consecutive days with the same slots collapse into one row ("Mon–Fri"), in
+ * Monday-to-Sunday order. Equal days that are not next to each other stay apart, so the rows never skip a day. A week
+ * without any slot has no rows: there is nothing to summarize.
+ */
+export function summarizeWeek(slots: readonly SlotDraft[]): DaySummary[] {
+  if (slots.length === 0) return [];
+  const rows: DaySummary[] = [];
+  for (const weekday of WEEK_ORDER) {
+    const ranges = slots
+      .filter((slot) => slot.weekday === weekday)
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map((slot): [string, string] => [slot.start, slot.end]);
+    const previous = rows.at(-1);
+    if (previous && sameRanges(previous.ranges, ranges)) previous.days.push(weekday);
+    else rows.push({ days: [weekday], ranges });
+  }
+  return rows;
+}
+
+const sameRanges = (a: DaySummary["ranges"], b: DaySummary["ranges"]) =>
+  a.length === b.length &&
+  a.every(([start, end], index) => start === b[index]![0] && end === b[index]![1]);
 
 export function toDrafts(slots: readonly Slot[]): SlotDraft[] {
   return slots.map((slot) => ({

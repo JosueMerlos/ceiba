@@ -11,6 +11,7 @@ import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { TimeOffForm } from "./time-off-form";
 import { TimeOffsList } from "./time-offs-list";
 import { ScheduleEditor } from "./schedule-editor/schedule-editor";
+import { ScheduleSummary } from "./schedule-summary";
 
 /** A titled block of a context panel; `region` + name makes it addressable for keyboard and screen-reader users. */
 export function PanelSection({
@@ -167,7 +168,10 @@ export function OwnerBranchReadSections({
     <>
       {scheduleRead ? (
         <PanelSection title={t("catalog.schedule.title")}>
-          <ScheduleSection slots={schedule} />
+          {/* The card is too narrow for the hour grid: the week reads as a summary by day. */}
+          <QueryBoundary query={schedule}>
+            {({ data: slots }) => <ScheduleSummary slots={slots} />}
+          </QueryBoundary>
         </PanelSection>
       ) : null}
       {timeOffRead ? (
