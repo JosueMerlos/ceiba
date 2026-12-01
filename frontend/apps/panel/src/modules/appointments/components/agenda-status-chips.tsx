@@ -75,7 +75,7 @@ export function AgendaStatusChips({
               className={cn("size-[7px] rounded-full", TONE_DOT[tone], !pressed && "opacity-40")}
               aria-hidden="true"
             />
-            {t(`agenda.status.${status}`)}
+            {t(`agenda.filters.status.${status}`)}
             <span className="tabular-nums opacity-70">{counts[tone]}</span>
           </button>
         );

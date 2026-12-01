@@ -95,9 +95,7 @@ describe("Agenda: recepción", () => {
     });
     await renderApp({ route });
 
-    expect(
-      await screen.findByText("2 citas · 1 por confirmar · 0 no asistieron"),
-    ).toBeTruthy();
+    expect(await screen.findByText("2 citas · 1 por confirmar · 0 no asistieron")).toBeTruthy();
   });
 
   it("un servicio archivado conserva su nombre y uno desconocido usa el texto de respaldo", async () => {
@@ -257,8 +255,8 @@ describe("Agenda: recepción", () => {
 
     const panel = await screen.findByRole("complementary", { name: "Próximas llegadas" });
     expect(within(panel).getByText("Ana Ruiz")).toBeTruthy();
-    expect(within(panel).getByText("Por confirmar")).toBeTruthy();
-    expect(within(panel).getByText(/Corte de dama con Rosa Martínez/)).toBeTruthy();
+    expect(within(panel).getByText("Corte de dama · Rosa Martínez")).toBeTruthy();
+    expect(within(panel).queryByText("Por confirmar")).toBeNull();
   });
 });
 
@@ -609,7 +607,7 @@ describe("Agenda: encabezado como en el prototipo", () => {
     await renderApp({ route });
     await screen.findByRole("button", { name: /^Luz Mora/ });
 
-    const view = screen.getByRole("group", { name: "Vista" });
+    const view = screen.getByRole("group", { name: "Vista de la agenda" });
     const options = within(view).getAllByRole("button");
     expect(options.map((option) => option.textContent)).toEqual([
       "Profesionales",
@@ -639,7 +637,7 @@ describe("Agenda: encabezado como en el prototipo", () => {
     expect(screen.getByRole("button", { name: /^Llegadas/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Nueva cita" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Por profesional" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Recursos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Por recurso" })).toBeNull();
   });
 
   it("buscar resalta por cliente o profesional sin tildes ni mayúsculas, se combina con los chips y no pide nada", async () => {
@@ -666,7 +664,10 @@ describe("Agenda: encabezado como en el prototipo", () => {
     await screen.findByRole("button", { name: /^Eva Luna/ });
     const requests = backend.appointmentQueries.length + backend.customerQueries.length;
 
-    await user.type(screen.getByRole("searchbox", { name: "Buscar cliente o profesional" }), "MARTI");
+    await user.type(
+      screen.getByRole("searchbox", { name: "Buscar cliente o profesional" }),
+      "MARTI",
+    );
 
     // "Ana Ruiz" is with Rosa Martínez; "Carla Martinez" matches herself; Eva Luna, with Luis, matches nothing.
     await waitFor(async () =>

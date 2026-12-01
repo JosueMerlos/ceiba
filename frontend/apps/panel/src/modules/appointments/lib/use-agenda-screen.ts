@@ -237,6 +237,22 @@ export function useAgendaScreen({
 
   const arrivals = useMemo(() => upcomingArrivals(todaysAll ?? [], now), [todaysAll, now]);
 
+  // The search looks at who comes and who attends; the professional's name is not on the card in their own column.
+  const searchTexts = useMemo(
+    () =>
+      new Map(
+        visible.map((appointment) => [
+          appointment.id,
+          `${appointment.customer_name ?? ""} ${professionalName(appointment.professional_id)}`,
+        ]),
+      ),
+    [visible, professionalName],
+  );
+  const searchTextOf = useCallback(
+    (event: { id: string; title: string }) => searchTexts.get(event.id) ?? event.title,
+    [searchTexts],
+  );
+
   return {
     appointments,
     knownAppointments: [...(all ?? []), ...(todaysAll ?? [])],
@@ -257,6 +273,10 @@ export function useAgendaScreen({
     weekWithoutProfessional: isWeek && readsBranch && !professionalId,
     professionalsLoading: professionals.isLoading,
     pendingCount: visible.filter((item) => item.status === "scheduled").length,
+    missedCount: visible.filter((item) => item.status === "no_show").length,
+    /** The time at the branch, only while the day shown is today. */
+    nowLabel: days.includes(today) ? formatTime(now.toISOString(), timeZone) : null,
+    searchTextOf,
     nowLine: days.includes(today) ? toWallClock(now.toISOString(), timeZone) : null,
     arrivals,
     professionalName,

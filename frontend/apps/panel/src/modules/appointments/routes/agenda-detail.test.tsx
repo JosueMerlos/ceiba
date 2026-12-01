@@ -51,7 +51,7 @@ async function openDetail() {
 const facts = (panel: HTMLElement) =>
   [...panel.querySelectorAll("dt")].map((term) => [
     term.textContent,
-    term.nextElementSibling?.textContent?.replace(/ /g, " "),
+    term.nextElementSibling?.textContent?.replace(/\u00a0/g, " "),
   ]);
 
 describe("Detalle de la cita como en el prototipo", () => {
@@ -138,7 +138,9 @@ describe("Detalle de la cita como en el prototipo", () => {
     await renderApp({ route });
     const mine = await openDetail();
 
-    expect(await within(mine.panel).findByRole("button", { name: /^Notas de la cita/ })).toBeTruthy();
+    expect(
+      await within(mine.panel).findByRole("button", { name: /^Notas de la cita/ }),
+    ).toBeTruthy();
     expect(within(mine.panel).queryByText("Teléfono")).toBeNull();
     expect(within(mine.panel).queryByRole("link", { name: "Ver ficha del cliente" })).toBeNull();
     expect(own.customerReads).toEqual([]);
@@ -216,14 +218,19 @@ describe("Detalle de la cita como en el prototipo", () => {
     });
     const { user } = await renderApp({ route });
 
-    const { card, panel } = await openDetail();
+    // A pointer click focuses the card before opening it; jsdom's synthetic click does not.
+    const card = await screen.findByRole("button", { name: /^Ana Ruiz, / });
     card.focus();
+    fireEvent.click(card);
+    const panel = await screen.findByRole("complementary", { name: "Ana Ruiz" });
     await waitFor(() => expect(card.getAttribute("aria-current")).toBe("true"));
 
     within(panel).getByRole("button", { name: "Reprogramar" }).focus();
     await user.keyboard("{Escape}");
 
-    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Ana Ruiz" })).toBeNull(),
+    );
     const again = await screen.findByRole("button", { name: /^Ana Ruiz, / });
     expect(again.getAttribute("aria-current")).toBeNull();
     expect(document.activeElement).toBe(again);
@@ -247,7 +254,9 @@ describe("Detalle de la cita como en el prototipo", () => {
     const more = within(panel).queryByRole("button", { name: "Más acciones" });
     if (more) {
       await user.click(more);
-      expect(within(await screen.findByRole("menu")).queryByRole("menuitem", { name: "Cancelar cita" })).toBeNull();
+      expect(
+        within(await screen.findByRole("menu")).queryByRole("menuitem", { name: "Cancelar cita" }),
+      ).toBeNull();
     }
   });
 });
@@ -258,9 +267,26 @@ describe("Próximas llegadas como en el prototipo", () => {
     const soon = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
     const backend = agendaBackend({
       appointments: [
-        agendaAppointment({ id: "a", customer_name: "Gabriela Solís", starts_at: soon(5), ends_at: soon(65) }),
-        agendaAppointment({ id: "b", customer_name: "Karla Mendoza", starts_at: soon(20), ends_at: soon(80), professional_id: "p2" }),
-        agendaAppointment({ id: "c", customer_name: "Kevin Zeledón", starts_at: soon(-10), ends_at: soon(35), status: "scheduled" }),
+        agendaAppointment({
+          id: "a",
+          customer_name: "Gabriela Solís",
+          starts_at: soon(5),
+          ends_at: soon(65),
+        }),
+        agendaAppointment({
+          id: "b",
+          customer_name: "Karla Mendoza",
+          starts_at: soon(20),
+          ends_at: soon(80),
+          professional_id: "p2",
+        }),
+        agendaAppointment({
+          id: "c",
+          customer_name: "Kevin Zeledón",
+          starts_at: soon(-10),
+          ends_at: soon(35),
+          status: "scheduled",
+        }),
       ],
       services: [{ id: "s1", name: "Pedicure spa" }],
     });
@@ -273,7 +299,9 @@ describe("Próximas llegadas como en el prototipo", () => {
     await user.click(button);
     const panel = await screen.findByRole("complementary", { name: "Próximas llegadas" });
 
-    expect(within(panel).getByText("En la próxima hora y quien va hasta 30 min tarde")).toBeTruthy();
+    expect(
+      within(panel).getByText("En la próxima hora y quien va hasta 30 min tarde"),
+    ).toBeTruthy();
     const rows = within(panel).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain("Kevin Zeledón");
@@ -283,9 +311,7 @@ describe("Próximas llegadas como en el prototipo", () => {
     expect(panel.querySelector("[data-slot=avatar], .rounded-full.size-8")).toBeNull();
 
     await user.click(within(rows[0]!).getByRole("button", { name: "Llegó" }));
-    await waitFor(() =>
-      expect(backend.writes[0]).toMatchObject({ action: "check_in", id: "c" }),
-    );
+    await waitFor(() => expect(backend.writes[0]).toMatchObject({ action: "check_in", id: "c" }));
   });
 
   it("sin llegadas el botón no muestra insignia", async () => {

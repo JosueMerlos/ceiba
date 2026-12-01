@@ -44,8 +44,11 @@ export function NotesForm({ branchId, appointmentId, notes, lockVersion }: Notes
   }
 
   return (
-    <div className="grid gap-1.5 border-t pt-4">
-      <Label htmlFor={fieldId}>{t("agenda.detail.notes")}</Label>
+    <div className="grid gap-1.5">
+      {/* The section that unfolds this form already reads "Notas de la cita". */}
+      <Label htmlFor={fieldId} className="sr-only">
+        {t("agenda.detail.notes")}
+      </Label>
       <Textarea
         id={fieldId}
         maxLength={500}
