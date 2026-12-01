@@ -28,7 +28,7 @@ gem "strong_migrations", "2.8.0"
 gem "rails-i18n", "8.1.0"
 
 # Multi-tenancy: the tenant is the organization. Pinned version.
-gem "acts_as_tenant", "2.2.2"
+gem "acts_as_tenant", "2.3.2"
 
 # API contract: Alba serializers and OpenAPI docs served by rswag. Pinned versions.
 gem "alba", "4.0.3"
