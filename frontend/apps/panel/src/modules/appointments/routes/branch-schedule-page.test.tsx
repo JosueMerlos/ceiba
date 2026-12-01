@@ -39,6 +39,20 @@ const asManager = (permissions = MANAGER_PERMISSIONS) =>
     branches: [centro],
   });
 
+const asReceptionist = () =>
+  signedInBackend({ me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS }),
+    branches: [centro],
+  });
+
+// Monday to Friday 8–12 and 13–18, Saturday 8–13, Sunday closed: 6 days, 50 hours.
+const DESIGN_WEEK = [
+  ...[1, 2, 3, 4, 5].flatMap((weekday) => [
+    scheduleSlot(`a${weekday}`, weekday, "08:00", "12:00"),
+    scheduleSlot(`b${weekday}`, weekday, "13:00", "18:00"),
+  ]),
+  scheduleSlot("sat", 6, "08:00", "13:00"),
+];
+
 const day = async (name: string) => screen.findByRole("group", { name });
 // The field commits what is typed when it loses focus, as a person tabbing out of it.
 const setTime = (input: HTMLElement, value: string) => {
@@ -60,7 +74,7 @@ describe("Horario de la sucursal", () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("heading", { level: 1, name: "Horario de Sucursal Centro" }),
+      screen.getByRole("heading", { level: 1, name: "Horario de atención" }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Editar horario" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
@@ -74,9 +88,9 @@ describe("Horario de la sucursal", () => {
     await edit(user);
     await user.click(within(await day("Lunes")).getByRole("button", { name: "Agregar franja" }));
     await user.click(
-      within(await day("Lunes")).getByRole("button", { name: "Copiar Lunes a otros días" }),
+      within(await day("Lunes")).getByRole("button", { name: "Copiar lunes a otros días" }),
     );
-    const copy = await screen.findByRole("dialog", { name: "Copiar Lunes a otros días" });
+    const copy = await screen.findByRole("dialog", { name: "Copiar lunes a otros días" });
     for (const name of ["Martes", "Miércoles", "Jueves", "Viernes"]) {
       await user.click(within(copy).getByRole("checkbox", { name }));
     }
@@ -168,5 +182,89 @@ describe("Horario de la sucursal", () => {
     await renderApp({ route: "/branches/0198f0a0-0000-7000-8000-0000000000ff/schedule" });
 
     expect(await screen.findByRole("heading", { name: "No encontramos esta página" })).toBeTruthy();
+  });
+
+  describe("fiel al diseño", () => {
+    it("AC4: el gerente ve la miga, el título, la zona, el total de la semana y «Editar horario»", async () => {
+      asManager();
+      scheduleBackend(DESIGN_WEEK);
+      await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Horario de atención" })).toBeTruthy();
+      const trail = screen.getByRole("navigation", { name: "Ruta" });
+      expect(within(trail).getByRole("link", { name: "Sucursales" }).getAttribute("href")).toBe(
+        "/branches",
+      );
+      expect(within(trail).getByText("Sucursal Centro")).toBeTruthy();
+      expect(screen.getByText("Hora de Managua (UTC\u22126)")).toBeTruthy();
+      expect(await screen.findByText("6 días · 50 h por semana")).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "Editar horario" })).toBeTruthy();
+      expect(screen.queryByText("Volver a sucursales")).toBeNull();
+      expect(screen.queryByText("Solo lectura")).toBeNull();
+    });
+
+    it("AC5: la grilla en lectura resume cada día, pinta el domingo como banda «Cerrado» y lleva leyenda", async () => {
+      asManager();
+      scheduleBackend(DESIGN_WEEK);
+      await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+      const monday = await day("Lunes");
+      expect(within(monday).getByText("9 h · 2 franjas")).toBeTruthy();
+      expect(within(await day("Sábado")).getByText("5 h · 1 franja")).toBeTruthy();
+      expect(within(await day("Domingo")).getByText("Cerrado")).toBeTruthy();
+      const first = (
+        await screen.findAllByRole("button", { name: /^Lunes, .*8:00 a\. m\./ })
+      )[0]!;
+      expect(within(first).getByText("8:00 – 12:00 p. m.")).toBeTruthy();
+      expect(within(first).getByText("4 h")).toBeTruthy();
+      expect(document.querySelectorAll('[data-slot="schedule-closed"]')).toHaveLength(1);
+      expect(screen.getByTestId("schedule-axis").querySelector("[data-hour]")!.textContent).toBe(
+        "6 a. m.",
+      );
+      expect(screen.queryByText(/^lunes/)).toBeNull();
+      expect(screen.getByRole("list", { name: "Leyenda" })).toBeTruthy();
+    });
+
+    it("AC7: la recepción ve «Solo lectura» y no «Editar horario»", async () => {
+      asReceptionist();
+      scheduleBackend(DESIGN_WEEK);
+      await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+      expect(await screen.findByText("Solo lectura")).toBeTruthy();
+      await day("Lunes");
+      expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
+      expect(screen.queryByRole("switch")).toBeNull();
+    });
+
+    it("AC9: apagar el sábado, copiar el lunes a lunes–viernes y guardar envía esa semana y vuelve a lectura", async () => {
+      asManager();
+      const backend = scheduleBackend([
+        scheduleSlot("m1", 1, "08:00", "12:00"),
+        scheduleSlot("m2", 1, "13:00", "18:00"),
+        scheduleSlot("t1", 2, "09:00", "11:00"),
+        scheduleSlot("sat", 6, "08:00", "13:00"),
+      ]);
+      const { user } = await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+      await edit(user);
+      await user.click(screen.getByRole("switch", { name: "Abierto el sábado" }));
+      await user.click(screen.getByRole("button", { name: "Copiar lunes a lunes–viernes" }));
+      expect(screen.getByText("Cambios sin guardar")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+      await waitFor(() => expect(backend.puts).toHaveLength(1));
+      expect(backend.puts[0]).toEqual({
+        slots: [1, 2, 3, 4, 5].flatMap((weekday) => [
+          { weekday, starts_at_local: "08:00", ends_at_local: "12:00" },
+          { weekday, starts_at_local: "13:00", ends_at_local: "18:00" },
+        ]),
+      });
+      expect(await screen.findByRole("button", { name: "Editar horario" })).toBeTruthy();
+      expect(screen.queryByRole("switch")).toBeNull();
+      expect(within(await day("Sábado")).getByText("Cerrado")).toBeTruthy();
+      await waitFor(() =>
+        expect(document.querySelectorAll('[data-slot="schedule-closed"]')).toHaveLength(2),
+      );
+    });
   });
 });

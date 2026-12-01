@@ -36,9 +36,10 @@ describe("ScheduleEditor: una semana en bloques", () => {
     expect(screen.getByRole("group", { name: "Domingo" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: rangeName("09:00", "13:00") })).toBeTruthy();
     expect(screen.getByRole("button", { name: rangeName("10:00", "12:00") })).toBeTruthy();
-    // The day header repeats each day's hours next to its name.
-    expect(screen.getAllByText("9:00 a. m. – 1:00 p. m.").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText("Cerrado")).toHaveLength(5);
+    // The day header sums each day up next to its name; a closed day says so and its row is a "Cerrado" band.
+    expect(within(screen.getByRole("group", { name: "Lunes" })).getByText("4 h · 1 franja")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Martes" })).getByText("Cerrado")).toBeTruthy();
+    expect(document.querySelectorAll('[data-slot="schedule-closed"]')).toHaveLength(5);
     expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Agregar franja" })).toBeNull();
     expect(screen.getByText("Solo lectura").getAttribute("data-slot")).toBe("badge");
@@ -194,10 +195,10 @@ describe("ScheduleEditor: una semana en bloques", () => {
     await user.click(await screen.findByRole("button", { name: "Editar horario" }));
     await user.click(
       within(screen.getByRole("group", { name: "Lunes" })).getByRole("button", {
-        name: "Copiar Lunes a otros días",
+        name: "Copiar lunes a otros días",
       }),
     );
-    const dialog = await screen.findByRole("dialog", { name: "Copiar Lunes a otros días" });
+    const dialog = await screen.findByRole("dialog", { name: "Copiar lunes a otros días" });
     await user.click(within(dialog).getByRole("checkbox", { name: "Martes" }));
     await user.click(within(dialog).getByRole("button", { name: "Copiar" }));
     await user.click(screen.getByRole("button", { name: "Guardar horario" }));
@@ -341,6 +342,133 @@ describe("ScheduleEditor: una semana en bloques", () => {
       const popover = await screen.findByRole("dialog", { name: "Editar franja" });
       await user.click(within(popover).getByRole("button", { name: "Quitar franja" }));
       expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    });
+  });
+
+  describe("fiel al diseño", () => {
+    const WEEK = [
+      scheduleSlot("m1", 1, "08:00", "12:00"),
+      scheduleSlot("m2", 1, "13:00", "18:00"),
+      scheduleSlot("t1", 2, "09:00", "13:00"),
+      scheduleSlot("s1", 6, "08:00", "13:00"),
+    ];
+    const edit = async (user: Awaited<ReturnType<typeof renderEditor>>["user"]) =>
+      user.click(await screen.findByRole("button", { name: "Editar horario" }));
+
+    it("el eje va de «6 a. m.» a «8 p. m.» sin minutos y los bloques dicen su franja corta y su duración", async () => {
+      await renderEditor({ slots: WEEK, onSave: undefined });
+
+      const axis = screen.getByTestId("schedule-axis");
+      expect([...axis.querySelectorAll("[data-hour]")].map((tick) => tick.textContent)).toEqual([
+        "6 a. m.",
+        "7 a. m.",
+        "8 a. m.",
+        "9 a. m.",
+        "10 a. m.",
+        "11 a. m.",
+        "12 p. m.",
+        "1 p. m.",
+        "2 p. m.",
+        "3 p. m.",
+        "4 p. m.",
+        "5 p. m.",
+        "6 p. m.",
+        "7 p. m.",
+        "8 p. m.",
+      ]);
+      expect(within(screen.getByRole("group", { name: "Lunes" })).getByText("9 h · 2 franjas")).toBeTruthy();
+      const first = await block(rangeName("08:00", "12:00"));
+      expect(first.getAttribute("aria-label")).toMatch(/^Lunes, /);
+      expect(within(first).getByText("8:00 – 12:00 p. m.")).toBeTruthy();
+      expect(within(first).getByText("4 h")).toBeTruthy();
+      // The library's own day title over the axis is gone: the only day names are the rows'.
+      expect(screen.queryByText(/^lunes/)).toBeNull();
+      const legend = screen.getByRole("list", { name: "Leyenda" });
+      expect(within(legend).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+        "Abierto",
+        "Cerrado",
+      ]);
+    });
+
+    it("una franja a las 5:00 a. m. ensancha el eje para que se vea", async () => {
+      await renderEditor({ slots: [scheduleSlot("e", 1, "05:00", "09:00")], onSave: undefined });
+
+      const ticks = [...screen.getByTestId("schedule-axis").querySelectorAll("[data-hour]")];
+      expect(ticks[0]!.textContent).toBe("5 a. m.");
+      expect(ticks.at(-1)!.textContent).toBe("8 p. m.");
+    });
+
+    it("AC8: en edición cada día tiene interruptor y copiar, los bloques asas, y el pie avisa de cambios solo tras el primero", async () => {
+      const { user } = await renderEditor({ slots: WEEK });
+      expect(screen.queryByRole("switch")).toBeNull();
+
+      await edit(user);
+
+      for (const day of ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]) {
+        expect(screen.getByRole("switch", { name: `Abierto el ${day}` })).toBeTruthy();
+        expect(screen.getByRole("button", { name: `Copiar ${day} a otros días` })).toBeTruthy();
+      }
+      expect(screen.getByRole("switch", { name: "Abierto el lunes" }).getAttribute("aria-checked")).toBe(
+        "true",
+      );
+      expect(
+        screen.getByRole("switch", { name: "Abierto el domingo" }).getAttribute("aria-checked"),
+      ).toBe("false");
+      const first = await block(rangeName("08:00", "12:00"));
+      expect(first.querySelectorAll('[data-slot="schedule-handle"]')).toHaveLength(2);
+      expect(
+        screen.getByText(
+          "Arrastre en un día vacío para crear una franja; arrastre los bordes para ajustarla.",
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Editar horario" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Copiar lunes a lunes–viernes" })).toBeTruthy();
+      expect(
+        within(screen.getByRole("list", { name: "Leyenda" })).getByText("Franja nueva al arrastrar"),
+      ).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Descartar" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Guardar horario" })).toBeTruthy();
+      expect(screen.queryByText("Cambios sin guardar")).toBeNull();
+
+      await user.click(screen.getByRole("switch", { name: "Abierto el domingo" }));
+
+      expect(screen.getByText("Cambios sin guardar")).toBeTruthy();
+      expect(screen.getByRole("switch", { name: "Abierto el domingo" }).getAttribute("aria-checked")).toBe(
+        "true",
+      );
+      expect(await block(rangeName("09:00", "17:00"))).toBeTruthy();
+    });
+
+    it("decisión 4: apagar y volver a encender un día restaura sus franjas de antes", async () => {
+      const { user, onSave } = await renderEditor({ slots: WEEK });
+      await edit(user);
+
+      await user.click(screen.getByRole("switch", { name: "Abierto el sábado" }));
+      expect(within(screen.getByRole("group", { name: "Sábado" })).getByText("Cerrado")).toBeTruthy();
+      await user.click(screen.getByRole("switch", { name: "Abierto el sábado" }));
+      await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          slots: expect.arrayContaining([
+            { weekday: 6, starts_at_local: "08:00", ends_at_local: "13:00" },
+          ]),
+        }),
+      );
+    });
+
+    it("AC10: el popover no tiene título; Desde, Hasta, «Quitar franja» y «Listo»", async () => {
+      const { user } = await renderEditor({ slots: WEEK });
+      await edit(user);
+
+      fireEvent.click(await block(rangeName("08:00", "12:00")));
+      const popover = await screen.findByRole("dialog", { name: "Editar franja" });
+
+      expect(within(popover).queryByText("Editar franja")).toBeNull();
+      expect(within(popover).getByLabelText("Desde")).toBeTruthy();
+      expect(within(popover).getByLabelText("Hasta")).toBeTruthy();
+      expect(within(popover).getByRole("button", { name: "Quitar franja" })).toBeTruthy();
+      expect(within(popover).getByRole("button", { name: "Listo" })).toBeTruthy();
     });
   });
 });

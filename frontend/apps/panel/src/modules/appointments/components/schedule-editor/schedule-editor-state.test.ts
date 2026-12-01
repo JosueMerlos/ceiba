@@ -71,4 +71,61 @@ describe("estado del editor de horarios", () => {
 
     expect(editorReducer(state, { type: "copy", targets: [2] })).toBe(state);
   });
+
+  describe("encender y apagar un día", () => {
+    const saturday: SlotDraft = { key: "s", weekday: 6, start: "08:00", end: "13:00" };
+    const entering = (drafts: SlotDraft[]) =>
+      editorReducer(initialEditorState(drafts, "read"), { type: "edit" });
+
+    it("apagar quita las franjas del día y encenderlo restaura las que tenía al entrar en edición", () => {
+      const off = editorReducer(entering([monday, saturday]), {
+        type: "toggleDay",
+        weekday: 6,
+        on: false,
+      });
+      expect(off.drafts).toEqual([monday]);
+
+      const on = editorReducer(off, { type: "toggleDay", weekday: 6, on: true });
+      expect(on.drafts.map(({ weekday, start, end }) => ({ weekday, start, end }))).toEqual([
+        { weekday: 1, start: "09:00", end: "13:00" },
+        { weekday: 6, start: "08:00", end: "13:00" },
+      ]);
+      // A restored slot is a new row of the editor: its key never repeats one already on screen.
+      expect(new Set(on.drafts.map((slot) => slot.key)).size).toBe(2);
+    });
+
+    it("encender un día que estaba cerrado al entrar en edición crea una franja de 9:00 a 17:00", () => {
+      const on = editorReducer(entering([monday]), { type: "toggleDay", weekday: 3, on: true });
+
+      expect(on.drafts.filter((slot) => slot.weekday === 3)).toEqual([
+        expect.objectContaining({ weekday: 3, start: "09:00", end: "17:00" }),
+      ]);
+    });
+
+    it("lo que se cambió después de entrar en edición no es lo que se restaura", () => {
+      const moved = editorReducer(entering([saturday]), { type: "resize", key: "s", end: "14:00" });
+      const off = editorReducer(moved, { type: "toggleDay", weekday: 6, on: false });
+      const on = editorReducer(off, { type: "toggleDay", weekday: 6, on: true });
+
+      expect(on.drafts).toEqual([expect.objectContaining({ start: "08:00", end: "13:00" })]);
+    });
+  });
+
+  it("copiar el lunes a lunes–viernes reemplaza esos días y no toca sábado ni domingo", () => {
+    const tuesday: SlotDraft = { key: "t", weekday: 2, start: "15:00", end: "18:00" };
+    const saturday: SlotDraft = { key: "s", weekday: 6, start: "08:00", end: "13:00" };
+    const sunday: SlotDraft = { key: "d", weekday: 0, start: "10:00", end: "12:00" };
+    const state = initialEditorState([monday, tuesday, saturday, sunday], "edit");
+
+    const copied = editorReducer(state, { type: "copy", from: 1, targets: [1, 2, 3, 4, 5] });
+
+    const byDay = (weekday: number) =>
+      copied.drafts
+        .filter((slot) => slot.weekday === weekday)
+        .map(({ start, end }) => [start, end]);
+    for (const weekday of [1, 2, 3, 4, 5]) expect(byDay(weekday)).toEqual([["09:00", "13:00"]]);
+    expect(byDay(6)).toEqual([["08:00", "13:00"]]);
+    expect(byDay(0)).toEqual([["10:00", "12:00"]]);
+    expect(copied.copyFrom).toBeNull();
+  });
 });
