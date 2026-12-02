@@ -638,6 +638,24 @@ describe("Servicios: detalle compacto", () => {
     expect(lists).toEqual([null, "p2"]);
   });
 
+  it("«Lo prestan» no nombra a un profesional en pausa", async () => {
+    signedInBackend({ me: meFixture({ role: "company_manager", permissions: PROFESSIONAL_READ }) });
+    servicesBackend({ services: [corte] });
+    const pausado = professional("p5", "Marta Ruiz", {
+      active: false,
+      branch_ids: [ids.branchA],
+      service_ids: ["s1"],
+    });
+    staffBackend({ professionals: [efrain, pausado] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+
+    expect(await within(panel).findByText("Lo prestan: Don Efraín")).toBeTruthy();
+    expect(within(panel).queryByText(/Marta Ruiz/)).toBeNull();
+  });
+
   it("sin professional.read no pide profesionales ni pinta «Lo prestan»", async () => {
     asManager();
     servicesBackend({ services: [corte] });

@@ -245,6 +245,46 @@ describe("ficha de cliente", () => {
     }
   });
 
+  it("«Última visita» de otro año lleva el año: «11 nov. 2024»", async () => {
+    backend({
+      stats: customerStats({
+        total: 1,
+        attended: 1,
+        past: 1,
+        last_visit_at: "2024-11-11T15:00:00.000Z",
+      }),
+    });
+    await renderApp({ route: ROUTE });
+
+    expect((await figures(await statsRegion()))["Última visita"]).toBe("11 nov. 2024");
+  });
+
+  it("con permiso de modificar citas y sin el de crearlas, la banda ofrece «Reprogramar» y «Cancelar» pero no «Nueva cita»", async () => {
+    backend({
+      permissions: ["appointments.appointment.read", "appointments.appointment.update"],
+      upcoming: [ahead()],
+    });
+    await renderApp({ route: ROUTE });
+
+    const band = await screen.findByRole("region", { name: "Próxima cita" });
+    expect(within(band).getByRole("link", { name: "Reprogramar" })).toBeTruthy();
+    expect(within(band).getByRole("link", { name: "Cancelar" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Nueva cita" })).toBeNull();
+  });
+
+  it("con permiso de crear citas y sin el de modificarlas, la banda no ofrece «Reprogramar» ni «Cancelar»", async () => {
+    backend({
+      permissions: ["appointments.appointment.read", "appointments.appointment.create"],
+      upcoming: [ahead()],
+    });
+    await renderApp({ route: ROUTE });
+
+    const band = await screen.findByRole("region", { name: "Próxima cita" });
+    expect(within(band).queryByRole("link", { name: "Reprogramar" })).toBeNull();
+    expect(within(band).queryByRole("link", { name: "Cancelar" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Nueva cita" })).toBeTruthy();
+  });
+
   it("la invitación a agendar del cliente nuevo va a 14 px", async () => {
     backend({ upcoming: [], pastVisits: [] });
     await renderApp({ route: ROUTE });

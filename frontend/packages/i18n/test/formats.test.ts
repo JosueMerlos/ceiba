@@ -186,9 +186,17 @@ describe("fechas de la ficha del cliente, en la zona de la sucursal", () => {
     expect(formatSinceMonth(LATE, MANAGUA)).toBe("nov. 2026");
   });
 
-  it("formatDayMonth: día y mes corto con punto, sin año", () => {
-    expect(formatDayMonth(LATE, MANAGUA)).toBe("30 nov.");
-    expect(formatDayMonth("2026-11-05T15:00:00Z", MANAGUA)).toBe("5 nov.");
+  it("formatDayMonth: día y mes corto con punto, sin año si es el año en curso", () => {
+    const now = "2026-12-28T15:00:00Z";
+    expect(formatDayMonth(LATE, MANAGUA, now)).toBe("30 nov.");
+    expect(formatDayMonth("2026-11-05T15:00:00Z", MANAGUA, now)).toBe("5 nov.");
+  });
+
+  it("formatDayMonth: de otro año lleva el año: «11 nov. 2024»", () => {
+    const now = "2026-12-28T15:00:00Z";
+    expect(formatDayMonth("2024-11-11T15:00:00Z", MANAGUA, now)).toBe("11 nov. 2024");
+    // 31 Dec 2025 at 9 p. m. in Managua is already 2026 in UTC: the year is the branch's.
+    expect(formatDayMonth("2026-01-01T03:00:00Z", MANAGUA, now)).toBe("31 dic. 2025");
   });
 
   it("formatMonthHeading: mes largo con mayúscula inicial y año", () => {
