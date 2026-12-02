@@ -26,6 +26,7 @@ interface DialogContentProps extends ComponentProps<typeof DialogPrimitive.Conte
   closeLabel: string;
   /** Extra classes for the close button, for layouts that give it a visible tile. */
   closeClassName?: string;
+  overlayClassName?: string;
 }
 
 function DialogContent({
@@ -33,11 +34,12 @@ function DialogContent({
   children,
   closeLabel,
   closeClassName,
+  overlayClassName,
   ...props
 }: DialogContentProps) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

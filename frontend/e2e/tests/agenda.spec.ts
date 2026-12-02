@@ -7,12 +7,15 @@ import {
   RECEPTION,
   appointmentCard,
   bookNewCustomer,
+  bookingDialog,
+  branchTimes,
   cancelIfPresent,
   chooseNewCustomer,
   freeTimes,
   nextWorkingDay,
   openAgenda,
   openAppointment,
+  plainSpaces,
   secondSession,
   sidePanel,
   startBooking,
@@ -39,6 +42,10 @@ test.describe("agenda del staff", () => {
         customer,
         phone: uniquePhone(stamp),
       });
+      await expect(
+        page.getByText(new RegExp(`^Cita agendada: ${customer}, .+ con ${DON_EFRAIN}$`)),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Agendar otra" })).toBeVisible();
       await shot(page, testInfo, "20-agenda-cita-creada");
 
       await openAppointment(page, customer);
@@ -68,11 +75,28 @@ test.describe("agenda del staff", () => {
     const winner = `e2e-gana-${stamp}`;
     const loser = `e2e-pierde-${stamp}`;
     await openAgenda(page, RECEPTION, day);
-    const other = await secondSession(browser, RECEPTION, day);
+    // Far from the branch: the hours it is offered must still be the branch's.
+    const other = await secondSession(browser, RECEPTION, day, "Europe/Madrid");
 
     try {
+      const answer = other.page.waitForResponse((response) =>
+        new URL(response.url()).pathname.endsWith("/availability"),
+      );
       // The second receptionist has the slot chosen before the first one confirms it.
       await startBooking(other.page, RAMIRO, "Afeitado clásico");
+      const { data } = (await (await answer).json()) as { data: { starts_at: string }[] };
+      const offered = branchTimes(
+        data.map((slot) => slot.starts_at),
+        day,
+      );
+      expect(offered.length).toBeGreaterThan(0);
+      await expect
+        .poll(async () => (await freeTimes(other.page).allTextContents()).map(plainSpaces))
+        .toEqual(offered);
+      await expect(
+        bookingDialog(other.page).getByText(/^(Mañana|Tarde) · \d+ horas?$/),
+      ).not.toHaveCount(0);
+      const taken = (await freeTimes(other.page).first().textContent())!;
       await freeTimes(other.page).first().click();
       await chooseNewCustomer(other.page, loser, uniquePhone(stamp, 1));
 
@@ -83,10 +107,18 @@ test.describe("agenda del staff", () => {
         phone: uniquePhone(stamp, 2),
       });
 
-      await sidePanel(other.page, "Nueva cita")
-        .getByRole("button", { name: "Confirmar cita" })
-        .click();
-      await expect(other.page.getByText(/El horario ya no está disponible/)).toBeVisible();
+      const dialog = bookingDialog(other.page);
+      await dialog.getByRole("button", { name: "Agendar cita" }).click();
+      await expect(dialog.getByRole("alert")).toContainText(
+        `El horario de las ${taken} ya no está disponible`,
+      );
+      // The hour is gone; the customer, the service and the professional stay.
+      await expect(dialog.getByRole("radio", { name: taken, exact: true })).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "Cambiar" })).toBeVisible();
+      await expect(dialog.getByRole("checkbox", { name: "Afeitado clásico" })).toBeChecked();
+      await expect(dialog.getByRole("radio", { name: RAMIRO })).toBeChecked();
+      await expect(dialog.getByText("Falta: hora.")).toBeVisible();
+      await other.page.keyboard.press("Escape");
       await expect(appointmentCard(other.page, winner)).toBeVisible();
       await expect(appointmentCard(other.page, loser)).toHaveCount(0);
     } finally {

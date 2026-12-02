@@ -8,8 +8,6 @@ interface SlotPickerProps {
   timeZone: string;
   isLoading: boolean;
   failed: boolean;
-  /** Shown instead of the times when the choice cannot be made yet. */
-  hint?: string;
 }
 
 /** The free start times of one day, in the branch's zone. */
@@ -20,12 +18,10 @@ export function SlotPicker({
   timeZone,
   isLoading,
   failed,
-  hint,
 }: SlotPickerProps) {
   const { t } = useTranslation(["appointments", "common"]);
   let content;
-  if (hint) content = <p className="text-sm text-muted-foreground">{hint}</p>;
-  else if (isLoading) content = <LoadingState label={t("common:loading")} />;
+  if (isLoading) content = <LoadingState label={t("common:loading")} />;
   else if (failed)
     content = <p className="text-sm text-destructive">{t("agenda.form.slotsFailed")}</p>;
   else if (starts.length === 0)

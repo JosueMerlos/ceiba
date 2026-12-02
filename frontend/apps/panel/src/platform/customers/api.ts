@@ -113,7 +113,12 @@ export function useCustomerHistory(
 }
 
 /** The branch's figures for one customer; same permission as the history, so it is asked for only when it is read. */
-export function useCustomerStats(branchId: string, customerId: string, enabled: boolean) {
+export function useCustomerStats(
+  branchId: string,
+  customerId: string,
+  enabled: boolean,
+  options: { throwOnError?: boolean } = {},
+) {
   const client = useApiClient();
   const { companyId, path } = useBranchScope(branchId);
   return useQuery({
@@ -125,6 +130,7 @@ export function useCustomerStats(branchId: string, customerId: string, enabled: 
         }),
       ),
     enabled,
+    ...options,
   });
 }
 

@@ -70,13 +70,17 @@ export function everyServiceQuery(
 }
 
 /** Every bookable service (all pages, active only): what can be given to a professional. */
-export function useEveryActiveServiceQuery({ enabled = true } = {}) {
+export function useEveryActiveServiceQuery({
+  enabled = true,
+  ...options
+}: { enabled?: boolean; throwOnError?: boolean } = {}) {
   const client = useApiClient();
   const scope = useCatalogScope();
   return useQuery({
     ...everyServiceQuery(client, scope, false),
     select: (services: Service[]) => services.filter((service) => service.active),
     enabled,
+    ...options,
   });
 }
 
@@ -195,6 +199,28 @@ export function useServiceOverridesQuery(branchId: string | undefined, { enabled
         ),
       ),
     enabled: enabled && !!branchId,
+  });
+}
+
+/** Every override of a branch (all pages). A failure only costs the branch's own values, never the screen. */
+export function useEveryServiceOverrideQuery(branchId: string) {
+  const client = useApiClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useQuery({
+    queryKey: [
+      ...catalogKeys.overrides(organizationId, companyId, branchId),
+      "every-page",
+    ] as const,
+    queryFn: () =>
+      allPages((page) =>
+        unwrap(
+          client.GET(
+            "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/service_overrides",
+            { params: { path: { ...path, branch_id: branchId }, query: page } },
+          ),
+        ),
+      ),
+    throwOnError: false,
   });
 }
 

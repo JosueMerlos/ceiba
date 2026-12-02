@@ -11,14 +11,16 @@ export function useAgendaUrlState(
   const [params, setParams] = useSearchParams();
 
   const update = useCallback(
-    (key: string, value: string) =>
+    (key: string, value: string | null, options?: { replace: boolean }) =>
       setParams((current) => {
         const next = new URLSearchParams(current);
-        next.set(key, value);
+        if (value === null) next.delete(key);
+        else next.set(key, value);
         return next;
-      }),
+      }, options),
     [setParams],
   );
+  const clearCustomer = useCallback(() => update("customer", null, { replace: true }), [update]);
 
   const requestedDate = params.get("date");
   const requestedMode = AGENDA_MODES.find((mode) => mode === params.get("view"));
@@ -28,6 +30,9 @@ export function useAgendaUrlState(
     date: requestedDate && isPlainDate(requestedDate) ? requestedDate : todayInZone(timeZone),
     mode: requestedMode && allowed ? requestedMode : ("professionals" as AgendaMode),
     weekProfessionalId: params.get("pro"),
+    /** A customer's file sends here to book for them; the agenda reads it once and cleans the URL. */
+    customerId: params.get("customer"),
+    clearCustomer,
     setDate: (date: PlainDate) => update("date", date),
     setMode: (mode: AgendaMode) => update("view", mode),
     setWeekProfessional: (id: string) => update("pro", id),

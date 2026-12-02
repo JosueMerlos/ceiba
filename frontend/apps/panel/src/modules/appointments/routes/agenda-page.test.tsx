@@ -1,6 +1,6 @@
 import { focusManager } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   PROFESSIONAL_PERMISSIONS,
   RECEPTION_PERMISSIONS,
@@ -570,6 +570,8 @@ describe("Agenda: celular", () => {
   });
 
   it("tocar un hueco libre abre Nueva cita con ese profesional y esa hora", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-17T16:00:00.000Z") });
+    onTestFinished(() => void vi.useRealTimers());
     narrowScreen();
     asReception();
     const wednesday = (id: string) => [
@@ -589,10 +591,11 @@ describe("Agenda: celular", () => {
     expect(first!.getAttribute("aria-label")).toContain("9:00");
     await user.click(first!);
 
-    const panel = await screen.findByRole("complementary", { name: "Nueva cita" });
-    expect(within(panel).getByRole("combobox", { name: "Profesional" }).textContent).toContain(
-      "Luis Pérez",
-    );
+    const dialog = await screen.findByRole("dialog", { name: "Nueva cita" });
+    const luis = within(dialog).getByRole("radio", { name: /Luis Pérez/ });
+    expect(luis.getAttribute("aria-checked")).toBe("true");
+    expect(within(dialog).getByText(/^Desde la agenda: Luis Pérez, 9:00\sa\.\sm\.$/)).toBeTruthy();
+    expect(within(dialog).getByText(/^Miércoles 18 de nov, 9:00\sa\.\sm\.$/)).toBeTruthy();
   });
 });
 

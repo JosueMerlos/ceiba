@@ -17,6 +17,12 @@ interface WriteContext {
   branchPath: { organization_id: string; company_id: string; branch_id: string };
 }
 
+interface WriteOptions {
+  silent?: boolean;
+  waitsForAgenda?: boolean;
+  networkMode?: "online" | "always";
+}
+
 /**
  * A write on the agenda. Whatever its outcome, the agenda is fetched again: it may have changed under the user. So are
  * the customers' appointment lists and figures, which count the same appointments.
@@ -24,6 +30,7 @@ interface WriteContext {
 function useAgendaWrite<Variables, Result>(
   branchId: string,
   write: (context: WriteContext, variables: Variables) => Promise<Result>,
+  { silent = false, waitsForAgenda = true, networkMode = "online" }: WriteOptions = {},
 ) {
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -31,18 +38,25 @@ function useAgendaWrite<Variables, Result>(
   return useMutation({
     mutationFn: (variables: Variables) =>
       write({ client, branchPath: { ...path, branch_id: branchId } }, variables),
-    onSettled: () =>
-      Promise.all([
+    meta: { silent },
+    networkMode,
+    onSettled: () => {
+      const refreshed = Promise.all([
         ...[agendaKeys.all, agendaKeys.availability, agendaKeys.details].map((key) =>
           queryClient.invalidateQueries({ queryKey: key(organizationId, companyId) }),
         ),
         ...[customerKeys.histories, customerKeys.allStats].map((key) =>
           queryClient.invalidateQueries({ queryKey: key(companyId) }),
         ),
-      ]),
+      ]);
+      return waitsForAgenda ? refreshed : undefined;
+    },
   });
 }
 
+// The booking modal shows every failure itself, and closes on the answer: waiting for the agenda would let its own hours
+// arrive without the one just booked while it is still open. Offline it fails at once: a paused booking would be sent by
+// itself when the network is back, maybe long after the call.
 export const useBookAppointment = (branchId: string) =>
   useAgendaWrite(
     branchId,
@@ -53,6 +67,7 @@ export const useBookAppointment = (branchId: string) =>
           body,
         }),
       ),
+    { silent: true, waitsForAgenda: false, networkMode: "always" },
   );
 
 export const useStatusAction = (branchId: string) =>

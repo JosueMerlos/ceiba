@@ -261,15 +261,11 @@ test.describe("agenda del día con horas en filas", () => {
     await page.getByRole("button", { name: "Cerrar próximas llegadas" }).click();
 
     await page.getByRole("button", { name: "Nueva cita" }).click();
-    const form = page.getByRole("complementary", { name: "Nueva cita" });
+    const form = page.getByRole("dialog", { name: "Nueva cita" });
     await expect(form).toBeVisible();
     const formBox = (await form.boundingBox())!;
-    expect(
-      formBox.y + formBox.height,
-      "el formulario se limita al alto de la hoja",
-    ).toBeLessThanOrEqual(frame.y + frame.height + 1);
-    const body = form.locator("[data-slot=context-panel-body]");
-    expect(await body.evaluate((element) => getComputedStyle(element).overflowY)).toBe("auto");
+    expect(formBox.y, "el modal cabe en la ventana").toBeGreaterThanOrEqual(0);
+    expect(formBox.y + formBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     await shot(page, testInfo, "55-nueva-cita-con-tope");
   });
 

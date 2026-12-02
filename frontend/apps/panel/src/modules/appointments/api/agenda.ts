@@ -32,13 +32,15 @@ export const agendaKeys = {
     branch: string,
     services: string,
     professional: string | null,
-    date: string,
-  ) => ["agenda", "availability", org, company, branch, services, professional, date] as const,
+    from: string,
+    to: string,
+  ) => ["agenda", "availability", org, company, branch, services, professional, from, to] as const,
   details: (org: string, company: string) => ["agenda", "details", org, company] as const,
   detail: (org: string, company: string, branch: string, id: string) =>
     ["agenda", "details", org, company, branch, id] as const,
   chain: (org: string, company: string, branch: string, id: string | null) =>
     ["agenda", "details", org, company, "chain", branch, id] as const,
+  allCustomers: (org: string, company: string) => ["agenda", "customers", org, company] as const,
   customers: (org: string, company: string, branch: string, term: string) =>
     ["agenda", "customers", org, company, branch, term] as const,
 };
@@ -47,7 +49,11 @@ export function useAgendaAppointments(
   branchId: string,
   from: PlainDate,
   to: PlainDate,
-  { professionalId, enabled = true }: { professionalId?: string; enabled?: boolean } = {},
+  {
+    professionalId,
+    enabled = true,
+    ...options
+  }: { professionalId?: string; enabled?: boolean; throwOnError?: boolean } = {},
 ) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
@@ -73,6 +79,7 @@ export function useAgendaAppointments(
     refetchInterval: AGENDA_REFRESH_MS,
     // "always": the screen stays open all day, and the data may be fresher than staleTime yet already outdated.
     refetchOnWindowFocus: "always",
+    ...options,
   });
 }
 

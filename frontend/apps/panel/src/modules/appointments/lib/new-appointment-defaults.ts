@@ -3,10 +3,9 @@ import type { AgendaMode } from "./agenda-lens";
 
 /**
  * Who a new appointment starts with: the professional whose column was clicked, or whose week is on screen, provided they
- * can be booked; otherwise the first one who can. The key changes with that origin, so a click in another column at the
- * same hour opens a fresh form instead of keeping the previous choice.
+ * can be booked. Null means anyone: no one was pointed at.
  */
-export function newAppointmentDefaults({
+export function newAppointmentProfessional({
   mode,
   slot,
   weekProfessionalId,
@@ -16,17 +15,11 @@ export function newAppointmentDefaults({
   slot: AgendaSlot | null;
   weekProfessionalId: string | null;
   professionals: readonly { id: string }[];
-}) {
-  const bookable = (id: string | null | undefined) =>
-    id && professionals.some((person) => person.id === id) ? id : null;
-  const fromOrigin =
-    mode === "professionals"
-      ? bookable(slot?.resourceId)
-      : mode === "week"
-        ? bookable(weekProfessionalId)
-        : null;
-  return {
-    professionalId: fromOrigin ?? professionals[0]?.id ?? null,
-    key: [mode, slot?.startsAt ?? "button", slot?.resourceId ?? "", fromOrigin ?? ""].join("|"),
-  };
+}): string | null {
+  const pointedAt =
+    mode === "professionals" ? slot?.resourceId : mode === "week" ? weekProfessionalId : null;
+  return professionals.find((person) => person.id === pointedAt)?.id ?? null;
 }
+
+/** The "booked" notice: it offers to book another one, which only the agenda that opened it can do. */
+export const BOOKED_TOAST_ID = "appointment-booked";

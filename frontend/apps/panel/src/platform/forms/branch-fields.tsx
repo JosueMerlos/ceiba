@@ -26,14 +26,18 @@ const todayIn = (timeZone: string) =>
 
 export function BranchDatePicker({
   timeZone,
+  formatDate = formatPlainDate,
   ...props
-}: Omit<DatePickerProps, BoundDateProps> & { timeZone: string }) {
+}: Omit<DatePickerProps, BoundDateProps> & {
+  timeZone: string;
+  formatDate?: DatePickerProps["formatDate"];
+}) {
   const { t } = useTranslation("common");
   return (
     <DatePicker
       {...props}
       today={todayIn(timeZone)}
-      formatDate={formatPlainDate}
+      formatDate={formatDate}
       placeholder={t("fields.pickDate")}
       calendarLabel={t("fields.calendar")}
       previousMonthLabel={t("fields.previousMonth")}

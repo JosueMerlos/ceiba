@@ -10,15 +10,21 @@ import { SlotPicker } from "./slot-picker";
 interface SlotSelectionOptions {
   branchId: string;
   serviceIds: readonly string[];
-  initial: { professionalId: string | null; day: PlainDate; startsAt?: string | null };
+  initial: { professionalId: string; day: PlainDate };
 }
 
 /** Who, which day and at what time: changing the person or the day discards the chosen time. */
 export function useSlotSelection({ branchId, serviceIds, initial }: SlotSelectionOptions) {
   const [professionalId, setProfessionalId] = useState(initial.professionalId);
   const [day, setDay] = useState(initial.day);
-  const [wanted, setWanted] = useState(initial.startsAt ?? null);
-  const availability = useFreeSlots({ branchId, serviceIds, professionalId, date: day });
+  const [wanted, setWanted] = useState<string | null>(null);
+  const availability = useFreeSlots({
+    branchId,
+    serviceIds,
+    professionalId,
+    from: day,
+    to: day,
+  });
   const free = availability.data?.data;
 
   // Only what the engine offers: a start over the appointment itself, outside hours or over another booking is not free.
@@ -31,7 +37,6 @@ export function useSlotSelection({ branchId, serviceIds, initial }: SlotSelectio
     starts,
     startsAt,
     availability,
-    freeSlot: free?.find((slot) => Date.parse(slot.starts_at) === Date.parse(wanted ?? "")),
     choose: setWanted,
     changeProfessional(next: string) {
       setProfessionalId(next);
@@ -49,24 +54,16 @@ export type SlotSelection = ReturnType<typeof useSlotSelection>;
 export function ProfessionalField({
   selection,
   professionals,
-  onChange,
 }: {
   selection: SlotSelection;
   professionals: readonly AgendaProfessional[];
-  onChange?(id: string): void;
 }) {
   const { t } = useTranslation("appointments");
   const id = useId();
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{t("agenda.form.professional")}</Label>
-      <Select
-        value={selection.professionalId ?? undefined}
-        onValueChange={(value) => {
-          selection.changeProfessional(value);
-          onChange?.(value);
-        }}
-      >
+      <Select value={selection.professionalId} onValueChange={selection.changeProfessional}>
         <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>
@@ -86,12 +83,10 @@ export function DayAndTimeFields({
   selection,
   timeZone,
   dayLabel,
-  hint,
 }: {
   selection: SlotSelection;
   timeZone: string;
   dayLabel: string;
-  hint?: string;
 }) {
   const id = useId();
   return (
@@ -112,7 +107,6 @@ export function DayAndTimeFields({
         timeZone={timeZone}
         isLoading={selection.availability.isPending}
         failed={selection.availability.isError}
-        hint={hint}
       />
     </>
   );

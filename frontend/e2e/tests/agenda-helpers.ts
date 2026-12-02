@@ -15,6 +15,22 @@ export function nextWorkingDay(from = new Date()) {
   return day.toISOString().slice(0, 10);
 }
 
+export const plainSpaces = (text: string) => text.replace(/\s/g, " ");
+
+/** The instants that fall on a day of the branch, as its own clock reads them. */
+export const branchTimes = (instants: string[], day: string) =>
+  instants
+    .map((instant) => new Date(instant))
+    .filter((at) => at.toLocaleDateString("en-CA", { timeZone: BRANCH_ZONE }) === day)
+    .map((at) => {
+      const clock = at.toLocaleTimeString("en-US", {
+        timeZone: BRANCH_ZONE,
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      return plainSpaces(clock).replace("AM", "a. m.").replace("PM", "p. m.");
+    });
+
 export const uniquePhone = (stamp: number, offset = 0) => `8${String(stamp + offset).slice(-7)}`;
 
 export const appointmentCard = (page: Page, customer: string) =>
@@ -39,26 +55,39 @@ export async function openAgenda(page: Page, email: string, day: string) {
   await expect(page.getByRole("heading", { level: 1, name: /Agenda del/ })).toBeVisible();
 }
 
+export const bookingDialog = (page: Page) => page.getByRole("dialog", { name: "Nueva cita" });
+
 export async function startBooking(page: Page, professional: string, service: string) {
   await page.getByRole("button", { name: "Nueva cita" }).click();
-  const panel = sidePanel(page, "Nueva cita");
-  await panel.getByRole("combobox", { name: "Profesional" }).click();
-  await page.getByRole("option", { name: professional }).click();
-  await panel.getByRole("checkbox", { name: service }).click();
-  return panel;
+  const dialog = bookingDialog(page);
+  await dialog.getByRole("radio", { name: professional }).click();
+  await dialog.getByRole("checkbox", { name: service }).click();
+  return dialog;
 }
 
+/** The free hours of the chosen day: the only radios whose name is just a time. */
 export const freeTimes = (page: Page) =>
-  sidePanel(page, "Nueva cita").getByRole("button", { name: /\d:\d\d/ });
+  bookingDialog(page).getByRole("radio", { name: /^\d{1,2}:\d\d\s[ap]\.\sm\.$/ });
+
+export async function chooseCustomer(page: Page, name: string, phone: string) {
+  const dialog = bookingDialog(page);
+  await dialog.getByRole("searchbox", { name: "Buscar cliente por nombre o teléfono" }).fill(phone);
+  await dialog.getByRole("button", { name: new RegExp(name) }).click();
+  await expect(dialog.getByRole("button", { name: "Cambiar" })).toBeVisible();
+}
 
 export async function chooseNewCustomer(page: Page, name: string, phone: string) {
-  const panel = sidePanel(page, "Nueva cita");
-  await panel.getByLabel("Buscar cliente").fill(name);
-  await panel.getByRole("button", { name: "Crear cliente" }).click();
-  await panel.getByLabel("Nombre completo").fill(name);
-  await panel.getByLabel("Teléfono").fill(phone);
-  await panel.getByRole("button", { name: "Guardar cliente" }).click();
-  await expect(panel.getByRole("button", { name: "Cambiar cliente" })).toBeVisible();
+  const dialog = bookingDialog(page);
+  await dialog.getByRole("button", { name: "Crear cliente nuevo" }).click();
+  await dialog.getByLabel("Nombre completo").fill(name);
+  await dialog.getByLabel("Teléfono", { exact: true }).fill(phone);
+  await dialog.getByRole("button", { name: "Crear y usar en la cita" }).click();
+  await expect(dialog.getByRole("button", { name: "Cambiar" })).toBeVisible();
+}
+
+export async function confirmBooking(page: Page) {
+  await bookingDialog(page).getByRole("button", { name: "Agendar cita" }).click();
+  await expect(bookingDialog(page)).toHaveCount(0);
 }
 
 export async function bookNewCustomer(
@@ -73,7 +102,7 @@ export async function bookNewCustomer(
   await startBooking(page, professional, service);
   await freeTimes(page).first().click();
   await chooseNewCustomer(page, customer, phone);
-  await sidePanel(page, "Nueva cita").getByRole("button", { name: "Confirmar cita" }).click();
+  await confirmBooking(page);
   await expect(appointmentCard(page, customer)).toBeVisible();
 }
 

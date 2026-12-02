@@ -44,7 +44,7 @@ export function RescheduleForm({
   const invalid = validationMessage(move.error, t);
 
   function submit() {
-    if (!selection.startsAt || !selection.professionalId) return;
+    if (!selection.startsAt) return;
     const body = { starts_at: selection.startsAt, professional_id: selection.professionalId };
     move.mutate(
       { id: appointment.id, key: keys.keyFor(body), body },
