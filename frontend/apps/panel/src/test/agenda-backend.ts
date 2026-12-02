@@ -1,7 +1,7 @@
 import type { components } from "@ceiba/api-client";
 import { delay, http, HttpResponse } from "msw";
 import { CATALOG, page } from "./catalog-backend";
-import { ids, problem } from "./fixtures";
+import { ids, problem, service, serviceOverride, validationProblem } from "./fixtures";
 import { server } from "./server";
 
 type Schemas = components["schemas"];
@@ -58,6 +58,8 @@ export const agendaAppointment = (overrides: Partial<AgendaAppointment> = {}): A
   }) as AgendaAppointment;
 
 const named = (id: string, name: string) => ({ id, name });
+const dayInManagua = (iso: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Managua" }).format(new Date(iso));
 
 interface AgendaBackendOptions {
   appointments?: AgendaAppointment[];
@@ -69,7 +71,13 @@ interface AgendaBackendOptions {
     /** False for a paused professional; listed as active when left out. */
     active?: boolean;
   }[];
-  services?: { id: string; name: string }[];
+  /** Left out, a service lasts 45 minutes and costs 20 000 minor units. */
+  services?: ({ id: string; name: string } & Partial<Schemas["Service"]>)[];
+  /** The branch's own values by service. */
+  overrides?: Record<string, Partial<Schemas["ServiceOverride"]>>;
+  /** Secondary reads that answer 403: the branch's own values, its hours and the customer's figures. */
+  secondaryForbidden?: boolean;
+  stats?: Partial<Schemas["CustomerAppointmentStats"]>;
   archivedServices?: { id: string; name: string }[];
   resources?: { id: string; name: string; active: boolean; archived_at: string | null }[];
   availability?: {
@@ -78,10 +86,17 @@ interface AgendaBackendOptions {
     starts_at: string;
     ends_at: string;
   }[];
-  customers?: { id: string; full_name: string; phone_e164: string }[];
+  customers?: {
+    id: string;
+    full_name: string;
+    phone_e164: string;
+    archived_at?: string | null;
+  }[];
+  /** Answers the creation of a customer with a 422 on this field. */
+  customerInvalid?: { field: string; message: string };
   /** Answers the read of one customer with this status instead of the customer. */
   customerReadStatus?: number;
-  /** Forces the answer of the next write: booking, moving or changing a status. */
+  /** Forces the answer of the writes: booking, moving or changing a status. Status 0 drops the connection. */
   writeFailure?: { status: number; code: string };
   /** Someone else saves these notes first: the next save answers 409 and later reads return them. */
   notesSavedByOther?: string;
@@ -108,11 +123,15 @@ export function agendaBackend({
     { id: "p2", display_name: "Luis Pérez", branch_ids: [ids.branchA], service_ids: ["s1"] },
   ],
   services = [named("s1", "Corte de dama")],
+  overrides = {},
+  secondaryForbidden = false,
+  stats = {},
   archivedServices = [],
   resources = [{ id: "r1", name: "Sillón 1", active: true, archived_at: null }],
   availability = [],
   customers = [],
   customerReadStatus,
+  customerInvalid,
   writeFailure,
   details = {},
   notesSavedByOther,
@@ -136,7 +155,15 @@ export function agendaBackend({
     scheduleOwners: [] as string[],
     detailReads: 0,
     failure: writeFailure,
+    /** What the engine offers; a test changes it to model someone else's booking. */
+    availability,
+    customerStatsReads: [] as string[],
+    /** Runs when a booking arrives, before answering. */
+    onWrite: undefined as (() => void) | undefined,
   };
+  const catalog = services.map(({ id, name, ...rest }) =>
+    service(id, name, { duration_minutes: 45, ...rest }),
+  );
   const write = async (action: string, id: string | null, request: Request) => {
     const text = await request.text();
     state.writes.push({
@@ -145,8 +172,10 @@ export function agendaBackend({
       body: text ? JSON.parse(text) : null,
       key: request.headers.get("Idempotency-Key"),
     });
+    state.onWrite?.();
     if (state.failure) {
       const { status, code } = state.failure;
+      if (status === 0) return HttpResponse.error();
       return HttpResponse.json(problem(status, code), { status });
     }
     return HttpResponse.json({ data: agendaAppointment({ id: id ?? "nueva" }) }, { status: 201 });
@@ -194,16 +223,57 @@ export function agendaBackend({
       write(String(params.action), String(params.id), request),
     ),
     http.get(`${BRANCH(branchId)}/availability`, ({ request }) => {
-      state.availabilityQueries.push(new URL(request.url).searchParams);
+      const query = new URL(request.url).searchParams;
+      state.availabilityQueries.push(query);
+      const person = query.get("professional_id");
+      const requested = (query.get("service_ids") ?? "").split(",");
+      // Like the API: the totals are of the services asked for, with the branch's own values.
+      const total = (field: "duration_minutes" | "price_minor") =>
+        catalog
+          .filter((item) => requested.includes(item.id))
+          .reduce((sum, item) => sum + (overrides[item.id]?.[field] ?? item[field]), 0);
       return HttpResponse.json({
-        data: availability,
+        data: state.availability.filter((slot) => {
+          const day = dayInManagua(slot.starts_at);
+          return (
+            day >= query.get("from")! &&
+            day <= query.get("to")! &&
+            (person === "any" || slot.professional_id === person)
+          );
+        }),
         meta: {
           time_zone: "America/Managua",
-          duration_minutes: 45,
+          duration_minutes: total("duration_minutes"),
           buffer_before_minutes: 0,
           buffer_after_minutes: 0,
-          price: { amount_minor: 20_000, currency: "NIO" },
+          price: { amount_minor: total("price_minor"), currency: "NIO" },
           step_minutes: 15,
+        },
+      });
+    }),
+    http.get(`${BRANCH(branchId)}/service_overrides`, () =>
+      secondaryForbidden
+        ? forbidden()
+        : HttpResponse.json(
+            page(
+              Object.entries(overrides).map(([id, values]) =>
+                serviceOverride(`o-${id}`, id, branchId, values),
+              ),
+            ),
+          ),
+    ),
+    http.get(`${BRANCH(branchId)}/customers/:id/appointment_stats`, ({ params }) => {
+      state.customerStatsReads.push(String(params.id));
+      if (secondaryForbidden) return forbidden();
+      return HttpResponse.json({
+        data: {
+          total: 0,
+          attended: 0,
+          no_show: 0,
+          past: 0,
+          upcoming: 0,
+          last_visit_at: null,
+          ...stats,
         },
       });
     }),
@@ -226,6 +296,10 @@ export function agendaBackend({
     http.post(`${CATALOG}/branches/${branchId}/customers`, async ({ request }) => {
       const body = (await request.json()) as { full_name: string; phone_e164: string };
       state.createdCustomers.push(body);
+      if (customerInvalid) {
+        const { field, message } = customerInvalid;
+        return HttpResponse.json(validationProblem(field, "invalid", message), { status: 422 });
+      }
       return HttpResponse.json({ data: { id: "c-nuevo", ...body } }, { status: 201 });
     }),
     http.get(`${CATALOG}/appointments/professionals`, () => {
@@ -241,10 +315,12 @@ export function agendaBackend({
     }),
     http.get(`${CATALOG}/appointments/services`, ({ request }) => {
       const archived = new URL(request.url).searchParams.get("archived") === "true";
-      return HttpResponse.json(page(archived ? archivedServices : services));
+      return HttpResponse.json(page(archived ? archivedServices : catalog));
     }),
     http.get(`${BRANCH(branchId)}/resources`, () => HttpResponse.json(page(resources))),
-    http.get(`${BRANCH(branchId)}/schedule`, () => HttpResponse.json({ data: branchSchedule })),
+    http.get(`${BRANCH(branchId)}/schedule`, () =>
+      secondaryForbidden ? forbidden() : HttpResponse.json({ data: branchSchedule }),
+    ),
     http.get(`${BRANCH(branchId)}/professionals/:id/schedule`, ({ params }) => {
       state.scheduleOwners.push(String(params.id));
       return HttpResponse.json({ data: professionalSchedules[String(params.id)] ?? [] });

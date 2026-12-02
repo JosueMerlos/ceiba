@@ -1,0 +1,649 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  RECEPTION_PERMISSIONS,
+  agendaAppointment,
+  agendaBackend,
+} from "../../../../../test/agenda-backend";
+import { branch, ids, meFixture } from "../../../../../test/fixtures";
+import { renderApp } from "../../../../../test/render-app";
+import { signedInBackend } from "../../../../../test/server";
+
+const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
+// Tuesday 2026-11-17, 10:00 in Managua; the agenda is open on Wednesday.
+const NOW = new Date("2026-11-17T16:00:00.000Z");
+const route = "/agenda?date=2026-11-18";
+const ana = { id: "c1", full_name: "Ana Ruiz", phone_e164: "+50588887777" };
+const CONFLICT = { status: 409, code: "appointments.slot_unavailable" };
+
+const corte = { id: "s1", name: "Corte de dama", category: "Cabello", price_minor: 35_000 };
+const tinte = {
+  id: "s2",
+  name: "Tinte completo",
+  category: "Color",
+  duration_minutes: 90,
+  price_minor: 120_000,
+};
+const staff = [
+  {
+    id: "p1",
+    display_name: "Rosa Martínez",
+    branch_ids: [ids.branchA],
+    service_ids: ["s1", "s2"],
+  },
+  { id: "p2", display_name: "Luis Pérez", branch_ids: [ids.branchA], service_ids: ["s1"] },
+];
+
+/** A free start on the given UTC instant; 15:00Z is 9:00 a. m. in Managua. */
+const free = (startsAt: string, professionalId = "p1", resourceId: string | null = null) => ({
+  professional_id: professionalId,
+  resource_id: resourceId,
+  starts_at: startsAt,
+  ends_at: new Date(Date.parse(startsAt) + 45 * 60_000).toISOString(),
+});
+const nine = free("2026-11-18T15:00:00.000Z");
+const ten = free("2026-11-18T16:00:00.000Z");
+const two = free("2026-11-18T20:00:00.000Z");
+
+const open = (weekday: number) => ({
+  id: `w${weekday}`,
+  weekday,
+  starts_at_local: "09:00",
+  ends_at_local: "17:00",
+});
+const monToSat = [1, 2, 3, 4, 5, 6].map(open);
+
+const backend = (options: Parameters<typeof agendaBackend>[0] = {}) => {
+  signedInBackend({
+    me: meFixture({ role: "receptionist", permissions: RECEPTION_PERMISSIONS }),
+    branches: [centro],
+  });
+  return agendaBackend({
+    services: [corte, tinte],
+    professionals: staff,
+    availability: [nine, ten, two],
+    customers: [ana],
+    branchSchedule: monToSat,
+    ...options,
+  });
+};
+
+type User = Awaited<ReturnType<typeof renderApp>>["user"];
+
+async function openDialog(user: User) {
+  await user.click(await screen.findByRole("button", { name: "Nueva cita" }));
+  return screen.findByRole("dialog", { name: "Nueva cita" });
+}
+
+const service = (dialog: HTMLElement, name: RegExp) =>
+  within(dialog).findByRole("checkbox", { name });
+const hour = (dialog: HTMLElement, name: RegExp) => within(dialog).findByRole("radio", { name });
+const summary = (dialog: HTMLElement) =>
+  within(dialog).getByRole("complementary", { name: "Resumen de la cita" });
+const submit = (dialog: HTMLElement, name = "Agendar cita") =>
+  within(dialog).getByRole("button", { name });
+
+async function pickCustomer(dialog: HTMLElement, user: User) {
+  await user.type(within(dialog).getByRole("searchbox"), "Ana");
+  await user.click(await within(dialog).findByRole("button", { name: /Ana Ruiz/ }));
+}
+
+async function fill(user: User) {
+  const dialog = await openDialog(user);
+  await pickCustomer(dialog, user);
+  await user.click(await service(dialog, /Corte de dama/));
+  await user.click(await hour(dialog, /^10:00/));
+  return dialog;
+}
+
+beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("Nueva cita: servicios, profesional y horas", () => {
+  it("con el navegador en Madrid lista solo las horas de la respuesta, en hora de Managua", async () => {
+    vi.stubEnv("TZ", "Europe/Madrid");
+    backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    expect(
+      within(dialog).getByText("Elija al menos un servicio para ver las horas libres."),
+    ).toBeTruthy();
+
+    await user.click(await service(dialog, /Corte de dama/));
+
+    const times = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole("radio")
+        .map((item) => item.textContent);
+    const morning = await within(dialog).findByRole("radiogroup", { name: "Mañana" });
+    expect(times(morning)).toEqual(["9:00\u00a0a.\u00a0m.", "10:00\u00a0a.\u00a0m."]);
+    expect(times(within(dialog).getByRole("radiogroup", { name: "Tarde" }))).toEqual([
+      "2:00\u00a0p.\u00a0m.",
+    ]);
+  });
+
+  it("numera los servicios en el orden en que se marcan y los envía así", async () => {
+    const state = backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await pickCustomer(dialog, user);
+
+    await user.click(await service(dialog, /Tinte completo/));
+    await user.click(await service(dialog, /Corte de dama/));
+    expect((await service(dialog, /Tinte completo/)).textContent).toMatch(/^1/);
+    expect((await service(dialog, /Corte de dama/)).textContent).toMatch(/^2/);
+    await user.click(await hour(dialog, /^10:00/));
+    await user.click(submit(dialog));
+
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    expect(state.writes[0]?.body).toMatchObject({ service_ids: ["s2", "s1"] });
+  });
+
+  it("los marcados siguen a la vista al filtrar otra categoría", async () => {
+    backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+    const categories = within(dialog).getByRole("group", { name: "Categorías" });
+
+    await user.click(within(categories).getByRole("button", { name: "Color" }));
+    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(2);
+    await user.click(await service(dialog, /Corte de dama/));
+
+    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1);
+  });
+
+  it("con cinco servicios marcados no deja marcar un sexto", async () => {
+    const services = Array.from({ length: 6 }, (_, index) => ({
+      id: `x${index}`,
+      name: `Servicio ${index}`,
+    }));
+    backend({ services });
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    for (const { name } of services.slice(0, 5)) {
+      await user.click(await service(dialog, new RegExp(name)));
+    }
+
+    expect(await service(dialog, /Servicio 5/)).toHaveProperty("disabled", true);
+    expect(await service(dialog, /Servicio 4/)).toHaveProperty("disabled", false);
+  });
+
+  it("quien no hace un servicio elegido queda deshabilitado y lo dice", async () => {
+    backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    const person = (name: RegExp) => within(dialog).getByRole("radio", { name });
+    expect(person(/Luis Pérez/).textContent).toContain("Disponible");
+
+    await user.click(await service(dialog, /Tinte completo/));
+
+    expect(person(/Luis Pérez/).textContent).toContain("No hace tinte completo");
+    expect(person(/Luis Pérez/)).toHaveProperty("disabled", true);
+    await user.click(person(/Luis Pérez/));
+    expect(person(/Cualquiera/).getAttribute("aria-checked")).toBe("true");
+    expect(person(/Cualquiera/).textContent).toContain("1 puede hacerlo");
+  });
+
+  it("«Cualquiera» muestra quién y qué recurso asigna la respuesta y envía a esa persona", async () => {
+    const state = backend({ availability: [free("2026-11-18T16:00:00.000Z", "p2", "r1")] });
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+
+    expect(within(summary(dialog)).getByText("Cualquiera → Luis Pérez")).toBeTruthy();
+    expect(within(summary(dialog)).getByText("Sillón 1")).toBeTruthy();
+    expect(within(summary(dialog)).getByText("Lo asigna el sistema")).toBeTruthy();
+    await user.click(submit(dialog));
+
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    expect(state.availabilityQueries.at(0)?.get("professional_id")).toBe("any");
+    expect(state.writes[0]?.body).toEqual({
+      customer_id: "c1",
+      service_ids: ["s1"],
+      professional_id: "p2",
+      starts_at: "2026-11-18T16:00:00.000Z",
+    });
+  });
+
+  it("sin recurso en la hora no hay fila de recurso", async () => {
+    backend();
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+
+    expect(within(summary(dialog)).queryByText("Recurso")).toBeNull();
+  });
+
+  it("cambiar de profesional conserva la hora solo si sigue libre", async () => {
+    backend({ availability: [ten, free("2026-11-18T16:00:00.000Z", "p2"), nine] });
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+    await user.click(within(dialog).getByRole("radio", { name: /Rosa Martínez/ }));
+    await user.click(await hour(dialog, /^10:00/));
+
+    await user.click(within(dialog).getByRole("radio", { name: /Luis Pérez/ }));
+    expect((await hour(dialog, /^10:00/)).getAttribute("aria-checked")).toBe("true");
+
+    await user.click(within(dialog).getByRole("radio", { name: /Rosa Martínez/ }));
+    await user.click(await hour(dialog, /^9:00/));
+    await user.click(within(dialog).getByRole("radio", { name: /Luis Pérez/ }));
+    await waitFor(() => expect(within(dialog).getByText("Falta: cliente, hora.")).toBeTruthy());
+  });
+
+  it("una sola consulta para los 7 días, con libres, lleno y cerrado", async () => {
+    const state = backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+    await hour(dialog, /^9:00/);
+
+    const days = within(within(dialog).getByRole("radiogroup", { name: "Día" })).getAllByRole(
+      "radio",
+    );
+    expect(days.map((item) => item.textContent)).toEqual([
+      "mié183 libres",
+      "jue19Lleno",
+      "vie20Lleno",
+      "sáb21Lleno",
+      "dom22Cerrado",
+      "lun23Lleno",
+      "mar24Lleno",
+    ]);
+    expect(days[4]).toHaveProperty("disabled", true);
+    expect(state.availabilityQueries).toHaveLength(1);
+    expect(state.availabilityQueries[0]?.get("from")).toBe("2026-11-18");
+    expect(state.availabilityQueries[0]?.get("to")).toBe("2026-11-24");
+
+    await user.click(days[1]!);
+    expect(
+      within(dialog).getByText(
+        "No quedan horas libres ese día para 45 min. Pruebe otro día u otro profesional.",
+      ),
+    ).toBeTruthy();
+    expect(state.availabilityQueries).toHaveLength(1);
+  });
+
+  it("el total sale de la respuesta y la tarjeta muestra el precio propio de la sucursal", async () => {
+    backend({ overrides: { s1: { price_minor: 40_000, duration_minutes: 60 } } });
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+
+    const card = await service(dialog, /Corte de dama/);
+    await waitFor(() => expect(card.textContent).toMatch(/1 h · C\$\s?400/));
+    await user.click(card);
+
+    await waitFor(() => expect(summary(dialog).textContent).toMatch(/Total · 1 hC\$\s?400/));
+  });
+});
+
+describe("Nueva cita: fechas pasadas", () => {
+  it("con el navegador en Tokio y la agenda en un día pasado parte de hoy en Managua", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    // 18:00 on the 17th in Managua is already the 18th in Tokyo.
+    vi.setSystemTime("2026-11-18T00:00:00.000Z");
+    const past = free("2026-11-17T23:30:00.000Z");
+    const next = free("2026-11-18T00:15:00.000Z");
+    const state = backend({ availability: [past, next] });
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-10" });
+    const dialog = await openDialog(user);
+    const days = within(within(dialog).getByRole("radiogroup", { name: "Día" })).getAllByRole(
+      "radio",
+    );
+    expect(days[0]?.textContent).toBe("mar17Hoy");
+
+    await user.click(await service(dialog, /Corte de dama/));
+    await hour(dialog, /^6:15/);
+    expect(within(dialog).queryByRole("radio", { name: /^5:30/ })).toBeNull();
+    expect(state.availabilityQueries[0]?.get("from")).toBe("2026-11-17");
+
+    await user.click(within(dialog).getByRole("button", { name: "Otra fecha" }));
+    const calendar = await within(dialog).findByRole("dialog", { name: "Calendario" });
+    const dayButton = async (text: string) => {
+      const buttons = await within(calendar).findAllByRole("button");
+      return buttons.find((item) => item.textContent === text);
+    };
+    await waitFor(async () => expect(await dayButton("16")).toHaveProperty("disabled", true));
+    expect(await dayButton("17")).toHaveProperty("disabled", false);
+  });
+
+  it("con el modal abierto, la hora que acaba de pasar deja de ofrecerse", async () => {
+    const ticks: (() => void)[] = [];
+    const real = window.setInterval.bind(window);
+    vi.spyOn(globalThis, "setInterval").mockImplementation(((
+      callback: () => void,
+      delay?: number,
+    ) => {
+      if (delay === 60_000) ticks.push(callback);
+      return real(callback, delay);
+    }) as typeof setInterval);
+    backend({ availability: [free("2026-11-17T16:30:00.000Z"), free("2026-11-17T17:00:00.000Z")] });
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-17" });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+    await hour(dialog, /^10:30/);
+
+    vi.setSystemTime("2026-11-17T16:31:00.000Z");
+    act(() => ticks.forEach((tick) => tick()));
+
+    expect(within(dialog).queryByRole("radio", { name: /^10:30/ })).toBeNull();
+    expect(within(dialog).getByRole("radio", { name: /^11:00/ })).toBeTruthy();
+  });
+});
+
+describe("Nueva cita: cliente", () => {
+  it("el elegido muestra teléfono e historial, pedido una sola vez", async () => {
+    const state = backend({
+      customers: [ana, { id: "c2", full_name: "Ana Gómez", phone_e164: "+50588880000" }],
+      stats: { total: 14, attended: 12, last_visit_at: "2026-11-12T16:00:00.000Z" },
+    });
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await pickCustomer(dialog, user);
+
+    expect(
+      await within(dialog).findByText("+505 8888 7777 · 14 citas · última visita 12 nov."),
+    ).toBeTruthy();
+    expect(state.customerStatsReads).toEqual(["c1"]);
+    await user.click(within(dialog).getByRole("button", { name: "Cambiar" }));
+    expect(within(dialog).getByRole("searchbox")).toBeTruthy();
+  });
+
+  it("busca por teléfono cuando se escriben dígitos", async () => {
+    const state = backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+
+    await user.type(within(dialog).getByRole("searchbox"), "8888-7777");
+
+    await waitFor(() => expect(state.customerQueries.at(-1)?.get("phone")).toBe("8888-7777"));
+  });
+
+  it("crea un cliente sin cerrar el modal y lo deja elegido como nuevo", async () => {
+    const state = backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+
+    await user.click(within(dialog).getByRole("button", { name: "Crear cliente nuevo" }));
+    await user.type(within(dialog).getByLabelText("Nombre completo"), "Eva Luna");
+    await user.type(within(dialog).getByLabelText("Teléfono"), "88881234");
+    await user.click(within(dialog).getByRole("button", { name: "Crear y usar en la cita" }));
+
+    expect(await within(dialog).findByText("Nuevo")).toBeTruthy();
+    expect(within(summary(dialog)).getByText("Eva Luna")).toBeTruthy();
+    expect(state.createdCustomers).toEqual([{ full_name: "Eva Luna", phone_e164: "88881234" }]);
+    expect(state.customerStatsReads).toEqual([]);
+  });
+
+  it("un 422 al crear se muestra en su campo", async () => {
+    backend({ customerInvalid: { field: "phone_e164", message: "El teléfono no es válido." } });
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+
+    await user.click(within(dialog).getByRole("button", { name: "Crear cliente nuevo" }));
+    await user.type(within(dialog).getByLabelText("Nombre completo"), "Eva Luna");
+    await user.type(within(dialog).getByLabelText("Teléfono"), "12");
+    await user.click(within(dialog).getByRole("button", { name: "Crear y usar en la cita" }));
+
+    expect(await within(dialog).findByText("El teléfono no es válido.")).toBeTruthy();
+    const phone = within(dialog).getByLabelText("Teléfono");
+    expect(phone.getAttribute("aria-invalid")).toBe("true");
+    expect(phone.getAttribute("aria-describedby")).toBeTruthy();
+    expect(
+      within(dialog).getByLabelText("Nombre completo").getAttribute("aria-invalid"),
+    ).toBeNull();
+  });
+});
+
+describe("Nueva cita: agendar", () => {
+  it("dice lo que falta, se acorta al completar y no envía nada incompleto", async () => {
+    const state = backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    expect(within(dialog).getByText("Falta: cliente, servicio, hora.")).toBeTruthy();
+
+    await user.click(await service(dialog, /Corte de dama/));
+    expect(within(dialog).getByText("Falta: cliente, hora.")).toBeTruthy();
+    expect(submit(dialog).getAttribute("aria-disabled")).toBe("true");
+    await user.click(submit(dialog));
+    await pickCustomer(dialog, user);
+    await user.click(await hour(dialog, /^10:00/));
+
+    expect(within(dialog).queryByText(/^Falta:/)).toBeNull();
+    expect(submit(dialog).getAttribute("aria-disabled")).toBe("false");
+    expect(state.writes).toEqual([]);
+  });
+
+  it("con éxito cierra, avisa y «Agendar otra» abre uno vacío", async () => {
+    const state = backend();
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+    await user.click(within(dialog).getByRole("button", { name: "Agregar una nota" }));
+    await user.type(within(dialog).getByLabelText(/Nota de la cita/), "Trae su tinte");
+
+    await user.click(submit(dialog));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva cita" })).toBeNull());
+    expect(state.writes[0]).toMatchObject({ body: { notes: "Trae su tinte" } });
+    expect(state.writes[0]?.key).toBeTruthy();
+    expect(
+      await screen.findByText(
+        /Cita agendada: Ana Ruiz, miércoles 18 de nov a las 10:00\sa\.\sm\. con Rosa Martínez/,
+      ),
+    ).toBeTruthy();
+    const [again] = screen.getAllByRole("button", { name: "Agendar otra" });
+    await user.click(again!);
+    const fresh = await screen.findByRole("dialog", { name: "Nueva cita" });
+    expect(within(fresh).getByText("Falta: cliente, servicio, hora.")).toBeTruthy();
+  });
+
+  it.each(["appointments.slot_unavailable", "appointments.person_unavailable"])(
+    "un 409 %s quita la hora aunque el motor la ofrezca con otra persona y conserva el resto",
+    async (code) => {
+      const state = backend({ writeFailure: { status: 409, code } });
+      const { user } = await renderApp({ route });
+      const dialog = await fill(user);
+      state.onWrite = () => {
+        state.availability = [nine, free(ten.starts_at, "p2"), two];
+      };
+
+      await user.click(submit(dialog));
+
+      expect((await within(dialog).findByRole("alert")).textContent).toMatch(
+        /El horario de las 10:00\sa\.\sm\. ya no está disponible/,
+      );
+      await waitFor(() => expect(state.availabilityQueries.length).toBeGreaterThan(1));
+      expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull();
+      expect(within(dialog).getByText("Falta: hora.")).toBeTruthy();
+      expect(within(summary(dialog)).getByText("Ana Ruiz")).toBeTruthy();
+      expect((await service(dialog, /Corte de dama/)).getAttribute("aria-checked")).toBe("true");
+      const day = within(dialog).getByRole("radio", { name: /^Miércoles 18/ });
+      expect(day.getAttribute("aria-checked")).toBe("true");
+
+      state.failure = undefined;
+      await user.click(await hour(dialog, /^9:00/));
+      expect(within(dialog).queryByRole("alert")).toBeNull();
+      await user.click(submit(dialog));
+      await waitFor(() => expect(state.writes).toHaveLength(2));
+      expect(state.writes[1]?.key).not.toBe(state.writes[0]?.key);
+    },
+  );
+
+  it("con un profesional concreto, el 409 conserva al profesional", async () => {
+    backend({ writeFailure: CONFLICT });
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await pickCustomer(dialog, user);
+    await user.click(await service(dialog, /Corte de dama/));
+    await user.click(within(dialog).getByRole("radio", { name: /Rosa Martínez/ }));
+    await user.click(await hour(dialog, /^10:00/));
+
+    await user.click(submit(dialog));
+
+    await within(dialog).findByRole("alert");
+    expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull();
+    const rosa = within(dialog).getByRole("radio", { name: /Rosa Martínez/ });
+    expect(rosa.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it.each([
+    ["un 500", { status: 500, code: "internal.error" }],
+    ["un corte de red", { status: 0, code: "" }],
+  ])(
+    "tras %s el reintento repite cuerpo y clave aunque el hueco ya no se ofrezca",
+    async (_, failure) => {
+      const state = backend({ writeFailure: failure });
+      const { user } = await renderApp({ route });
+      const dialog = await fill(user);
+      // The booking was saved and only its answer was lost: the engine no longer offers that hour.
+      state.onWrite = () => {
+        state.availability = [nine, two];
+      };
+
+      await user.click(submit(dialog));
+      const retry = await within(dialog).findByRole("button", { name: "Reintentar" });
+      await waitFor(() => expect(state.availabilityQueries.length).toBeGreaterThan(1));
+      state.failure = undefined;
+      await user.click(retry);
+
+      await waitFor(() => expect(state.writes).toHaveLength(2));
+      expect(state.writes[1]).toEqual(state.writes[0]);
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva cita" })).toBeNull());
+    },
+  );
+});
+
+describe("Nueva cita: teclado y cierre", () => {
+  it("es modal, atrapa el foco, Esc cierra sin escribir y un clic fuera no cierra", async () => {
+    const state = backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    for (let step = 0; step < 25; step += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+
+    const overlay = document.querySelector<HTMLElement>("[data-slot=dialog-overlay]")!;
+    await user.click(overlay);
+    expect(screen.getByRole("dialog", { name: "Nueva cita" })).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva cita" })).toBeNull());
+    expect(state.writes).toEqual([]);
+  });
+
+  it("las flechas mueven la elección y elegir en la Tarde suelta la de la Mañana", async () => {
+    backend();
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+    const nineRadio = await hour(dialog, /^9:00/);
+    await user.click(nineRadio);
+
+    await user.keyboard("{ArrowRight}");
+    const tenRadio = await hour(dialog, /^10:00/);
+    await waitFor(() => expect(tenRadio.getAttribute("aria-checked")).toBe("true"));
+    await user.click(await hour(dialog, /^2:00/));
+
+    const checked = within(dialog)
+      .getAllByRole("radio", { checked: true })
+      .map((item) => item.textContent);
+    expect(checked.filter((text) => /\d:\d\d/.test(text ?? ""))).toEqual(["2:00\u00a0p.\u00a0m."]);
+  });
+});
+
+describe("Nueva cita: así queda el día", () => {
+  const friday = agendaAppointment({
+    id: "viernes",
+    starts_at: "2026-11-20T15:00:00.000Z",
+    ends_at: "2026-11-20T15:45:00.000Z",
+    customer_name: "Valeria Duarte",
+  });
+
+  it("muestra el día elegido, no el de la agenda", async () => {
+    const state = backend({
+      appointments: [friday],
+      availability: [free("2026-11-20T16:00:00.000Z")],
+      professionalSchedules: { p1: monToSat },
+    });
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+    await user.click(within(dialog).getByRole("radio", { name: /^Viernes 20/ }));
+    await user.click(await hour(dialog, /^10:00/));
+
+    const panel = within(summary(dialog));
+    expect(await panel.findByText("Así queda el día de Rosa Martínez")).toBeTruthy();
+    expect(await panel.findByText("Valeria Duarte · Corte de dama")).toBeTruthy();
+    expect(await panel.findByText(/Libre hasta las 5:00\sp\.\sm\./)).toBeTruthy();
+    expect(
+      state.appointmentQueries.some(
+        (query) => query.get("from") === "2026-11-20" && query.get("professional_id") === "p1",
+      ),
+    ).toBe(true);
+  });
+
+  it("si los datos secundarios responden 403, la agenda y el modal siguen y nada dice libre", async () => {
+    backend({ secondaryForbidden: true });
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+
+    expect(within(summary(dialog)).getByText("Ana Ruiz")).toBeTruthy();
+    expect(within(dialog).queryByText(/Libre hasta/)).toBeNull();
+    expect(submit(dialog).getAttribute("aria-disabled")).toBe("false");
+  });
+});
+
+describe("Nueva cita desde la ficha del cliente", () => {
+  const fromFile = `${route}&customer=c1`;
+
+  it("abre con el cliente elegido y limpia la URL", async () => {
+    backend();
+    const { router } = await renderApp({ route: fromFile });
+
+    const dialog = await screen.findByRole("dialog", { name: "Nueva cita" });
+    expect(await within(summary(dialog)).findByText("Ana Ruiz")).toBeTruthy();
+    expect(router.state.location.search).toBe("?date=2026-11-18");
+  });
+
+  it.each([403, 404])("con un %s al leer el cliente abre sin cliente", async (status) => {
+    const state = backend({ customerReadStatus: status });
+    await renderApp({ route: fromFile });
+
+    const dialog = await screen.findByRole("dialog", { name: "Nueva cita" });
+    expect(await within(dialog).findByRole("searchbox")).toBeTruthy();
+    expect(state.customerReads).toEqual(["c1"]);
+    expect(within(dialog).getByText("Falta: cliente, servicio, hora.")).toBeTruthy();
+  });
+
+  it("un cliente archivado no queda elegido", async () => {
+    backend({ customers: [{ ...ana, archived_at: "2026-11-01T00:00:00.000Z" }] });
+    await renderApp({ route: fromFile });
+
+    const dialog = await screen.findByRole("dialog", { name: "Nueva cita" });
+    expect(await within(dialog).findByRole("searchbox")).toBeTruthy();
+    expect(within(summary(dialog)).queryByText("Ana Ruiz")).toBeNull();
+  });
+
+  it("sin permiso para agendar el enlace no abre nada", async () => {
+    signedInBackend({
+      me: meFixture({
+        role: "receptionist",
+        permissions: RECEPTION_PERMISSIONS.filter(
+          (key) => key !== "appointments.appointment.create",
+        ),
+      }),
+      branches: [centro],
+    });
+    const state = agendaBackend({ customers: [ana] });
+    const { router } = await renderApp({ route: fromFile });
+
+    await waitFor(() => expect(router.state.location.search).toBe("?date=2026-11-18"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.customerReads).toEqual([]);
+  });
+});

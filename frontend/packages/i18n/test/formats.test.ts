@@ -22,6 +22,8 @@ import {
   formatSinceMonth,
   formatTime,
   dateBlock,
+  dayTile,
+  formatDayHeading,
 } from "../src";
 
 const NBSP = "\u00a0";
@@ -213,5 +215,17 @@ describe("formatList", () => {
     expect(formatList(["8:00 – 9:00 a. m."])).toBe("8:00 – 9:00 a. m.");
     expect(formatList(["a", "b"])).toBe("a y b");
     expect(formatList(["a", "b", "c"])).toBe("a, b y c");
+  });
+});
+
+describe("días de calendario de la tira de una cita nueva", () => {
+  it("titula un día de calendario sin que ninguna zona lo mueva", () => {
+    expect(formatDayHeading("2026-12-01")).toBe("Martes 1 de dic");
+    expect(formatDayHeading("2026-12-05")).toBe("Sábado 5 de dic");
+  });
+
+  it("da el día corto y el número de una casilla de la tira", () => {
+    expect(dayTile("2026-12-02")).toEqual({ weekday: "mié", day: "2" });
+    expect(dayTile("2026-12-31")).toEqual({ weekday: "jue", day: "31" });
   });
 });
