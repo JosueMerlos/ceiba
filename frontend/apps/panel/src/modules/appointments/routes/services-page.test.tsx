@@ -606,8 +606,36 @@ describe("Servicios: detalle compacto", () => {
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
     const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
 
-    expect(await within(panel).findByText("Lo prestan: Don Efraín, Ana García")).toBeTruthy();
+    expect(await within(panel).findByText("Lo prestan: Don Efraín y Ana García")).toBeTruthy();
     expect(within(panel).queryByText(/Rosa Molina|Luis Pérez/)).toBeNull();
+  });
+
+  it("«Lo prestan» lee todas las páginas de profesionales y solo al abrir un servicio", async () => {
+    signedInBackend({ me: meFixture({ role: "company_manager", permissions: PROFESSIONAL_READ }) });
+    servicesBackend({ services: [corte] });
+    staffBackend();
+    const lists: (string | null)[] = [];
+    server.use(
+      http.get(`${CATALOG}/appointments/professionals`, ({ request }) => {
+        const after = new URL(request.url).searchParams.get("after");
+        lists.push(after);
+        return HttpResponse.json(
+          after === "p2"
+            ? { data: [ana], page: { has_more: false, next_cursor: null } }
+            : { data: [efrain], page: { has_more: true, next_cursor: "p2" } },
+        );
+      }),
+    );
+    const { user } = await openServices();
+
+    await screen.findByRole("button", { name: "Ver Corte clásico" });
+    expect(lists).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
+    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+
+    expect(await within(panel).findByText("Lo prestan: Don Efraín y Ana García")).toBeTruthy();
+    expect(lists).toEqual([null, "p2"]);
   });
 
   it("sin professional.read no pide profesionales ni pinta «Lo prestan»", async () => {

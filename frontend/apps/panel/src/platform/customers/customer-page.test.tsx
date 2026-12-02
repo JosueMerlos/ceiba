@@ -346,14 +346,19 @@ describe("ficha de cliente", () => {
       },
       requests,
     });
-    await renderApp({ route: ROUTE });
+    const { user } = await renderApp({ route: ROUTE });
 
     const history = await historyRegion();
     const upcoming = await within(history).findByRole("tabpanel", { name: "Próximas · 2" });
     expect(await within(upcoming).findByText("Primera futura")).toBeTruthy();
     expect(within(upcoming).getByText("Segunda futura")).toBeTruthy();
     expect(within(upcoming).queryByText("Pasada 0")).toBeNull();
-    expect(requests.map((request) => request.when).sort()).toEqual(["past", "upcoming"]);
+    expect(requests).toEqual([{ when: "upcoming", after: null }]);
+
+    await user.click(within(history).getByRole("tab", { name: "Pasadas · 105" }));
+    const pastPanel = within(history).getByRole("tabpanel", { name: "Pasadas · 105" });
+    expect(await within(pastPanel).findByText("Pasada 0")).toBeTruthy();
+    expect(requests.map((request) => request.when)).toEqual(["upcoming", "past"]);
   });
 
   it("sin próximas y con pasadas, abre en «Pasadas»", async () => {

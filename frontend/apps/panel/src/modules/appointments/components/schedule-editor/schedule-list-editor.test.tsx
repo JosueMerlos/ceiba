@@ -228,6 +228,25 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
       expect(screen.queryByRole("alertdialog")).toBeNull();
     });
 
+    it("si se agrega una franja mientras carga el de la sucursal, pide confirmar antes de reemplazar", async () => {
+      let resolve: (week: typeof branchWeek) => void = () => {};
+      const loadBranchSchedule = vi.fn(
+        () => new Promise<typeof branchWeek>((done) => (resolve = done)),
+      );
+      const { user } = await renderList({ slots: [], loadBranchSchedule });
+
+      await user.click(screen.getByRole("button", { name: "Usar horario de la sucursal" }));
+      await user.click(within(day("Martes")).getByRole("switch", { name: "Atiende el martes" }));
+      expect(times("Martes")).toHaveLength(2);
+      resolve(branchWeek);
+
+      expect(
+        await screen.findByRole("alertdialog", { name: "¿Usar el horario de la sucursal?" }),
+      ).toBeTruthy();
+      expect(times("Martes")).toHaveLength(2);
+      expect(times("Miércoles")).toEqual([]);
+    });
+
     it("no aparece si no se puede leer el horario de la sucursal ni en lectura", async () => {
       await renderList();
       expect(screen.queryByRole("button", { name: "Usar horario de la sucursal" })).toBeNull();

@@ -113,40 +113,40 @@ describe("formatos es-NI", () => {
   describe("zona", () => {
     const DECEMBER = "2026-12-14T15:00:00Z";
 
-    it("nombra la zona con su ciudad y el desfase en UTC: «Hora de Managua (UTC−6)»", () => {
-      expect(formatZoneLabel(MANAGUA, DECEMBER)).toBe("Hora de Managua (UTC\u22126)");
+    it("nombra la zona con su ciudad y el desfase en UTC, sin texto de la interfaz: «Managua (UTC−6)»", () => {
+      expect(formatZoneLabel(MANAGUA, DECEMBER)).toBe("Managua (UTC\u22126)");
     });
 
     it("una ciudad de dos palabras lleva espacio en lugar de «_»", () => {
       expect(formatZoneLabel("America/El_Salvador", DECEMBER)).toBe(
-        "Hora de El Salvador (UTC\u22126)",
+        "El Salvador (UTC\u22126)",
       );
       expect(formatZoneLabel("America/Argentina/Buenos_Aires", DECEMBER)).toBe(
-        "Hora de Buenos Aires (UTC\u22123)",
+        "Buenos Aires (UTC\u22123)",
       );
     });
 
     it("un desfase positivo lleva «+» y nunca «GMT»", () => {
-      expect(formatZoneLabel("Europe/Madrid", DECEMBER)).toBe("Hora de Madrid (UTC+1)");
+      expect(formatZoneLabel("Europe/Madrid", DECEMBER)).toBe("Madrid (UTC+1)");
     });
 
     it("el desfase de media hora sale con minutos: «UTC+5:30»", () => {
-      expect(formatZoneLabel("Asia/Kolkata", DECEMBER)).toBe("Hora de Kolkata (UTC+5:30)");
+      expect(formatZoneLabel("Asia/Kolkata", DECEMBER)).toBe("Kolkata (UTC+5:30)");
     });
 
     it("el desfase cero es solo «UTC»", () => {
-      expect(formatZoneLabel("Atlantic/Reykjavik", DECEMBER)).toBe("Hora de Reykjavik (UTC)");
+      expect(formatZoneLabel("Atlantic/Reykjavik", DECEMBER)).toBe("Reykjavik (UTC)");
     });
 
     it("el desfase es el del instante dado (horario de verano)", () => {
       expect(formatZoneLabel("Europe/Madrid", "2026-07-01T12:00:00Z")).toBe(
-        "Hora de Madrid (UTC+2)",
+        "Madrid (UTC+2)",
       );
     });
 
-    it("la variante corta es solo la ciudad: «Hora de Managua»", () => {
-      expect(formatZoneName(MANAGUA)).toBe("Hora de Managua");
-      expect(formatZoneName("America/El_Salvador")).toBe("Hora de El Salvador");
+    it("la variante corta es solo la ciudad: «Managua»", () => {
+      expect(formatZoneName(MANAGUA)).toBe("Managua");
+      expect(formatZoneName("America/El_Salvador")).toBe("El Salvador");
     });
   });
 
