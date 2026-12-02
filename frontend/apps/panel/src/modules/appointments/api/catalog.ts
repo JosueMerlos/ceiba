@@ -198,6 +198,29 @@ export function useServiceOverridesQuery(branchId: string | undefined, { enabled
   });
 }
 
+/** Every override of a branch (all pages). A failure only costs the branch's own values, never the screen. */
+export function useEveryServiceOverrideQuery(branchId: string, { enabled = true } = {}) {
+  const client = useApiClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useQuery({
+    queryKey: [
+      ...catalogKeys.overrides(organizationId, companyId, branchId),
+      "every-page",
+    ] as const,
+    queryFn: () =>
+      allPages((page) =>
+        unwrap(
+          client.GET(
+            "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/service_overrides",
+            { params: { path: { ...path, branch_id: branchId }, query: page } },
+          ),
+        ),
+      ),
+    enabled,
+    throwOnError: false,
+  });
+}
+
 /** The company's overrides by service, then by branch: what the "varies in N branches" label and its modal read. */
 export type VariationIndex = ReadonlyMap<string, ReadonlyMap<string, ServiceOverride>>;
 

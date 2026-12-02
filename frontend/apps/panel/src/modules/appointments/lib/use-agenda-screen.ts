@@ -5,7 +5,7 @@ import {
   formatTime,
   useTranslation,
 } from "@ceiba/i18n";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useMe } from "../../../platform/me/me-provider";
 import {
   useAgendaAppointments,
@@ -37,19 +37,10 @@ import {
   type PlainDate,
 } from "./agenda-time";
 import { useAgendaAvailability } from "./use-agenda-availability";
+import { useNow } from "./use-now";
 
 const DEFAULT_STEP_MINUTES = 15;
-const CLOCK_TICK_MS = 60_000;
 const WEEK_DAYS = 7;
-
-function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
 
 function useStepMinutes() {
   const { modules } = useMe();

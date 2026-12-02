@@ -18,7 +18,13 @@ export function useSlotSelection({ branchId, serviceIds, initial }: SlotSelectio
   const [professionalId, setProfessionalId] = useState(initial.professionalId);
   const [day, setDay] = useState(initial.day);
   const [wanted, setWanted] = useState(initial.startsAt ?? null);
-  const availability = useFreeSlots({ branchId, serviceIds, professionalId, date: day });
+  const availability = useFreeSlots({
+    branchId,
+    serviceIds,
+    professionalId,
+    from: day,
+    to: day,
+  });
   const free = availability.data?.data;
 
   // Only what the engine offers: a start over the appointment itself, outside hours or over another booking is not free.

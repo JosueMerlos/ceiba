@@ -289,9 +289,9 @@ describe("así queda el día del profesional", () => {
     expect(dayContext({ ...known, appointments: [next, before] }).freeUntil).toBe(
       "2026-12-03T13:00:00",
     );
-    expect(
-      dayContext({ ...known, appointments: [next], timeOffs: [absence] }).freeUntil,
-    ).toBe("2026-12-03T12:00:00");
+    expect(dayContext({ ...known, appointments: [next], timeOffs: [absence] }).freeUntil).toBe(
+      "2026-12-03T12:00:00",
+    );
   });
 
   it("con la cita siguiente pegada no queda tiempo libre", () => {

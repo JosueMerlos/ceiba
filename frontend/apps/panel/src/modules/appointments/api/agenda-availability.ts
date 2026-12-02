@@ -87,24 +87,35 @@ export function useAgendaBranchSchedule(branchId: string, enabled: boolean) {
   return useQuery({ ...scheduleQuery(client, scope, branchId), enabled, throwOnError: false });
 }
 
-/** The free starts of one day for the chosen services and professional. */
+/** The free starts of a range of days for the chosen services and professional ("any" lets the engine pick). */
 export function useFreeSlots({
   branchId,
   serviceIds,
   professionalId,
-  date,
+  from,
+  to,
 }: {
   branchId: string;
   serviceIds: readonly string[];
   professionalId: string | null;
-  date: PlainDate;
+  from: PlainDate;
+  to: PlainDate;
 }) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
   const services = serviceIds.join(",");
   return useQuery({
-    queryKey: agendaKeys.slots(organizationId, companyId, branchId, services, professionalId, date),
-    queryFn: () =>
+    queryKey: agendaKeys.slots(
+      organizationId,
+      companyId,
+      branchId,
+      services,
+      professionalId,
+      from,
+      to,
+    ),
+    // Moving through the professionals with the arrows leaves queries behind: they are cancelled, not awaited.
+    queryFn: ({ signal }) =>
       unwrap(
         client.GET(`${BASE}/branches/{branch_id}/availability`, {
           params: {
@@ -112,10 +123,11 @@ export function useFreeSlots({
             query: {
               service_ids: services,
               professional_id: professionalId ?? "",
-              from: date,
-              to: date,
+              from,
+              to,
             },
           },
+          signal,
         }),
       ),
     enabled: !!professionalId && serviceIds.length > 0,
