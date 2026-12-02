@@ -1,5 +1,5 @@
 import { useTranslation } from "@ceiba/i18n";
-import { LoadingState, PageBody, PageFrame, PageHeader } from "@ceiba/ui";
+import { LoadingState, PageBody, PageFrame, PageHeader, toast } from "@ceiba/ui";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ContextBranchGate } from "../../../platform/context/context-branch-gate";
 import { useMe } from "../../../platform/me/me-provider";
@@ -21,7 +21,7 @@ import { UpcomingArrivals } from "../components/upcoming-arrivals";
 import { useAgendaDensity } from "../lib/use-agenda-density";
 import { useAgendaPermissions } from "../lib/agenda-permissions";
 import { addDays, mondayOf } from "../lib/agenda-time";
-import { newAppointmentProfessional } from "../lib/new-appointment-defaults";
+import { BOOKED_TOAST_ID, newAppointmentProfessional } from "../lib/new-appointment-defaults";
 import { useAgendaScreen } from "../lib/use-agenda-screen";
 import { useAgendaUrlState } from "../lib/use-agenda-url-state";
 import { useMoveAppointment } from "../lib/use-move-appointment";
@@ -108,6 +108,7 @@ function BranchAgenda({ branch }: { branch: Branch }) {
   useEffect(() => {
     if (customerId) clearCustomer();
   }, [customerId, clearCustomer]);
+  useEffect(() => () => void toast.dismiss(BOOKED_TOAST_ID), []);
   function openBooking(slot: AgendaSlot | null) {
     setPanel(null);
     setBooking({ slot, customerId: null });

@@ -11,27 +11,16 @@ export function useAgendaUrlState(
   const [params, setParams] = useSearchParams();
 
   const update = useCallback(
-    (key: string, value: string) =>
+    (key: string, value: string | null, options?: { replace: boolean }) =>
       setParams((current) => {
         const next = new URLSearchParams(current);
-        next.set(key, value);
+        if (value === null) next.delete(key);
+        else next.set(key, value);
         return next;
-      }),
+      }, options),
     [setParams],
   );
-
-  const clearCustomer = useCallback(
-    () =>
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.delete("customer");
-          return next;
-        },
-        { replace: true },
-      ),
-    [setParams],
-  );
+  const clearCustomer = useCallback(() => update("customer", null, { replace: true }), [update]);
 
   const requestedDate = params.get("date");
   const requestedMode = AGENDA_MODES.find((mode) => mode === params.get("view"));

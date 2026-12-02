@@ -10,14 +10,14 @@ import { SlotPicker } from "./slot-picker";
 interface SlotSelectionOptions {
   branchId: string;
   serviceIds: readonly string[];
-  initial: { professionalId: string | null; day: PlainDate; startsAt?: string | null };
+  initial: { professionalId: string; day: PlainDate };
 }
 
 /** Who, which day and at what time: changing the person or the day discards the chosen time. */
 export function useSlotSelection({ branchId, serviceIds, initial }: SlotSelectionOptions) {
   const [professionalId, setProfessionalId] = useState(initial.professionalId);
   const [day, setDay] = useState(initial.day);
-  const [wanted, setWanted] = useState(initial.startsAt ?? null);
+  const [wanted, setWanted] = useState<string | null>(null);
   const availability = useFreeSlots({
     branchId,
     serviceIds,
@@ -37,7 +37,6 @@ export function useSlotSelection({ branchId, serviceIds, initial }: SlotSelectio
     starts,
     startsAt,
     availability,
-    freeSlot: free?.find((slot) => Date.parse(slot.starts_at) === Date.parse(wanted ?? "")),
     choose: setWanted,
     changeProfessional(next: string) {
       setProfessionalId(next);
@@ -64,10 +63,7 @@ export function ProfessionalField({
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{t("agenda.form.professional")}</Label>
-      <Select
-        value={selection.professionalId ?? undefined}
-        onValueChange={selection.changeProfessional}
-      >
+      <Select value={selection.professionalId} onValueChange={selection.changeProfessional}>
         <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>

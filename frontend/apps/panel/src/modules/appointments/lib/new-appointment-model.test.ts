@@ -69,9 +69,14 @@ describe("días y horas de una cita nueva, con el navegador en Tokio y la sucurs
     const past = slot("2026-12-02T15:59:00.000Z");
     const current = slot("2026-12-02T16:00:00.000Z");
 
-    expect(offeredSlots([past, current], { now: NOW, choice: "any", lost: new Set() })).toEqual([
-      current,
-    ]);
+    expect(
+      offeredSlots([past, current], {
+        now: NOW,
+        choice: "any",
+        serviceIds: ["corte"],
+        lost: new Set(),
+      }),
+    ).toEqual([current]);
   });
 
   it("distingue cerrado, lleno y libre, y con el horario desconocido nunca dice cerrado", () => {
@@ -146,16 +151,22 @@ describe("hora pedida y horas perdidas", () => {
   const ten = "2026-12-03T16:00:00.000Z";
 
   it("con Cualquiera, una hora perdida no vuelve aunque el motor la ofrezca con otra persona", () => {
-    const lost = new Set([lostKey("any", ten)]);
+    const lost = new Set([lostKey({ choice: "any", serviceIds: ["corte"] }, ten)]);
 
-    expect(offeredSlots([slot(ten, "rosa")], { now: NOW, choice: "any", lost })).toEqual([]);
+    expect(
+      offeredSlots([slot(ten, "rosa")], { now: NOW, choice: "any", serviceIds: ["corte"], lost }),
+    ).toEqual([]);
   });
 
   it("con un profesional concreto solo se pierde la suya", () => {
-    const lost = new Set([lostKey("ana", ten)]);
+    const lost = new Set([lostKey({ choice: "ana", serviceIds: ["corte"] }, ten)]);
 
-    expect(offeredSlots([slot(ten, "ana")], { now: NOW, choice: "ana", lost })).toEqual([]);
-    expect(offeredSlots([slot(ten, "rosa")], { now: NOW, choice: "rosa", lost })).toHaveLength(1);
+    expect(
+      offeredSlots([slot(ten, "ana")], { now: NOW, choice: "ana", serviceIds: ["corte"], lost }),
+    ).toEqual([]);
+    expect(
+      offeredSlots([slot(ten, "rosa")], { now: NOW, choice: "rosa", serviceIds: ["corte"], lost }),
+    ).toHaveLength(1);
   });
 
   it("suelta la hora si la respuesta la trae con otro profesional y acepta a cualquiera si no había uno", () => {
@@ -247,14 +258,14 @@ describe("servicios y lo que falta", () => {
   });
 
   it("lista lo que falta en el orden del formulario", () => {
-    expect(missingParts({ customer: null, serviceIds: [], chosen: null })).toEqual([
+    expect(missingParts({ hasCustomer: false, serviceIds: [], chosen: null })).toEqual([
       "customer",
       "service",
       "hour",
     ]);
     expect(
       missingParts({
-        customer: { id: "c1" },
+        hasCustomer: true,
         serviceIds: ["corte"],
         chosen: slot("2026-12-03T16:00:00.000Z"),
       }),

@@ -13,6 +13,7 @@ import { useState } from "react";
 import type { AgendaAppointment, AgendaProfessional, AgendaResource } from "../../../api/agenda";
 import type { Branch } from "../../../api/catalog";
 import { dayInZone, type PlainDate } from "../../../lib/agenda-time";
+import { BOOKED_TOAST_ID } from "../../../lib/new-appointment-defaults";
 import { useNewAppointment } from "../../../lib/use-new-appointment";
 import type { AgendaSlot } from "../../agenda-view/types";
 import { useNarrowScreen } from "../../agenda-view/use-narrow-screen";
@@ -25,6 +26,7 @@ import { ServicesSection } from "./services-section";
 
 // The notice is dark and centered, over whatever the agenda shows.
 const BOOKED_TOAST = {
+  id: BOOKED_TOAST_ID,
   position: "bottom-center",
   icon: <Check aria-hidden="true" className="size-4" strokeWidth={2.5} />,
   style: {

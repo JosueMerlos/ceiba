@@ -20,3 +20,6 @@ export function newAppointmentProfessional({
     mode === "professionals" ? slot?.resourceId : mode === "week" ? weekProfessionalId : null;
   return professionals.find((person) => person.id === pointedAt)?.id ?? null;
 }
+
+/** The "booked" notice: it offers to book another one, which only the agenda that opened it can do. */
+export const BOOKED_TOAST_ID = "appointment-booked";

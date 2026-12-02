@@ -44,24 +44,33 @@ export const stripDays = (start: PlainDate, today: PlainDate): PlainDate[] => {
   return Array.from({ length: STRIP_DAYS }, (_, index) => addDays(first, index));
 };
 
-/** Hours are lost for what was asked: with "anyone" the whole hour goes, not only the person the engine had picked. */
-export const lostKey = (choice: ProfessionalChoice, startsAt: string) =>
-  `${choice}|${instant(startsAt)}`;
+interface Asked {
+  choice: ProfessionalChoice;
+  serviceIds: readonly string[];
+}
+
+/**
+ * Hours are lost for what was asked: with "anyone" the whole hour goes, not only the person the engine had picked, and
+ * other services may still fit in it.
+ */
+export const lostKey = ({ choice, serviceIds }: Asked, startsAt: string) =>
+  [choice, ...serviceIds, instant(startsAt)].join("|");
 
 export const offeredSlots = (
   slots: readonly AvailabilitySlot[],
-  { now, choice, lost }: { now: Date; choice: ProfessionalChoice; lost: ReadonlySet<string> },
+  { now, lost, ...asked }: Asked & { now: Date; lost: ReadonlySet<string> },
 ) =>
   slots.filter(
-    (slot) =>
-      instant(slot.starts_at) >= now.getTime() && !lost.has(lostKey(choice, slot.starts_at)),
+    (slot) => instant(slot.starts_at) >= now.getTime() && !lost.has(lostKey(asked, slot.starts_at)),
   );
 
 export function slotsByDay(slots: readonly AvailabilitySlot[], timeZone: string) {
   const days = new Map<PlainDate, AvailabilitySlot[]>();
   for (const slot of slots) {
     const day = dayInZone(slot.starts_at, timeZone);
-    days.set(day, [...(days.get(day) ?? []), slot]);
+    const known = days.get(day);
+    if (known) known.push(slot);
+    else days.set(day, [slot]);
   }
   return days;
 }
@@ -97,12 +106,13 @@ export function shownDay(cells: readonly DayCell[], picked: PlainDate | null): P
 }
 
 export function splitByNoon(slots: readonly AvailabilitySlot[], timeZone: string) {
-  const isMorning = (slot: AvailabilitySlot) =>
-    minutesOfWall(toWallClock(slot.starts_at, timeZone)) < NOON;
-  return {
-    morning: slots.filter(isMorning),
-    afternoon: slots.filter((slot) => !isMorning(slot)),
-  };
+  const morning: AvailabilitySlot[] = [];
+  const afternoon: AvailabilitySlot[] = [];
+  for (const slot of slots) {
+    const minute = minutesOfWall(toWallClock(slot.starts_at, timeZone));
+    (minute < NOON ? morning : afternoon).push(slot);
+  }
+  return { morning, afternoon };
 }
 
 /** The hour asked for, as long as it is still offered with the person it was chosen with. */
@@ -160,16 +170,16 @@ export const missingService = (
 ) => serviceIds.find((id) => !professional.service_ids.includes(id)) ?? null;
 
 export function missingParts({
-  customer,
+  hasCustomer,
   serviceIds,
   chosen,
 }: {
-  customer: unknown;
+  hasCustomer: boolean;
   serviceIds: readonly string[];
   chosen: AvailabilitySlot | null;
 }): MissingPart[] {
   return [
-    ...(customer ? [] : (["customer"] as const)),
+    ...(hasCustomer ? [] : (["customer"] as const)),
     ...(serviceIds.length > 0 ? [] : (["service"] as const)),
     ...(chosen ? [] : (["hour"] as const)),
   ];

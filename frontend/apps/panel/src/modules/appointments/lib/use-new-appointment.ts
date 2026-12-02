@@ -1,9 +1,8 @@
-import { isApiError } from "@ceiba/api-client";
 import { useMemo, useState } from "react";
 import { useCustomerQuery } from "../../../platform/customers/api";
 import type { AgendaProfessional } from "../api/agenda";
 import { useAgendaBranchSchedule, useFreeSlots } from "../api/agenda-availability";
-import { useBookAppointment, type AppointmentInput } from "../api/agenda-mutations";
+import type { AppointmentInput } from "../api/agenda-mutations";
 import {
   useEveryActiveServiceQuery,
   useEveryServiceOverrideQuery,
@@ -11,7 +10,6 @@ import {
 } from "../api/catalog";
 import { useAgendaPermissions } from "./agenda-permissions";
 import { todayInZone, type PlainDate } from "./agenda-time";
-import { createIdempotencyKeys } from "./idempotency-keys";
 import {
   ANYONE,
   dayCells,
@@ -28,12 +26,11 @@ import {
   type ProfessionalChoice,
   type WantedSlot,
 } from "./new-appointment-model";
+import { useBookingAttempt } from "./use-booking-attempt";
 import { useNow } from "./use-now";
 
 /** What the API accepts in one appointment. */
 export const MAX_SERVICES = 5;
-
-const SLOT_TAKEN = new Set(["appointments.slot_unavailable", "appointments.person_unavailable"]);
 
 export interface PickedCustomer {
   id: string;
@@ -42,17 +39,6 @@ export interface PickedCustomer {
   /** Just created here: there is no history to ask for. */
   isNew: boolean;
 }
-
-/** How the last attempt to book ended, when it did not book. */
-export type BookingOutcome =
-  | { kind: "conflict"; startsAt: string }
-  /** Nobody knows whether it was saved: only the very same request may be sent again. */
-  | { kind: "uncertain"; body: AppointmentInput }
-  | { kind: "rejected"; error: unknown };
-
-// A 4xx is a definitive answer, except the one that says the first request is still running.
-const isUncertain = (error: unknown) =>
-  !isApiError(error) || error.status >= 500 || error.code === "idempotency.request_in_progress";
 
 /** The customer of the booking: the one picked here or, until someone touches it, the one whose file opened the modal. */
 function useBookingCustomer(branchId: string, customerId: string | null) {
@@ -97,7 +83,6 @@ export function useNewAppointment({
   const permissions = useAgendaPermissions();
   const now = useNow();
   const today = todayInZone(timeZone, now);
-  const [keys] = useState(() => createIdempotencyKeys());
   const [seed] = useState(() =>
     seedFromAgenda({ date, startsAt, professionalId, now: new Date(), timeZone }),
   );
@@ -109,7 +94,7 @@ export function useNewAppointment({
   const [wanted, setWanted] = useState<WantedSlot | null>(seed.wanted);
   const [notes, setNotes] = useState("");
   const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
-  const [outcome, setOutcome] = useState<BookingOutcome | null>(null);
+  const { outcome, isBooking, send, clear } = useBookingAttempt(branch.id);
 
   const catalog = useEveryActiveServiceQuery();
   const overrides = useEveryServiceOverrideQuery(branch.id);
@@ -135,16 +120,20 @@ export function useNewAppointment({
   const schedule = useAgendaBranchSchedule(branch.id, permissions.readsSchedules).data?.data;
 
   const hasServices = serviceIds.length > 0;
-  const answer = canAttend ? availability.data?.data : [];
-  const byDay =
-    hasServices && answer
-      ? slotsByDay(offeredSlots(answer, { now, choice, lost }), timeZone)
+  const answer = availability.data?.data;
+  // Memoized: every slot is converted to the branch's zone, and typing a note renders this again.
+  const byDay = useMemo(() => {
+    if (serviceIds.length === 0) return null;
+    const offered = canAttend ? answer : [];
+    return offered
+      ? slotsByDay(offeredSlots(offered, { now, choice, serviceIds, lost }), timeZone)
       : null;
+  }, [serviceIds, canAttend, answer, now, choice, lost, timeZone]);
   const cells = dayCells({ days, today, byDay, schedule: schedule ?? null });
   const day = shownDay(cells, pickedDay);
   const slots = byDay?.get(day) ?? [];
   const chosen = findWanted(slots, wanted);
-  const missing = missingParts({ customer, serviceIds, chosen });
+  const missing = missingParts({ hasCustomer: customer !== null, serviceIds, chosen });
 
   const meta = hasServices && canAttend ? availability.data?.meta : undefined;
   const sum = (field: "duration_minutes" | "price_minor") =>
@@ -159,46 +148,36 @@ export function useNewAppointment({
         }
       : null;
 
-  const book = useBookAppointment(branch.id);
+  function newBody(): AppointmentInput | null {
+    if (!chosen || !customer) return null;
+    return {
+      customer_id: customer.id,
+      service_ids: [...serviceIds],
+      // The person the summary shows, not "any": the engine could pick someone else meanwhile.
+      professional_id: chosen.professional_id,
+      starts_at: chosen.starts_at,
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+    };
+  }
 
   /** Sends the appointment; resolves with the hour booked, or null when it was not. */
   async function submit() {
-    if (book.isPending) return null;
-    const retried = outcome?.kind === "uncertain" ? outcome.body : null;
-    if (!retried && (!chosen || !customer)) return null;
-    const body: AppointmentInput = retried ?? {
-      customer_id: customer!.id,
-      service_ids: [...serviceIds],
-      // The person the summary shows, not "any": the engine could pick someone else meanwhile.
-      professional_id: chosen!.professional_id,
-      starts_at: chosen!.starts_at,
-      ...(notes.trim() ? { notes: notes.trim() } : {}),
-    };
-    try {
-      await book.mutateAsync({ body, key: keys.keyFor(body) });
-      return { startsAt: body.starts_at, professionalId: body.professional_id };
-    } catch (error) {
-      if (isUncertain(error)) {
-        setOutcome({ kind: "uncertain", body });
-        return null;
-      }
-      keys.settle();
-      if (isApiError(error) && SLOT_TAKEN.has(error.code)) {
-        setLost((current) => new Set(current).add(lostKey(choice, body.starts_at)));
-        setWanted(null);
-        setPickedDay(day);
-        setOutcome({ kind: "conflict", startsAt: body.starts_at });
-      } else {
-        setOutcome({ kind: "rejected", error });
-      }
-      return null;
+    const body = outcome?.kind === "uncertain" ? outcome.body : newBody();
+    if (!body || isBooking) return null;
+    const failure = await send(body);
+    if (!failure) return { startsAt: body.starts_at, professionalId: body.professional_id };
+    if (failure.kind === "conflict") {
+      setLost((current) => new Set(current).add(lostKey({ choice, serviceIds }, body.starts_at)));
+      setWanted(null);
+      setPickedDay(day);
     }
+    return null;
   }
 
   /** Any change makes the last answer old news. */
   function changing<Args extends unknown[]>(change: (...args: Args) => void) {
     return (...args: Args) => {
-      setOutcome(null);
+      clear();
       change(...args);
     };
   }
@@ -235,7 +214,7 @@ export function useNewAppointment({
     notes,
     missing,
     outcome,
-    isBooking: book.isPending,
+    isBooking,
     submit,
     pickCustomer: changing(pick),
     toggleService: changing((id: string) =>

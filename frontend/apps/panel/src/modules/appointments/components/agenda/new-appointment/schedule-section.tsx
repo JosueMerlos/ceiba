@@ -1,8 +1,9 @@
 import { isApiError } from "@ceiba/api-client";
 import { dayTile, formatDayHeading, formatDuration, formatTime, useTranslation } from "@ceiba/i18n";
-import { Button, cn, DatePicker, LoadingState, RadioGroup, RadioGroupItem } from "@ceiba/ui";
+import { Button, cn, LoadingState, RadioGroup, RadioGroupItem } from "@ceiba/ui";
 import { CircleAlert } from "lucide-react";
 import { useId, type ReactNode } from "react";
+import { BranchDatePicker } from "../../../../../platform/forms/branch-fields";
 import { apiErrorMessages } from "../../../../../platform/forms/api-error-messages";
 import type { AvailabilitySlot } from "../../../api/agenda-availability";
 import { splitByNoon, type DayCell } from "../../../lib/new-appointment-model";
@@ -20,19 +21,13 @@ export function ScheduleSection({ booking }: { booking: NewAppointment }) {
         <SectionHeading id={headingId} number={4} done={booking.chosen !== null}>
           {t("agenda.booking.schedule.title")}
         </SectionHeading>
-        <DatePicker
+        <BranchDatePicker
           value={day}
           onChange={booking.pickDay}
-          today={today}
+          timeZone={timeZone}
           min={today}
           // The button names the action; the chosen day is already marked in the strip.
           formatDate={() => t("agenda.booking.schedule.otherDate")}
-          placeholder={t("agenda.booking.schedule.otherDate")}
-          calendarLabel={t("common:fields.calendar")}
-          previousMonthLabel={t("common:fields.previousMonth")}
-          nextMonthLabel={t("common:fields.nextMonth")}
-          loadErrorLabel={t("common:fields.calendarError")}
-          retryLabel={t("common:retry")}
           className="h-11 w-auto flex-none gap-1.5 rounded-[10px] border-transparent bg-transparent px-2 text-sm font-semibold text-primary shadow-none hover:bg-muted md:h-8 md:rounded-lg md:border-border md:bg-card md:px-2.5 md:text-[0.8125rem] md:text-foreground [&>svg]:hidden md:[&>svg]:block md:[&>svg]:size-3.5 md:[&>svg]:text-foreground"
         />
       </div>

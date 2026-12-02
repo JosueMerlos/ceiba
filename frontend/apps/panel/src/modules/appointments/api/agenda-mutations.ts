@@ -24,7 +24,7 @@ interface WriteContext {
 function useAgendaWrite<Variables, Result>(
   branchId: string,
   write: (context: WriteContext, variables: Variables) => Promise<Result>,
-  meta?: { silent: boolean },
+  { silent = false, waitsForAgenda = true } = {},
 ) {
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -32,20 +32,23 @@ function useAgendaWrite<Variables, Result>(
   return useMutation({
     mutationFn: (variables: Variables) =>
       write({ client, branchPath: { ...path, branch_id: branchId } }, variables),
-    meta,
-    onSettled: () =>
-      Promise.all([
+    meta: { silent },
+    onSettled: () => {
+      const refreshed = Promise.all([
         ...[agendaKeys.all, agendaKeys.availability, agendaKeys.details].map((key) =>
           queryClient.invalidateQueries({ queryKey: key(organizationId, companyId) }),
         ),
         ...[customerKeys.histories, customerKeys.allStats].map((key) =>
           queryClient.invalidateQueries({ queryKey: key(companyId) }),
         ),
-      ]),
+      ]);
+      return waitsForAgenda ? refreshed : undefined;
+    },
   });
 }
 
-// Silent: the booking modal shows every failure itself.
+// The booking modal shows every failure itself, and closes on the answer: waiting for the agenda would let its own hours
+// arrive without the one just booked while it is still open.
 export const useBookAppointment = (branchId: string) =>
   useAgendaWrite(
     branchId,
@@ -56,7 +59,7 @@ export const useBookAppointment = (branchId: string) =>
           body,
         }),
       ),
-    { silent: true },
+    { silent: true, waitsForAgenda: false },
   );
 
 export const useStatusAction = (branchId: string) =>

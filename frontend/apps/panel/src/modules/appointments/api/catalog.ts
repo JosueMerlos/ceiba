@@ -199,7 +199,7 @@ export function useServiceOverridesQuery(branchId: string | undefined, { enabled
 }
 
 /** Every override of a branch (all pages). A failure only costs the branch's own values, never the screen. */
-export function useEveryServiceOverrideQuery(branchId: string, { enabled = true } = {}) {
+export function useEveryServiceOverrideQuery(branchId: string) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
   return useQuery({
@@ -216,7 +216,6 @@ export function useEveryServiceOverrideQuery(branchId: string, { enabled = true 
           ),
         ),
       ),
-    enabled,
     throwOnError: false,
   });
 }
