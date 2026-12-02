@@ -178,7 +178,7 @@ test("AC6: la ficha del cliente nuevo invita a agendar, sin cifras ni segmentado
   await expect(page.getByRole("heading", { level: 1, name: customerName })).toBeVisible();
   // No appointments yet: no figures to sum up and no tabs to filter, but an invitation to book the first one.
   const history = page.getByRole("region", { name: "Citas", exact: true });
-  await expect(history.getByText("Ninguna todavía")).toBeVisible();
+  await expect(history.getByText("Ninguna todavía en Sucursal Centro")).toBeVisible();
   await expect(history.getByText("Agende su primera cita")).toBeVisible();
   await expect(history.getByRole("link", { name: "Agendar cita" })).toBeVisible();
   await expect(history.getByRole("tablist")).toHaveCount(0);

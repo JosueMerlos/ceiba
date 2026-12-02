@@ -330,7 +330,7 @@ describe("ficha de cliente", () => {
     expect(screen.getByText("Creado hoy, 8:12 a. m.")).toBeTruthy();
     expect(screen.queryByText(/Cliente desde/)).toBeNull();
     const history = await historyRegion();
-    expect(await within(history).findByText("Ninguna todavía")).toBeTruthy();
+    expect(await within(history).findByText("Ninguna todavía en Sucursal Centro")).toBeTruthy();
     expect(within(history).getByText("Agende su primera cita")).toBeTruthy();
     expect(within(history).getByRole("link", { name: "Agendar cita" }).getAttribute("href")).toBe(
       "/agenda",
@@ -401,8 +401,9 @@ describe("ficha de cliente", () => {
     expect(requests.map((request) => request.when)).toEqual(["upcoming", "past"]);
   });
 
-  it("sin próximas y con pasadas, abre en «Pasadas»", async () => {
-    backend({ upcoming: [], pastVisits: [past(), past({ id: "p2" })] });
+  it("sin próximas y con pasadas, abre en «Pasadas» sin pedir la lista de próximas", async () => {
+    const requests: HistoryRequest[] = [];
+    backend({ upcoming: [], pastVisits: [past(), past({ id: "p2" })], requests });
     await renderApp({ route: ROUTE });
 
     const history = await historyRegion();
@@ -412,6 +413,7 @@ describe("ficha de cliente", () => {
     expect(screen.queryByRole("region", { name: "Próxima cita" })).toBeNull();
     const panel = within(history).getByRole("tabpanel", { name: "Pasadas · 2" });
     expect(await within(panel).findAllByRole("listitem")).toHaveLength(2);
+    expect(requests.map((request) => request.when)).toEqual(["past"]);
   });
 
   it("«Cargar más» de Pasadas pide la página siguiente de Pasadas sin volver a pedir Próximas", async () => {

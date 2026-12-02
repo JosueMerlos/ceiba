@@ -697,7 +697,7 @@ test("AC18/AC17: la ficha del cliente nuevo y, con citas, la ficha completa", as
     await expect(page.getByText("Nuevo", { exact: true })).toBeVisible();
     await expect(page.getByText(/^Creado hoy, \d{1,2}:\d{2}\s[ap]\.\s?m\.$/)).toBeVisible();
     const history = page.getByRole("region", { name: "Citas", exact: true });
-    await expect(history.getByText("Ninguna todavía")).toBeVisible();
+    await expect(history.getByText("Ninguna todavía en Sucursal Centro")).toBeVisible();
     await expect(history.getByText("Agende su primera cita")).toBeVisible();
     await expect(history.getByRole("link", { name: "Agendar cita" })).toBeVisible();
     await expect(history.getByRole("tablist")).toHaveCount(0);

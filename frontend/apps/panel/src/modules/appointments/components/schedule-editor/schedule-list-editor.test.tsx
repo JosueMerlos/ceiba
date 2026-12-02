@@ -1,4 +1,5 @@
 import { formatClock } from "@ceiba/i18n";
+import { Toaster } from "@ceiba/ui";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { scheduleSlot } from "../../../../test/fixtures";
@@ -36,6 +37,7 @@ async function renderList(props: Partial<React.ComponentProps<typeof ScheduleLis
       <button type="submit" form="schedule">
         Pie del modal
       </button>
+      <Toaster />
     </>,
   );
   return { onSave, ...view };
@@ -162,6 +164,46 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
     });
   });
 
+  describe("guardar una semana sin franjas", () => {
+    const emptyTheWeek = async (user: Awaited<ReturnType<typeof renderList>>["user"]) => {
+      await user.click(within(day("Lunes")).getByRole("switch", { name: "Atiende el lunes" }));
+      await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+      return screen.findByRole("alertdialog", { name: "¿Dejar sin horario?" });
+    };
+
+    it("pide confirmar; cancelar no guarda", async () => {
+      const { user, onSave } = await renderList();
+
+      const confirm = await emptyTheWeek(user);
+      expect(
+        within(confirm).getByText("No se le podrán agendar citas hasta que tenga franjas."),
+      ).toBeTruthy();
+      await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it("al confirmar guarda la semana vacía", async () => {
+      const { user, onSave } = await renderList();
+
+      const confirm = await emptyTheWeek(user);
+      await user.click(within(confirm).getByRole("button", { name: "Dejar sin horario" }));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+      expect(onSave).toHaveBeenCalledWith({ slots: [] });
+    });
+
+    it("si ya estaba vacía no pregunta", async () => {
+      const { user, onSave } = await renderList({ slots: [] });
+
+      await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith({ slots: [] }));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+  });
+
   it("avisa cuando difiere de lo guardado y cuando vuelve a coincidir", async () => {
     const onDirtyChange = vi.fn();
     const { user } = await renderList({ onDirtyChange });
@@ -246,6 +288,17 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
       await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
       expect(times("Martes")).toHaveLength(2);
       expect(times("Miércoles")).toEqual([]);
+    });
+
+    it("si la sucursal no tiene horario, no cambia nada y lo avisa", async () => {
+      const loadBranchSchedule = vi.fn().mockResolvedValue([]);
+      const { user } = await renderList({ loadBranchSchedule });
+
+      await user.click(screen.getByRole("button", { name: "Usar horario de la sucursal" }));
+
+      expect(await screen.findByText("La sucursal no tiene horario.")).toBeTruthy();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(times("Lunes")).toEqual([formatClock("09:00"), formatClock("13:00")]);
     });
 
     it("no aparece si no se puede leer el horario de la sucursal ni en lectura", async () => {

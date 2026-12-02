@@ -64,6 +64,16 @@ describe("estado del editor de horarios", () => {
 
     expect(editorReducer(invalid, { type: "open", key: "b", anchor })).toBe(invalid);
     expect(editorReducer(invalid, { type: "askCopy", weekday: 1 })).toBe(invalid);
+    expect(editorReducer(invalid, { type: "copy", from: 1, targets: [2] })).toBe(invalid);
+  });
+
+  it("copiar un día con un rango válido en el popover lo cierra", () => {
+    const valid = editorReducer(editing(), { type: "popoverChange", start: "09:00", end: "14:00" });
+
+    const copied = editorReducer(valid, { type: "copy", from: 1, targets: [2] });
+
+    expect(copied.popover).toBeNull();
+    expect(copied.drafts.filter((slot) => slot.weekday === 2)).toHaveLength(1);
   });
 
   it("copiar sin un día de origen no hace nada", () => {
