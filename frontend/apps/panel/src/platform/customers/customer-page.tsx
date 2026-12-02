@@ -162,6 +162,7 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
             stats={stats}
             visits={visits}
             timeZone={timeZone}
+            branchName={branch.name}
             canBook={canBook}
           />
         </div>

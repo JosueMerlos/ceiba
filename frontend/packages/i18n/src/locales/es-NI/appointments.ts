@@ -362,6 +362,12 @@ export const appointments = {
         end: "{{day}}: hasta",
         useBranch: "Usar horario de la sucursal",
         useBranchFailed: "No se pudo leer el horario de la sucursal. Inténtelo de nuevo.",
+        branchEmpty: "La sucursal no tiene horario.",
+        emptyConfirm: {
+          title: "¿Dejar sin horario?",
+          description: "No se le podrán agendar citas hasta que tenga franjas.",
+          confirm: "Dejar sin horario",
+        },
         replace: {
           title: "¿Usar el horario de la sucursal?",
           description:

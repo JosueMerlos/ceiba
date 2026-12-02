@@ -257,7 +257,7 @@ describe("Recursos", () => {
       ).toBeTruthy();
     });
 
-    it("Horario guarda con PUT desde el pie", async () => {
+    it("Horario guarda con PUT desde el pie; dejarlo sin franjas pide confirmar", async () => {
       asManager();
       const backend = staffBackend({
         resources: [sillon],
@@ -270,9 +270,11 @@ describe("Recursos", () => {
       const tuesday = await within(dialog).findByRole("group", { name: "Martes" });
       await user.click(within(tuesday).getByRole("switch", { name: "Atiende el martes" }));
       await user.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
+      const confirm = await screen.findByRole("alertdialog", { name: "¿Dejar sin horario?" });
+      await user.click(within(confirm).getByRole("button", { name: "Dejar sin horario" }));
 
       await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
-      expect(backend.schedulePuts[0]!.owner).toBe("r1");
+      expect(backend.schedulePuts[0]).toMatchObject({ owner: "r1", body: { slots: [] } });
     });
 
     it("Ausencias: agrega desde el pie con la hora local convertida a UTC y quita otra de la lista", async () => {

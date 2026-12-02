@@ -63,7 +63,7 @@ export const customers = {
       tabsCount: { upcoming: "Próximas · {{count}}", past: "Pasadas · {{count}}" },
       upcomingEmpty: "Sin citas próximas.",
       pastEmpty: "Sin citas pasadas.",
-      none: "Ninguna todavía",
+      none: "Ninguna todavía en {{branch}}",
       first: {
         title: "Agende su primera cita",
         description:

@@ -1,5 +1,6 @@
 import { unwrap, useApiClient, type ApiClient, type components } from "@ceiba/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { customerKeys } from "../../../platform/customers/api";
 import type { StatusAction } from "../lib/agenda-actions";
 import { agendaKeys } from "./agenda";
 import { APPOINTMENTS_BASE as BASE, CSRF, useCatalogScope } from "./shared";
@@ -16,7 +17,10 @@ interface WriteContext {
   branchPath: { organization_id: string; company_id: string; branch_id: string };
 }
 
-/** A write on the agenda. Whatever its outcome, the agenda is fetched again: it may have changed under the user. */
+/**
+ * A write on the agenda. Whatever its outcome, the agenda is fetched again: it may have changed under the user. So are
+ * the customers' appointment lists and figures, which count the same appointments.
+ */
 function useAgendaWrite<Variables, Result>(
   branchId: string,
   write: (context: WriteContext, variables: Variables) => Promise<Result>,
@@ -28,11 +32,14 @@ function useAgendaWrite<Variables, Result>(
     mutationFn: (variables: Variables) =>
       write({ client, branchPath: { ...path, branch_id: branchId } }, variables),
     onSettled: () =>
-      Promise.all(
-        [agendaKeys.all, agendaKeys.availability, agendaKeys.details].map((key) =>
+      Promise.all([
+        ...[agendaKeys.all, agendaKeys.availability, agendaKeys.details].map((key) =>
           queryClient.invalidateQueries({ queryKey: key(organizationId, companyId) }),
         ),
-      ),
+        ...[customerKeys.histories, customerKeys.allStats].map((key) =>
+          queryClient.invalidateQueries({ queryKey: key(companyId) }),
+        ),
+      ]),
   });
 }
 

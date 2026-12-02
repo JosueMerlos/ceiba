@@ -34,10 +34,13 @@ export const customerKeys = {
   list: (companyId: string, branchId: string, term: string) =>
     [...customerKeys.all(companyId), "list", branchId, term] as const,
   one: (companyId: string, id: string) => [...customerKeys.all(companyId), "one", id] as const,
+  /** Every customer's appointment lists and figures: what an appointment written elsewhere changes. */
+  histories: (companyId: string) => [...customerKeys.all(companyId), "history"] as const,
+  allStats: (companyId: string) => [...customerKeys.all(companyId), "stats"] as const,
   history: (companyId: string, branchId: string, id: string, when: HistoryWhen) =>
-    [...customerKeys.all(companyId), "history", branchId, id, when] as const,
+    [...customerKeys.histories(companyId), branchId, id, when] as const,
   stats: (companyId: string, branchId: string, id: string) =>
-    [...customerKeys.all(companyId), "stats", branchId, id] as const,
+    [...customerKeys.allStats(companyId), branchId, id] as const,
 };
 
 /** Digits (and phone punctuation) search by phone; anything else by the start of the name. */

@@ -43,6 +43,7 @@ interface CustomerHistoryProps {
   stats: ReturnType<typeof useCustomerStats>;
   visits: CustomerVisits;
   timeZone: string;
+  branchName: string;
   canBook: boolean;
 }
 
@@ -56,6 +57,7 @@ export function CustomerHistory({
   stats,
   visits,
   timeZone,
+  branchName,
   canBook,
 }: CustomerHistoryProps) {
   const { t } = useTranslation(["customers", "common"]);
@@ -96,7 +98,7 @@ export function CustomerHistory({
         <div className="flex flex-wrap items-center gap-2.5">
           {title}
           <span className="text-[0.8125rem] text-muted-foreground">
-            {t("profile.history.none")}
+            {t("profile.history.none", { branch: branchName })}
           </span>
         </div>
         <FirstAppointment canBook={canBook} />

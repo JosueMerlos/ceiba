@@ -138,10 +138,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, copyFrom: action.weekday, popover: null };
     case "copy": {
       const from = action.from ?? state.copyFrom;
-      if (from === null) return state;
+      if (from === null || popoverProblem(state.popover)) return state;
       let lastKey = state.lastKey;
       const drafts = copyDay(state.drafts, from, action.targets, () => `new-${++lastKey}`);
-      return { ...state, drafts, lastKey, copyFrom: null };
+      return { ...state, drafts, lastKey, copyFrom: null, popover: null };
     }
     case "open": {
       if (popoverProblem(state.popover)) return state;

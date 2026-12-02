@@ -84,6 +84,7 @@ export function ScheduleListEditor({
   }, [drafts]);
   const [pendingCopy, setPendingCopy] = useState<readonly WeeklyScheduleSlot[] | null>(null);
   const [copying, setCopying] = useState(false);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
 
   const saved = useMemo(() => toDrafts(slots), [slots]);
   const dirty = !sameWeek(drafts, saved);
@@ -104,7 +105,8 @@ export function ScheduleListEditor({
     setCopying(true);
     try {
       const week = await loadBranchSchedule();
-      if (latestDrafts.current.length > 0) setPendingCopy(week);
+      if (week.length === 0) toast.info(t("catalog.schedule.list.branchEmpty"));
+      else if (latestDrafts.current.length > 0) setPendingCopy(week);
       else copyWeek(week);
     } catch {
       toast.error(t("catalog.schedule.list.useBranchFailed"));
@@ -116,6 +118,13 @@ export function ScheduleListEditor({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!onSave || validateSlots(drafts).size > 0) return;
+    // Emptying a week that had hours stops all booking: that is asked, not assumed.
+    if (drafts.length === 0 && saved.length > 0) setConfirmEmpty(true);
+    else await save();
+  }
+
+  async function save() {
+    if (!onSave) return;
     try {
       await onSave(toPayload(drafts));
     } catch {
@@ -179,6 +188,19 @@ export function ScheduleListEditor({
         onConfirm={() => {
           if (pendingCopy) copyWeek(pendingCopy);
           setPendingCopy(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmEmpty}
+        onOpenChange={setConfirmEmpty}
+        title={t("catalog.schedule.list.emptyConfirm.title")}
+        description={t("catalog.schedule.list.emptyConfirm.description")}
+        confirmLabel={t("catalog.schedule.list.emptyConfirm.confirm")}
+        cancelLabel={t("common:cancel")}
+        onConfirm={() => {
+          setConfirmEmpty(false);
+          void save();
         }}
       />
     </>
