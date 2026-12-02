@@ -246,9 +246,17 @@ interface AgendaViewProps {
   - `useNewAppointment` guarda la selección y hace **una** consulta de disponibilidad por servicios + profesional + los 7
     días de la tira; los conteos y las horas salen de esa respuesta, agrupada por día de la sucursal
     (`new-appointment-model.ts`). El profesional y el recurso son los de la hora elegida, nunca calculados en el panel.
-  - Al agendar se envía el `professional_id` concreto. Un `409` quita la hora y conserva lo demás. Si no se sabe si se
-    guardó (red o `5xx`), el formulario se congela y «Reintentar» reenvía el mismo cuerpo con la misma clave.
-  - La tira y «Otra fecha» empiezan en hoy **de la sucursal**, y en hoy no se ofrece una hora pasada.
+  - Al agendar se envía el `professional_id` concreto. Un `409` quita la hora, trae el aviso a la vista y conserva lo demás.
+    El modal se cierra con el `201`, sin esperar a que la agenda se vuelva a leer.
+  - Si no se sabe si se guardó (red o `5xx`), el formulario y el resumen quedan fijos en lo enviado, «Reintentar» reenvía el
+    mismo cuerpo con la misma clave y el aviso pide revisar la agenda. La petición usa `networkMode: "always"`: sin conexión
+    falla al momento, en vez de quedar en pausa y enviarse sola al volver la red.
+  - La tira y «Otra fecha» empiezan en hoy **de la sucursal**, y en hoy no se ofrece una hora pasada ni una cuya preparación
+    (`meta.buffer_before_minutes`) ya tendría que haber empezado.
+  - Los servicios esperan los precios y duraciones de la sucursal. Si esa carga falla, las tarjetas no muestran ninguno y el
+    total es solo el de la respuesta.
+  - Un cliente archivado que el servidor restaura al crearlo se reconoce porque `created_at` y `updated_at` difieren: no se
+    muestra «Nuevo» ni su historial.
   - Días, profesionales y horas son `RadioGroup` de `@ceiba/ui`.
 - Criterios para elegir la librería en M2.02: licencia MIT o similar, vista diaria por recursos, drag & drop, buen manejo de zonas horarias, mantenimiento activo y peso.
 - Si ninguna cumple, plan B: una vista diaria por recursos **propia** (grilla CSS), que para una vista de un solo día es razonable.
