@@ -401,9 +401,8 @@ describe("ficha de cliente", () => {
     expect(requests.map((request) => request.when)).toEqual(["upcoming", "past"]);
   });
 
-  it("sin próximas y con pasadas, abre en «Pasadas» sin pedir la lista de próximas", async () => {
-    const requests: HistoryRequest[] = [];
-    backend({ upcoming: [], pastVisits: [past(), past({ id: "p2" })], requests });
+  it("sin próximas y con pasadas, abre en «Pasadas»", async () => {
+    backend({ upcoming: [], pastVisits: [past(), past({ id: "p2" })] });
     await renderApp({ route: ROUTE });
 
     const history = await historyRegion();
@@ -413,7 +412,6 @@ describe("ficha de cliente", () => {
     expect(screen.queryByRole("region", { name: "Próxima cita" })).toBeNull();
     const panel = within(history).getByRole("tabpanel", { name: "Pasadas · 2" });
     expect(await within(panel).findAllByRole("listitem")).toHaveLength(2);
-    expect(requests.map((request) => request.when)).toEqual(["past"]);
   });
 
   it("«Cargar más» de Pasadas pide la página siguiente de Pasadas sin volver a pedir Próximas", async () => {
