@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { delay, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RECEPTION_PERMISSIONS,
@@ -7,7 +8,7 @@ import {
 } from "../../../../../test/agenda-backend";
 import { branch, ids, meFixture } from "../../../../../test/fixtures";
 import { renderApp } from "../../../../../test/render-app";
-import { signedInBackend } from "../../../../../test/server";
+import { server, signedInBackend } from "../../../../../test/server";
 
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
 // Tuesday 2026-11-17, 10:00 in Managua; the agenda is open on Wednesday.
@@ -473,6 +474,48 @@ describe("Nueva cita: agendar", () => {
       expect(state.writes[1]?.key).not.toBe(state.writes[0]?.key);
     },
   );
+
+  it("la hora perdida con unos servicios vuelve a ofrecerse con otros", async () => {
+    backend({ writeFailure: CONFLICT });
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+    await user.click(submit(dialog));
+    await within(dialog).findByRole("alert");
+    expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull();
+
+    await user.click(await service(dialog, /Tinte completo/));
+
+    expect(await hour(dialog, /^10:00/)).toBeTruthy();
+  });
+
+  it("con el 201 se cierra sin esperar a que la agenda se vuelva a leer", async () => {
+    const state = backend();
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+    state.onWrite = () =>
+      server.use(
+        http.get("*/availability", () => delay("infinite")),
+        http.get("*/stats", () => delay("infinite")),
+      );
+
+    await user.click(submit(dialog));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva cita" })).toBeNull());
+  });
+
+  it("al salir de la agenda se retira el aviso, cuyo «Agendar otra» ya no abriría nada", async () => {
+    backend();
+    const { app, user } = await renderApp({ route });
+    await user.click(submit(await fill(user)));
+    await screen.findByRole("button", { name: "Agendar otra" });
+
+    await act(() => app.router.navigate("/customers"));
+
+    // Well before the toast would expire by itself.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Agendar otra" })).toBeNull(), {
+      timeout: 500,
+    });
+  });
 
   it("con un profesional concreto, el 409 conserva al profesional", async () => {
     backend({ writeFailure: CONFLICT });
