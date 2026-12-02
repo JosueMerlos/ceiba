@@ -13,6 +13,7 @@ import {
   useId,
   useMemo,
   useReducer,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -76,6 +77,11 @@ export function ScheduleListEditor({
     initialEditorState(toDrafts(slots), "edit"),
   );
   const { drafts } = state;
+  // The branch week arrives after an await; whether to ask first depends on the week by then, not when it was asked.
+  const latestDrafts = useRef(drafts);
+  useEffect(() => {
+    latestDrafts.current = drafts;
+  }, [drafts]);
   const [pendingCopy, setPendingCopy] = useState<readonly WeeklyScheduleSlot[] | null>(null);
   const [copying, setCopying] = useState(false);
 
@@ -98,7 +104,7 @@ export function ScheduleListEditor({
     setCopying(true);
     try {
       const week = await loadBranchSchedule();
-      if (drafts.length > 0) setPendingCopy(week);
+      if (latestDrafts.current.length > 0) setPendingCopy(week);
       else copyWeek(week);
     } catch {
       toast.error(t("catalog.schedule.list.useBranchFailed"));
@@ -127,7 +133,7 @@ export function ScheduleListEditor({
           {switcher}
         </div>
         <span className="rounded-full bg-sidebar px-2 py-1 text-xs text-muted-foreground">
-          {formatZoneName(timeZone)}
+          {t("catalog.schedule.zone", { zone: formatZoneName(timeZone) })}
         </span>
         {editable && loadBranchSchedule ? (
           <Button

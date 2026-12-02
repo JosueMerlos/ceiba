@@ -62,8 +62,8 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   const agendaActive = me.modules.some((module) => module.key === "appointments");
   const canReadHistory = agendaActive && can("appointments.appointment.read");
   const canBook = !archived && agendaActive && can("appointments.appointment.create");
-  const visits = useCustomerVisits(branch.id, customer.id, canReadHistory);
   const stats = useCustomerStats(branch.id, customer.id, canReadHistory);
+  const visits = useCustomerVisits(branch.id, customer.id, canReadHistory, stats.data?.data);
   const timeZone = branch.time_zone;
   const createdToday = daysFromToday(customer.created_at, new Date(), timeZone) === 0;
   const edit = () => setEditing(true);

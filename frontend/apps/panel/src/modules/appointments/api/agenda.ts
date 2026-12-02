@@ -3,7 +3,7 @@ import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query
 import { useCallback } from "react";
 import type { PlainDate } from "../lib/agenda-time";
 import { everyServiceQuery } from "./catalog";
-import { everyProfessionalQuery, professionalProfileQuery } from "./professionals";
+import { professionalProfileQuery, useEveryProfessionalQuery } from "./professionals";
 import { everyResourceQuery } from "./resources";
 import { APPOINTMENTS_BASE as BASE, useCatalogScope } from "./shared";
 
@@ -96,9 +96,7 @@ export function useAgendaServiceNames() {
 }
 
 export function useAgendaProfessionals(enabled: boolean) {
-  const client = useApiClient();
-  const scope = useCatalogScope();
-  return useQuery({ ...everyProfessionalQuery(client, scope), enabled, throwOnError: false });
+  return useEveryProfessionalQuery({ enabled });
 }
 
 function combineProfiles(results: UseQueryResult<{ id: string; name: string }>[]) {

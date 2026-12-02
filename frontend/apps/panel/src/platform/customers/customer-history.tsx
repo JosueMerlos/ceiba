@@ -9,7 +9,7 @@ import {
   TabsTrigger,
 } from "@ceiba/ui";
 import { CalendarPlus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { initials } from "../shell/initials";
 import { QueryError } from "../ui/query-error";
@@ -59,7 +59,6 @@ export function CustomerHistory({
   canBook,
 }: CustomerHistoryProps) {
   const { t } = useTranslation(["customers", "common"]);
-  const [picked, setPicked] = useState<HistoryWhen | null>(null);
   const title = (
     <h2 id="customer-history" className="mr-auto font-display text-lg font-semibold">
       {t("profile.history.title")}
@@ -105,9 +104,6 @@ export function CustomerHistory({
     );
   }
 
-  // The figures already know whether anything is ahead, so the tab does not flicker while the lists load. Without
-  // them (a failed load, shown in the strip) the lists still work, just uncounted.
-  const tab = picked ?? (figures && figures.upcoming === 0 ? "past" : "upcoming");
   const label = (key: HistoryWhen) =>
     figures
       ? t(`profile.history.tabsCount.${key}`, { count: figures[key] })
@@ -115,8 +111,8 @@ export function CustomerHistory({
 
   return section(
     <Tabs
-      value={tab}
-      onValueChange={(value) => setPicked(value as HistoryWhen)}
+      value={visits.tab}
+      onValueChange={(value) => visits.pick(value as HistoryWhen)}
       className="flex flex-col gap-2"
     >
       <div className="flex flex-wrap items-center gap-2.5">

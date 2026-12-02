@@ -34,7 +34,11 @@ export function ScheduleHeader({
       <div className="mr-auto grid gap-1.5">
         {heading}
         <div className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
-          {timeZone ? <span className={CHIP}>{formatZoneLabel(timeZone, new Date())}</span> : null}
+          {timeZone ? (
+            <span className={CHIP}>
+              {t("catalog.schedule.zone", { zone: formatZoneLabel(timeZone, new Date()) })}
+            </span>
+          ) : null}
           <span className={CHIP}>
             {t("catalog.schedule.weekTotal", {
               count: days,

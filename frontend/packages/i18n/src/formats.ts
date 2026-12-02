@@ -88,13 +88,16 @@ export function formatCompactClockRange(start: string, end: string): string {
 
 const offsetFormat = formatterByZone({ timeZoneName: "shortOffset" });
 
-/** "Hora de Managua": the city of an IANA id ("America/El_Salvador" -> "El Salvador"), with no hand-kept list. */
+/**
+ * "Managua": the city of an IANA id ("America/El_Salvador" -> "El Salvador"), with no hand-kept list. The sentence
+ * around it ("Hora de …") belongs to the caller's translations.
+ */
 export function formatZoneName(timeZone: string): string {
   const city = timeZone.split("/").at(-1) ?? timeZone;
-  return `Hora de ${city.replaceAll("_", " ")}`;
+  return city.replaceAll("_", " ");
 }
 
-/** "Hora de Managua (UTC−6)": the zone and its offset at that instant (daylight saving moves it). */
+/** "Managua (UTC−6)": the zone and its offset at that instant (daylight saving moves it). */
 export function formatZoneLabel(timeZone: string, at: Instant): string {
   const offset =
     offsetFormat(timeZone)

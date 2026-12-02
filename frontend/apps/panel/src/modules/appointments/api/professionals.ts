@@ -106,6 +106,13 @@ export function everyProfessionalTimeOffQuery(
   };
 }
 
+/** Every active professional of the company, all pages; a failed read leaves the caller without names, not broken. */
+export function useEveryProfessionalQuery({ enabled = true } = {}) {
+  const client = useApiClient();
+  const scope = useCatalogScope();
+  return useQuery({ ...everyProfessionalQuery(client, scope), enabled, throwOnError: false });
+}
+
 export function useProfessionalsQuery({ enabled = true } = {}) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();

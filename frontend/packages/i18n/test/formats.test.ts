@@ -118,9 +118,7 @@ describe("formatos es-NI", () => {
     });
 
     it("una ciudad de dos palabras lleva espacio en lugar de «_»", () => {
-      expect(formatZoneLabel("America/El_Salvador", DECEMBER)).toBe(
-        "El Salvador (UTC\u22126)",
-      );
+      expect(formatZoneLabel("America/El_Salvador", DECEMBER)).toBe("El Salvador (UTC\u22126)");
       expect(formatZoneLabel("America/Argentina/Buenos_Aires", DECEMBER)).toBe(
         "Buenos Aires (UTC\u22123)",
       );
@@ -139,9 +137,7 @@ describe("formatos es-NI", () => {
     });
 
     it("el desfase es el del instante dado (horario de verano)", () => {
-      expect(formatZoneLabel("Europe/Madrid", "2026-07-01T12:00:00Z")).toBe(
-        "Madrid (UTC+2)",
-      );
+      expect(formatZoneLabel("Europe/Madrid", "2026-07-01T12:00:00Z")).toBe("Madrid (UTC+2)");
     });
 
     it("la variante corta es solo la ciudad: «Managua»", () => {

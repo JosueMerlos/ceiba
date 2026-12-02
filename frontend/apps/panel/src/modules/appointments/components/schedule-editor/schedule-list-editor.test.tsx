@@ -240,9 +240,10 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
       expect(times("Martes")).toHaveLength(2);
       resolve(branchWeek);
 
-      expect(
-        await screen.findByRole("alertdialog", { name: "¿Usar el horario de la sucursal?" }),
-      ).toBeTruthy();
+      const confirm = await screen.findByRole("alertdialog", {
+        name: "¿Usar el horario de la sucursal?",
+      });
+      await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
       expect(times("Martes")).toHaveLength(2);
       expect(times("Miércoles")).toEqual([]);
     });

@@ -292,6 +292,7 @@ export const appointments = {
     },
     schedule: {
       title: "Horario semanal",
+      zone: "Hora de {{zone}}",
       description:
         "Las franjas en que {{branch}} atiende, en la hora local de la sucursal ({{timeZone}}).",
       days: {

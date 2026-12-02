@@ -1,4 +1,10 @@
-import { formatCurrency, formatDuration, useTranslation, type TFunction } from "@ceiba/i18n";
+import {
+  formatCurrency,
+  formatDuration,
+  formatList,
+  useTranslation,
+  type TFunction,
+} from "@ceiba/i18n";
 import { PageHeader, ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
 import { useMemo, useState } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
@@ -13,7 +19,7 @@ import {
   type ServiceFilter,
 } from "../api/catalog";
 import { useCatalogScope } from "../api/shared";
-import { useProfessionalsQuery } from "../api/professionals";
+import { useEveryProfessionalQuery } from "../api/professionals";
 import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
@@ -51,13 +57,16 @@ export function ServicesPage() {
   const companyOverrides = useCompanyServiceOverridesQuery({ enabled: allBranches && canRead });
   const branches = useCompanyBranchesQuery();
   const [variation, setVariation] = useState<Service | null>(null);
-  // Only to name who provides the open service; whoever cannot read professionals never asks for them.
-  const professionals = useProfessionalsQuery({ enabled: canReadProfessionals });
 
   const list = services.data?.data;
   const panel = useEntityPanel(list ?? []);
   const dialog = useEditingDialog(list ?? []);
   const { selected } = panel;
+  // Only to name who provides the open service: asked once a service is open, and never by whoever cannot read
+  // professionals. Every page, so a large team is not cut at the first one.
+  const professionals = useEveryProfessionalQuery({
+    enabled: canReadProfessionals && selected !== undefined,
+  });
   const categories = useMemo(
     () =>
       [...new Set((list ?? []).flatMap((service) => service.category ?? []))].sort((a, b) =>
@@ -70,7 +79,7 @@ export function ServicesPage() {
   const archivedSelected = selected?.archived_at != null;
   // Under "All branches" there is no branch to narrow to: everyone in the company who provides it counts.
   const providers = selected
-    ? (professionals.data?.data ?? [])
+    ? (professionals.data ?? [])
         .filter(
           (item) =>
             item.service_ids.includes(selected.id) &&
@@ -174,7 +183,7 @@ export function ServicesPage() {
         >
           {providers.length > 0 ? (
             <p className="text-[0.8125rem] text-muted-foreground">
-              {t("catalog.services.detail.servedBy", { names: providers.join(", ") })}
+              {t("catalog.services.detail.servedBy", { names: formatList(providers) })}
             </p>
           ) : null}
           {!archivedSelected && branch && canRead ? (
