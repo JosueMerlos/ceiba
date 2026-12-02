@@ -3554,7 +3554,7 @@ paths:
                 - data
                 - page
                 type: object
-          description: con when=past, solo las pasadas en orden descendente
+          description: las citas con su estado y los nombres de profesional y servicio
         '400':
           content:
             application/problem+json:

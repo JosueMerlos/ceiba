@@ -1659,7 +1659,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description con when=past, solo las pasadas en orden descendente */
+                /** @description las citas con su estado y los nombres de profesional y servicio */
                 200: {
                     headers: {
                         [name: string]: unknown;

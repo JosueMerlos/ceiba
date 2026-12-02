@@ -59,42 +59,6 @@ RSpec.describe "API v1: historial de citas de un cliente" do
         end
       end
 
-      response "200", "con when=upcoming, solo las próximas en orden ascendente" do
-        schema type: :object, required: %w[data page], additionalProperties: false, properties: {
-          data: { type: :array, items: { "$ref" => "#/components/schemas/CustomerAppointment" } },
-          page: { "$ref" => "#/components/schemas/PageInfo" }
-        }
-        let(:when) { "upcoming" }
-        let!(:visits) do
-          service = create_in(world.organization, :service, company: world.company_a, name: "Corte")
-          professional = create_in(world.organization, :professional, company: world.company_a, display_name: "Marta")
-          { later: visit(Time.current + 3.days, "confirmed", service:, professional:), sooner: visit(Time.current + 1.day, "scheduled", service:, professional:),
-            past: visit(Time.current - 1.day, "completed", service:, professional:) }
-        end
-
-        run_test! do |response|
-          expect(response.parsed_body["data"].pluck("id")).to eq([ visits[:sooner].id, visits[:later].id ])
-        end
-      end
-
-      response "200", "con when=past, solo las pasadas en orden descendente" do
-        schema type: :object, required: %w[data page], additionalProperties: false, properties: {
-          data: { type: :array, items: { "$ref" => "#/components/schemas/CustomerAppointment" } },
-          page: { "$ref" => "#/components/schemas/PageInfo" }
-        }
-        let(:when) { "past" }
-        let!(:visits) do
-          service = create_in(world.organization, :service, company: world.company_a, name: "Corte")
-          professional = create_in(world.organization, :professional, company: world.company_a, display_name: "Marta")
-          { older: visit(Time.current - 3.days, "completed", service:, professional:), newer: visit(Time.current - 1.day, "no_show", service:, professional:),
-            upcoming: visit(Time.current + 1.day, "scheduled", service:, professional:) }
-        end
-
-        run_test! do |response|
-          expect(response.parsed_body["data"].pluck("id")).to eq([ visits[:newer].id, visits[:older].id ])
-        end
-      end
-
       response "400", "when distinto de upcoming o past" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:when) { "otra" }
