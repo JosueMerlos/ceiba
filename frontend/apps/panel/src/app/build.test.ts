@@ -25,6 +25,8 @@ const SCHEDULE_TIMELINE =
 const CALENDAR_MARKER = "ec-event";
 // The class prefix only react-day-picker writes.
 const DAY_PICKER_MARKER = "rdp-";
+// A text key only the booking modal asks for.
+const BOOKING_MARKER = "agenda.booking.fromAgendaWith";
 
 describe("build de producción del panel", () => {
   let outDir: string;
@@ -92,6 +94,18 @@ describe("build de producción del panel", () => {
     for (const adapter of adapters) expect(manifest[adapter], adapter).toBeTruthy();
     expect(withCalendar.filter((key) => !withAdapters.has(key))).toEqual([]);
     expect(withCalendar.filter((key) => moduleChunks.has(key) || critical.has(key))).toEqual([]);
+  });
+
+  it("el modal de nueva cita viaja con la agenda, no en el JS crítico", () => {
+    const critical = criticalChunks();
+    const withDialog = Object.entries(manifest).filter(
+      ([, item]) => item.file.endsWith(".js") && read(item.file).includes(BOOKING_MARKER),
+    );
+
+    expect(withDialog.length).toBeGreaterThan(0);
+    expect(withDialog.filter(([key]) => critical.has(key)).map(([, item]) => item.file)).toEqual(
+      [],
+    );
   });
 
   it("react-day-picker viaja solo en chunks diferidos, fuera del JS crítico", () => {

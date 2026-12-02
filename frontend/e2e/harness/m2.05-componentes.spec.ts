@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { nextWorkingDay, openAgenda, RECEPTION, sidePanel } from "../tests/agenda-helpers";
+import {
+  bookingDialog,
+  nextWorkingDay,
+  openAgenda,
+  RECEPTION,
+  sidePanel,
+} from "../tests/agenda-helpers";
 import { shot, signIn } from "../tests/helpers";
 
 // UI QA smoke for the shared layout and fields of the redesign: fixed-height frame, floating context panel, docked
@@ -23,8 +29,8 @@ test("AC6: abrir el panel flotante en la agenda no cambia el ancho de la hoja", 
   const closed = await width(page);
   await shot(page, testInfo, "ac6-1-agenda-panel-cerrado");
 
-  await page.getByRole("button", { name: "Nueva cita" }).click();
-  const panel = sidePanel(page, "Nueva cita");
+  await page.getByRole("button", { name: /^Llegadas/ }).click();
+  const panel = sidePanel(page, "Próximas llegadas");
   await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute("data-variant", "floating");
   const open = await width(page);
@@ -87,9 +93,7 @@ test("campos nuevos: fecha con calendario y hora «9:00 a. m.» sin inputs nativ
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAgenda(page, RECEPTION, nextWorkingDay());
   await page.getByRole("button", { name: "Nueva cita" }).click();
-  const panel = sidePanel(page, "Nueva cita");
-
-  await panel.getByRole("button", { name: "Fecha" }).click();
+  await bookingDialog(page).getByRole("button", { name: "Otra fecha" }).click();
   const calendar = page.getByRole("dialog", { name: "Calendario" });
   await expect(calendar.getByRole("grid")).toBeVisible();
   await shot(page, testInfo, "campos-1-selector-de-fecha");

@@ -7,10 +7,10 @@ import {
   RECEPTION,
   appointmentCard,
   bookNewCustomer,
+  bookingDialog,
   cancelIfPresent,
   nextWorkingDay,
   openAgenda,
-  sidePanel,
   uniquePhone,
 } from "../tests/agenda-helpers";
 import { horizontalOverflow, shot, signIn } from "../tests/helpers";
@@ -143,10 +143,8 @@ test.describe("smoke de la agenda", () => {
   }, testInfo) => {
     const problems = watch(page);
     await openAgenda(page, RECEPTION, nextWorkingDay());
-    const professionalOf = async () =>
-      (await sidePanel(page, "Nueva cita")
-        .getByRole("combobox", { name: "Profesional" })
-        .textContent()) ?? "";
+    const proposes = (professional: string) =>
+      expect(bookingDialog(page).getByRole("radio", { name: professional })).toBeChecked();
 
     // The column names render before the hours: aim only once the hours are drawn.
     await expect(
@@ -162,10 +160,12 @@ test.describe("smoke de la agenda", () => {
     };
     const ramiro = await beside(RAMIRO);
     await page.mouse.click(ramiro.x, ramiro.y);
-    expect(await professionalOf()).toContain(RAMIRO);
+    await proposes(RAMIRO);
+    await page.keyboard.press("Escape");
+    await expect(bookingDialog(page)).toHaveCount(0);
     const efrain = await beside(DON_EFRAIN);
     await page.mouse.click(efrain.x, efrain.y);
-    expect(await professionalOf()).toContain(DON_EFRAIN);
+    await proposes(DON_EFRAIN);
     await shot(page, testInfo, "34-agenda-columna-clicada");
 
     await page.keyboard.press("Escape");
@@ -176,7 +176,7 @@ test.describe("smoke de la agenda", () => {
     const grid = (await page.locator("[data-slot=agenda-view]").boundingBox())!;
     // Below the day headers, in the middle of the week.
     await page.mouse.click(grid.x + grid.width * 0.5, grid.y + 200);
-    expect(await professionalOf()).toContain(RAMIRO);
+    await proposes(RAMIRO);
     await shot(page, testInfo, "35-agenda-semana-nueva-cita");
     expect(problems).toEqual([]);
   });

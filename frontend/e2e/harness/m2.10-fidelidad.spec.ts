@@ -3,6 +3,8 @@ import {
   DON_EFRAIN,
   RAMIRO,
   RECEPTION,
+  chooseCustomer,
+  confirmBooking,
   freeTimes,
   nextWorkingDay,
   sidePanel,
@@ -717,11 +719,10 @@ test("AC18/AC17: la ficha del cliente nuevo y, con citas, la ficha completa", as
       [DON_EFRAIN, "Corte y barba"],
     ] as const) {
       const before = await page.getByRole("button", { name: new RegExp(customerName) }).count();
-      const booking = await startBooking(page, professional, service);
+      await startBooking(page, professional, service);
       await freeTimes(page).first().click();
-      await booking.getByLabel("Buscar cliente").fill(customerPhone);
-      await booking.getByRole("button", { name: new RegExp(customerName) }).click();
-      await sidePanel(page, "Nueva cita").getByRole("button", { name: "Confirmar cita" }).click();
+      await chooseCustomer(page, customerName, customerPhone);
+      await confirmBooking(page);
       await expect(page.getByRole("button", { name: new RegExp(customerName) })).toHaveCount(
         before + 1,
       );

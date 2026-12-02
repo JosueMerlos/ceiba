@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { RAMIRO, RECEPTION, nextWorkingDay, openAgenda, sidePanel } from "../tests/agenda-helpers";
+import {
+  RAMIRO,
+  RECEPTION,
+  bookingDialog,
+  nextWorkingDay,
+  openAgenda,
+} from "../tests/agenda-helpers";
 import { shot, signIn } from "../tests/helpers";
 
 // UI QA smoke for the day agenda: 15 professionals, a browser in another zone, the floating panel, the week and
@@ -280,10 +286,10 @@ test.describe("agenda del día", () => {
       await shot(page, testInfo, "46-agenda-movil-lista");
 
       await free.click();
-      const panel = sidePanel(page, "Nueva cita");
-      await expect(panel.getByRole("combobox", { name: "Profesional" })).toContainText(RAMIRO);
-      await panel.getByRole("checkbox", { name: "Afeitado clásico" }).click();
-      await expect(panel.getByRole("button", { name: time, pressed: true })).toBeVisible();
+      const dialog = bookingDialog(page);
+      await expect(dialog.getByRole("radio", { name: RAMIRO })).toBeChecked();
+      await dialog.getByRole("checkbox", { name: "Afeitado clásico" }).click();
+      await expect(dialog.getByRole("radio", { name: time, exact: true })).toBeChecked();
       expect(
         await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth),
       ).toBe(true);

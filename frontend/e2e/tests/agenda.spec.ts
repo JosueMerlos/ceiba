@@ -7,6 +7,7 @@ import {
   RECEPTION,
   appointmentCard,
   bookNewCustomer,
+  bookingDialog,
   cancelIfPresent,
   chooseNewCustomer,
   freeTimes,
@@ -39,6 +40,10 @@ test.describe("agenda del staff", () => {
         customer,
         phone: uniquePhone(stamp),
       });
+      await expect(
+        page.getByText(new RegExp(`^Cita agendada: ${customer}, .+ con ${DON_EFRAIN}$`)),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Agendar otra" })).toBeVisible();
       await shot(page, testInfo, "20-agenda-cita-creada");
 
       await openAppointment(page, customer);
@@ -73,6 +78,7 @@ test.describe("agenda del staff", () => {
     try {
       // The second receptionist has the slot chosen before the first one confirms it.
       await startBooking(other.page, RAMIRO, "Afeitado clásico");
+      const taken = (await freeTimes(other.page).first().textContent())!;
       await freeTimes(other.page).first().click();
       await chooseNewCustomer(other.page, loser, uniquePhone(stamp, 1));
 
@@ -83,10 +89,18 @@ test.describe("agenda del staff", () => {
         phone: uniquePhone(stamp, 2),
       });
 
-      await sidePanel(other.page, "Nueva cita")
-        .getByRole("button", { name: "Confirmar cita" })
-        .click();
-      await expect(other.page.getByText(/El horario ya no está disponible/)).toBeVisible();
+      const dialog = bookingDialog(other.page);
+      await dialog.getByRole("button", { name: "Agendar cita" }).click();
+      await expect(dialog.getByRole("alert")).toContainText(
+        `El horario de las ${taken} ya no está disponible`,
+      );
+      // The hour is gone; the customer, the service and the professional stay.
+      await expect(dialog.getByRole("radio", { name: taken, exact: true })).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "Cambiar" })).toBeVisible();
+      await expect(dialog.getByRole("checkbox", { name: "Afeitado clásico" })).toBeChecked();
+      await expect(dialog.getByRole("radio", { name: RAMIRO })).toBeChecked();
+      await expect(dialog.getByText("Falta: hora.")).toBeVisible();
+      await other.page.keyboard.press("Escape");
       await expect(appointmentCard(other.page, winner)).toBeVisible();
       await expect(appointmentCard(other.page, loser)).toHaveCount(0);
     } finally {

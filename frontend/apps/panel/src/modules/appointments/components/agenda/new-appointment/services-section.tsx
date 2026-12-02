@@ -43,7 +43,8 @@ export function ServicesSection({ services, loading, selected, onToggle }: Servi
               <ToggleGroupItem
                 key={item}
                 value={item}
-                className="h-10 flex-none px-3.5 text-[0.8125rem] md:h-[30px] md:px-2.5 md:text-[0.78125rem]"
+                // The pill stays 40 px tall; the invisible edge completes a 44 px touch target.
+                className="relative h-10 flex-none px-3.5 text-[0.8125rem] before:absolute before:-inset-y-0.5 before:inset-x-0 md:h-[30px] md:px-2.5 md:text-[0.78125rem]"
               >
                 {item === ALL ? t("agenda.booking.services.all") : item}
               </ToggleGroupItem>

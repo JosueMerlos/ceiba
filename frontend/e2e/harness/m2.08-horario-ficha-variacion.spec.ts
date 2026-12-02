@@ -3,9 +3,10 @@ import {
   DON_EFRAIN,
   RECEPTION,
   cancelIfPresent,
+  chooseCustomer,
+  confirmBooking,
   freeTimes,
   nextWorkingDay,
-  sidePanel,
   startBooking,
   uniquePhone,
 } from "../tests/agenda-helpers";
@@ -192,11 +193,10 @@ test("AC6: la ficha del cliente nuevo invita a agendar, sin cifras ni segmentado
     // One appointment for that same customer: the figures count it and the profile opens on the upcoming tab.
     await page.goto(`/agenda?date=${day}`);
     await expect(page.getByRole("heading", { level: 1, name: /Agenda del/ })).toBeVisible();
-    const booking = await startBooking(page, DON_EFRAIN, "Corte clásico");
+    await startBooking(page, DON_EFRAIN, "Corte clásico");
     await freeTimes(page).first().click();
-    await booking.getByLabel("Buscar cliente").fill(customerPhone);
-    await booking.getByRole("button", { name: new RegExp(customerName) }).click();
-    await sidePanel(page, "Nueva cita").getByRole("button", { name: "Confirmar cita" }).click();
+    await chooseCustomer(page, customerName, customerPhone);
+    await confirmBooking(page);
     await expect(
       page.getByRole("button", { name: new RegExp(customerName) }).first(),
     ).toBeVisible();

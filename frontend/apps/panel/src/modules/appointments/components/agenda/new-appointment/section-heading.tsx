@@ -27,7 +27,7 @@ export function SectionHeading({
       >
         {done ? <Check className="size-3" strokeWidth={3} /> : number}
       </span>
-      <h3 id={id} className="text-[0.9375rem] font-bold">
+      <h3 id={id} className="font-sans text-[0.9375rem] font-bold tracking-normal">
         {children}
       </h3>
       {done ? <span className="sr-only">{t("agenda.booking.done")}</span> : null}

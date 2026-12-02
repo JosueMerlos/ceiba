@@ -214,6 +214,8 @@ Base de [ADR-0043](../adr/0043-rediseno-v2-del-panel.md) para M2.06–M2.08. Rec
 - **Medición de M2.10 (panel):** 212.0 KiB antes y **213.3 KiB** después (+1.3 KiB: los chunks compartidos se
   reagrupan porque la grilla diferida del horario usa el `Switch` de `@ceiba/ui`). El editor en lista, el resumen y la
   ficha viven en los chunks de sus rutas. Quedan **~6.7 KiB**.
+- **Medición de M2.11 (panel):** 213.6 KiB antes y **213.6 KiB** después (sin cambio): el modal de nueva cita viaja en el
+  chunk diferido de la agenda y `build.test.ts` lo comprueba. Quedan **~6.4 KiB**. Booking: 89.2 KiB.
 - **E2E** (`frontend/e2e`, Playwright 1.65.0): el servicio `e2e` de `compose.yaml` (perfil `e2e`, imagen `infra/docker/e2e.Dockerfile` con la misma versión de Playwright, comprobado por `check-versions.sh`) comparte la red del proxy (`network_mode: service:proxy`) y entra por `http://localhost:8080`, igual que un navegador. Corre contra los seeds de demo. `make e2e` o `bin/ci e2e`; en GitHub, el job `e2e` solo en `main` (sube el reporte y las capturas como artefacto). Los tests no escriben datos y cada uno inicia su propia sesión. Funciona con cualquier `PROXY_PORT` (Caddy escucha y publica en el mismo puerto; verificado con 38080) y la imagen no lleva etiqueta fija, así que varios entornos pueden convivir. Dependen de los **límites de Rack::Attack de desarrollo** (1000 logins por IP/15 min, `backend/config/middleware/rate_limiting.rb`): una corrida inicia ≈ 10 sesiones. Sin reintentos por defecto (`E2E_RETRIES`; el job de `main` usa 1). Seeds: `ana@multi-org.ceiba.test` está en dos organizaciones (cambio de organización), `luis@` en dos empresas, `rosa@` y `recepcion@barberia-guegu` en una sola.
 
 ## `AgendaView`: calendario detrás de un adaptador
@@ -237,6 +239,17 @@ interface AgendaViewProps {
 - **Chips de estado y búsqueda:** los chips son leyenda y filtro (conmutadores que ocultan, como en M2.06, con conteo); la búsqueda «Buscar cliente o profesional» filtra en el cliente, sin peticiones, sin mayúsculas ni tildes, por nombre del cliente y del profesional, y solo **atenúa** (`dimmed`) lo que no coincide sobre lo que los chips dejan. Selección y atenuación viajan en cada `AgendaViewEvent`: `AgendaViewProps` no cambia.
 - **Detalle de la cita (M2.09):** tarjeta compacta con la insignia de estado (`eyebrow`), el cliente como título, los pares Servicio / Horario / Profesional / Teléfono, la acción principal (la primera de `appointmentActions`) y «Reprogramar» en una fila, «Más acciones» (`DropdownMenu`) con las demás transiciones y «Cancelar cita», «Ver ficha del cliente» y «Notas de la cita» plegadas. El **teléfono** y el enlace solo existen con `platform.customer.read` en la sucursal; entonces se pide `GET …/customers/:id` (`useCustomerQuery` con `throwOnError: false`: un 403/404 dice «No disponible» sin tumbar la agenda). El `professional` no los ve ni hace la petición ([04-access-control](04-access-control.md)).
 - **Encabezado (M2.09):** control segmentado «Profesionales | Recursos | Semana», día anterior/Hoy/siguiente, «Llegadas» con su conteo (sin insignia en 0) y «Nueva cita»; debajo, búsqueda, chips y densidad con dos íconos. «Próximas llegadas» es una lista compacta: hora en negrita, cliente, «servicio · profesional» y «Llegó».
+- **Crear una cita (M2.11):** modal central sin pasos (`components/agenda/new-appointment/`), 1040 px con el resumen en vivo
+  al lado; bajo 768 px, pantalla completa con barra fija. Lo abren «Nueva cita», el FAB, un hueco de la agenda y la ficha
+  del cliente, que enlaza a `/agenda?customer=<id>` (la página lee el parámetro una vez y lo quita de la URL), así
+  `platform/` no importa de `modules/`.
+  - `useNewAppointment` guarda la selección y hace **una** consulta de disponibilidad por servicios + profesional + los 7
+    días de la tira; los conteos y las horas salen de esa respuesta, agrupada por día de la sucursal
+    (`new-appointment-model.ts`). El profesional y el recurso son los de la hora elegida, nunca calculados en el panel.
+  - Al agendar se envía el `professional_id` concreto. Un `409` quita la hora y conserva lo demás. Si no se sabe si se
+    guardó (red o `5xx`), el formulario se congela y «Reintentar» reenvía el mismo cuerpo con la misma clave.
+  - La tira y «Otra fecha» empiezan en hoy **de la sucursal**, y en hoy no se ofrece una hora pasada.
+  - Días, profesionales y horas son `RadioGroup` de `@ceiba/ui`.
 - Criterios para elegir la librería en M2.02: licencia MIT o similar, vista diaria por recursos, drag & drop, buen manejo de zonas horarias, mantenimiento activo y peso.
 - Si ninguna cumple, plan B: una vista diaria por recursos **propia** (grilla CSS), que para una vista de un solo día es razonable.
 - **Elegida en M2.02: `@event-calendar/core`** (comparación en las [notas del hito](../milestones/F2-agenda-interna/M2.02-agenda-del-staff.md#notas-de-cierre)). El adaptador la hace correr en UTC y le entrega la hora de pared de la sucursal, así que nada depende de la zona del navegador. Vive en su propio chunk, que la página precarga junto con sus datos.

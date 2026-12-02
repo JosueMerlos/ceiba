@@ -132,10 +132,10 @@ export function NewAppointmentDialog({
         overlayClassName="bg-foreground/42 backdrop-blur-none"
         // A stray click must not lose a half-made booking: only Escape and the X close it.
         onInteractOutside={(event) => event.preventDefault()}
-        className="inset-0 flex h-dvh max-h-none max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 text-sm sm:max-w-none md:inset-auto md:top-1/2 md:left-1/2 md:h-[min(836px,calc(100dvh-2rem))] md:w-[calc(100%-2rem)] md:max-w-[1040px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[18px] md:shadow-2xl"
+        className="inset-0 flex h-dvh max-h-none max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 text-sm leading-[1.2] sm:max-w-none md:inset-auto md:top-1/2 md:left-1/2 md:h-[min(836px,calc(100dvh-2rem))] md:w-[calc(100%-2rem)] md:max-w-[1040px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[18px] md:shadow-2xl"
       >
         <PortalContainerContext.Provider value={content}>
-          <header className="flex flex-none items-center gap-3 border-b border-muted py-2 pr-2 pl-14 md:py-[18px] md:pr-[72px] md:pl-6">
+          <header className="flex min-h-[61px] flex-none items-center gap-3 border-b border-muted py-2 pr-2 pl-14 md:py-[18px] md:pr-[72px] md:pl-6">
             <div className="flex min-w-0 flex-1 flex-col md:gap-0.5">
               <DialogTitle className="text-lg leading-tight md:text-xl">
                 {t("agenda.newAppointment")}
