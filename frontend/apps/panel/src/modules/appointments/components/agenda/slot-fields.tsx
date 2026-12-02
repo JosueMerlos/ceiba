@@ -55,11 +55,9 @@ export type SlotSelection = ReturnType<typeof useSlotSelection>;
 export function ProfessionalField({
   selection,
   professionals,
-  onChange,
 }: {
   selection: SlotSelection;
   professionals: readonly AgendaProfessional[];
-  onChange?(id: string): void;
 }) {
   const { t } = useTranslation("appointments");
   const id = useId();
@@ -68,10 +66,7 @@ export function ProfessionalField({
       <Label htmlFor={id}>{t("agenda.form.professional")}</Label>
       <Select
         value={selection.professionalId ?? undefined}
-        onValueChange={(value) => {
-          selection.changeProfessional(value);
-          onChange?.(value);
-        }}
+        onValueChange={selection.changeProfessional}
       >
         <SelectTrigger id={id}>
           <SelectValue />
@@ -92,12 +87,10 @@ export function DayAndTimeFields({
   selection,
   timeZone,
   dayLabel,
-  hint,
 }: {
   selection: SlotSelection;
   timeZone: string;
   dayLabel: string;
-  hint?: string;
 }) {
   const id = useId();
   return (
@@ -118,7 +111,6 @@ export function DayAndTimeFields({
         timeZone={timeZone}
         isLoading={selection.availability.isPending}
         failed={selection.availability.isError}
-        hint={hint}
       />
     </>
   );

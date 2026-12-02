@@ -133,7 +133,9 @@ describe("ficha de cliente", () => {
     expect(screen.queryByText("Nuevo")).toBeNull();
     expect(screen.queryByRole("button", { name: "Agregar correo" })).toBeNull();
     expect(screen.getByRole("button", { name: "Editar datos" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Nueva cita" }).getAttribute("href")).toBe("/agenda");
+    expect(screen.getByRole("link", { name: "Nueva cita" }).getAttribute("href")).toBe(
+      `/agenda?customer=${customerId}`,
+    );
   });
 
   it("sin correo ofrece «Agregar correo», que abre «Editar datos»", async () => {
@@ -333,7 +335,7 @@ describe("ficha de cliente", () => {
     expect(await within(history).findByText("Ninguna todavía en Sucursal Centro")).toBeTruthy();
     expect(within(history).getByText("Agende su primera cita")).toBeTruthy();
     expect(within(history).getByRole("link", { name: "Agendar cita" }).getAttribute("href")).toBe(
-      "/agenda",
+      `/agenda?customer=${customerId}`,
     );
     expect(within(history).queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("region", { name: "Resumen de citas" })).toBeNull();

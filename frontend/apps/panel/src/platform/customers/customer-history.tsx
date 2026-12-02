@@ -38,6 +38,7 @@ const STATUS_CLASS: Record<CustomerAppointment["status"], string> = {
 };
 
 interface CustomerHistoryProps {
+  customerId: string;
   agendaActive: boolean;
   canRead: boolean;
   stats: ReturnType<typeof useCustomerStats>;
@@ -52,6 +53,7 @@ interface CustomerHistoryProps {
  * none yet, an invitation to book the first one; or why there is no history to show.
  */
 export function CustomerHistory({
+  customerId,
   agendaActive,
   canRead,
   stats,
@@ -101,7 +103,7 @@ export function CustomerHistory({
             {t("profile.history.none", { branch: branchName })}
           </span>
         </div>
-        <FirstAppointment canBook={canBook} />
+        <FirstAppointment customerId={customerId} canBook={canBook} />
       </>,
     );
   }
@@ -148,7 +150,7 @@ export function CustomerHistory({
   );
 }
 
-function FirstAppointment({ canBook }: { canBook: boolean }) {
+function FirstAppointment({ customerId, canBook }: { customerId: string; canBook: boolean }) {
   const { t } = useTranslation("customers");
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-[14px] bg-accent p-5">
@@ -163,7 +165,7 @@ function FirstAppointment({ canBook }: { canBook: boolean }) {
         <span className="text-[0.8125rem]">{t("profile.history.first.description")}</span>
       </span>
       {canBook ? (
-        <Link to="/agenda" className={buttonVariants()}>
+        <Link to={`/agenda?customer=${customerId}`} className={buttonVariants()}>
           {t("profile.history.first.action")}
         </Link>
       ) : null}

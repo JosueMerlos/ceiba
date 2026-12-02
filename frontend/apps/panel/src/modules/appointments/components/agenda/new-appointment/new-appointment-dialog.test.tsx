@@ -423,12 +423,14 @@ describe("Nueva cita: agendar", () => {
     const dialog = await fill(user);
     await user.click(within(dialog).getByRole("button", { name: "Agregar una nota" }));
     await user.type(within(dialog).getByLabelText(/Nota de la cita/), "Trae su tinte");
+    const before = state.appointmentQueries.length;
 
     await user.click(submit(dialog));
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva cita" })).toBeNull());
     expect(state.writes[0]).toMatchObject({ body: { notes: "Trae su tinte" } });
     expect(state.writes[0]?.key).toBeTruthy();
+    await waitFor(() => expect(state.appointmentQueries.length).toBeGreaterThan(before));
     expect(
       await screen.findByText(
         /Cita agendada: Ana Ruiz, miércoles 18 de nov a las 10:00\sa\.\sm\. con Rosa Martínez/,
@@ -544,9 +546,11 @@ describe("Nueva cita: teclado y cierre", () => {
     const nineRadio = await hour(dialog, /^9:00/);
     await user.click(nineRadio);
 
-    await user.keyboard("{ArrowRight}");
+    // Held down: the choice follows the focus only while the arrow is pressed, and the focus moves a tick later.
+    await user.keyboard("{ArrowRight>}");
     const tenRadio = await hour(dialog, /^10:00/);
     await waitFor(() => expect(tenRadio.getAttribute("aria-checked")).toBe("true"));
+    await user.keyboard("{/ArrowRight}");
     await user.click(await hour(dialog, /^2:00/));
 
     const checked = within(dialog)
@@ -603,11 +607,11 @@ describe("Nueva cita desde la ficha del cliente", () => {
 
   it("abre con el cliente elegido y limpia la URL", async () => {
     backend();
-    const { router } = await renderApp({ route: fromFile });
+    const { app } = await renderApp({ route: fromFile });
 
     const dialog = await screen.findByRole("dialog", { name: "Nueva cita" });
     expect(await within(summary(dialog)).findByText("Ana Ruiz")).toBeTruthy();
-    expect(router.state.location.search).toBe("?date=2026-11-18");
+    expect(app.router.state.location.search).toBe("?date=2026-11-18");
   });
 
   it.each([403, 404])("con un %s al leer el cliente abre sin cliente", async (status) => {
@@ -640,9 +644,9 @@ describe("Nueva cita desde la ficha del cliente", () => {
       branches: [centro],
     });
     const state = agendaBackend({ customers: [ana] });
-    const { router } = await renderApp({ route: fromFile });
+    const { app } = await renderApp({ route: fromFile });
 
-    await waitFor(() => expect(router.state.location.search).toBe("?date=2026-11-18"));
+    await waitFor(() => expect(app.router.state.location.search).toBe("?date=2026-11-18"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(state.customerReads).toEqual([]);
   });

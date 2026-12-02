@@ -18,6 +18,7 @@ export {
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatDayHeading,
   formatDayMonth,
   formatDuration,
   formatList,
@@ -29,6 +30,7 @@ export {
   formatZoneLabel,
   formatZoneName,
   dateBlock,
+  dayTile,
 } from "./formats";
 export type { i18n as I18n, TFunction } from "i18next";
 

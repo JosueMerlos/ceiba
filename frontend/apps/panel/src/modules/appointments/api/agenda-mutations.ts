@@ -24,6 +24,7 @@ interface WriteContext {
 function useAgendaWrite<Variables, Result>(
   branchId: string,
   write: (context: WriteContext, variables: Variables) => Promise<Result>,
+  meta?: { silent: boolean },
 ) {
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -31,6 +32,7 @@ function useAgendaWrite<Variables, Result>(
   return useMutation({
     mutationFn: (variables: Variables) =>
       write({ client, branchPath: { ...path, branch_id: branchId } }, variables),
+    meta,
     onSettled: () =>
       Promise.all([
         ...[agendaKeys.all, agendaKeys.availability, agendaKeys.details].map((key) =>
@@ -43,6 +45,7 @@ function useAgendaWrite<Variables, Result>(
   });
 }
 
+// Silent: the booking modal shows every failure itself.
 export const useBookAppointment = (branchId: string) =>
   useAgendaWrite(
     branchId,
@@ -53,6 +56,7 @@ export const useBookAppointment = (branchId: string) =>
           body,
         }),
       ),
+    { silent: true },
   );
 
 export const useStatusAction = (branchId: string) =>

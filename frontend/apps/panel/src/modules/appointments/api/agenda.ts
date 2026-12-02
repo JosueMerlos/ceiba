@@ -48,7 +48,11 @@ export function useAgendaAppointments(
   branchId: string,
   from: PlainDate,
   to: PlainDate,
-  { professionalId, enabled = true }: { professionalId?: string; enabled?: boolean } = {},
+  {
+    professionalId,
+    enabled = true,
+    ...options
+  }: { professionalId?: string; enabled?: boolean; throwOnError?: boolean } = {},
 ) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
@@ -74,6 +78,7 @@ export function useAgendaAppointments(
     refetchInterval: AGENDA_REFRESH_MS,
     // "always": the screen stays open all day, and the data may be fresher than staleTime yet already outdated.
     refetchOnWindowFocus: "always",
+    ...options,
   });
 }
 

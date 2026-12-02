@@ -19,7 +19,6 @@ const slot = {
   starts_at: "2026-11-18T16:00:00.000Z",
   ends_at: "2026-11-18T16:45:00.000Z",
 };
-const ana = { id: "c1", full_name: "Ana Ruiz", phone_e164: "+50588887777" };
 
 const asReception = () =>
   signedInBackend({
@@ -27,18 +26,6 @@ const asReception = () =>
     branches: [centro],
   });
 const detail = (overrides = {}) => ({ ...agendaAppointment(overrides), notes: null });
-
-type User = Awaited<ReturnType<typeof renderApp>>["user"];
-
-async function fillNewAppointment(user: User) {
-  await user.click(await screen.findByRole("button", { name: "Nueva cita" }));
-  const panel = await screen.findByRole("complementary", { name: "Nueva cita" });
-  await user.click(await within(panel).findByRole("checkbox", { name: "Corte de dama" }));
-  await user.click(await within(panel).findByRole("button", { name: /10:00/ }));
-  await user.type(within(panel).getByLabelText("Buscar cliente"), "Ana");
-  await user.click(await within(panel).findByRole("button", { name: /Ana Ruiz/ }));
-  return panel;
-}
 
 // A plain click: the calendar tracks pointer gestures with layout that jsdom does not have. It reports the click from
 // outside React, so the test yields to the scheduler before looking for the panel.
@@ -49,94 +36,6 @@ async function openDetail(name: RegExp = /Ana Ruiz/) {
 }
 
 describe("Crear una cita", () => {
-  it("envía servicios, cliente, profesional, hora en UTC e Idempotency-Key", async () => {
-    asReception();
-    const backend = agendaBackend({ availability: [slot], customers: [ana] });
-    const { user } = await renderApp({ route });
-
-    const panel = await fillNewAppointment(user);
-    const before = backend.appointmentQueries.length;
-    await user.click(within(panel).getByRole("button", { name: "Confirmar cita" }));
-
-    await waitFor(() => expect(backend.writes).toHaveLength(1));
-    expect(backend.writes[0]).toMatchObject({
-      action: "book",
-      body: {
-        customer_id: "c1",
-        service_ids: ["s1"],
-        professional_id: "p1",
-        starts_at: "2026-11-18T16:00:00.000Z",
-      },
-    });
-    expect(backend.writes[0]?.key).toBeTruthy();
-    expect(backend.availabilityQueries[0]?.get("service_ids")).toBe("s1");
-    expect(backend.availabilityQueries[0]?.get("professional_id")).toBe("p1");
-    await waitFor(() => expect(backend.appointmentQueries.length).toBeGreaterThan(before));
-    await waitFor(() =>
-      expect(screen.queryByRole("complementary", { name: "Nueva cita" })).toBeNull(),
-    );
-  });
-
-  it("si otra persona ganó el hueco avisa, refresca y conserva el formulario", async () => {
-    asReception();
-    const backend = agendaBackend({
-      availability: [slot],
-      customers: [ana],
-      writeFailure: CONFLICT,
-    });
-    const { user } = await renderApp({ route });
-
-    const panel = await fillNewAppointment(user);
-    const before = backend.appointmentQueries.length;
-    await user.click(within(panel).getByRole("button", { name: "Confirmar cita" }));
-
-    // Toasts outlive a test, so an earlier one may still be on screen.
-    expect((await screen.findAllByText(/El horario ya no está disponible/)).length).toBeGreaterThan(
-      0,
-    );
-    await waitFor(() => expect(backend.appointmentQueries.length).toBeGreaterThan(before));
-    expect(screen.getByRole("complementary", { name: "Nueva cita" })).toBeTruthy();
-  });
-
-  it("reintentar sin cambios reutiliza la clave para no duplicar la cita", async () => {
-    asReception();
-    const backend = agendaBackend({
-      availability: [slot],
-      customers: [ana],
-      writeFailure: { status: 500, code: "internal.error" },
-    });
-    const { user } = await renderApp({ route });
-
-    const panel = await fillNewAppointment(user);
-    const confirm = within(panel).getByRole("button", { name: "Confirmar cita" });
-    await user.click(confirm);
-    await waitFor(() => expect(backend.writes).toHaveLength(1));
-    await waitFor(() => expect(confirm.hasAttribute("disabled")).toBe(false));
-    await user.click(confirm);
-
-    await waitFor(() => expect(backend.writes).toHaveLength(2));
-    expect(backend.writes[1]?.key).toBe(backend.writes[0]?.key);
-  });
-
-  it("crea un cliente nuevo y lo deja seleccionado", async () => {
-    asReception();
-    const backend = agendaBackend({ availability: [slot] });
-    const { user } = await renderApp({ route });
-
-    await user.click(await screen.findByRole("button", { name: "Nueva cita" }));
-    const panel = await screen.findByRole("complementary", { name: "Nueva cita" });
-    await user.type(await within(panel).findByLabelText("Buscar cliente"), "Eva");
-    await user.click(await within(panel).findByRole("button", { name: "Crear cliente" }));
-    await user.type(within(panel).getByLabelText("Nombre completo"), "Eva Luna");
-    await user.type(within(panel).getByLabelText("Teléfono"), "88881234");
-    await user.click(within(panel).getByRole("button", { name: "Guardar cliente" }));
-
-    await waitFor(() =>
-      expect(backend.createdCustomers).toEqual([{ full_name: "Eva Luna", phone_e164: "88881234" }]),
-    );
-    expect(await within(panel).findByText("Eva Luna")).toBeTruthy();
-  });
-
   it("los profesionales pausados no se ofrecen para reservar", async () => {
     asReception();
     agendaBackend({
@@ -154,13 +53,10 @@ describe("Crear una cita", () => {
     const { user } = await renderApp({ route });
 
     await user.click(await screen.findByRole("button", { name: "Nueva cita" }));
-    const panel = await screen.findByRole("complementary", { name: "Nueva cita" });
-    const picker = within(panel).getByRole("combobox", { name: "Profesional" });
-    expect(picker.textContent).toContain("Luis Pérez");
-    await user.click(picker);
+    const dialog = await screen.findByRole("dialog", { name: "Nueva cita" });
 
-    expect(await screen.findByRole("option", { name: "Luis Pérez" })).toBeTruthy();
-    expect(screen.queryByRole("option", { name: "Rosa Martínez" })).toBeNull();
+    expect(await within(dialog).findByRole("radio", { name: /Luis Pérez/ })).toBeTruthy();
+    expect(within(dialog).queryByRole("radio", { name: /Rosa Martínez/ })).toBeNull();
   });
 
   it("desde la semana de un profesional, Nueva cita lo propone a él", async () => {
@@ -169,23 +65,10 @@ describe("Crear una cita", () => {
     const { user } = await renderApp({ route: `${route}&view=week&pro=p2` });
 
     await user.click(await screen.findByRole("button", { name: "Nueva cita" }));
-    const panel = await screen.findByRole("complementary", { name: "Nueva cita" });
+    const dialog = await screen.findByRole("dialog", { name: "Nueva cita" });
 
-    expect(within(panel).getByRole("combobox", { name: "Profesional" }).textContent).toContain(
-      "Luis Pérez",
-    );
-  });
-
-  it("busca por teléfono cuando se escriben dígitos", async () => {
-    asReception();
-    const backend = agendaBackend({ customers: [ana] });
-    const { user } = await renderApp({ route });
-
-    await user.click(await screen.findByRole("button", { name: "Nueva cita" }));
-    const panel = await screen.findByRole("complementary", { name: "Nueva cita" });
-    await user.type(await within(panel).findByLabelText("Buscar cliente"), "8888-7777");
-
-    await waitFor(() => expect(backend.customerQueries.at(-1)?.get("phone")).toBe("8888-7777"));
+    const luis = await within(dialog).findByRole("radio", { name: /Luis Pérez/ });
+    expect(luis.getAttribute("aria-checked")).toBe("true");
   });
 });
 

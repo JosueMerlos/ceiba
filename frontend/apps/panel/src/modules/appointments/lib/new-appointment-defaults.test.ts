@@ -1,77 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { newAppointmentDefaults } from "./new-appointment-defaults";
+import { newAppointmentProfessional } from "./new-appointment-defaults";
 
 const professionals = [{ id: "rosa" }, { id: "luis" }];
 const at10 = "2026-11-18T16:00:00.000Z";
+const base = { weekProfessionalId: null, professionals };
 
 describe("profesional inicial de una cita nueva", () => {
   it("en la vista por profesional toma el de la columna clicada", () => {
-    const defaults = newAppointmentDefaults({
-      mode: "professionals",
-      slot: { startsAt: at10, resourceId: "luis" },
-      weekProfessionalId: null,
-      professionals,
-    });
-    expect(defaults.professionalId).toBe("luis");
+    const slot = { startsAt: at10, resourceId: "luis" };
+    expect(newAppointmentProfessional({ ...base, mode: "professionals", slot })).toBe("luis");
   });
 
-  it("clicar a la misma hora en otra columna cambia la clave, para que el panel no conserve al anterior", () => {
-    const options = { mode: "professionals" as const, weekProfessionalId: null, professionals };
-    const rosa = newAppointmentDefaults({
-      ...options,
-      slot: { startsAt: at10, resourceId: "rosa" },
-    });
-    const luis = newAppointmentDefaults({
-      ...options,
-      slot: { startsAt: at10, resourceId: "luis" },
-    });
-    expect(rosa.key).not.toBe(luis.key);
-    expect([rosa.professionalId, luis.professionalId]).toEqual(["rosa", "luis"]);
+  it("desde el botón parte de «Cualquiera»", () => {
+    expect(newAppointmentProfessional({ ...base, mode: "professionals", slot: null })).toBeNull();
   });
 
   it("en la semana de un profesional propone a ese profesional, desde la grilla o desde el botón", () => {
     for (const slot of [{ startsAt: at10, resourceId: null }, null]) {
       expect(
-        newAppointmentDefaults({ mode: "week", slot, weekProfessionalId: "luis", professionals })
-          .professionalId,
+        newAppointmentProfessional({ ...base, mode: "week", slot, weekProfessionalId: "luis" }),
       ).toBe("luis");
     }
   });
 
-  it("en la vista por recurso la columna es un sillón, no un profesional: propone el primero disponible", () => {
-    const defaults = newAppointmentDefaults({
-      mode: "resources",
-      slot: { startsAt: at10, resourceId: "sillon-1" },
-      weekProfessionalId: null,
-      professionals,
-    });
-    expect(defaults.professionalId).toBe("rosa");
+  it("en la vista por recurso la columna es un sillón, no un profesional: parte de «Cualquiera»", () => {
+    const slot = { startsAt: at10, resourceId: "sillon-1" };
+    expect(newAppointmentProfessional({ ...base, mode: "resources", slot })).toBeNull();
   });
 
   it("una columna o semana de alguien que no se puede reservar no se propone (adversarial)", () => {
+    const slot = { startsAt: at10, resourceId: "pausado" };
+    expect(newAppointmentProfessional({ ...base, mode: "professionals", slot })).toBeNull();
     expect(
-      newAppointmentDefaults({
-        mode: "professionals",
-        slot: { startsAt: at10, resourceId: "pausado" },
-        weekProfessionalId: null,
-        professionals,
-      }).professionalId,
-    ).toBe("rosa");
-    expect(
-      newAppointmentDefaults({
+      newAppointmentProfessional({
+        ...base,
         mode: "week",
         slot: null,
         weekProfessionalId: "pausado",
-        professionals,
-      }).professionalId,
-    ).toBe("rosa");
-    expect(
-      newAppointmentDefaults({
-        mode: "week",
-        slot: null,
-        weekProfessionalId: null,
-        professionals: [],
-      }).professionalId,
+      }),
     ).toBeNull();
   });
 });

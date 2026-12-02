@@ -184,6 +184,28 @@ export function dateBlock(value: Instant, timeZone: string): { month: string; da
   return { month: short, day };
 }
 
+const weekdayFormat = formatterByZone({ weekday: "long" });
+const shortWeekdayFormat = formatterByZone({ weekday: "short" });
+// Noon in UTC, formatted in UTC: no zone may move a calendar day.
+const noonOf = (day: string) => new Date(`${day}T12:00:00Z`);
+
+/** "Martes 1 de dic" for a calendar day "2026-12-01". */
+export function formatDayHeading(day: string): string {
+  const noon = noonOf(day);
+  const weekday = weekdayFormat("UTC").format(noon);
+  const { day: number, short } = partsOf(noon, "UTC");
+  return `${weekday.charAt(0).toLocaleUpperCase(defaultLocale)}${weekday.slice(1)} ${number} de ${short}`;
+}
+
+/** The tile of a calendar day: "mié" over "2". */
+export function dayTile(day: string): { weekday: string; day: string } {
+  const noon = noonOf(day);
+  return {
+    weekday: shortWeekdayFormat("UTC").format(noon).replace(/\.$/, ""),
+    day: partsOf(noon, "UTC").day,
+  };
+}
+
 const listFormat = new Intl.ListFormat(defaultLocale, { type: "conjunction" });
 
 /** "a, b y c": items already formatted, joined as a sentence reads them. */

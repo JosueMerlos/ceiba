@@ -142,7 +142,10 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
           </Button>
         ) : null}
         {canBook ? (
-          <Link to="/agenda" className={buttonVariants({ className: "font-semibold" })}>
+          <Link
+            to={`/agenda?customer=${customer.id}`}
+            className={buttonVariants({ className: "font-semibold" })}
+          >
             <Plus aria-hidden="true" />
             {t("profile.newAppointment")}
           </Link>
@@ -157,6 +160,7 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
             <NextVisit visit={visits.next} timeZone={timeZone} canChange={canChangeVisits} />
           ) : null}
           <CustomerHistory
+            customerId={customer.id}
             agendaActive={agendaActive}
             canRead={canReadHistory}
             stats={stats}
