@@ -17,14 +17,14 @@
 | --- | --- | --- | --- | --- | --- |
 | **F0 — Cimientos** | Plataforma multi-tenant y modular sin funcionalidad de negocio | 13 | ~143 | 12–14 | _Walking skeleton_: login, contexto org/empresa/sucursal, módulos activables, eventos, auditoría, API tipada y panel vacío pero real |
 | **F1 — Citas: dominio** | Modelo de citas y motor de disponibilidad, solo backend | 6 | ~77 | 7 | Se puede reservar, reprogramar y cancelar vía API sin dobles reservas |
-| **F2 — Agenda interna** | El staff opera su agenda desde el panel | 11 | ~145 | 11–12 | Piloto interno con datos de prueba; panel rediseñado tras probarlo con datos reales ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)) |
+| **F2 — Agenda interna** | El staff opera su agenda desde el panel | 12 | ~154 | 12–13 | Piloto interno con datos de prueba; panel rediseñado tras probarlo con datos reales ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)) |
 | **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios | 4 | ~54 | 5 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
 | **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787 | 6 | ~74 | 6–7 | Producción y staging listos para 2–3 negocios reales |
 | F5 — Pilotos | 2–3 negocios en Nicaragua, 3 meses | — | operativo | 12 | Uso diario medido, feedback priorizado |
 | F6 — Producto vendible | Planes, entitlements y cobro | — | por definir | — | Primer cliente pagando |
 | F7 — Segundo módulo | Validar el playbook de módulos de punta a punta | — | por definir | — | Un módulo nuevo sin tocar `platform/` (o con cambios justificados) |
 
-**Total F0–F4: ~493 h, unos 9–10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
+**Total F0–F4: ~502 h, unos 9–10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
 
 > F5–F7 se detallan en hitos **cuando F4 cierre**. Planificarlos hoy sería planificar sobre suposiciones que los pilotos van a corregir.
 
@@ -77,7 +77,8 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M2.08](../milestones/F2-agenda-interna/M2.08-horarios-ficha-de-cliente-y-variacion-por-sucursal.md) | Horarios en bloques, ficha de cliente y variación por sucursal | 14 | M2.06, M2.07 | ✅ |
 | [M2.09](../milestones/F2-agenda-interna/M2.09-agenda-con-horas-en-filas.md) | Agenda del día con horas en filas y fidelidad al diseño (panel flotante compacto, detalle de cita, llegadas, encabezado) | 12 | [M2.06](../milestones/F2-agenda-interna/M2.06-agenda-en-filas.md) | ✅ |
 | [M2.10](../milestones/F2-agenda-interna/M2.10-fidelidad-catalogos-horarios-y-ficha.md) | Fidelidad al diseño en catálogos, horarios y ficha | 14 | M2.08, M2.09 | ✅ |
-| [M2.11](../milestones/F2-agenda-interna/M2.11-nueva-cita-en-modal.md) | Nueva cita en modal central sin pasos, con resumen en vivo y versión de celular (cierre de F2) | 12 | M2.09 (se integra después de M2.10) | ⬜ |
+| [M2.11](../milestones/F2-agenda-interna/M2.11-nueva-cita-en-modal.md) | Nueva cita en modal central sin pasos, con resumen en vivo y versión de celular | 12 | M2.09 (se integra después de M2.10) | ⬜ |
+| [M2.12](../milestones/F2-agenda-interna/M2.12-horario-efectivo-visible.md) | Horario efectivo visible: horas del editor dentro de la sucursal, avisos, bandas no clicables y sin fechas pasadas al reprogramar (cierre de F2) | 9 | M2.10, M2.11 | ⬜ |
 
 ### F3 — Reserva pública y notificaciones
 
@@ -145,6 +146,8 @@ flowchart LR
     M209 --> M210
     M209 --> M211[M2.11 Nueva cita en modal]
     M210 -.-> M211
+    M210 --> M212[M2.12 Horario efectivo visible]
+    M211 --> M212
   end
   M102 --> M201
   M012 --> M201
@@ -163,8 +166,8 @@ flowchart LR
   M204 --> M302
   M013 --> M302
   M106 --> M303
-  M211 -. fase .-> M301
-  M211 -. fase .-> M302
+  M212 -. fase .-> M301
+  M212 -. fase .-> M302
 
   subgraph F4[F4 Pre-piloto]
     M401[M4.01 Back-office]
