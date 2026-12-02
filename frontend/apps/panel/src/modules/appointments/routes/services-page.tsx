@@ -77,11 +77,13 @@ export function ServicesPage() {
 
   const filters = FILTERS.filter((item) => canManage || !MANAGE_ONLY_FILTERS.includes(item));
   const archivedSelected = selected?.archived_at != null;
-  // Under "All branches" there is no branch to narrow to: everyone in the company who provides it counts.
+  // Paused professionals take no appointments, so they do not provide it. Under "All branches" there is no branch to
+  // narrow to: everyone in the company who provides it counts.
   const providers = selected
     ? (professionals.data ?? [])
         .filter(
           (item) =>
+            item.active &&
             item.service_ids.includes(selected.id) &&
             (branch === null || item.branch_ids.includes(branch.id)),
         )

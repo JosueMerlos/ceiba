@@ -62,6 +62,8 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   const agendaActive = me.modules.some((module) => module.key === "appointments");
   const canReadHistory = agendaActive && can("appointments.appointment.read");
   const canBook = !archived && agendaActive && can("appointments.appointment.create");
+  // Rescheduling and cancelling are changes to an appointment the agenda already gates on update, not on create.
+  const canChangeVisits = agendaActive && can("appointments.appointment.update");
   const stats = useCustomerStats(branch.id, customer.id, canReadHistory);
   const visits = useCustomerVisits(branch.id, customer.id, canReadHistory, stats.data?.data);
   const timeZone = branch.time_zone;
@@ -152,7 +154,7 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[2_1_520px] flex-col gap-3.5">
           {visits.next ? (
-            <NextVisit visit={visits.next} timeZone={timeZone} canBook={canBook} />
+            <NextVisit visit={visits.next} timeZone={timeZone} canChange={canChangeVisits} />
           ) : null}
           <CustomerHistory
             agendaActive={agendaActive}
@@ -231,11 +233,11 @@ function HollowDot({ className }: { className: string }) {
 function NextVisit({
   visit,
   timeZone,
-  canBook,
+  canChange,
 }: {
   visit: CustomerAppointment;
   timeZone: string;
-  canBook: boolean;
+  canChange: boolean;
 }) {
   const { t } = useTranslation("customers");
   const block = dateBlock(visit.starts_at, timeZone);
@@ -266,7 +268,7 @@ function NextVisit({
           })}
         </span>
       </span>
-      {canBook ? (
+      {canChange ? (
         <>
           <Link
             to={agenda}

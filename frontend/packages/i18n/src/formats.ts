@@ -162,10 +162,14 @@ export function formatSinceMonth(value: Instant, timeZone: string): string {
   return `${short}. ${year}`;
 }
 
-/** "11 nov.": a day of the current stretch of time, where the year goes without saying. */
-export function formatDayMonth(value: Instant, timeZone: string): string {
-  const { day, short } = partsOf(value, timeZone);
-  return `${day} ${short}.`;
+/** "11 nov." within the current year at the branch, "11 nov. 2024" otherwise: the year only when it is not obvious. */
+export function formatDayMonth(
+  value: Instant,
+  timeZone: string,
+  now: Instant = new Date(),
+): string {
+  const { day, short, year } = partsOf(value, timeZone);
+  return year === partsOf(now, timeZone).year ? `${day} ${short}.` : `${day} ${short}. ${year}`;
 }
 
 /** "Noviembre 2026": the heading of a month in a list. */
