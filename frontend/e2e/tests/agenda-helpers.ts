@@ -15,6 +15,22 @@ export function nextWorkingDay(from = new Date()) {
   return day.toISOString().slice(0, 10);
 }
 
+export const plainSpaces = (text: string) => text.replace(/\s/g, " ");
+
+/** The instants that fall on a day of the branch, as its own clock reads them. */
+export const branchTimes = (instants: string[], day: string) =>
+  instants
+    .map((instant) => new Date(instant))
+    .filter((at) => at.toLocaleDateString("en-CA", { timeZone: BRANCH_ZONE }) === day)
+    .map((at) => {
+      const clock = at.toLocaleTimeString("en-US", {
+        timeZone: BRANCH_ZONE,
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      return plainSpaces(clock).replace("AM", "a. m.").replace("PM", "p. m.");
+    });
+
 export const uniquePhone = (stamp: number, offset = 0) => `8${String(stamp + offset).slice(-7)}`;
 
 export const appointmentCard = (page: Page, customer: string) =>

@@ -8,12 +8,14 @@ import {
   appointmentCard,
   bookNewCustomer,
   bookingDialog,
+  branchTimes,
   cancelIfPresent,
   chooseNewCustomer,
   freeTimes,
   nextWorkingDay,
   openAgenda,
   openAppointment,
+  plainSpaces,
   secondSession,
   sidePanel,
   startBooking,
@@ -73,11 +75,27 @@ test.describe("agenda del staff", () => {
     const winner = `e2e-gana-${stamp}`;
     const loser = `e2e-pierde-${stamp}`;
     await openAgenda(page, RECEPTION, day);
-    const other = await secondSession(browser, RECEPTION, day);
+    // Far from the branch: the hours it is offered must still be the branch's.
+    const other = await secondSession(browser, RECEPTION, day, "Europe/Madrid");
 
     try {
+      const answer = other.page.waitForResponse((response) =>
+        new URL(response.url()).pathname.endsWith("/availability"),
+      );
       // The second receptionist has the slot chosen before the first one confirms it.
       await startBooking(other.page, RAMIRO, "Afeitado clásico");
+      const { data } = (await (await answer).json()) as { data: { starts_at: string }[] };
+      const offered = branchTimes(
+        data.map((slot) => slot.starts_at),
+        day,
+      );
+      expect(offered.length).toBeGreaterThan(0);
+      await expect
+        .poll(async () => (await freeTimes(other.page).allTextContents()).map(plainSpaces))
+        .toEqual(offered);
+      await expect(
+        bookingDialog(other.page).getByText(/^(Mañana|Tarde) · \d+ horas?$/),
+      ).not.toHaveCount(0);
       const taken = (await freeTimes(other.page).first().textContent())!;
       await freeTimes(other.page).first().click();
       await chooseNewCustomer(other.page, loser, uniquePhone(stamp, 1));
