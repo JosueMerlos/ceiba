@@ -2,7 +2,7 @@ import { isApiError } from "@ceiba/api-client";
 import { dayTile, formatDayHeading, formatDuration, formatTime, useTranslation } from "@ceiba/i18n";
 import { Button, cn, LoadingState, RadioGroup, RadioGroupItem } from "@ceiba/ui";
 import { CircleAlert } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { BranchDatePicker } from "../../../../../platform/forms/branch-fields";
 import { apiErrorMessages } from "../../../../../platform/forms/api-error-messages";
 import type { AvailabilitySlot } from "../../../api/agenda-availability";
@@ -33,23 +33,33 @@ export function ScheduleSection({ booking }: { booking: NewAppointment }) {
       </div>
       <DayStrip cells={booking.cells} value={day} onChange={booking.pickDay} />
       {outcome?.kind === "conflict" ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2.5 rounded-[10px] bg-destructive/10 px-3 py-2.5 text-[0.8125rem] text-destructive"
-        >
-          <CircleAlert aria-hidden="true" className="hidden size-4 flex-none md:block" />
-          <span>
-            <b>
-              {t("agenda.booking.schedule.conflictTitle", {
-                time: formatTime(outcome.startsAt, timeZone),
-              })}
-            </b>{" "}
-            {t("agenda.booking.schedule.conflictText")}
-          </span>
-        </div>
+        <ConflictAlert time={formatTime(outcome.startsAt, timeZone)} />
       ) : null}
       <Hours booking={booking} />
     </section>
+  );
+}
+
+/** The button that books is always in sight, but this section may be scrolled away: the notice brings itself into view. */
+function ConflictAlert({ time }: { time: string }) {
+  const { t } = useTranslation("appointments");
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // At once, never animated, so there is no motion to reduce.
+    ref.current?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, []);
+  return (
+    <div
+      ref={ref}
+      role="alert"
+      className="flex items-center gap-2.5 rounded-[10px] bg-destructive/10 px-3 py-2.5 text-[0.8125rem] text-destructive"
+    >
+      <CircleAlert aria-hidden="true" className="hidden size-4 flex-none md:block" />
+      <span>
+        <b>{t("agenda.booking.schedule.conflictTitle", { time })}</b>{" "}
+        {t("agenda.booking.schedule.conflictText")}
+      </span>
+    </div>
   );
 }
 

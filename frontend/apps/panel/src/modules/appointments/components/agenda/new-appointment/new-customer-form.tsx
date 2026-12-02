@@ -37,7 +37,13 @@ export function NewCustomerForm({
       full_name: name.trim(),
       phone_e164: phone.trim(),
     });
-    onCreated({ id: data.id, name: data.full_name, phone: data.phone_e164, isNew: true });
+    onCreated({
+      id: data.id,
+      name: data.full_name,
+      phone: data.phone_e164,
+      // The API answers 201 also when it restores an archived customer, which keeps its old creation date.
+      origin: data.created_at === data.updated_at ? "created" : "restored",
+    });
   }
 
   return (

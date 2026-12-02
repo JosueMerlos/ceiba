@@ -87,9 +87,7 @@ export function NewAppointmentDialog({
     professionalId,
     customerId,
   });
-  const { timeZone, seed, customer } = booking;
-  // While an answer is pending or unknown, what was sent must not change under it.
-  const frozen = booking.isBooking || booking.outcome?.kind === "uncertain";
+  const { timeZone, seed, customer, frozen } = booking;
 
   async function submit() {
     const booked = await booking.submit();
@@ -170,6 +168,9 @@ export function NewAppointmentDialog({
               <ServicesSection
                 services={booking.services}
                 loading={booking.servicesLoading}
+                failed={booking.servicesFailed}
+                pricesUnknown={booking.pricesUnknown}
+                onRetry={booking.retryServices}
                 selected={booking.serviceIds}
                 onToggle={booking.toggleService}
               />

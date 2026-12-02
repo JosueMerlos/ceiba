@@ -40,6 +40,7 @@ export const agendaKeys = {
     ["agenda", "details", org, company, branch, id] as const,
   chain: (org: string, company: string, branch: string, id: string | null) =>
     ["agenda", "details", org, company, "chain", branch, id] as const,
+  allCustomers: (org: string, company: string) => ["agenda", "customers", org, company] as const,
   customers: (org: string, company: string, branch: string, term: string) =>
     ["agenda", "customers", org, company, branch, term] as const,
 };

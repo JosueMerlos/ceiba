@@ -1,8 +1,9 @@
 import { formatCurrency, formatDuration, useTranslation } from "@ceiba/i18n";
-import { cn, LoadingState, ToggleGroup, ToggleGroupItem } from "@ceiba/ui";
+import { Button, cn, LoadingState, ToggleGroup, ToggleGroupItem } from "@ceiba/ui";
 import { useId, useState } from "react";
 import type { Service } from "../../../api/catalog";
 import { MAX_SERVICES } from "../../../lib/use-new-appointment";
+import { FormAlert } from "../../form-alert";
 import { SectionHeading } from "./section-heading";
 
 // No category can be empty text, so it never collides with a real one.
@@ -11,13 +12,25 @@ const ALL = "";
 interface ServicesSectionProps {
   services: readonly Service[];
   loading: boolean;
+  failed: boolean;
+  /** The branch's own prices could not be read, and the base ones may not be what is charged here. */
+  pricesUnknown: boolean;
+  onRetry(): void;
   /** In the order they are done. */
   selected: readonly string[];
   onToggle(id: string): void;
 }
 
-export function ServicesSection({ services, loading, selected, onToggle }: ServicesSectionProps) {
-  const { t } = useTranslation("appointments");
+export function ServicesSection({
+  services,
+  loading,
+  failed,
+  pricesUnknown,
+  onRetry,
+  selected,
+  onToggle,
+}: ServicesSectionProps) {
+  const { t } = useTranslation(["appointments", "common"]);
   const headingId = useId();
   const [category, setCategory] = useState(ALL);
   const categories = [...new Set(services.flatMap((item) => item.category ?? []))];
@@ -53,9 +66,22 @@ export function ServicesSection({ services, loading, selected, onToggle }: Servi
         ) : null}
       </div>
       {loading ? <LoadingState label={t("agenda.booking.services.title")} /> : null}
-      {!loading && services.length === 0 ? (
+      {failed ? (
+        <div className="flex flex-col items-start gap-2">
+          <FormAlert>{t("agenda.booking.services.failed")}</FormAlert>
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            {t("common:retry")}
+          </Button>
+        </div>
+      ) : null}
+      {!loading && !failed && services.length === 0 ? (
         <p className="text-[0.8125rem] text-muted-foreground">
           {t("agenda.booking.services.none")}
+        </p>
+      ) : null}
+      {pricesUnknown && services.length > 0 ? (
+        <p role="status" className="text-[0.8125rem] text-muted-foreground">
+          {t("agenda.booking.services.pricesFailed")}
         </p>
       ) : null}
       <div className="grid gap-1.5 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
@@ -88,8 +114,12 @@ export function ServicesSection({ services, loading, selected, onToggle }: Servi
               <span className="flex min-w-0 flex-1 flex-col gap-px">
                 <span className="text-sm font-semibold md:text-[0.8125rem]">{item.name}</span>
                 <span className="text-xs text-muted-foreground">
-                  {formatDuration(item.duration_minutes)} ·{" "}
-                  {formatCurrency(item.price_minor / 100, item.currency)}
+                  {[
+                    formatDuration(item.duration_minutes),
+                    ...(pricesUnknown
+                      ? []
+                      : [formatCurrency(item.price_minor / 100, item.currency)]),
+                  ].join(" · ")}
                 </span>
               </span>
             </button>

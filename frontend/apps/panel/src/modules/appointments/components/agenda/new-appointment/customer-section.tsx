@@ -87,12 +87,14 @@ function CustomerCard({
 }) {
   const { t } = useTranslation("appointments");
   const { readsBranch } = useAgendaPermissions();
-  const stats = useCustomerStats(branchId, customer.id, readsBranch && !customer.isNew, {
+  const isNew = customer.origin === "created";
+  const known = customer.origin === "known";
+  const stats = useCustomerStats(branchId, customer.id, readsBranch && known, {
     throwOnError: false,
   }).data?.data;
-  const history = customer.isNew
+  const history = isNew
     ? [t("agenda.booking.customer.newMeta")]
-    : !stats
+    : !known || !stats
       ? []
       : stats.total === 0
         ? [t("agenda.booking.customer.noVisits")]
@@ -117,7 +119,7 @@ function CustomerCard({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-2 font-bold">
           <span className="min-w-0 break-words">{customer.name}</span>
-          {customer.isNew ? (
+          {isNew ? (
             <span className="rounded-full bg-override px-[7px] py-0.5 text-[0.6875rem] text-override-foreground">
               {t("agenda.booking.customer.new")}
             </span>
@@ -199,7 +201,7 @@ function CustomerSearch({
                         id: customer.id,
                         name: customer.full_name,
                         phone: customer.phone_e164,
-                        isNew: false,
+                        origin: "known",
                       })
                     }
                     className="flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:min-h-0 md:rounded-lg md:px-2.5"

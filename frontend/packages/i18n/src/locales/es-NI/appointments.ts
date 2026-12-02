@@ -125,6 +125,9 @@ export const appointments = {
         all: "Todos",
         order: "Se hacen en el orden en que los marque, uno detrás de otro.",
         none: "No hay servicios activos.",
+        failed: "No se pudieron cargar los servicios.",
+        pricesFailed:
+          "No se pudieron cargar los precios de esta sucursal. El total se muestra al elegir los servicios.",
       },
       professional: {
         title: "Profesional",
@@ -200,7 +203,7 @@ export const appointments = {
       confirm: "Agendar cita",
       escape: "Esc o la X cierran sin guardar.",
       uncertain:
-        "No pudimos confirmar si la cita quedó agendada. Reintente: si ya se guardó, no se duplicará.",
+        "No pudimos confirmar si la cita quedó agendada. Reintente: si ya se guardó, no se duplicará. Si cierra, la cita pudo haberse guardado: revise la agenda antes de agendarla otra vez.",
       retry: "Reintentar",
       booked: "Cita agendada: {{customer}}, {{day}} a las {{time}} con {{professional}}",
       another: "Agendar otra",

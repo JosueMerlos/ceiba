@@ -1,5 +1,6 @@
 import { unwrap, useApiClient } from "@ceiba/api-client";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { customerKeys } from "../../../platform/customers/api";
 import { agendaKeys } from "./agenda";
 import { CSRF, useCatalogScope } from "./shared";
 
@@ -30,7 +31,8 @@ export function useCustomerSearch(branchId: string, term: string) {
 // Silent: the form shows the failure next to its fields.
 export function useCreateCustomer(branchId: string) {
   const client = useApiClient();
-  const { path } = useCatalogScope();
+  const queryClient = useQueryClient();
+  const { organizationId, companyId, path } = useCatalogScope();
   return useMutation({
     mutationFn: (body: { full_name: string; phone_e164: string }) =>
       unwrap(
@@ -39,6 +41,15 @@ export function useCreateCustomer(branchId: string) {
           body,
         }),
       ),
+    // Not returned: the customer is picked without waiting for the lists to be read again.
+    onSuccess: () => {
+      for (const queryKey of [
+        agendaKeys.allCustomers(organizationId, companyId),
+        customerKeys.all(companyId),
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    },
     meta: { silent: true },
   });
 }

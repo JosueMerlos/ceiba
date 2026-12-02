@@ -36,8 +36,11 @@ export interface PickedCustomer {
   id: string;
   name: string;
   phone: string;
-  /** Just created here: there is no history to ask for. */
-  isNew: boolean;
+  /**
+   * "created" here has no history to ask for; "restored" (its phone was an archived customer's) has one that may be someone
+   * else's.
+   */
+  origin: "known" | "created" | "restored";
 }
 
 /** The customer of the booking: the one picked here or, until someone touches it, the one whose file opened the modal. */
@@ -50,7 +53,12 @@ function useBookingCustomer(branchId: string, customerId: string | null) {
   const record = fromFile.data?.data;
   const initial =
     record && !record.archived_at
-      ? { id: record.id, name: record.full_name, phone: record.phone_e164, isNew: false }
+      ? {
+          id: record.id,
+          name: record.full_name,
+          phone: record.phone_e164,
+          origin: "known" as const,
+        }
       : null;
   return {
     customer: picked === undefined ? initial : picked,
@@ -96,12 +104,15 @@ export function useNewAppointment({
   const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
   const { outcome, isBooking, send, clear } = useBookingAttempt(branch.id);
 
-  const catalog = useEveryActiveServiceQuery();
+  const catalog = useEveryActiveServiceQuery({ throwOnError: false });
   const overrides = useEveryServiceOverrideQuery(branch.id);
+  // The base price is not the branch's: nothing is listed until both are known.
+  const servicesLoading = catalog.isPending || (!catalog.isLoadingError && overrides.isPending);
   const services = useMemo(
-    () => effectiveServices(catalog.data ?? [], overrides.data ?? []),
-    [catalog.data, overrides.data],
+    () => (servicesLoading ? [] : effectiveServices(catalog.data ?? [], overrides.data ?? [])),
+    [servicesLoading, catalog.data, overrides.data],
   );
+  const pricesUnknown = overrides.isLoadingError;
   const chosenServices = serviceIds.flatMap((id) => services.find((item) => item.id === id) ?? []);
 
   const professional = professionals.find((person) => person.id === choice) ?? null;
@@ -121,14 +132,18 @@ export function useNewAppointment({
 
   const hasServices = serviceIds.length > 0;
   const answer = availability.data?.data;
+  const bufferBeforeMinutes = availability.data?.meta.buffer_before_minutes ?? 0;
   // Memoized: every slot is converted to the branch's zone, and typing a note renders this again.
   const byDay = useMemo(() => {
     if (serviceIds.length === 0) return null;
     const offered = canAttend ? answer : [];
     return offered
-      ? slotsByDay(offeredSlots(offered, { now, choice, serviceIds, lost }), timeZone)
+      ? slotsByDay(
+          offeredSlots(offered, { now, choice, serviceIds, lost, bufferBeforeMinutes }),
+          timeZone,
+        )
       : null;
-  }, [serviceIds, canAttend, answer, now, choice, lost, timeZone]);
+  }, [serviceIds, canAttend, answer, now, choice, lost, bufferBeforeMinutes, timeZone]);
   const cells = dayCells({ days, today, byDay, schedule: schedule ?? null });
   const day = shownDay(cells, pickedDay);
   const slots = byDay?.get(day) ?? [];
@@ -143,10 +158,29 @@ export function useNewAppointment({
     hasServices && currency
       ? {
           minutes: meta?.duration_minutes ?? sum("duration_minutes"),
-          priceMinor: meta?.price.amount_minor ?? sum("price_minor"),
+          priceMinor: meta?.price.amount_minor ?? (pricesUnknown ? null : sum("price_minor")),
           currency,
         }
       : null;
+
+  const live = {
+    customer,
+    chosenServices,
+    day,
+    cells,
+    slots,
+    chosen,
+    /** Who attends the chosen hour, according to the answer. */
+    assigned: professionals.find((person) => person.id === chosen?.professional_id) ?? null,
+    /** The hour asked for, also while it cannot be checked yet. */
+    shownStart: chosen?.starts_at ?? (byDay ? null : (wanted?.startsAt ?? null)),
+    slotsLoading: hasServices && canAttend && availability.isPending,
+    slotsError: hasServices && canAttend ? availability.error : null,
+    total,
+  };
+  // While the answer is pending or unknown, what is on screen is what was sent: the engine may already offer something else.
+  const frozen = isBooking || outcome?.kind === "uncertain";
+  const [sent, setSent] = useState<typeof live | null>(null);
 
   function newBody(): AppointmentInput | null {
     if (!chosen || !customer) return null;
@@ -164,6 +198,7 @@ export function useNewAppointment({
   async function submit() {
     const body = outcome?.kind === "uncertain" ? outcome.body : newBody();
     if (!body || isBooking) return null;
+    if (outcome?.kind !== "uncertain") setSent(live);
     const failure = await send(body);
     if (!failure) return { startsAt: body.starts_at, professionalId: body.professional_id };
     if (failure.kind === "conflict") {
@@ -193,24 +228,16 @@ export function useNewAppointment({
     today,
     seed,
     services,
-    servicesLoading: catalog.isPending,
-    customer,
+    servicesLoading,
+    servicesFailed: catalog.isLoadingError,
+    retryServices: () => void catalog.refetch(),
+    pricesUnknown,
     customerLoading,
     serviceIds,
-    chosenServices,
     choice,
-    day,
-    cells,
-    slots,
-    chosen,
-    /** Who attends the chosen hour, according to the answer. */
-    assigned: professionals.find((person) => person.id === chosen?.professional_id) ?? null,
-    /** The hour asked for, also while it cannot be checked yet. */
-    shownStart: chosen?.starts_at ?? (byDay ? null : (wanted?.startsAt ?? null)),
-    slotsLoading: hasServices && canAttend && availability.isPending,
-    slotsError: hasServices && canAttend ? availability.error : null,
+    ...(frozen && sent ? sent : live),
+    frozen,
     retrySlots: () => void availability.refetch(),
-    total,
     notes,
     missing,
     outcome,
@@ -241,7 +268,10 @@ export function useNewAppointment({
       const slot = slots.find((item) => item.starts_at === startsAtPicked);
       if (!slot) return;
       setPickedDay(day);
-      setWanted({ startsAt: slot.starts_at, professionalId: slot.professional_id });
+      setWanted({
+        startsAt: slot.starts_at,
+        professionalId: choice === ANYONE ? null : slot.professional_id,
+      });
     }),
     setNotes: changing(setNotes),
   };

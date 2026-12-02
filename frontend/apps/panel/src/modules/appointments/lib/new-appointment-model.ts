@@ -18,7 +18,7 @@ import {
 export type ProfessionalChoice = string;
 export const ANYONE = "any";
 
-/** The hour asked for. Without a professional (a resource's gap) whoever the engine assigns is accepted. */
+/** The hour asked for. Without a professional ("anyone" or a resource's gap) whoever the engine assigns is accepted. */
 export interface WantedSlot {
   startsAt: string;
   professionalId: string | null;
@@ -56,13 +56,21 @@ interface Asked {
 export const lostKey = ({ choice, serviceIds }: Asked, startsAt: string) =>
   [choice, ...serviceIds, instant(startsAt)].join("|");
 
+/** The preparation before the service takes the professional's time too, so it cannot start in the past either. */
 export const offeredSlots = (
   slots: readonly AvailabilitySlot[],
-  { now, lost, ...asked }: Asked & { now: Date; lost: ReadonlySet<string> },
-) =>
-  slots.filter(
-    (slot) => instant(slot.starts_at) >= now.getTime() && !lost.has(lostKey(asked, slot.starts_at)),
+  {
+    now,
+    lost,
+    bufferBeforeMinutes,
+    ...asked
+  }: Asked & { now: Date; lost: ReadonlySet<string>; bufferBeforeMinutes: number },
+) => {
+  const earliest = now.getTime() + bufferBeforeMinutes * 60_000;
+  return slots.filter(
+    (slot) => instant(slot.starts_at) >= earliest && !lost.has(lostKey(asked, slot.starts_at)),
   );
+};
 
 export function slotsByDay(slots: readonly AvailabilitySlot[], timeZone: string) {
   const days = new Map<PlainDate, AvailabilitySlot[]>();
@@ -143,7 +151,8 @@ export function seedFromAgenda({
 }) {
   const today = todayInZone(timeZone, now);
   const upcoming = startsAt && instant(startsAt) >= now.getTime() ? startsAt : null;
-  const day = upcoming ? dayInZone(upcoming, timeZone) : date;
+  // In a week the agenda's day may be later than the gap: a gap already gone starts over from today.
+  const day = upcoming ? dayInZone(upcoming, timeZone) : startsAt ? today : date;
   return {
     day: day > today ? day : today,
     choice: professionalId ?? ANYONE,

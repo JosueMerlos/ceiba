@@ -61,7 +61,10 @@ function useSummaryTexts({
           ? t("agenda.booking.summary.assigned", { professional: assigned })
           : t("agenda.booking.summary.anyone"),
     duration,
-    price: total ? formatCurrency(total.priceMinor / 100, total.currency) : null,
+    price:
+      total && total.priceMinor !== null
+        ? formatCurrency(total.priceMinor / 100, total.currency)
+        : null,
     needsResource: !!chosen?.resource_id,
     // The system assigns it even when this user may not read its name.
     resource: resources.find((item) => item.id === chosen?.resource_id)?.name ?? null,
@@ -127,9 +130,11 @@ export function SummaryAside(props: SummaryProps) {
       </div>
       <footer className="flex flex-col gap-2 border-t bg-card px-5 py-4">
         <SubmitArea booking={booking} onSubmit={props.onSubmit} />
-        <span className="text-center text-xs text-muted-foreground">
-          {t("agenda.booking.escape")}
-        </span>
+        {booking.outcome?.kind === "uncertain" ? null : (
+          <span className="text-center text-xs text-muted-foreground">
+            {t("agenda.booking.escape")}
+          </span>
+        )}
       </footer>
     </aside>
   );
