@@ -1,5 +1,11 @@
-import { formatCurrency, formatDuration, useTranslation, type TFunction } from "@ceiba/i18n";
-import { Badge, Button, PageHeader, ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
+import {
+  formatCurrency,
+  formatDuration,
+  formatList,
+  useTranslation,
+  type TFunction,
+} from "@ceiba/i18n";
+import { PageHeader, ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
 import { useMemo, useState } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
@@ -13,7 +19,8 @@ import {
   type ServiceFilter,
 } from "../api/catalog";
 import { useCatalogScope } from "../api/shared";
-import { CatalogDetailPanel } from "../components/catalog-detail-panel";
+import { useEveryProfessionalQuery } from "../api/professionals";
+import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { CatalogHeaderActions } from "../components/catalog-header-actions";
@@ -36,6 +43,7 @@ export function ServicesPage() {
   const can = useCan();
   const canManage = can("appointments.service.manage");
   const canRead = can("appointments.service.read");
+  const canReadProfessionals = can("appointments.professional.read");
   const { currency } = useCatalogScope();
   // Under "All branches" the page shows the company's base values: overrides need one branch.
   const { branch } = useContextBranch();
@@ -54,6 +62,11 @@ export function ServicesPage() {
   const panel = useEntityPanel(list ?? []);
   const dialog = useEditingDialog(list ?? []);
   const { selected } = panel;
+  // Only to name who provides the open service: asked once a service is open, and never by whoever cannot read
+  // professionals. Every page, so a large team is not cut at the first one.
+  const professionals = useEveryProfessionalQuery({
+    enabled: canReadProfessionals && selected !== undefined,
+  });
   const categories = useMemo(
     () =>
       [...new Set((list ?? []).flatMap((service) => service.category ?? []))].sort((a, b) =>
@@ -64,6 +77,18 @@ export function ServicesPage() {
 
   const filters = FILTERS.filter((item) => canManage || !MANAGE_ONLY_FILTERS.includes(item));
   const archivedSelected = selected?.archived_at != null;
+  // Paused professionals take no appointments, so they do not provide it. Under "All branches" there is no branch to
+  // narrow to: everyone in the company who provides it counts.
+  const providers = selected
+    ? (professionals.data ?? [])
+        .filter(
+          (item) =>
+            item.active &&
+            item.service_ids.includes(selected.id) &&
+            (branch === null || item.branch_ids.includes(branch.id)),
+        )
+        .map((item) => item.display_name)
+    : [];
 
   const changeFilter = (next: string) => {
     setFilter(next as ServiceFilter);
@@ -140,25 +165,29 @@ export function ServicesPage() {
         <CatalogDetailPanel
           id="service-panel"
           title={selected.name}
+          subtitle={selected.category ?? t("catalog.services.detail.noCategory")}
           onClose={panel.close}
           details={serviceDetails(selected, t)}
           footer={
             !canManage ? undefined : archivedSelected ? (
-              <Button
-                type="button"
-                variant="outline"
+              <CatalogPanelAction
                 disabled={restore.isPending}
                 onClick={() => restoreService(selected)}
               >
                 {t("catalog.services.restore")}
-              </Button>
+              </CatalogPanelAction>
             ) : (
-              <Button type="button" variant="outline" onClick={() => dialog.openEdit(selected)}>
+              <CatalogPanelAction onClick={() => dialog.openEdit(selected)}>
                 {t("catalog.services.edit")}
-              </Button>
+              </CatalogPanelAction>
             )
           }
         >
+          {providers.length > 0 ? (
+            <p className="text-[0.8125rem] text-muted-foreground">
+              {t("catalog.services.detail.servedBy", { names: formatList(providers) })}
+            </p>
+          ) : null}
           {!archivedSelected && branch && canRead ? (
             <div className="border-t pt-4">
               <ServiceOverrideSection service={selected} branch={branch} />
@@ -180,37 +209,42 @@ export function ServicesPage() {
   );
 }
 
+/** Duration and price always; buffers only when there are some, and the status only when it is not the usual one. */
 function serviceDetails(service: Service, t: TFunction<["appointments", "common"]>) {
   const status = statusOf(service);
   return [
-    {
-      label: t("catalog.services.detail.category"),
-      value: service.category ?? t("catalog.services.detail.noCategory"),
-    },
     {
       label: t("catalog.services.detail.duration"),
       value: formatDuration(service.duration_minutes),
     },
     {
-      label: t("catalog.services.detail.bufferBefore"),
-      value: formatDuration(service.buffer_before_minutes),
-    },
-    {
-      label: t("catalog.services.detail.bufferAfter"),
-      value: formatDuration(service.buffer_after_minutes),
-    },
-    {
       label: t("catalog.services.detail.price"),
       value: formatCurrency(service.price_minor / 100, service.currency),
     },
-    {
-      label: t("catalog.services.detail.status"),
-      value: (
-        <Badge variant={status === "active" ? "default" : "muted"}>
-          {t(`catalog.services.status.${status}`)}
-        </Badge>
-      ),
-    },
+    ...(service.buffer_before_minutes > 0
+      ? [
+          {
+            label: t("catalog.services.detail.bufferBefore"),
+            value: formatDuration(service.buffer_before_minutes),
+          },
+        ]
+      : []),
+    ...(service.buffer_after_minutes > 0
+      ? [
+          {
+            label: t("catalog.services.detail.bufferAfter"),
+            value: formatDuration(service.buffer_after_minutes),
+          },
+        ]
+      : []),
+    ...(status === "active"
+      ? []
+      : [
+          {
+            label: t("catalog.services.detail.status"),
+            value: t(`catalog.services.status.${status}`),
+          },
+        ]),
   ];
 }
 

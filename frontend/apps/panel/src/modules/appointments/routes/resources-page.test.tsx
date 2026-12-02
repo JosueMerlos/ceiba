@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../../../test/catalog-backend";
@@ -110,7 +110,7 @@ describe("Recursos", () => {
       );
 
       const tuesday = await within(created).findByRole("group", { name: "Martes" });
-      await user.click(within(tuesday).getByRole("button", { name: "Agregar franja" }));
+      await user.click(within(tuesday).getByRole("switch", { name: "Atiende el martes" }));
       expect(within(created).queryAllByRole("button", { name: /guardar/i })).toHaveLength(0);
       await user.click(within(created).getByRole("button", { name: "Terminar" }));
 
@@ -128,7 +128,8 @@ describe("Recursos", () => {
       const dialog = await fillData(user);
       await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
       const created = await screen.findByRole("dialog", { name: "Camilla 1" });
-      await user.click(within(created).getByRole("button", { name: "Omitir por ahora" }));
+      // Hours are the last step: skipping them is finishing without changes.
+      await user.click(within(created).getByRole("button", { name: "Terminar" }));
 
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(backend.createdResources).toHaveLength(1);
@@ -256,7 +257,7 @@ describe("Recursos", () => {
       ).toBeTruthy();
     });
 
-    it("Horario guarda con PUT desde el pie", async () => {
+    it("Horario guarda con PUT desde el pie; dejarlo sin franjas pide confirmar", async () => {
       asManager();
       const backend = staffBackend({
         resources: [sillon],
@@ -267,11 +268,13 @@ describe("Recursos", () => {
       const dialog = await openEdit(user);
       await user.click(within(dialog).getByRole("tab", { name: "Horario" }));
       const tuesday = await within(dialog).findByRole("group", { name: "Martes" });
-      await user.click(within(tuesday).getByRole("button", { name: "Agregar franja" }));
-      await user.click(within(dialog).getByRole("button", { name: "Guardar horario" }));
+      await user.click(within(tuesday).getByRole("switch", { name: "Atiende el martes" }));
+      await user.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
+      const confirm = await screen.findByRole("alertdialog", { name: "¿Dejar sin horario?" });
+      await user.click(within(confirm).getByRole("button", { name: "Dejar sin horario" }));
 
       await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
-      expect(backend.schedulePuts[0]!.owner).toBe("r1");
+      expect(backend.schedulePuts[0]).toMatchObject({ owner: "r1", body: { slots: [] } });
     });
 
     it("Ausencias: agrega desde el pie con la hora local convertida a UTC y quita otra de la lista", async () => {
@@ -396,9 +399,11 @@ describe("Recursos", () => {
     expect(panel.closest("[data-variant=floating]")).not.toBeNull();
     expect(within(panel).getByText("Sillón")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
-    // The block itself, not the day header that repeats its hours.
+    // The times carry non-breaking spaces: compare them as they are, not collapsed.
     expect(
-      await within(schedule).findByRole("button", { name: rangeName("09:00", "13:00") }),
+      await within(schedule).findByText(rangeName("09:00", "13:00"), {
+        normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+      }),
     ).toBeTruthy();
     const absences = await within(panel).findByRole("region", { name: "Ausencias" });
     expect(within(absences).queryByRole("group", { name: "Desde" })).toBeNull();
@@ -443,4 +448,43 @@ describe("Recursos", () => {
       expect(ownerRequests.map((url) => url.slice(url.lastIndexOf("/")))).toEqual(requested);
     },
   );
+});
+
+describe("Recursos: detalle compacto", () => {
+  it("un recurso sin franjas muestra una sola línea «Sin horario», no siete días cerrados", async () => {
+    asManager(STAFF_READER_PERMISSIONS);
+    staffBackend({ resources: [sillon], schedules: { r1: [] } });
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
+    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    // The kind reads as the card's subtitle.
+    expect(
+      within(panel).getByText("Sillón").closest("[data-slot=context-panel-subtitle]"),
+    ).not.toBeNull();
+    const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
+    expect(await within(schedule).findByText("Sin horario")).toBeTruthy();
+    expect(within(schedule).queryByText("Cerrado")).toBeNull();
+    expect(within(schedule).queryAllByRole("term")).toHaveLength(0);
+    expect(panel.querySelector(".ec")).toBeNull();
+  });
+
+  it("la fila queda marcada con aria-current mientras el detalle está abierto y deja de estarlo al cerrar", async () => {
+    asManager(STAFF_READER_PERMISSIONS);
+    staffBackend({ resources: [sillon, resource("r3", "Sillón 2", { kind: "chair" })] });
+    const { user } = await openResources();
+
+    const row = (await screen.findByRole("button", { name: "Ver Sillón 1" })).closest("tr")!;
+    const other = screen.getByRole("button", { name: "Ver Sillón 2" }).closest("tr")!;
+    expect(row.getAttribute("aria-current")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Ver Sillón 1" }));
+    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(other.getAttribute("aria-current")).toBeNull();
+
+    await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    expect(row.getAttribute("aria-current")).toBeNull();
+  });
 });

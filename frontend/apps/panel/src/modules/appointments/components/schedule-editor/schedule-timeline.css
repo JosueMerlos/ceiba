@@ -1,17 +1,123 @@
-/* The week as seven day rows: the library draws the grid, these rules dress the day header and the blocks. */
-.schedule-timeline {
-  width: 100%;
+/* The week as seven day rows: the axis and the day cells are ours, the library draws the rows and moves the blocks. */
+.schedule-scroll {
+  overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: 12px;
-  overflow: hidden;
+}
+
+.schedule-timeline {
+  min-width: var(--schedule-min-width);
   font-size: 12.5px;
 }
 
-.schedule-day {
+/* Axis row: "Día" over the day column, then one mark per hour placed in percent of the track. */
+.schedule-axis {
   display: flex;
-  min-width: 0;
+  height: 34px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.schedule-axis__day {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 176px;
   align-items: center;
-  gap: 4px;
+  padding: 0 16px;
+  border-right: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* The library starts its hours one pixel in, after its own column line: the axis does the same. */
+.schedule-axis__track {
+  position: relative;
+  flex: 1;
+  margin-left: 1px;
+}
+
+.schedule-axis__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+  border-left: 1px solid var(--color-sidebar);
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* The library's own header (date and hour labels) gives way to the axis above; it keeps its size for the layout. */
+.schedule-calendar {
+  position: relative;
+}
+
+.schedule-calendar .ec-toolbar {
+  display: none;
+}
+
+.schedule-calendar .ec-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.schedule-calendar .ec {
+  --ec-border-color: var(--color-sidebar);
+  border: 0;
+}
+
+/* The hours fill it exactly; only the library's closing grid line would spill one pixel past the edge. */
+.schedule-calendar .ec-main {
+  overflow: hidden;
+}
+
+.schedule-calendar .ec-sidebar {
+  box-sizing: border-box;
+  width: 176px;
+  min-width: 176px;
+  max-width: 176px;
+}
+
+.schedule-calendar .ec-body .ec-sidebar {
+  border-right: 1px solid var(--color-border);
+}
+
+.schedule-calendar .ec-row-head {
+  height: 60px;
+  min-height: 60px;
+  padding: 0;
+  justify-content: stretch;
+}
+
+.schedule-calendar .ec-body .ec-day {
+  min-height: 60px;
+}
+
+/* Day cell: the library wraps it in a span of its own, which has to stretch too. */
+.schedule-calendar .ec-row-head > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.schedule-day-host {
+  width: 100%;
+  height: 100%;
+}
+
+.schedule-day {
+  position: relative;
+  display: flex;
+  height: 60px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 16px;
+  text-align: left;
 }
 
 .schedule-day__text {
@@ -19,61 +125,203 @@
   min-width: 0;
   flex: 1;
   flex-direction: column;
+  gap: 2px;
 }
 
 .schedule-day__name {
+  font-size: 14px;
   font-weight: 600;
+  color: var(--color-foreground);
 }
 
-.schedule-day__summary {
+.schedule-day__name[data-open="false"] {
+  color: var(--color-muted-foreground);
+}
+
+.schedule-day__hours {
   overflow: hidden;
   color: var(--color-muted-foreground);
-  font-size: 11.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.schedule-day__action {
+.schedule-day__action,
+.schedule-day__add {
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex: none;
   place-items: center;
   border-radius: 8px;
   color: var(--color-muted-foreground);
 }
 
-.schedule-day__action:hover {
-  background: var(--color-muted);
+.schedule-day__action:hover,
+.schedule-day__add:hover {
+  background: var(--color-sidebar);
   color: var(--color-foreground);
 }
 
-.schedule-day__action svg {
-  width: 14px;
-  height: 14px;
+.schedule-day__action svg,
+.schedule-day__add svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Out of sight until it has the keyboard's focus: then it covers the day's hours. */
+.schedule-day__add {
+  position: absolute;
+  right: 44px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.schedule-day__add:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  background: var(--color-card);
+}
+
+/* Blocks: the event box is transparent and spans its hours; the block inside keeps 2 px from each edge. */
+.schedule-calendar .ec-event {
+  height: 48px;
+  margin-block-start: 6px !important;
+  padding: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.schedule-calendar .ec-event-body {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 0;
 }
 
 .schedule-block {
+  position: relative;
   display: flex;
+  height: 100%;
   min-width: 0;
+  flex: 1;
   flex-direction: column;
-  padding: 0 6px;
+  justify-content: center;
+  gap: 1px;
+  margin: 0 2px;
+  padding: 0 12px;
   overflow: hidden;
+  /* Opaque mixes of primary/35 and primary/15 over the card: the hour lines must not show through the block. */
+  border: 1px solid color-mix(in oklab, var(--color-primary) 35%, var(--color-card));
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--color-primary) 15%, var(--color-card));
+  color: var(--color-accent-foreground);
+  line-height: 1.2;
 }
 
 .schedule-block__range {
   overflow: hidden;
+  font-size: 12.5px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .schedule-block__duration {
-  font-size: 11px;
+  font-size: 11.5px;
   opacity: 0.8;
 }
 
-.schedule-timeline .ec-event.schedule-block--invalid {
-  background-color: var(--color-destructive) !important;
-  color: var(--color-destructive-foreground) !important;
+.schedule-block__handle {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--color-primary);
+  opacity: 0.55;
+  transform: translateY(-50%);
+}
+
+.schedule-block__handle--start {
+  left: 3px;
+}
+
+.schedule-block__handle--end {
+  right: 3px;
+}
+
+.schedule-timeline[data-editable="true"] .ec-event {
+  cursor: grab;
+}
+
+.schedule-calendar .ec-event.schedule-block--selected .schedule-block {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.schedule-calendar .ec-event.schedule-block--invalid .schedule-block {
+  border-color: var(--color-destructive);
+  background: color-mix(in oklab, var(--color-destructive) 12%, transparent);
+  color: var(--color-destructive);
+}
+
+/* A closed day: a striped band across the row that lets a drag through to create a slot. */
+.schedule-calendar .ec-bg-event.schedule-closed-event {
+  height: 48px;
+  margin-block-start: 6px;
+  padding: 0 4px;
+  opacity: 1;
+  pointer-events: none;
+}
+
+.schedule-closed {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  align-items: center;
+  padding-left: 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-sidebar) 0 6px,
+    var(--color-background) 6px 12px
+  );
+  color: var(--color-muted-foreground);
+  font-size: 12.5px;
+}
+
+/* While drawing a new slot. */
+.schedule-calendar .ec-preview {
+  opacity: 1;
+  pointer-events: none;
+}
+
+.schedule-ghost {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 2px;
+  border: 1.5px dashed var(--color-primary);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--color-primary) 5%, transparent);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.schedule-ghost svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
+}
+
+/* The start resizer comes before the event body in the library's markup: it has to sit above it to be grabbed. */
+.schedule-calendar .ec-resizer {
+  z-index: 1;
 }

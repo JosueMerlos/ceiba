@@ -10,7 +10,8 @@ import type { TimeOff, TimeOffInput, WeeklyScheduleSlot } from "../api/shared";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { TimeOffForm } from "./time-off-form";
 import { TimeOffsList } from "./time-offs-list";
-import { ScheduleEditor } from "./schedule-editor/schedule-editor";
+import { ScheduleEditor, type ScheduleEditorProps } from "./schedule-editor/schedule-editor";
+import { ScheduleSummary } from "./schedule-summary";
 
 /** A titled block of a context panel; `region` + name makes it addressable for keyboard and screen-reader users. */
 export function PanelSection({
@@ -36,24 +37,17 @@ export function PanelSection({
   );
 }
 
-interface ScheduleSectionProps {
+interface ScheduleSectionProps extends Pick<
+  ScheduleEditorProps,
+  "heading" | "notice" | "timeZone"
+> {
   slots: UseQueryResult<{ data: WeeklyScheduleSlot[] }>;
   /** Absent: the hours are only shown. */
   save?: SaveSchedule;
-  /** Inside a modal: the editor is that form and the modal's footer saves it. */
-  formId?: string;
-  onDirtyChange?(dirty: boolean): void;
-  onSaved?(): void;
 }
 
-/** Weekly hours of one owner (professional or resource) in one branch: loads, edits and shows the server's 422. */
-export function ScheduleSection({
-  slots,
-  save,
-  formId,
-  onDirtyChange,
-  onSaved,
-}: ScheduleSectionProps) {
+/** A branch's weekly hours as blocks: loads, edits and shows the server's 422. */
+export function ScheduleSection({ slots, save, ...layout }: ScheduleSectionProps) {
   const { t } = useTranslation(["appointments", "common", "errors"]);
   const [serverMessages, setServerMessages] = useState<string[]>([]);
 
@@ -64,9 +58,8 @@ export function ScheduleSection({
           // Re-seed the editor when the saved week changes (its drafts are local state).
           key={slotList.map((slot) => slot.id).join(",")}
           slots={slotList}
+          {...layout}
           serverMessages={serverMessages}
-          formId={formId}
-          onDirtyChange={onDirtyChange}
           onSave={
             save
               ? async (payload) => {
@@ -77,7 +70,6 @@ export function ScheduleSection({
                   });
                   setServerMessages([]);
                   toast.success(t("catalog.schedule.saved"));
-                  onSaved?.();
                 }
               : undefined
           }
@@ -167,7 +159,10 @@ export function OwnerBranchReadSections({
     <>
       {scheduleRead ? (
         <PanelSection title={t("catalog.schedule.title")}>
-          <ScheduleSection slots={schedule} />
+          {/* The card is too narrow for the hour grid: the week reads as a summary by day. */}
+          <QueryBoundary query={schedule}>
+            {({ data: slots }) => <ScheduleSummary slots={slots} />}
+          </QueryBoundary>
         </PanelSection>
       ) : null}
       {timeOffRead ? (

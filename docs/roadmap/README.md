@@ -76,7 +76,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M2.07](../milestones/F2-agenda-interna/M2.07-catalogos-en-modal.md) | Catálogos en modal, selector de sucursal único y contacto del profesional | 14 | [M2.05](../milestones/F2-agenda-interna/M2.05-base-de-componentes.md) | ✅ |
 | [M2.08](../milestones/F2-agenda-interna/M2.08-horarios-ficha-de-cliente-y-variacion-por-sucursal.md) | Horarios en bloques, ficha de cliente y variación por sucursal | 14 | M2.06, M2.07 | ✅ |
 | [M2.09](../milestones/F2-agenda-interna/M2.09-agenda-con-horas-en-filas.md) | Agenda del día con horas en filas y fidelidad al diseño (panel flotante compacto, detalle de cita, llegadas, encabezado) | 12 | [M2.06](../milestones/F2-agenda-interna/M2.06-agenda-en-filas.md) | ✅ |
-| [M2.10](../milestones/F2-agenda-interna/M2.10-fidelidad-catalogos-horarios-y-ficha.md) | Fidelidad al diseño en catálogos, horarios y ficha | 14 | M2.08, M2.09 | ⬜ |
+| [M2.10](../milestones/F2-agenda-interna/M2.10-fidelidad-catalogos-horarios-y-ficha.md) | Fidelidad al diseño en catálogos, horarios y ficha | 14 | M2.08, M2.09 | ✅ |
 | [M2.11](../milestones/F2-agenda-interna/M2.11-nueva-cita-en-modal.md) | Nueva cita en modal central sin pasos, con resumen en vivo y versión de celular (cierre de F2) | 12 | M2.09 (se integra después de M2.10) | ⬜ |
 
 ### F3 — Reserva pública y notificaciones

@@ -12,20 +12,17 @@ export const timeline = (page: Page) => page.locator('[data-slot="schedule-timel
 export const blocks = (page: Page) =>
   timeline(page).locator(".ec-event:not(.ec-preview):not(.ec-ghost):not(.ec-pointer)");
 
-/** Left edge of an hour column of the grid, in page coordinates: dragging there lands on that whole hour. */
+/** Left edge of a whole hour on the grid's axis, in page coordinates: dragging there lands on that hour. */
 export async function hourEdge(page: Page, clock: string) {
-  const column = timeline(page)
-    .locator(`.ec-slots time[datetime$="T${clock}:00"]`)
-    .first()
-    .locator("..");
-  const box = await column.boundingBox();
-  if (!box) throw new Error(`the grid has no ${clock} column`);
+  const hour = Number(clock.split(":")[0]);
+  const box = await timeline(page).locator(`[data-hour="${hour}"]`).boundingBox();
+  if (!box) throw new Error(`the grid has no ${clock} mark`);
   return box.x;
 }
 
-/** Vertical middle of one day's row. */
+/** Vertical middle of one day's row (its day cell is as tall as the row). */
 export async function rowMiddle(page: Page, day: string) {
-  const row = timeline(page).getByRole("rowheader", { name: new RegExp(`^${day}`) });
+  const row = timeline(page).getByRole("group", { name: day, exact: true });
   const box = await row.boundingBox();
   if (!box) throw new Error(`the grid has no ${day} row`);
   return box.y + box.height / 2;
@@ -39,7 +36,7 @@ export async function dragHours(
   to: string,
   { startInset = 4, endInset = 4 } = {},
 ) {
-  await expect(timeline(page).locator(".ec-slots").first()).toBeVisible();
+  await expect(timeline(page).locator("[data-hour]").first()).toBeVisible();
   const y = await rowMiddle(page, day);
   await page.mouse.move((await hourEdge(page, from)) + startInset, y);
   await page.mouse.down();
@@ -61,7 +58,8 @@ export async function openBranch(page: Page, name: string) {
     await panel.getByRole("button", { name: "Crear sucursal" }).click();
   }
   await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);
-  await expect(page.getByRole("heading", { name: `Horario de ${name}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Horario de atención" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Ruta" })).toContainText(name);
 }
 
 /** Leaves the branch on screen closed (no slots), through the API: the way a run starts and ends. */

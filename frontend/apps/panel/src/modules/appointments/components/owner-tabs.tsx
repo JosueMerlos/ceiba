@@ -1,6 +1,12 @@
-import type { Branch } from "../api/catalog";
+import { useTranslation } from "@ceiba/i18n";
+import { toast } from "@ceiba/ui";
+import { useState, type ReactNode } from "react";
+import { apiErrorMessages } from "../../../platform/forms/api-error-messages";
+import { QueryBoundary } from "../../../platform/ui/query-boundary";
+import { useFetchBranchSchedule, type Branch } from "../api/catalog";
 import type { OwnerReads, OwnerWrites } from "../api/owners";
-import { ScheduleSection, TimeOffsSection } from "./owner-sections";
+import { TimeOffsSection } from "./owner-sections";
+import { ScheduleListEditor } from "./schedule-editor/schedule-list-editor";
 
 interface OwnerTabProps {
   /** Held by the modal, which shows their progress in the footer. */
@@ -9,25 +15,60 @@ interface OwnerTabProps {
 }
 
 /**
- * The weekly hours of a professional or a resource in one branch, inside a modal. With `formId` the editor is the
- * modal's form and the footer saves it; without it the hours are only shown.
+ * The weekly hours of a professional or a resource in one branch, inside a modal, as a list of days. With `formId` the
+ * list is the modal's form and the footer saves it; without it the hours are only shown.
  */
 export function OwnerScheduleTab({
   slots,
   writes,
+  branch,
+  switcher,
   formId,
   onDirtyChange,
   onSaved,
-}: OwnerTabProps & { slots: OwnerReads["schedule"]; formId?: string; onSaved?(): void }) {
-  if (!formId) return <ScheduleSection slots={slots} />;
+}: OwnerTabProps & {
+  slots: OwnerReads["schedule"];
+  branch: Branch;
+  /** Next to the title: which of the owner's branches is on screen. */
+  switcher?: ReactNode;
+  formId?: string;
+  onSaved?(): void;
+}) {
+  const { t } = useTranslation(["appointments", "common", "errors"]);
+  const [serverMessages, setServerMessages] = useState<string[]>([]);
+  const fetchBranchSchedule = useFetchBranchSchedule();
+  const editable = formId !== undefined;
+
   return (
-    <ScheduleSection
-      slots={slots}
-      save={writes.saveSchedule}
-      formId={formId}
-      onDirtyChange={onDirtyChange}
-      onSaved={onSaved}
-    />
+    <QueryBoundary query={slots}>
+      {({ data: slotList }) => (
+        <ScheduleListEditor
+          // Re-seed the list when the saved week changes (its drafts are local state).
+          key={slotList.map((slot) => slot.id).join(",")}
+          slots={slotList}
+          branchName={branch.name}
+          timeZone={branch.time_zone}
+          switcher={switcher}
+          formId={formId}
+          onDirtyChange={onDirtyChange}
+          serverMessages={serverMessages}
+          loadBranchSchedule={editable ? () => fetchBranchSchedule(branch.id) : undefined}
+          onSave={
+            editable
+              ? async (payload) => {
+                  await writes.saveSchedule.mutateAsync(payload).catch((error: unknown) => {
+                    setServerMessages(apiErrorMessages(error, t));
+                    throw error;
+                  });
+                  setServerMessages([]);
+                  toast.success(t("catalog.schedule.saved"));
+                  onSaved?.();
+                }
+              : undefined
+          }
+        />
+      )}
+    </QueryBoundary>
   );
 }
 

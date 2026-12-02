@@ -4,6 +4,8 @@ require "rails_helper"
 # policy and same branch filter as the history, resolved in ONE query over appointments.
 # rubocop:disable RSpec/MultipleMemoizedHelpers
 RSpec.describe "Cifras de citas de un cliente: peticiones" do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:world) { build_access_world }
   let(:receptionist) { user_with_role("receptionist", world, branch: world.branch_a1) }
   let(:signed_in) { sign_in(receptionist) }
@@ -117,6 +119,80 @@ RSpec.describe "Cifras de citas de un cliente: peticiones" do
     stats
 
     expect(response).to have_http_status(:not_found)
+  end
+
+  context "con próximas y pasadas" do
+    let(:now) { Time.utc(2026, 11, 20, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    # 3 upcoming (scheduled, confirmed, +1), 5 past (checked_in future, completed, no_show, cancelled, scheduled in the past), 1 rescheduled.
+    def book_mixed_history
+      [ [ "scheduled", 1 ], [ "confirmed", 2 ], [ "confirmed", 3 ], [ "checked_in", 4 ], [ "completed", -1 ],
+        [ "no_show", -2 ], [ "cancelled", -3 ], [ "scheduled", -4 ], [ "rescheduled", -5 ] ].each do |status, days|
+        appointment_at(now + days.days, status:)
+      end
+    end
+
+    it "cuenta upcoming = 3, past = 5 y total = 8 sin contar la reprogramada" do
+      book_mixed_history
+
+      stats
+
+      expect(figures).to include("total" => 8, "upcoming" => 3, "past" => 5)
+    end
+
+    it "una cita confirmada exactamente en este instante es pasada" do
+      appointment_at(now, status: "confirmed")
+
+      stats
+
+      expect(figures).to include("upcoming" => 0, "past" => 1)
+    end
+
+    it "upcoming y past suman siempre el total" do
+      book_mixed_history
+
+      stats
+
+      expect(figures["upcoming"] + figures["past"]).to eq(figures["total"])
+    end
+
+    it "no cuenta las citas de la misma persona en otra sucursal" do
+      appointment_at(now + 1.day, branch: world.branch_a2, status: "scheduled")
+      appointment_at(now - 1.day, branch: world.branch_a2)
+
+      stats
+
+      expect(figures).to include("total" => 0, "upcoming" => 0, "past" => 0)
+    end
+
+    it "un cliente sin citas responde ceros" do
+      stats
+
+      expect(figures).to include("upcoming" => 0, "past" => 0)
+    end
+
+    it "sigue resolviendo todo en UNA sola consulta con las cifras nuevas" do
+      book_mixed_history
+
+      expect(appointment_queries { stats }).to eq(1)
+    end
+
+    it "las listas del historial suman las cifras: upcoming ∪ past = total" do
+      book_mixed_history
+      base = "/api/v1/organizations/#{world.organization.id}/companies/#{world.company_a.id}/appointments/branches/#{world.branch_a1.id}/customers/#{customer.id}/appointments"
+      stats
+      counted = figures
+      ids_for = lambda do |kind|
+        get base, params: { when: kind }, headers: signed_in.csrf_headers
+        response.parsed_body["data"].pluck("id")
+      end
+      upcoming = ids_for.call("upcoming")
+      past = ids_for.call("past")
+
+      expect([ upcoming.size, past.size, (upcoming & past).size ]).to eq([ counted["upcoming"], counted["past"], 0 ])
+    end
   end
 end
 # rubocop:enable RSpec/MultipleMemoizedHelpers

@@ -122,9 +122,9 @@ test("AC1/AC3: el gerente dibuja el lunes, lo ajusta en el popover, lo copia y g
     // Monday's hours to the rest of the working week.
     await timeline(page)
       .getByRole("group", { name: "Lunes" })
-      .getByRole("button", { name: "Copiar Lunes a otros días" })
+      .getByRole("button", { name: "Copiar lunes a otros días" })
       .click();
-    const copy = page.getByRole("dialog", { name: "Copiar Lunes a otros días" });
+    const copy = page.getByRole("dialog", { name: "Copiar lunes a otros días" });
     for (const day of ["Martes", "Miércoles", "Jueves", "Viernes"]) {
       await copy.getByRole("checkbox", { name: day }).check();
     }
@@ -159,7 +159,7 @@ test("AC1/AC3: el gerente dibuja el lunes, lo ajusta en el popover, lo copia y g
   }
 });
 
-test("AC6: la ficha del cliente nuevo enseña cifras en cero y estados vacíos; con una cita, las cifras la cuentan", async ({
+test("AC6: la ficha del cliente nuevo invita a agendar, sin cifras ni segmentado; con una cita, las cifras la cuentan", async ({
   page,
 }, testInfo) => {
   const problems = watch(page);
@@ -176,24 +176,15 @@ test("AC6: la ficha del cliente nuevo enseña cifras en cero y estados vacíos; 
   await dialog.getByRole("button", { name: "Guardar cliente" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: customerName })).toBeVisible();
-  const stats = page.getByRole("region", { name: "Resumen de citas" });
-  await expect(stats).toBeVisible();
-  /** A figure is a term and its definition: the definition of the term with that label. */
-  const stat = (label: string) =>
-    stats
-      .locator("div")
-      .filter({ has: page.getByRole("term").getByText(label, { exact: true }) })
-      .getByRole("definition");
-  await expect(stat("Citas")).toContainText("0");
-  await expect(stat("Asistió")).toContainText("0 de 0");
-  await expect(stat("No asistió")).toContainText("0");
-  await expect(stat("Última visita")).toContainText("—");
-
-  // Nothing ahead: the profile opens on the past, and both tabs say they are empty.
-  await expect(page.getByRole("tab", { name: "Pasadas" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Sin citas pasadas.")).toBeVisible();
-  await page.getByRole("tab", { name: "Próximas" }).click();
-  await expect(page.getByText("Sin citas próximas.")).toBeVisible();
+  // No appointments yet: no figures to sum up and no tabs to filter, but an invitation to book the first one.
+  const history = page.getByRole("region", { name: "Citas", exact: true });
+  await expect(history.getByText("Ninguna todavía en Sucursal Centro")).toBeVisible();
+  await expect(history.getByText("Agende su primera cita")).toBeVisible();
+  await expect(history.getByRole("link", { name: "Agendar cita" })).toBeVisible();
+  await expect(history.getByRole("tablist")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Resumen de citas" })).toHaveCount(0);
+  await expect(page.getByText("Nuevo", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Creado hoy, /)).toBeVisible();
   await expect(page.getByRole("region", { name: "Notas del negocio" })).toBeVisible();
   await shot(page, testInfo, "m2.08-04-ficha-cliente-nuevo");
 
@@ -215,6 +206,13 @@ test("AC6: la ficha del cliente nuevo enseña cifras en cero y estados vacíos; 
     await page.getByRole("link", { name: customerName }).click();
     await expect(page.getByRole("heading", { level: 1, name: customerName })).toBeVisible();
 
+    const stats = page.getByRole("region", { name: "Resumen de citas" });
+    /** A figure is a term and its definition: the definition of the term with that label. */
+    const stat = (label: string) =>
+      stats
+        .locator("div")
+        .filter({ has: page.getByRole("term").getByText(label, { exact: true }) })
+        .getByRole("definition");
     const next = page.getByRole("region", { name: "Próxima cita" });
     await expect(next).toContainText("Corte clásico");
     await expect(next).toContainText(DON_EFRAIN);
@@ -222,14 +220,14 @@ test("AC6: la ficha del cliente nuevo enseña cifras en cero y estados vacíos; 
     // The upcoming visit has no outcome yet, so it does not count in "attended of those with one".
     await expect(stat("Asistió")).toContainText("0 de 0");
     await expect(stat("No asistió")).toContainText("0");
-    await expect(page.getByRole("tab", { name: "Próximas" })).toHaveAttribute(
+    await expect(stat("Última visita")).toContainText("—");
+    await expect(page.getByRole("tab", { name: "Próximas · 1" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    const history = page.getByRole("region", { name: "Citas", exact: true });
-    await expect(history.getByRole("row")).toHaveCount(2); // the header and the visit
+    await expect(history.getByRole("listitem")).toHaveCount(1);
     await expect(history).toContainText("Corte clásico");
-    await page.getByRole("tab", { name: "Pasadas" }).click();
+    await page.getByRole("tab", { name: "Pasadas · 0" }).click();
     await expect(page.getByText("Sin citas pasadas.")).toBeVisible();
     await shot(page, testInfo, "m2.08-05-ficha-cliente-con-cita");
     expect(problems).toEqual([]);

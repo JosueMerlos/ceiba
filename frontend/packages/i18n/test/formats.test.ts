@@ -5,14 +5,23 @@ import { describe, expect, it } from "vitest";
 import {
   formatClock,
   formatClockRange,
+  formatCompactClockRange,
+  formatHourLabel,
   formatShortClock,
+  formatZoneLabel,
+  formatZoneName,
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatDayMonth,
   formatDuration,
+  formatList,
+  formatMonthHeading,
   formatNumber,
   formatPlainDate,
+  formatSinceMonth,
   formatTime,
+  dateBlock,
 } from "../src";
 
 const NBSP = "\u00a0";
@@ -64,6 +73,33 @@ describe("formatos es-NI", () => {
       expect(formatShortClock("00:15")).toBe("12:15");
     });
 
+    it("la etiqueta de una hora del eje va sin «:00»: «6 a. m.», «12 p. m.», «8 p. m.»", () => {
+      expect(formatHourLabel(6)).toBe(`6${NBSP}a.${NBSP}m.`);
+      expect(formatHourLabel(11)).toBe(`11${NBSP}a.${NBSP}m.`);
+      expect(formatHourLabel(12)).toBe(`12${NBSP}p.${NBSP}m.`);
+      expect(formatHourLabel(13)).toBe(`1${NBSP}p.${NBSP}m.`);
+      expect(formatHourLabel(20)).toBe(`8${NBSP}p.${NBSP}m.`);
+      expect(formatHourLabel(0)).toBe(`12${NBSP}a.${NBSP}m.`);
+    });
+
+    it("la franja compacta lleva a. m. o p. m. solo al final: «8:00 – 12:00 p. m.»", () => {
+      expect(formatCompactClockRange("08:00", "12:00")).toBe(
+        `8:00${NBSP}–${NBSP}12:00${NBSP}p.${NBSP}m.`,
+      );
+      expect(formatCompactClockRange("13:00", "18:00")).toBe(
+        `1:00${NBSP}–${NBSP}6:00${NBSP}p.${NBSP}m.`,
+      );
+      expect(formatCompactClockRange("08:00", "11:30")).toBe(
+        `8:00${NBSP}–${NBSP}11:30${NBSP}a.${NBSP}m.`,
+      );
+    });
+
+    it("la franja compacta que acaba a medianoche («24:00») termina en «12:00 a. m.»", () => {
+      expect(formatCompactClockRange("20:00", "24:00")).toBe(
+        `8:00${NBSP}–${NBSP}12:00${NBSP}a.${NBSP}m.`,
+      );
+    });
+
     it("nunca deja espacios normales ni estrechos de ICU", () => {
       const outputs = [
         formatTime("2026-12-14T15:00:00Z", MANAGUA),
@@ -71,6 +107,42 @@ describe("formatos es-NI", () => {
         formatDateTime("2026-12-14T15:00:00Z", MANAGUA),
       ];
       for (const text of outputs) expect(text).not.toMatch(/\d [ap]\.|[ap]\. m\.|\u202f/);
+    });
+  });
+
+  describe("zona", () => {
+    const DECEMBER = "2026-12-14T15:00:00Z";
+
+    it("nombra la zona con su ciudad y el desfase en UTC, sin texto de la interfaz: «Managua (UTC−6)»", () => {
+      expect(formatZoneLabel(MANAGUA, DECEMBER)).toBe("Managua (UTC\u22126)");
+    });
+
+    it("una ciudad de dos palabras lleva espacio en lugar de «_»", () => {
+      expect(formatZoneLabel("America/El_Salvador", DECEMBER)).toBe("El Salvador (UTC\u22126)");
+      expect(formatZoneLabel("America/Argentina/Buenos_Aires", DECEMBER)).toBe(
+        "Buenos Aires (UTC\u22123)",
+      );
+    });
+
+    it("un desfase positivo lleva «+» y nunca «GMT»", () => {
+      expect(formatZoneLabel("Europe/Madrid", DECEMBER)).toBe("Madrid (UTC+1)");
+    });
+
+    it("el desfase de media hora sale con minutos: «UTC+5:30»", () => {
+      expect(formatZoneLabel("Asia/Kolkata", DECEMBER)).toBe("Kolkata (UTC+5:30)");
+    });
+
+    it("el desfase cero es solo «UTC»", () => {
+      expect(formatZoneLabel("Atlantic/Reykjavik", DECEMBER)).toBe("Reykjavik (UTC)");
+    });
+
+    it("el desfase es el del instante dado (horario de verano)", () => {
+      expect(formatZoneLabel("Europe/Madrid", "2026-07-01T12:00:00Z")).toBe("Madrid (UTC+2)");
+    });
+
+    it("la variante corta es solo la ciudad: «Managua»", () => {
+      expect(formatZoneName(MANAGUA)).toBe("Managua");
+      expect(formatZoneName("America/El_Salvador")).toBe("El Salvador");
     });
   });
 
@@ -103,5 +175,43 @@ describe("formatDuration", () => {
     expect(formatDuration(60)).toBe("1 h");
     expect(formatDuration(90)).toBe("1 h 30 min");
     expect(formatDuration(480)).toBe("8 h");
+  });
+});
+
+describe("fechas de la ficha del cliente, en la zona de la sucursal", () => {
+  // 21:00 of 30 November in Managua, already 1 December in UTC and in Madrid.
+  const LATE = "2026-12-01T03:00:00Z";
+
+  it("formatSinceMonth: mes corto con punto y año", () => {
+    expect(formatSinceMonth(LATE, MANAGUA)).toBe("nov. 2026");
+  });
+
+  it("formatDayMonth: día y mes corto con punto, sin año si es el año en curso", () => {
+    const now = "2026-12-28T15:00:00Z";
+    expect(formatDayMonth(LATE, MANAGUA, now)).toBe("30 nov.");
+    expect(formatDayMonth("2026-11-05T15:00:00Z", MANAGUA, now)).toBe("5 nov.");
+  });
+
+  it("formatDayMonth: de otro año lleva el año: «11 nov. 2024»", () => {
+    const now = "2026-12-28T15:00:00Z";
+    expect(formatDayMonth("2024-11-11T15:00:00Z", MANAGUA, now)).toBe("11 nov. 2024");
+    // 31 Dec 2025 at 9 p. m. in Managua is already 2026 in UTC: the year is the branch's.
+    expect(formatDayMonth("2026-01-01T03:00:00Z", MANAGUA, now)).toBe("31 dic. 2025");
+  });
+
+  it("formatMonthHeading: mes largo con mayúscula inicial y año", () => {
+    expect(formatMonthHeading(LATE, MANAGUA)).toBe("Noviembre 2026");
+  });
+
+  it("dateBlock: mes corto sin punto sobre el día", () => {
+    expect(dateBlock(LATE, MANAGUA)).toEqual({ month: "nov", day: "30" });
+  });
+});
+
+describe("formatList", () => {
+  it("une con comas y «y» antes del último", () => {
+    expect(formatList(["8:00 – 9:00 a. m."])).toBe("8:00 – 9:00 a. m.");
+    expect(formatList(["a", "b"])).toBe("a y b");
+    expect(formatList(["a", "b", "c"])).toBe("a, b y c");
   });
 });

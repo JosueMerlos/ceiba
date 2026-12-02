@@ -32,7 +32,7 @@ function CopyDayForm({ source, onOpenChange, onCopy }: CopyDayDialogProps & { so
   const labels = useWeekdayLabels();
   const [targets, setTargets] = useState<number[]>([]);
   const id = useId();
-  const sourceName = labels[source] ?? "";
+  const sourceName = (labels[source] ?? "").toLocaleLowerCase("es");
 
   const toggle = (weekday: number, checked: boolean) =>
     setTargets((current) =>

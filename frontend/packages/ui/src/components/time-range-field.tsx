@@ -9,7 +9,7 @@ interface TimeRange {
 
 interface TimeRangeFieldProps extends Pick<
   TimeFieldProps,
-  "formatClock" | "listLabel" | "min" | "max" | "step" | "disabled"
+  "formatClock" | "listLabel" | "min" | "max" | "step" | "disabled" | "variant"
 > {
   value: TimeRange;
   onChange(range: TimeRange): void;
@@ -35,7 +35,8 @@ function TimeRangeField({
   startLabel,
   endLabel,
   className,
-  fieldClassName = "w-36",
+  variant,
+  fieldClassName = variant === "inline" ? undefined : "w-36",
   "aria-invalid": ariaInvalid,
   "aria-label": ariaLabel,
   "aria-labelledby": labelledBy,
@@ -48,10 +49,15 @@ function TimeRangeField({
       aria-label={ariaLabel}
       aria-labelledby={labelledBy}
       data-slot="time-range-field"
-      className={cn("flex min-w-0 items-center gap-1.5", className)}
+      className={cn(
+        "flex min-w-0 items-center",
+        variant === "inline" ? "gap-1" : "gap-1.5",
+        className,
+      )}
     >
       <TimeField
         {...field}
+        variant={variant}
         aria-label={startLabel}
         aria-invalid={ariaInvalid}
         value={value.start}
@@ -63,6 +69,7 @@ function TimeRangeField({
       </span>
       <TimeField
         {...field}
+        variant={variant}
         aria-label={endLabel}
         aria-invalid={ariaInvalid}
         value={value.end}

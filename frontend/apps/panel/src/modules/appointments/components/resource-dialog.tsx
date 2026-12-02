@@ -1,7 +1,9 @@
 import { useTranslation } from "@ceiba/i18n";
 import { FormDialog, toast } from "@ceiba/ui";
+import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useCan } from "../../../platform/permissions/can";
+import { initials } from "../../../platform/shell/initials";
 import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";
 import type { Branch } from "../api/catalog";
 import { resourceOwnerApi, useOwnerReads, useOwnerWrites } from "../api/owners";
@@ -60,7 +62,12 @@ export function NewResourceDialog({ branch, onOpenChange }: ResourceDialogProps)
       open
       onOpenChange={onOpenChange}
       {...labels.steps}
+      className="sm:max-w-[800px]"
+      leading={created ? initials(created.name) : <Plus />}
       title={created ? created.name : t("catalog.resources.panelNewTitle")}
+      description={
+        created ? t("catalog.resources.createdSubtitle") : t("catalog.resources.firstStepSubtitle")
+      }
       steps={steps.map((id) => ({
         id,
         label: t(`catalog.resources.sections.${id}`),
@@ -85,6 +92,7 @@ export function NewResourceDialog({ branch, onOpenChange }: ResourceDialogProps)
       {created && step === "schedule" ? (
         <OwnerScheduleTab
           slots={reads.schedule}
+          branch={branch}
           writes={writes}
           formId={formId}
           onDirtyChange={flow.setDirty}
@@ -122,26 +130,21 @@ export function EditResourceDialog({
 
   // Hours and absences have a form only once their data loaded: until then the footer has nothing to submit.
   const footer = {
-    data: { editable: true, label: t("catalog.resourceForm.save"), pending: update.isPending },
-    schedule: {
-      editable: reads.schedule.isSuccess,
-      label: t("catalog.schedule.save"),
-      pending: writes.pending.schedule,
-    },
-    timeOffs: {
-      editable: reads.timeOffs.isSuccess,
-      label: t("catalog.timeOffForm.create"),
-      pending: writes.pending.timeOffs,
-    },
+    data: { editable: true, pending: update.isPending },
+    schedule: { editable: reads.schedule.isSuccess, pending: writes.pending.schedule },
+    timeOffs: { editable: reads.timeOffs.isSuccess, pending: writes.pending.timeOffs },
   }[tab];
+  const label = (id: Section) => t(`catalog.resources.sections.${id}`);
 
   return (
     <FormDialog
       open
       onOpenChange={onOpenChange}
       {...labels.tabs}
+      className="sm:max-w-[800px]"
+      leading={initials(resource.name)}
       title={resource.name}
-      tabs={sections.map((id) => ({ id, label: t(`catalog.resources.sections.${id}`) }))}
+      tabs={sections.map((id) => ({ id, label: label(id) }))}
       tab={tab}
       onTabChange={(next) => {
         setTab(next as Section);
@@ -149,8 +152,9 @@ export function EditResourceDialog({
       }}
       dirty={dirty}
       formId={footer.editable ? formId : undefined}
-      saveLabel={footer.label}
+      saveLabel={tab === "timeOffs" ? t("catalog.timeOffForm.create") : labels.tabs.saveLabel}
       pending={footer.pending}
+      note={t("common:formDialog.tabNote", { tab: label(tab) })}
     >
       {tab === "data" ? (
         <ResourceForm
@@ -163,8 +167,9 @@ export function EditResourceDialog({
       {tab === "schedule" ? (
         <OwnerScheduleTab
           slots={reads.schedule}
+          branch={branch}
           writes={writes}
-          formId={formId}
+          formId={footer.editable ? formId : undefined}
           onDirtyChange={setDirty}
         />
       ) : null}

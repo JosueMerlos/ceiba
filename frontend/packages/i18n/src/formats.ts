@@ -71,6 +71,47 @@ export function formatClockRange(start: string, end: string): string {
   return `${formatShortClock(start)}${NBSP}–${NBSP}${formatShortClock(end)}`;
 }
 
+const hourFormat = formatterByZone({ hour: "numeric", hour12: true });
+
+/** "6 a. m.", "12 p. m.": an hour mark of a grid's axis, with no minutes. */
+export function formatHourLabel(hour: number): string {
+  return normalizeSpaces(hourFormat("UTC").format(Date.UTC(1970, 0, 1, hour)));
+}
+
+/**
+ * "8:00 – 12:00 p. m.": a block's span inside a grid with an hour axis. Only the end carries the period, even when the
+ * start falls in the other one: the axis already places the start.
+ */
+export function formatCompactClockRange(start: string, end: string): string {
+  return `${formatShortClock(start)}${NBSP}–${NBSP}${formatClock(end)}`;
+}
+
+const offsetFormat = formatterByZone({ timeZoneName: "shortOffset" });
+
+/**
+ * "Managua": the city of an IANA id ("America/El_Salvador" -> "El Salvador"), with no hand-kept list. The sentence
+ * around it ("Hora de …") belongs to the caller's translations.
+ */
+export function formatZoneName(timeZone: string): string {
+  const city = timeZone.split("/").at(-1) ?? timeZone;
+  return city.replaceAll("_", " ");
+}
+
+/** "Managua (UTC−6)": the zone and its offset at that instant (daylight saving moves it). */
+export function formatZoneLabel(timeZone: string, at: Instant): string {
+  const offset =
+    offsetFormat(timeZone)
+      .formatToParts(toDate(at))
+      .find((part) => part.type === "timeZoneName")?.value ?? "GMT";
+  // ICU writes "GMT-6", and the zero offset as "GMT" or "GMT+0" depending on the engine; the panel reads UTC, with a
+  // typographic minus and nothing after a zero offset.
+  const utc = offset
+    .replace(/^GMT(?:[+-]0)?$/, "GMT")
+    .replace(/^GMT/, "UTC")
+    .replace("-", "\u2212");
+  return `${formatZoneName(timeZone)} (${utc})`;
+}
+
 /** "lun 14 dic 2026": the date of an instant in the branch's zone. */
 export function formatDate(value: Instant, timeZone: string): string {
   // Built from parts: ICU puts a comma after the weekday ("lun, 14 dic 2026").
@@ -93,6 +134,61 @@ export function formatDuration(minutes: number): string {
   const rest = minutes % 60;
   if (hours === 0) return `${rest} min`;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+const longDateFormat = formatterByZone({ day: "numeric", month: "long", year: "numeric" });
+const shortMonthFormat = formatterByZone({ month: "short" });
+
+/** Day, month (long and short) and year of an instant in the branch's zone. */
+function partsOf(value: Instant, timeZone: string) {
+  const date = toDate(value);
+  const parts = Object.fromEntries(
+    longDateFormat(timeZone)
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    day: parts.day ?? "",
+    long: parts.month ?? "",
+    // Engines differ on the period after the short month ("nov" or "nov."): drop it, and each format adds its own.
+    short: shortMonthFormat(timeZone).format(date).replace(/\.$/, ""),
+    year: parts.year ?? "",
+  };
+}
+
+/** "nov. 2026": a month and its year, as in since when someone is a customer. */
+export function formatSinceMonth(value: Instant, timeZone: string): string {
+  const { short, year } = partsOf(value, timeZone);
+  return `${short}. ${year}`;
+}
+
+/** "11 nov." within the current year at the branch, "11 nov. 2024" otherwise: the year only when it is not obvious. */
+export function formatDayMonth(
+  value: Instant,
+  timeZone: string,
+  now: Instant = new Date(),
+): string {
+  const { day, short, year } = partsOf(value, timeZone);
+  return year === partsOf(now, timeZone).year ? `${day} ${short}.` : `${day} ${short}. ${year}`;
+}
+
+/** "Noviembre 2026": the heading of a month in a list. */
+export function formatMonthHeading(value: Instant, timeZone: string): string {
+  const { long, year } = partsOf(value, timeZone);
+  return `${long.charAt(0).toLocaleUpperCase(defaultLocale)}${long.slice(1)} ${year}`;
+}
+
+/** A calendar-sheet date: "nov" over "24". */
+export function dateBlock(value: Instant, timeZone: string): { month: string; day: string } {
+  const { day, short } = partsOf(value, timeZone);
+  return { month: short, day };
+}
+
+const listFormat = new Intl.ListFormat(defaultLocale, { type: "conjunction" });
+
+/** "a, b y c": items already formatted, joined as a sentence reads them. */
+export function formatList(items: readonly string[]): string {
+  return listFormat.format(items);
 }
 
 /** "lun 14 dic 2026, 9:00 a. m." */

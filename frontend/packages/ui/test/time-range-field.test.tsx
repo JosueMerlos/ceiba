@@ -94,4 +94,31 @@ describe("TimeRangeField", () => {
       "error-lunes",
     );
   });
+
+  it("en línea (franja compacta) cada hora es texto sin caja ni reloj y sigue abriendo la lista", async () => {
+    render(
+      <TimeRangeField
+        variant="inline"
+        value={{ start: "09:00", end: "13:00" }}
+        startLabel="Desde"
+        endLabel="Hasta"
+        listLabel="Horas"
+        formatClock={formatClock}
+        onChange={() => {}}
+      />,
+    );
+    const user = userEvent.setup();
+
+    const start = screen.getByRole("combobox", { name: "Desde" });
+    const field = start.closest<HTMLElement>("[data-slot='time-field']")!;
+    expect(field.getAttribute("data-variant")).toBe("inline");
+    expect(field.querySelector("svg")).toBeNull();
+    expect(start.className).not.toMatch(/\bborder\b/);
+    expect(start.className).not.toContain("pl-9");
+    // It grows with the time it shows instead of a fixed width.
+    expect(start.getAttribute("size")).toBe(String("9:00 a. m.".length));
+
+    await user.click(start);
+    expect(screen.getByRole("listbox", { name: "Horas" })).toBeTruthy();
+  });
 });

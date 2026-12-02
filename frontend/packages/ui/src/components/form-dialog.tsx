@@ -24,6 +24,11 @@ interface FormDialogBaseProps {
   onOpenChange(open: boolean): void;
   title: ReactNode;
   description?: ReactNode;
+  /**
+   * What the avatar circle holds (initials, an icon). Only with it the header becomes a row of avatar, title and the
+   * description as its subtitle, and the steps, footer and close button take the roomier record-modal layout.
+   */
+  leading?: ReactNode;
   closeLabel: string;
   className?: string;
   /** Short line at the start of the footer: what the button will save, or where the flow stands. */
@@ -102,11 +107,43 @@ interface ShellProps extends Omit<FormDialogBaseProps, "children"> {
   children: ReactNode;
 }
 
+type Layout = "plain" | "record";
+
+// Every layout-dependent class lives here, so the record-modal look is one decision instead of a check per element.
+const LAYOUT = {
+  plain: {
+    close: undefined,
+    footer:
+      "flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end",
+    note: "text-xs",
+    skip: undefined,
+    body: undefined,
+    steps: "gap-3 border-b px-6 pb-4",
+    pendingDot: "bg-muted",
+  },
+  record: {
+    close:
+      "top-[23px] right-6 grid size-[34px] place-items-center rounded-[10px] bg-sidebar p-0 text-foreground",
+    footer:
+      "flex flex-col-reverse gap-2.5 border-t border-muted px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end [&>button]:h-10 [&>button]:rounded-[10px] [&>button]:font-semibold",
+    note: "text-[0.8125rem]",
+    skip: "text-muted-foreground",
+    body: "pt-4",
+    steps: "gap-2 px-6",
+    pendingDot: "bg-sidebar",
+  },
+} as const satisfies Record<Layout, Record<string, string | undefined>>;
+
+function layoutOf(leading: ReactNode): Layout {
+  return leading !== undefined ? "record" : "plain";
+}
+
 function FormDialogShell({
   open,
   onOpenChange,
   title,
   description,
+  leading,
   closeLabel,
   className,
   note,
@@ -115,12 +152,15 @@ function FormDialogShell({
   children,
 }: ShellProps) {
   const [content, setContent] = useState<HTMLElement | null>(null);
+  const layout = layoutOf(leading);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         ref={setContent}
         closeLabel={closeLabel}
+        closeClassName={LAYOUT[layout].close}
         data-slot="form-dialog"
+        data-layout={layout}
         // Escape on a half-typed field cancels the typing (the field handles it), not the whole modal.
         onEscapeKeyDown={(event) => {
           if (event.target instanceof Element && event.target.closest("[data-editing]")) {
@@ -130,24 +170,54 @@ function FormDialogShell({
         className={cn("flex max-h-[calc(100svh-2rem)] flex-col gap-0 p-0 sm:max-w-3xl", className)}
       >
         <PortalContainerContext.Provider value={content}>
-          <div className="grid gap-1.5 px-6 pt-6 pr-12">
-            <DialogTitle>{title}</DialogTitle>
-            {description ? <DialogDescription>{description}</DialogDescription> : null}
-          </div>
+          {layout === "record" ? (
+            <RecordHeader leading={leading} title={title} description={description} />
+          ) : (
+            <div data-slot="form-dialog-header" className="grid gap-1.5 px-6 pt-6 pr-12">
+              <DialogTitle>{title}</DialogTitle>
+              {description ? <DialogDescription>{description}</DialogDescription> : null}
+            </div>
+          )}
           {header}
           {children}
           {footer ? (
-            <div
-              data-slot="form-dialog-footer"
-              className="flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
-            >
-              {note ? <p className="text-xs text-muted-foreground sm:mr-auto">{note}</p> : null}
+            <div data-slot="form-dialog-footer" className={LAYOUT[layout].footer}>
+              {note ? (
+                <p className={cn("text-muted-foreground sm:mr-auto", LAYOUT[layout].note)}>
+                  {note}
+                </p>
+              ) : null}
               {footer}
             </div>
           ) : null}
         </PortalContainerContext.Provider>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A record's header: its avatar, then the title with the description as its subtitle, in one row. */
+function RecordHeader({
+  leading,
+  title,
+  description,
+}: Pick<FormDialogBaseProps, "leading" | "title" | "description">) {
+  return (
+    <div data-slot="form-dialog-header" className="flex items-center gap-3 px-6 pt-5 pr-16">
+      <span
+        aria-hidden="true"
+        data-slot="form-dialog-avatar"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground [&_svg]:size-4"
+      >
+        {leading}
+      </span>
+      <div className="min-w-0 flex-1">
+        <DialogTitle className="truncate text-xl">{title}</DialogTitle>
+        {description ? (
+          <DialogDescription className="mt-0.5 text-[0.8125rem]">{description}</DialogDescription>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -232,19 +302,28 @@ function TabsDialog(props: FormDialogTabsProps) {
 function StepsDialog(props: FormDialogStepsProps) {
   const current = props.steps.findIndex((item) => item.id === props.step);
   const last = current === props.steps.length - 1;
-  const canSkip = props.steps[current]?.optional && props.onSkip;
+  // On the last step skipping and finishing are the same act, so only the finish button remains.
+  const canSkip = props.steps[current]?.optional && props.onSkip && !last;
   const advanceOnly = props.dirty === false && props.onContinue !== undefined;
+  const layout = layoutOf(props.leading);
   return (
     <FormDialogShell
       {...props}
-      header={<StepIndicator steps={props.steps} current={current} label={props.stepsLabel} />}
+      header={
+        <StepIndicator
+          steps={props.steps}
+          current={current}
+          label={props.stepsLabel}
+          layout={layout}
+        />
+      }
       footer={
         <>
           {canSkip ? (
             <Button
               type="button"
               variant="ghost"
-              className={props.note ? undefined : "sm:mr-auto"}
+              className={cn(!props.note && "sm:mr-auto", LAYOUT[layout].skip)}
               onClick={props.onSkip}
               disabled={props.pending}
             >
@@ -268,7 +347,7 @@ function StepsDialog(props: FormDialogStepsProps) {
         </>
       }
     >
-      <Body>{props.children}</Body>
+      <Body className={LAYOUT[layout].body}>{props.children}</Body>
     </FormDialogShell>
   );
 }
@@ -277,15 +356,20 @@ function StepIndicator({
   steps,
   current,
   label,
+  layout,
 }: {
   steps: readonly FormDialogStep[];
   current: number;
   label: string;
+  /** In the record layout the steps sit in the header with no rule below them. */
+  layout: Layout;
 }) {
   return (
     <ol
       aria-label={label}
-      className="mt-4 grid auto-cols-fr grid-flow-col gap-3 border-b px-6 pb-4"
+      data-slot="form-dialog-steps"
+      data-layout={layout}
+      className={cn("mt-4 grid auto-cols-fr grid-flow-col", LAYOUT[layout].steps)}
     >
       {steps.map((item, index) => {
         const done = index < current;
@@ -294,10 +378,12 @@ function StepIndicator({
           <li
             key={item.id}
             aria-current={active ? "step" : undefined}
+            data-state={done ? "done" : active ? "current" : "pending"}
             className="grid min-w-0 gap-2"
           >
             <span
               aria-hidden="true"
+              data-slot="step-bar"
               className={cn("h-1 rounded-full", done || active ? "bg-primary" : "bg-muted")}
             />
             <span
@@ -313,7 +399,8 @@ function StepIndicator({
                   "grid size-5.5 shrink-0 place-items-center rounded-full text-[0.6875rem] font-bold",
                   done && "bg-primary text-primary-foreground",
                   active && "bg-foreground text-background",
-                  !done && !active && "bg-muted text-muted-foreground",
+                  !done && !active && LAYOUT[layout].pendingDot,
+                  !done && !active && "text-muted-foreground",
                 )}
               >
                 {done ? <Check className="size-3" /> : index + 1}

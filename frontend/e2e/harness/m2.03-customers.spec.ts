@@ -25,14 +25,15 @@ async function openProfile(page: Page, phone: string, customer: string) {
   await expect(page.getByRole("heading", { level: 1, name: customer })).toBeVisible();
 }
 
-/** Dates of the history rows, once the one appointment of this run has loaded. */
+/** Month and day-and-time of the history rows, once the one appointment of this run has loaded. */
 async function historyDates(page: Page) {
-  const cells = page
-    .getByRole("region", { name: "Citas", exact: true })
-    .getByRole("row")
-    .locator("td:first-child");
-  await expect(cells).toHaveCount(1);
-  return cells.allTextContents();
+  const history = page.getByRole("region", { name: "Citas", exact: true });
+  const rows = history.getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  return [
+    ...(await history.getByRole("heading", { level: 3 }).allTextContents()),
+    ...(await rows.locator("span").first().allTextContents()),
+  ];
 }
 
 test("ficha de cliente: historial en la zona de la sucursal, escritorio y 360 px", async ({
@@ -54,9 +55,12 @@ test("ficha de cliente: historial en la zona de la sucursal, escritorio y 360 px
   try {
     await openProfile(page, phone, customer);
     await expect(page.getByRole("region", { name: "Próxima cita" })).toBeVisible();
-    await expect(page.getByText("Solo las citas de")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Próximas · 1" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     const local = await historyDates(page);
-    expect(local).toHaveLength(1);
+    expect(local).toHaveLength(2);
     await shot(page, testInfo, "30-ficha-cliente-escritorio");
 
     // Same profile from a browser in Tokyo: the dates do not move.

@@ -1,8 +1,14 @@
 import { useTranslation } from "@ceiba/i18n";
 import { Button, Popover, PopoverAnchor, PopoverContent } from "@ceiba/ui";
-import { BranchTimeRangeField } from "../../../../platform/forms/branch-fields";
+import { BranchTimeField } from "../../../../platform/forms/branch-fields";
 import type { SlotProblem } from "../../lib/schedule";
 import type { PopoverDraft } from "./schedule-editor-state";
+
+// Each time of the range and the label over it.
+const EDGES = [
+  ["start", "from"],
+  ["end", "to"],
+] as const;
 
 interface SlotPopoverProps {
   popover: PopoverDraft | null;
@@ -37,6 +43,7 @@ export function SlotPopover({
       <PopoverContent
         aria-label={t("catalog.schedule.popover.title")}
         align="start"
+        className="w-[260px] rounded-xl p-3"
         // Clicking elsewhere (even «Guardar horario») keeps what was typed: a usable range is applied, an invalid one
         // keeps the popover open with its error (opening another block or copying a day waits for it too). Escape,
         // «Quitar» and «Descartar» drop it.
@@ -46,26 +53,51 @@ export function SlotPopover({
         }}
       >
         {popover ? (
-          <div className="grid gap-3">
-            <p className="text-sm font-semibold">{t("catalog.schedule.popover.title")}</p>
-            <BranchTimeRangeField
-              value={{ start: popover.start, end: popover.end }}
-              onChange={onChange}
-              startLabel={t("catalog.schedule.popover.from")}
-              endLabel={t("catalog.schedule.popover.to")}
-              aria-invalid={problem ? true : undefined}
-              fieldClassName="w-28"
-            />
+          <div className="grid gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              {EDGES.map(([edge, labelKey]) => {
+                const label = t(`catalog.schedule.popover.${labelKey}`);
+                return (
+                  <div key={edge} className="grid gap-1">
+                    <span aria-hidden="true" className="text-xs text-muted-foreground">
+                      {label}
+                    </span>
+                    <BranchTimeField
+                      aria-label={label}
+                      aria-invalid={problem ? true : undefined}
+                      value={popover[edge]}
+                      onChange={(clock) =>
+                        onChange({ start: popover.start, end: popover.end, [edge]: clock })
+                      }
+                      className="h-9 w-full rounded-lg font-semibold tabular-nums"
+                    />
+                  </div>
+                );
+              })}
+            </div>
             {problem ? (
               <p role="alert" className="text-sm font-medium text-destructive">
                 {t(`catalog.schedule.errors.${problem}`)}
               </p>
             ) : null}
-            <div className="flex items-center justify-between gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mr-auto h-8 text-[0.8125rem] font-semibold text-destructive hover:text-destructive"
+                onClick={onRemove}
+              >
                 {t("catalog.schedule.removeSlot")}
               </Button>
-              <Button type="button" size="sm" disabled={problem !== null} onClick={onDone}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 text-[0.8125rem] font-semibold"
+                disabled={problem !== null}
+                onClick={onDone}
+              >
                 {t("catalog.schedule.popover.done")}
               </Button>
             </div>

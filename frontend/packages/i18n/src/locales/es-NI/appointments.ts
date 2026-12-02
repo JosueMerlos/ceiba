@@ -216,13 +216,13 @@ export const appointments = {
       created: "Servicio creado.",
       updated: "Servicio actualizado.",
       detail: {
-        category: "Categoría",
         noCategory: "Sin categoría",
         duration: "Duración",
         bufferBefore: "Preparación antes",
         bufferAfter: "Tiempo libre después",
         price: "Precio",
         status: "Estado",
+        servedBy: "Lo prestan: {{names}}",
       },
     },
     variation: {
@@ -292,6 +292,7 @@ export const appointments = {
     },
     schedule: {
       title: "Horario semanal",
+      zone: "Hora de {{zone}}",
       description:
         "Las franjas en que {{branch}} atiende, en la hora local de la sucursal ({{timeZone}}).",
       days: {
@@ -303,6 +304,18 @@ export const appointments = {
         "6": "Sábado",
         "0": "Domingo",
       },
+      shortDays: {
+        "1": "Lun",
+        "2": "Mar",
+        "3": "Mié",
+        "4": "Jue",
+        "5": "Vie",
+        "6": "Sáb",
+        "0": "Dom",
+      },
+      dayRun: "{{from}}–{{to}}",
+      summaryDay: "{{days}}:",
+      noSchedule: "Sin horario",
       closedDay: "Cerrado",
       addSlot: "Agregar franja",
       removeSlot: "Quitar franja",
@@ -312,7 +325,21 @@ export const appointments = {
       readOnly: "Solo lectura",
       weekTotal_one: "{{count}} día · {{hours}} h por semana",
       weekTotal_other: "{{count}} días · {{hours}} h por semana",
-      hintEdit: "Arrastre sobre un día para crear una franja; toque un bloque para ajustarlo.",
+      hintEdit:
+        "Arrastre en un día vacío para crear una franja; arrastre los bordes para ajustarla.",
+      dayHours_one: "{{hours}} h · {{count}} franja",
+      dayHours_other: "{{hours}} h · {{count}} franjas",
+      axisDay: "Día",
+      openDay: "Abierto el {{day}}",
+      block: "{{day}}, {{range}}",
+      unsaved: "Cambios sin guardar",
+      copyWeekdays: "Copiar lunes a lunes–viernes",
+      legend: {
+        label: "Leyenda",
+        open: "Abierto",
+        closed: "Cerrado",
+        drag: "Franja nueva al arrastrar",
+      },
       copyDay: "Copiar {{day}} a otros días",
       copy: {
         title: "Copiar {{day}} a otros días",
@@ -327,6 +354,32 @@ export const appointments = {
         done: "Listo",
       },
       slotRange: "{{start}} – {{end}}",
+      list: {
+        title: "Horario semanal en {{branch}}",
+        attends: "Atiende el {{day}}",
+        off: "No atiende",
+        start: "{{day}}: desde",
+        end: "{{day}}: hasta",
+        useBranch: "Usar horario de la sucursal",
+        useBranchFailed: "No se pudo leer el horario de la sucursal. Inténtelo de nuevo.",
+        branchEmpty: "La sucursal no tiene horario.",
+        emptyConfirm: {
+          title: "¿Dejar sin horario?",
+          description: "No se le podrán agendar citas hasta que tenga franjas.",
+          confirm: "Dejar sin horario",
+        },
+        replace: {
+          title: "¿Usar el horario de la sucursal?",
+          description:
+            "Las franjas de esta semana se cambiarán por las de {{branch}}. Nada se guarda hasta que pulse guardar.",
+          confirm: "Reemplazar",
+        },
+        errors: {
+          endBeforeStart: "La franja {{range}} termina antes de empezar.",
+          overlap: "Las franjas {{ranges}} se cruzan.",
+          required: "Complete la hora de inicio y la de fin de cada franja.",
+        },
+      },
       errors: {
         overlap: "Esta franja se cruza con otra del mismo día.",
         endBeforeStart: "La hora de fin debe ser posterior a la de inicio.",
@@ -405,6 +458,8 @@ export const appointments = {
       saveAndContinue: "Guardar y continuar",
       firstStepNote: "Paso 1 de {{total}}. Al continuar, el profesional queda creado.",
       stepNote: "Paso {{step}} de {{total}}. Puede completarlo después.",
+      firstStepSubtitle: "Empiece por sus datos; lo demás puede esperar.",
+      createdSubtitle: "Creado. Complete lo que falta para poder agendarle.",
     },
     professionalForm: {
       name: "Nombre para mostrar",
@@ -467,13 +522,14 @@ export const appointments = {
       edit: "Editar recurso",
       updated: "Recurso actualizado.",
       sections: { data: "Datos", schedule: "Horario", timeOffs: "Ausencias" },
+      firstStepSubtitle: "Empiece por sus datos; lo demás puede esperar.",
+      createdSubtitle: "Creado. Complete lo que falta para poder reservarlo.",
     },
     resourceForm: {
       name: "Nombre",
       kind: "Tipo",
       active: "Disponible",
       activeHint: "Si lo pausa, no se asigna a nuevas citas.",
-      save: "Guardar cambios",
       errors: { nameRequired: "Escriba el nombre del recurso." },
     },
     timeOffs: {
@@ -505,8 +561,9 @@ export const appointments = {
       },
     },
     branchSchedule: {
-      title: "Horario de {{branch}}",
-      back: "Volver a sucursales",
+      title: "Horario de atención",
+      trail: "Ruta",
+      branches: "Sucursales",
       empty: {
         title: "Configure el horario: la sucursal está cerrada hasta entonces",
         description:

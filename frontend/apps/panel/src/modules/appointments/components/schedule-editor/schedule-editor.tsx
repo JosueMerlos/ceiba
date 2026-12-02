@@ -1,9 +1,16 @@
 import type { components } from "@ceiba/api-client";
-import { formatClock, formatDuration, useTranslation } from "@ceiba/i18n";
+import {
+  formatClock,
+  formatCompactClockRange,
+  formatDuration,
+  formatNumber,
+  useTranslation,
+} from "@ceiba/i18n";
 import { Button, ConfirmDialog, LoadingState } from "@ceiba/ui";
-import { lazy, Suspense, useEffect, useMemo, useReducer, type FormEvent } from "react";
+import { lazy, Suspense, useMemo, useReducer, type ReactNode } from "react";
 import {
   isUsableSlot,
+  sameWeek,
   slotMinutes,
   toDrafts,
   toPayload,
@@ -21,10 +28,10 @@ import {
   editorReducer,
   initialEditorState,
   popoverProblem,
-  type EditorMode,
 } from "./schedule-editor-state";
 import type { ScheduleBlock, ScheduleDay } from "./schedule-timeline";
-import { ScheduleToolbar } from "./schedule-toolbar";
+import { ScheduleHeader } from "./schedule-header";
+import { ScheduleLegend } from "./schedule-legend";
 import { SlotPopover } from "./slot-popover";
 
 // The calendar library lives only in this chunk: the catalog pages share the module's chunk and must not download it.
@@ -36,16 +43,17 @@ export interface ScheduleEditorProps {
   slots: readonly WeeklyScheduleSlot[];
   /** Absent: the week is only shown. Rejects when the save failed: the editor stays in edit with the week as it is. */
   onSave?(payload: SchedulePayload): Promise<void>;
-  /**
-   * Inside a modal whose footer owns the only save button: the editor becomes `<form id={formId}>` and opens editable.
-   * Without it the week opens read-only, with «Editar horario».
-   */
-  formId?: string;
-  /** Whether the week on screen differs from the saved one (a modal asks before discarding it). */
-  onDirtyChange?(dirty: boolean): void;
   /** Already user-facing messages from a failed save (the 422 on `slots`). */
   serverMessages?: readonly string[];
+  /** The page's breadcrumb and title, laid out with the week's totals and the edit button. */
+  heading?: ReactNode;
+  /** Shown between the header and the grid (an empty week's call to action). */
+  notice?: ReactNode;
+  /** The branch's zone, as a chip next to the totals. */
+  timeZone?: string;
 }
+
+const WEEKDAYS = [1, 2, 3, 4, 5] as const;
 
 const NO_PROBLEMS: ReadonlyMap<string, SlotProblem> = new Map();
 
@@ -56,40 +64,47 @@ const NO_PROBLEMS: ReadonlyMap<string, SlotProblem> = new Map();
 export function ScheduleEditor({
   slots,
   onSave,
-  formId,
-  onDirtyChange,
   serverMessages = [],
+  heading,
+  notice,
+  timeZone,
 }: ScheduleEditorProps) {
   const { t } = useTranslation(["appointments", "common"]);
-  const restingMode: EditorMode = onSave && formId ? "edit" : "read";
+  // The week opens read-only; «Editar horario» switches to edit and a save or discard returns to read.
   const [state, dispatch] = useReducer(editorReducer, undefined, () =>
-    initialEditorState(toDrafts(slots), restingMode),
+    initialEditorState(toDrafts(slots), "read"),
   );
   const { drafts, mode, attempted, popover } = state;
 
   const editable = mode === "edit" && onSave !== undefined;
-  const saved = useMemo(() => JSON.stringify(toPayload(toDrafts(slots))), [slots]);
+  const saved = useMemo(() => toDrafts(slots), [slots]);
   // What the popover holds is already a change: a footer that only advances or closes must not drop it.
   const shown = draftsWithPopover(drafts, popover);
-  const dirty = popoverProblem(popover) !== null || JSON.stringify(toPayload(shown)) !== saved;
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  const dirty = popoverProblem(popover) !== null || !sameWeek(shown, saved);
 
   const problems = editable || attempted ? validateSlots(drafts) : NO_PROBLEMS;
   const rangeProblem = popoverProblem(popover);
 
   const dayLabels = useWeekdayLabels();
-  const rangeOf = (start: string, end: string) =>
-    t("catalog.schedule.slotRange", { start: formatClock(start), end: formatClock(end) });
+  const lower = (weekday: number) => (dayLabels[weekday] ?? "").toLocaleLowerCase("es");
 
   const days: ScheduleDay[] = WEEK_ORDER.map((weekday) => {
     const daySlots = drafts.filter((slot) => slot.weekday === weekday);
+    const usable = daySlots.filter(isUsableSlot);
+    const minutes = usable.reduce((sum, slot) => sum + slotMinutes(slot), 0);
     return {
       weekday,
       title: dayLabels[weekday] ?? "",
-      summary:
+      open: daySlots.length > 0,
+      hours:
         daySlots.length === 0
           ? t("catalog.schedule.closedDay")
-          : daySlots.map((slot) => rangeOf(slot.start, slot.end)).join(" · "),
+          : t("catalog.schedule.dayHours", {
+              count: daySlots.length,
+              hours: formatNumber(minutes / 60, { maximumFractionDigits: 1 }),
+            }),
+      switchLabel: t("catalog.schedule.openDay", { day: lower(weekday) }),
+      copyLabel: t("catalog.schedule.copyDay", { day: lower(weekday) }),
     };
   });
 
@@ -99,9 +114,17 @@ export function ScheduleEditor({
     weekday: slot.weekday,
     start: slot.start,
     end: slot.end,
-    range: rangeOf(slot.start, slot.end),
+    range: formatCompactClockRange(slot.start, slot.end),
     duration: formatDuration(slotMinutes(slot)),
+    label: t("catalog.schedule.block", {
+      day: dayLabels[slot.weekday] ?? "",
+      range: t("catalog.schedule.slotRange", {
+        start: formatClock(slot.start),
+        end: formatClock(slot.end),
+      }),
+    }),
     invalid: attempted && problems.has(slot.key),
+    selected: popover?.key === slot.key,
   }));
 
   async function persist(next: SchedulePayload) {
@@ -109,7 +132,7 @@ export function ScheduleEditor({
     dispatch({ type: "saving" });
     try {
       await onSave(next);
-      dispatch({ type: "saved", mode: restingMode });
+      dispatch({ type: "saved", mode: "read" });
     } catch {
       // The caller already shows why (serverMessages); the week stays as it is to be fixed.
       dispatch({ type: "saveFailed" });
@@ -128,23 +151,18 @@ export function ScheduleEditor({
     void persist(toPayload(week));
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    save();
-  }
-
-  const Root = formId ? "form" : "div";
   return (
-    <Root
-      {...(formId ? { id: formId, onSubmit: submit, noValidate: true } : {})}
-      className="grid gap-4"
-    >
-      <ScheduleToolbar
+    <div className="grid gap-4">
+      <ScheduleHeader
+        heading={heading}
+        timeZone={timeZone}
         drafts={drafts}
         readOnly={onSave === undefined}
         editing={editable}
         onEdit={() => dispatch({ type: "edit" })}
       />
+
+      {notice}
 
       <Suspense fallback={<LoadingState label={t("common:loading")} />}>
         <ScheduleTimeline
@@ -152,17 +170,15 @@ export function ScheduleEditor({
           blocks={blocks}
           editable={editable}
           addLabel={t("catalog.schedule.addSlot")}
-          copyLabels={Object.fromEntries(
-            WEEK_ORDER.map((weekday) => [
-              weekday,
-              t("catalog.schedule.copyDay", { day: dayLabels[weekday] ?? "" }),
-            ]),
-          )}
+          closedLabel={t("catalog.schedule.closedDay")}
+          dayColumnLabel={t("catalog.schedule.axisDay")}
           range={windowOf(drafts)}
           onAdd={(weekday) => dispatch({ type: "add", weekday })}
           onCopy={(weekday) => dispatch({ type: "askCopy", weekday })}
+          onToggle={(weekday, on) => dispatch({ type: "toggleDay", weekday, on })}
           onSelect={(selection) => dispatch({ type: "create", ...selection })}
-          onResize={(key, end) => dispatch({ type: "resize", key, end })}
+          onResizeStart={(key, start) => dispatch({ type: "resizeStart", key, start })}
+          onResizeEnd={(key, end) => dispatch({ type: "resizeEnd", key, end })}
           onMove={(key, weekday, start) => dispatch({ type: "move", key, weekday, start })}
           onOpen={(key, element) =>
             dispatch({ type: "open", key, anchor: element.getBoundingClientRect() })
@@ -176,16 +192,38 @@ export function ScheduleEditor({
         serverMessages={serverMessages}
       />
 
-      {editable && !formId ? (
-        <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t bg-background/95 py-3 backdrop-blur">
+      <ScheduleLegend
+        editing={editable}
+        onCopyWeekdays={() => dispatch({ type: "copy", from: 1, targets: WEEKDAYS })}
+      />
+
+      {editable ? (
+        <div className="sticky bottom-0 z-10 -mx-7 flex items-center gap-2.5 border-t border-muted bg-card px-7 py-3">
+          {dirty ? (
+            <span className="mr-auto flex items-center gap-1.5 text-[0.8125rem] text-override-foreground">
+              <span
+                aria-hidden="true"
+                className="size-[7px] rounded-full bg-(--appointment-pending-dot)"
+              />
+              {t("catalog.schedule.unsaved")}
+            </span>
+          ) : (
+            <span className="mr-auto" />
+          )}
           <Button
             type="button"
-            variant="ghost"
-            onClick={() => dispatch({ type: "reset", drafts: toDrafts(slots), mode: restingMode })}
+            variant="outline"
+            className="h-[38px] rounded-[10px] px-4 font-semibold"
+            onClick={() => dispatch({ type: "reset", drafts: toDrafts(slots), mode: "read" })}
           >
             {t("catalog.schedule.discard")}
           </Button>
-          <Button type="button" loading={state.saving} onClick={save}>
+          <Button
+            type="button"
+            className="h-[38px] rounded-[10px] px-[18px] font-semibold"
+            loading={state.saving}
+            onClick={save}
+          >
             {t("catalog.schedule.save")}
           </Button>
         </div>
@@ -217,6 +255,6 @@ export function ScheduleEditor({
         cancelLabel={t("common:cancel")}
         onConfirm={() => void persist({ slots: [] })}
       />
-    </Root>
+    </div>
   );
 }

@@ -24,9 +24,17 @@ function DialogOverlay({ className, ...props }: ComponentProps<typeof DialogPrim
 interface DialogContentProps extends ComponentProps<typeof DialogPrimitive.Content> {
   /** Accessible text of the close button (supplied by the app, already translated). */
   closeLabel: string;
+  /** Extra classes for the close button, for layouts that give it a visible tile. */
+  closeClassName?: string;
 }
 
-function DialogContent({ className, children, closeLabel, ...props }: DialogContentProps) {
+function DialogContent({
+  className,
+  children,
+  closeLabel,
+  closeClassName,
+  ...props
+}: DialogContentProps) {
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -40,7 +48,12 @@ function DialogContent({ className, children, closeLabel, ...props }: DialogCont
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute top-4 right-4 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none">
+        <DialogPrimitive.Close
+          className={cn(
+            "absolute top-4 right-4 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none",
+            closeClassName,
+          )}
+        >
           <X className="size-4" aria-hidden="true" />
           <span className="sr-only">{closeLabel}</span>
         </DialogPrimitive.Close>

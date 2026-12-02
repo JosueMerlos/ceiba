@@ -35,6 +35,8 @@ interface TimeFieldProps extends Pick<
   step?: number;
   "aria-invalid"?: boolean | "true" | "false";
   className?: string;
+  /** `inline`: the time reads as bold text inside a pill (a schedule row), with no box or clock; it opens the same list. */
+  variant?: "field" | "inline";
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -56,6 +58,7 @@ function TimeField({
   id,
   className,
   disabled,
+  variant = "field",
   ref,
   "aria-invalid": ariaInvalid,
   ...aria
@@ -199,16 +202,23 @@ function TimeField({
   }
 
   const shown = draft ?? (value ? formatClock(value) : "");
+  const inline = variant === "inline";
   const markedInvalid = invalid || ariaInvalid === true || ariaInvalid === "true";
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Anchor asChild>
-        <div data-slot="time-field" className={cn("relative min-w-0", className)}>
-          <Clock
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
+        <div
+          data-slot="time-field"
+          data-variant={variant}
+          className={cn("relative min-w-0", className)}
+        >
+          {inline ? null : (
+            <Clock
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+          )}
           <input
             ref={ref}
             id={inputId}
@@ -239,11 +249,17 @@ function TimeField({
               setOpen(false);
               onBlur?.();
             }}
+            // Inline, the width follows the time on screen ("9:00 a. m." is narrower than "12:30 p. m.").
+            size={inline ? Math.max(shown.length, 4) : undefined}
             className={cn(
-              "flex h-(--input-height) w-full min-w-0 rounded-(--input-radius) border border-(--input-border) bg-card pr-3 pl-9 text-base tabular-nums shadow-xs transition-colors outline-none md:text-sm",
+              inline
+                ? "h-6 w-auto min-w-0 cursor-pointer rounded-md bg-transparent px-0.5 font-semibold tabular-nums outline-none [field-sizing:content] focus-visible:ring-2 focus-visible:ring-ring aria-invalid:text-destructive"
+                : cn(
+                    "flex h-(--input-height) w-full min-w-0 rounded-(--input-radius) border border-(--input-border) bg-card pr-3 pl-9 text-base tabular-nums shadow-xs transition-colors outline-none md:text-sm",
+                    "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30",
+                    "aria-invalid:border-destructive aria-invalid:ring-destructive/20",
+                  ),
               "disabled:cursor-not-allowed disabled:opacity-50",
-              "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30",
-              "aria-invalid:border-destructive aria-invalid:ring-destructive/20",
             )}
             {...aria}
           />

@@ -50,12 +50,18 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
       await steps.getByRole("checkbox", { name: serviceName }).click();
       await steps.getByRole("button", { name: "Guardar y continuar" }).click();
 
-      await steps.getByRole("checkbox", { name: "Clínica Sonrisa Central" }).click();
+      const branchChip = steps
+        .getByRole("group", { name: "Sucursales donde atiende" })
+        .getByRole("button", { name: "Clínica Sonrisa Central" });
+      await branchChip.click();
       await expect(page.getByText("Profesional asignado a la sucursal.")).toBeVisible();
+      await expect(branchChip).toHaveAttribute("aria-pressed", "true");
+      // In the modal the week is a list: switching Monday on gives it a 9:00 a. m. – 5:00 p. m. slot.
       await steps
         .getByRole("group", { name: "Lunes" })
-        .getByRole("button", { name: "Agregar franja" })
+        .getByRole("switch", { name: "Atiende el lunes" })
         .click();
+      await expect(steps.getByRole("combobox", { name: "Lunes: hasta" })).toHaveValue(/^5:00/);
       await steps.getByRole("button", { name: "Guardar y continuar" }).click();
       await expect(page.getByText("Horario guardado.")).toBeVisible();
       await shot(page, testInfo, "11-catalogo-profesional-con-horario");
@@ -75,7 +81,10 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
       await page.getByRole("button", { name: "Crear sucursal" }).click();
 
       await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);
-      await expect(page.getByRole("heading", { name: `Horario de ${branchName}` })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Horario de atención" }),
+      ).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Ruta" })).toContainText(branchName);
       await expect(
         page.getByRole("heading", {
           name: "Configure el horario: la sucursal está cerrada hasta entonces",
@@ -85,7 +94,8 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
       await page
         .getByRole("group", { name: "Lunes" })
         .getByRole("button", { name: "Agregar franja" })
-        .click();
+        // The keyboard's way to add a slot: it only shows while focused (the pointer drags one instead).
+        .press("Enter");
       await page.getByRole("button", { name: "Guardar horario" }).click();
       await expect(page.getByText("Horario guardado.")).toBeVisible();
       await shot(page, testInfo, "12-catalogo-sucursal-horario");

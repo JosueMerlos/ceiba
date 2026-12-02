@@ -12,14 +12,23 @@ export { defaultLocale } from "./config";
 export {
   formatClock,
   formatClockRange,
+  formatCompactClockRange,
+  formatHourLabel,
   formatShortClock,
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatDayMonth,
   formatDuration,
+  formatList,
+  formatMonthHeading,
   formatNumber,
   formatPlainDate,
+  formatSinceMonth,
   formatTime,
+  formatZoneLabel,
+  formatZoneName,
+  dateBlock,
 } from "./formats";
 export type { i18n as I18n, TFunction } from "i18next";
 

@@ -55,7 +55,8 @@ async function noHorizontalOverflow(page: Page) {
 /** The blocks of the week, by role: their names are their hours ("9:00 a. m. – 1:00 p. m."), the day buttons have none. */
 const scheduleBlocks = (page: Page) =>
   page.locator('[data-slot="schedule-timeline"]').getByRole("button", { name: /–/ });
-const morningBlock = (page: Page) => scheduleBlocks(page).filter({ hasText: /^9:00/ });
+// The block starts with the resizer of its start edge, whose markup carries a blank before the text.
+const morningBlock = (page: Page) => scheduleBlocks(page).filter({ hasText: /^\s*9:00/ });
 
 test.describe.configure({ mode: "serial" });
 
@@ -74,7 +75,8 @@ test("AC5: crear una sucursal aterriza en su horario con el estado vacío de cer
 
   await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);
   branchScheduleUrl = new URL(page.url()).pathname;
-  await expect(page.getByRole("heading", { name: `Horario de ${branchName}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Horario de atención" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Ruta" })).toContainText(branchName);
   await expect(
     page.getByRole("heading", {
       name: "Configure el horario: la sucursal está cerrada hasta entonces",
@@ -96,13 +98,15 @@ test("AC3: franjas que se cruzan se marcan antes de enviar y no se dispara el PU
   await signIn(page, COMPANY_MANAGER);
   await expect(nav(page)).toBeVisible();
   await page.goto(branchScheduleUrl);
-  await expect(page.getByRole("heading", { name: `Horario de ${branchName}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Horario de atención" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Ruta" })).toContainText(branchName);
 
   await page.getByRole("button", { name: "Editar horario" }).click();
   // Two slots in a row: the second one starts where the first one ends (09:00–13:00 and 13:00–17:00).
   const monday = page.getByRole("group", { name: "Lunes" });
-  await monday.getByRole("button", { name: "Agregar franja" }).click();
-  await monday.getByRole("button", { name: "Agregar franja" }).click();
+  // The keyboard's way to add a slot: it only shows while focused (the pointer drags one instead).
+  await monday.getByRole("button", { name: "Agregar franja" }).press("Enter");
+  await monday.getByRole("button", { name: "Agregar franja" }).press("Enter");
 
   // Stretching the first block over the second one is the overlap: the popover commits it, the save refuses it.
   await morningBlock(page).click();
@@ -243,7 +247,8 @@ test("360 px: horario semanal con franjas sin desborde horizontal", async ({ pag
   await signIn(page, COMPANY_MANAGER);
   await expect(nav(page)).toBeVisible();
   await page.goto(branchScheduleUrl);
-  await expect(page.getByRole("heading", { name: `Horario de ${branchName}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Horario de atención" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Ruta" })).toContainText(branchName);
   // The two saved slots of AC3, drawn as blocks of the Monday row.
   await expect(scheduleBlocks(page)).toHaveCount(2);
   await shot(page, testInfo, "32-360-horario-sucursal-desborde");

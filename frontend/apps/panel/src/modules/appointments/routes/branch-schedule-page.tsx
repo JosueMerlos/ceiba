@@ -1,6 +1,5 @@
 import { useTranslation } from "@ceiba/i18n";
-import { PageHeader } from "@ceiba/ui";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { NotFoundPage } from "../../../platform/errors/status-pages";
 import { useCan } from "../../../platform/permissions/can";
@@ -49,31 +48,39 @@ function BranchScheduleScreen({
   const schedule = useBranchScheduleQuery(branchId);
   const put = usePutBranchSchedule(branchId);
 
-  return (
+  const heading = (
     <>
-      <PageHeader
-        title={t("catalog.branchSchedule.title", { branch: branchName })}
-        description={t("catalog.schedule.description", { branch: branchName, timeZone })}
-        actions={
-          <Link
-            to="/branches"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {t("catalog.branchSchedule.back")}
-          </Link>
-        }
-      />
+      <nav
+        aria-label={t("catalog.branchSchedule.trail")}
+        className="mb-2.5 flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground"
+      >
+        <Link to="/branches" className="flex items-center gap-1 font-semibold text-primary">
+          <ChevronLeft className="size-3.5" aria-hidden="true" />
+          {t("catalog.branchSchedule.branches")}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span>{branchName}</span>
+      </nav>
+      <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.01em]">
+        {t("catalog.branchSchedule.title")}
+      </h1>
+    </>
+  );
 
-      <div className="grid gap-6">
-        {schedule.isSuccess && schedule.data.data.length === 0 ? (
+  return (
+    <ScheduleSection
+      slots={schedule}
+      save={canManage ? put : undefined}
+      heading={heading}
+      timeZone={timeZone}
+      notice={
+        schedule.isSuccess && schedule.data.data.length === 0 ? (
           <EmptyState
             title={t("catalog.branchSchedule.empty.title")}
             description={t("catalog.branchSchedule.empty.description")}
           />
-        ) : null}
-        <ScheduleSection slots={schedule} save={canManage ? put : undefined} />
-      </div>
-    </>
+        ) : null
+      }
+    />
   );
 }

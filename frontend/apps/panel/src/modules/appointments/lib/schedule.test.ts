@@ -4,8 +4,11 @@ import {
   copyDay,
   isUsableSlot,
   moveSlot,
-  resizeSlot,
+  resizeEnd,
+  resizeStart,
+  sameWeek,
   slotProblem,
+  summarizeWeek,
   toDrafts,
   toPayload,
   validateSlots,
@@ -143,9 +146,14 @@ describe("acciones sobre la semana", () => {
     expect(validateSlots([moved!]).size).toBe(0);
   });
 
-  it("resizeSlot respeta un mínimo de 15 minutos y el final del día", () => {
-    expect(resizeSlot([monday], "a", "09:05")).toEqual([draft("a", 1, "09:00", "09:15")]);
-    expect(resizeSlot([monday], "a", "23:59")).toEqual([draft("a", 1, "09:00", "23:59")]);
+  it("resizeEnd respeta un mínimo de 15 minutos y el final del día", () => {
+    expect(resizeEnd([monday], "a", "09:05")).toEqual([draft("a", 1, "09:00", "09:15")]);
+    expect(resizeEnd([monday], "a", "23:59")).toEqual([draft("a", 1, "09:00", "23:59")]);
+  });
+
+  it("resizeStart mueve solo el inicio, sin pasar del fin menos 15 minutos", () => {
+    expect(resizeStart([monday], "a", "08:00")).toEqual([draft("a", 1, "08:00", "13:00")]);
+    expect(resizeStart([monday], "a", "12:55")).toEqual([draft("a", 1, "12:45", "13:00")]);
   });
 
   it("copyDay deja en los días elegidos exactamente las franjas del día origen, con claves nuevas", () => {
@@ -202,5 +210,79 @@ describe("weekTotals", () => {
         draft("d", 2, "", "13:00"),
       ]),
     ).toEqual({ days: 2, minutes: 9 * 60 + 5 * 60 + 30 });
+  });
+});
+
+describe("summarizeWeek", () => {
+  const weekdays = [1, 2, 3, 4, 5].flatMap((day) => [
+    draft(`m${day}`, day, "08:00", "12:00"),
+    draft(`t${day}`, day, "13:00", "18:00"),
+  ]);
+
+  it("agrupa los días consecutivos con las mismas franjas, en orden lunes a domingo", () => {
+    expect(summarizeWeek([draft("s", 6, "08:00", "13:00"), ...weekdays])).toEqual([
+      {
+        days: [1, 2, 3, 4, 5],
+        ranges: [
+          ["08:00", "12:00"],
+          ["13:00", "18:00"],
+        ],
+      },
+      { days: [6], ranges: [["08:00", "13:00"]] },
+      { days: [0], ranges: [] },
+    ]);
+  });
+
+  it("ordena las franjas de cada día por su inicio, sin importar el orden de llegada", () => {
+    const summary = summarizeWeek([
+      draft("b", 1, "13:00", "18:00"),
+      draft("a", 1, "08:00", "12:00"),
+      draft("c", 2, "08:00", "12:00"),
+      draft("d", 2, "13:00", "18:00"),
+    ]);
+    expect(summary[0]).toEqual({
+      days: [1, 2],
+      ranges: [
+        ["08:00", "12:00"],
+        ["13:00", "18:00"],
+      ],
+    });
+  });
+
+  it("no junta días iguales que no son consecutivos", () => {
+    const summary = summarizeWeek([
+      draft("l", 1, "09:00", "17:00"),
+      draft("m", 2, "09:00", "17:00"),
+      draft("x", 3, "10:00", "14:00"),
+      draft("j", 4, "09:00", "17:00"),
+    ]);
+    expect(summary.map((row) => row.days)).toEqual([[1, 2], [3], [4], [5, 6, 0]]);
+    expect(summary[3]!.ranges).toEqual([]);
+  });
+
+  it("el domingo con franjas y el sábado cerrado quedan cada uno en su fila", () => {
+    expect(summarizeWeek([...weekdays, draft("d", 0, "09:00", "13:00")]).slice(1)).toEqual([
+      { days: [6], ranges: [] },
+      { days: [0], ranges: [["09:00", "13:00"]] },
+    ]);
+  });
+
+  it("una semana sin franjas no tiene filas", () => {
+    expect(summarizeWeek([])).toEqual([]);
+  });
+});
+
+describe("sameWeek", () => {
+  it("compara las franjas sin importar el orden ni las claves de la interfaz", () => {
+    const week = [draft("a", 1, "09:00", "13:00"), draft("b", 2, "14:00", "18:00")];
+
+    expect(sameWeek(week, [draft("x", 2, "14:00", "18:00"), draft("y", 1, "09:00", "13:00")])).toBe(
+      true,
+    );
+    expect(sameWeek(week, [draft("a", 1, "09:00", "13:00")])).toBe(false);
+    expect(sameWeek(week, [draft("a", 1, "09:00", "13:00"), draft("b", 2, "14:00", "18:15")])).toBe(
+      false,
+    );
+    expect(sameWeek([], [])).toBe(true);
   });
 });

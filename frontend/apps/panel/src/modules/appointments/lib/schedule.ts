@@ -16,6 +16,7 @@ export type SlotProblem = "required" | "endBeforeStart" | "overlap";
 
 /** The contract numbers Sunday 0 (Date#wday); the editor shows Monday first. */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+export type Weekday = (typeof WEEK_ORDER)[number];
 
 const HHMM = /^\d{2}:\d{2}$/;
 
@@ -76,13 +77,35 @@ export function moveSlot(
   });
 }
 
-/** A new end for the slot: at least the minimum length, at most the end of the day. */
-export function resizeSlot(drafts: readonly SlotDraft[], key: string, end: string): SlotDraft[] {
+/** The slot's new start, within the day and never closer than the minimum length to its end. */
+export function resizeStart(drafts: readonly SlotDraft[], key: string, start: string): SlotDraft[] {
+  return drafts.map((slot) => {
+    if (slot.key !== key) return slot;
+    const latest = minutesOfClock(slot.end) - MIN_SLOT_MINUTES;
+    return { ...slot, start: clockAt(Math.max(Math.min(minutesOfClock(start), latest), 0)) };
+  });
+}
+
+/** The slot's new end, within the day and at least the minimum length after its start. */
+export function resizeEnd(drafts: readonly SlotDraft[], key: string, end: string): SlotDraft[] {
   return drafts.map((slot) => {
     if (slot.key !== key) return slot;
     const minimum = minutesOfClock(slot.start) + MIN_SLOT_MINUTES;
     return { ...slot, end: clockAt(clampToDay(Math.max(minutesOfClock(end), minimum))) };
   });
+}
+
+const REOPENED_DAY = { start: "09:00", end: "17:00" };
+
+/** A day switched back on: the slots it had in `entry`, or one 9:00–17:00 slot when it had none. */
+export function reopenedDay(
+  entry: readonly SlotDraft[],
+  weekday: number,
+  newKey: () => string,
+): SlotDraft[] {
+  const before = entry.filter((slot) => slot.weekday === weekday);
+  const ranges = before.length > 0 ? before : [REOPENED_DAY];
+  return ranges.map(({ start, end }) => ({ key: newKey(), weekday, start, end }));
 }
 
 /** The target days end up with exactly the source day's slots. */
@@ -119,6 +142,36 @@ export function weekTotals(drafts: readonly SlotDraft[]) {
   };
 }
 
+/** A run of consecutive days (Monday first) that share exactly the same slots; no slots means closed. */
+export interface DaySummary {
+  days: Weekday[];
+  ranges: Array<[string, string]>;
+}
+
+/**
+ * The week as a reader takes it in: consecutive days with the same slots collapse into one row ("Mon–Fri"), in
+ * Monday-to-Sunday order. Equal days that are not next to each other stay apart, so the rows never skip a day. A week
+ * without any slot has no rows: there is nothing to summarize.
+ */
+export function summarizeWeek(slots: readonly SlotDraft[]): DaySummary[] {
+  if (slots.length === 0) return [];
+  const rows: DaySummary[] = [];
+  for (const weekday of WEEK_ORDER) {
+    const ranges = slots
+      .filter((slot) => slot.weekday === weekday)
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map((slot): [string, string] => [slot.start, slot.end]);
+    const previous = rows.at(-1);
+    if (previous && sameRanges(previous.ranges, ranges)) previous.days.push(weekday);
+    else rows.push({ days: [weekday], ranges });
+  }
+  return rows;
+}
+
+const sameRanges = (a: DaySummary["ranges"], b: DaySummary["ranges"]) =>
+  a.length === b.length &&
+  a.every(([start, end], index) => start === b[index]![0] && end === b[index]![1]);
+
 export function toDrafts(slots: readonly Slot[]): SlotDraft[] {
   return slots.map((slot) => ({
     key: slot.id,
@@ -138,6 +191,21 @@ export function toPayload(drafts: readonly SlotDraft[]): SchedulePayload {
     }))
     .sort((a, b) => a.weekday - b.weekday || a.starts_at_local.localeCompare(b.starts_at_local));
   return { slots };
+}
+
+/** Whether two weeks hold the same slots, whatever their order or UI keys: what a save would send is the same. */
+export function sameWeek(a: readonly SlotDraft[], b: readonly SlotDraft[]): boolean {
+  const left = toPayload(a).slots;
+  const right = toPayload(b).slots;
+  return (
+    left.length === right.length &&
+    left.every(
+      (slot, index) =>
+        slot.weekday === right[index]!.weekday &&
+        slot.starts_at_local === right[index]!.starts_at_local &&
+        slot.ends_at_local === right[index]!.ends_at_local,
+    )
+  );
 }
 
 /**

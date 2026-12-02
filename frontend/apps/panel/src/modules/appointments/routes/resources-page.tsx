@@ -1,11 +1,11 @@
 import { useTranslation } from "@ceiba/i18n";
-import { Badge, Button, PageHeader, toast } from "@ceiba/ui";
+import { PageHeader, toast } from "@ceiba/ui";
 import { ContextBranchGate } from "../../../platform/context/context-branch-gate";
 import { useCan } from "../../../platform/permissions/can";
 import type { Branch } from "../api/catalog";
 import { resourceOwnerApi } from "../api/owners";
 import { useArchiveResource, useResourcesQuery, type Resource } from "../api/resources";
-import { CatalogDetailPanel } from "../components/catalog-detail-panel";
+import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { OwnerBranchReadSections } from "../components/owner-sections";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
@@ -103,25 +103,22 @@ function BranchResources({ branch }: { branch: Branch }) {
           id="resource-panel"
           title={selected.name}
           onClose={panel.close}
-          details={[
-            {
-              label: t("catalog.resources.columns.kind"),
-              value: t(`catalog.resources.kinds.${selected.kind}`),
-            },
-            {
-              label: t("catalog.resources.columns.status"),
-              value: (
-                <Badge variant={selected.active ? "default" : "muted"}>
-                  {t(`catalog.resources.status.${selected.active ? "active" : "paused"}`)}
-                </Badge>
-              ),
-            },
-          ]}
+          subtitle={t(`catalog.resources.kinds.${selected.kind}`)}
+          details={
+            selected.active
+              ? []
+              : [
+                  {
+                    label: t("catalog.resources.columns.status"),
+                    value: t("catalog.resources.status.paused"),
+                  },
+                ]
+          }
           footer={
             canEdit ? (
-              <Button type="button" variant="outline" onClick={() => dialog.openEdit(selected)}>
+              <CatalogPanelAction onClick={() => dialog.openEdit(selected)}>
                 {t("catalog.resources.edit")}
-              </Button>
+              </CatalogPanelAction>
             ) : undefined
           }
         >
