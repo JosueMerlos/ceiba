@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -360,8 +361,13 @@ describe("Nueva cita: servicios, profesional y horas", () => {
     expect((await service(dialog, /Corte de dama/)).textContent).toMatch(/C\$\s?400/);
   });
 
-  it("sin los precios de la sucursal no muestra ninguno y el total es solo el de la respuesta", async () => {
-    backend({ availabilityMeta: { price: { amount_minor: 45_000, currency: "NIO" } } });
+  it("sin los precios y duraciones de la sucursal no muestra ninguno y el total es solo el de la respuesta", async () => {
+    backend({
+      availabilityMeta: {
+        duration_minutes: 60,
+        price: { amount_minor: 45_000, currency: "NIO" },
+      },
+    });
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
     server.use(
@@ -374,16 +380,20 @@ describe("Nueva cita: servicios, profesional y horas", () => {
     const dialog = await openDialog(user);
 
     const card = await service(dialog, /Corte de dama/);
-    expect(card.textContent).not.toContain("C$");
+    expect(card.textContent).not.toMatch(/C\$|min/);
     expect(
-      within(dialog).getByText(/^No se pudieron cargar los precios de esta sucursal/),
+      within(dialog).getByText(
+        /^No se pudieron cargar los precios ni las duraciones de esta sucursal/,
+      ),
     ).toBeTruthy();
     await user.click(card);
-    expect(summary(dialog).textContent).not.toContain("C$");
+    expect(summary(dialog).textContent).toContain("Corte de dama");
+    expect(summary(dialog).textContent).not.toMatch(/C\$|min/);
 
     answer();
 
-    await waitFor(() => expect(summary(dialog).textContent).toMatch(/Total · 45 minC\$\s?450/));
+    await waitFor(() => expect(summary(dialog).textContent).toMatch(/Total · 1 hC\$\s?450/));
+    expect(summary(dialog).textContent).not.toContain("45 min");
   });
 
   it("el total sale de la respuesta y la tarjeta muestra el precio propio de la sucursal", async () => {
@@ -777,6 +787,63 @@ describe("Nueva cita: agendar", () => {
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva cita" })).toBeNull());
     },
   );
+});
+
+describe("Nueva cita: envío sin respuesta", () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it("sin conexión no queda en espera: avisa, deja cerrar y no se envía sola al volver la red", async () => {
+    const state = backend({ writeFailure: { status: 0, code: "" } });
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+    act(() => onlineManager.setOnline(false));
+
+    await user.click(submit(dialog));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/pudo haberse guardado/);
+    const attempts = state.writes.length;
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva cita" })).toBeNull());
+    act(() => onlineManager.setOnline(true));
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+    expect(state.writes).toHaveLength(attempts);
+  });
+
+  it("si la hora pasa mientras se envía, no dice que falta", async () => {
+    backend();
+    server.use(http.post("*/appointments", () => delay("infinite")));
+    const moveClock = controlClock();
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+    await user.click(submit(dialog));
+
+    moveClock("2026-11-18T16:01:00.000Z");
+
+    expect(summary(dialog).textContent).toMatch(/Miércoles 18 de nov, 10:00/);
+    expect(within(dialog).queryByText(/^Falta:/)).toBeNull();
+  });
+
+  it("si el reintento de un envío incierto da 409, el formulario se libera y la cita siguiente lleva otra clave", async () => {
+    const state = backend({ writeFailure: { status: 500, code: "internal.error" } });
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+    await user.click(submit(dialog));
+    const retry = await within(dialog).findByRole("button", { name: "Reintentar" });
+    expect(dialog.querySelector("[inert]")).not.toBeNull();
+    state.failure = CONFLICT;
+    await user.click(retry);
+
+    expect(await within(dialog).findByText("Falta: hora.")).toBeTruthy();
+    expect(dialog.querySelector("[inert]")).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull();
+
+    state.failure = undefined;
+    await user.click(await hour(dialog, /^9:00/));
+    await user.click(submit(dialog));
+    await waitFor(() => expect(state.writes).toHaveLength(3));
+    expect(state.writes[1]!.key).toBe(state.writes[0]!.key);
+    expect(state.writes[2]!.key).not.toBe(state.writes[0]!.key);
+  });
 });
 
 describe("Nueva cita: teclado y cierre", () => {
