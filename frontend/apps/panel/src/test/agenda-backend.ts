@@ -61,6 +61,12 @@ const named = (id: string, name: string) => ({ id, name });
 const dayInManagua = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Managua" }).format(new Date(iso));
 
+interface AvailabilityMeta {
+  duration_minutes: number;
+  buffer_before_minutes: number;
+  price: { amount_minor: number; currency: string };
+}
+
 interface AgendaBackendOptions {
   appointments?: AgendaAppointment[];
   professionals?: {
@@ -86,12 +92,16 @@ interface AgendaBackendOptions {
     starts_at: string;
     ends_at: string;
   }[];
+  /** What the answer about the hours says of the services, over the sum of the catalog with the branch's own values. */
+  availabilityMeta?: Partial<AvailabilityMeta>;
   customers?: {
     id: string;
     full_name: string;
     phone_e164: string;
     archived_at?: string | null;
   }[];
+  /** The phone belonged to an archived customer: the creation brings it back instead. */
+  customerRestored?: boolean;
   /** Answers the creation of a customer with a 422 on this field. */
   customerInvalid?: { field: string; message: string };
   /** Answers the read of one customer with this status instead of the customer. */
@@ -129,9 +139,11 @@ export function agendaBackend({
   archivedServices = [],
   resources = [{ id: "r1", name: "Sillón 1", active: true, archived_at: null }],
   availability = [],
+  availabilityMeta = {},
   customers = [],
   customerReadStatus,
   customerInvalid,
+  customerRestored = false,
   writeFailure,
   details = {},
   notesSavedByOther,
@@ -157,6 +169,9 @@ export function agendaBackend({
     failure: writeFailure,
     /** What the engine offers; a test changes it to model someone else's booking. */
     availability,
+    availabilityMeta,
+    /** What the customer search and reads find. */
+    customers,
     customerStatsReads: [] as string[],
     /** Runs when a booking arrives, before answering. */
     onWrite: undefined as (() => void) | undefined,
@@ -248,6 +263,7 @@ export function agendaBackend({
           buffer_after_minutes: 0,
           price: { amount_minor: total("price_minor"), currency: "NIO" },
           step_minutes: 15,
+          ...state.availabilityMeta,
         },
       });
     }),
@@ -279,7 +295,7 @@ export function agendaBackend({
     }),
     http.get(`${CATALOG}/branches/${branchId}/customers`, ({ request }) => {
       state.customerQueries.push(new URL(request.url).searchParams);
-      return HttpResponse.json(page(customers));
+      return HttpResponse.json(page(state.customers));
     }),
     http.get(`${CATALOG}/branches/:branchId/customers/:id`, ({ params }) => {
       state.customerReads.push(String(params.id));
@@ -289,7 +305,7 @@ export function agendaBackend({
           status: customerReadStatus,
         });
       }
-      const customer = customers.find((item) => item.id === params.id);
+      const customer = state.customers.find((item) => item.id === params.id);
       if (!customer) return HttpResponse.json(problem(404, "not_found"), { status: 404 });
       return HttpResponse.json({ data: { ...customer, email: null, notes: null } });
     }),
@@ -300,7 +316,12 @@ export function agendaBackend({
         const { field, message } = customerInvalid;
         return HttpResponse.json(validationProblem(field, "invalid", message), { status: 422 });
       }
-      return HttpResponse.json({ data: { id: "c-nuevo", ...body } }, { status: 201 });
+      const now = "2026-11-17T16:00:00Z";
+      const created_at = customerRestored ? "2026-02-03T15:00:00Z" : now;
+      return HttpResponse.json(
+        { data: { id: "c-nuevo", ...body, archived_at: null, created_at, updated_at: now } },
+        { status: 201 },
+      );
     }),
     http.get(`${CATALOG}/appointments/professionals`, () => {
       state.professionalListCalls += 1;

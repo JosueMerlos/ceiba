@@ -75,8 +75,24 @@ describe("días y horas de una cita nueva, con el navegador en Tokio y la sucurs
         choice: "any",
         serviceIds: ["corte"],
         lost: new Set(),
+        bufferBeforeMinutes: 0,
       }),
     ).toEqual([current]);
+  });
+
+  it("con 15 min de preparación, lo primero que se ofrece es lo que empieza dentro de 15 min", () => {
+    const late = slot("2026-12-02T16:14:00.000Z");
+    const onTime = slot("2026-12-02T16:15:00.000Z");
+
+    expect(
+      offeredSlots([late, onTime], {
+        now: NOW,
+        choice: "any",
+        serviceIds: ["corte"],
+        lost: new Set(),
+        bufferBeforeMinutes: 15,
+      }),
+    ).toEqual([onTime]);
   });
 
   it("distingue cerrado, lleno y libre, y con el horario desconocido nunca dice cerrado", () => {
@@ -149,24 +165,19 @@ describe("días y horas de una cita nueva, con el navegador en Tokio y la sucurs
 
 describe("hora pedida y horas perdidas", () => {
   const ten = "2026-12-03T16:00:00.000Z";
+  const asked = { now: NOW, serviceIds: ["corte"], bufferBeforeMinutes: 0 };
 
   it("con Cualquiera, una hora perdida no vuelve aunque el motor la ofrezca con otra persona", () => {
     const lost = new Set([lostKey({ choice: "any", serviceIds: ["corte"] }, ten)]);
 
-    expect(
-      offeredSlots([slot(ten, "rosa")], { now: NOW, choice: "any", serviceIds: ["corte"], lost }),
-    ).toEqual([]);
+    expect(offeredSlots([slot(ten, "rosa")], { ...asked, choice: "any", lost })).toEqual([]);
   });
 
   it("con un profesional concreto solo se pierde la suya", () => {
     const lost = new Set([lostKey({ choice: "ana", serviceIds: ["corte"] }, ten)]);
 
-    expect(
-      offeredSlots([slot(ten, "ana")], { now: NOW, choice: "ana", serviceIds: ["corte"], lost }),
-    ).toEqual([]);
-    expect(
-      offeredSlots([slot(ten, "rosa")], { now: NOW, choice: "rosa", serviceIds: ["corte"], lost }),
-    ).toHaveLength(1);
+    expect(offeredSlots([slot(ten, "ana")], { ...asked, choice: "ana", lost })).toEqual([]);
+    expect(offeredSlots([slot(ten, "rosa")], { ...asked, choice: "rosa", lost })).toHaveLength(1);
   });
 
   it("suelta la hora si la respuesta la trae con otro profesional y acepta a cualquiera si no había uno", () => {
@@ -224,6 +235,17 @@ describe("de dónde parte una cita nueva", () => {
         ...base,
         date: "2026-12-01",
         startsAt: "2026-12-01T18:00:00.000Z",
+        professionalId: "ana",
+      }),
+    ).toEqual({ day: TODAY, choice: "ana", wanted: null });
+  });
+
+  it("un hueco pasado parte de hoy aunque la agenda esté en un día posterior de la semana", () => {
+    expect(
+      seedFromAgenda({
+        ...base,
+        date: "2026-12-04",
+        startsAt: "2026-12-02T15:59:00.000Z",
         professionalId: "ana",
       }),
     ).toEqual({ day: TODAY, choice: "ana", wanted: null });

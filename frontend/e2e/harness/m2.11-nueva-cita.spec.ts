@@ -137,6 +137,32 @@ async function fillViews(page: Page, testInfo: TestInfo, prefix: string) {
   return dialog;
 }
 
+/** Books an hour that someone else has just taken and checks that the notice comes into view by itself. */
+async function conflictView(page: Page, testInfo: TestInfo, prefix: string, name: string) {
+  const dialog = await fillViews(page, testInfo, prefix);
+  await page.route(/\/appointments$/, (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          json: {
+            type: "about:blank",
+            title: "Conflict",
+            status: 409,
+            code: "appointments.slot_unavailable",
+            detail: "El horario ya no está disponible",
+          },
+        })
+      : route.fallback(),
+  );
+  await dialog.getByRole("button", { name: "Agendar cita" }).click();
+  const alert = dialog.getByRole("alert");
+  await expect(alert).toContainText(/^El horario de las .+ ya no está/);
+  await expect(dialog.getByText("Falta: hora.")).toBeVisible();
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await settled(page, testInfo, name);
+}
+
 const scrollTo = (locator: Locator) => locator.evaluate((node) => node.scrollIntoView());
 
 /** Every control of the dialog narrower or shorter than a finger, counting an enlarged `::before` hit area. */
@@ -188,27 +214,7 @@ test.describe("escritorio, junto a R-Cita-Nueva", () => {
   test("con 409 avisa, quita la hora y conserva lo demás", async ({ page }, testInfo) => {
     await varyCatalog(page);
     await openPilot(page);
-    const dialog = await fillViews(page, testInfo, "m2.11-409");
-    await page.route(/\/appointments$/, (route) =>
-      route.request().method() === "POST"
-        ? route.fulfill({
-            status: 409,
-            contentType: "application/problem+json",
-            json: {
-              type: "about:blank",
-              title: "Conflict",
-              status: 409,
-              code: "appointments.slot_unavailable",
-              detail: "El horario ya no está disponible",
-            },
-          })
-        : route.fallback(),
-    );
-    await dialog.getByRole("button", { name: "Agendar cita" }).click();
-    await expect(dialog.getByRole("alert")).toContainText(/^El horario de las .+ ya no está/);
-    await expect(dialog.getByText("Falta: hora.")).toBeVisible();
-    await scrollTo(dialog.getByRole("alert"));
-    await settled(page, testInfo, "m2.11-escritorio-6-conflicto");
+    await conflictView(page, testInfo, "m2.11-409", "m2.11-escritorio-6-conflicto");
   });
 
   test("desde un hueco de la agenda trae profesional, día y hora", async ({ page }, testInfo) => {
@@ -274,6 +280,12 @@ test.describe("celular, junto a R-Cita-Nueva-Movil", () => {
     await scrollTo(dialog.getByRole("region", { name: "Resumen de la cita" }));
     await settled(page, testInfo, "m2.11-celular-6-nota-y-resumen");
     expect(problems).toEqual([]);
+  });
+
+  test("con 409 el aviso queda a la vista", async ({ page }, testInfo) => {
+    await varyCatalog(page);
+    await openPilot(page);
+    await conflictView(page, testInfo, "m2.11-celular-409", "m2.11-celular-8-conflicto");
   });
 
   test("agenda de punta a punta: pantalla completa, sin scroll de lado, barra fija y objetivos de 44 px", async ({

@@ -1,12 +1,12 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { delay, http } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RECEPTION_PERMISSIONS,
   agendaAppointment,
   agendaBackend,
 } from "../../../../../test/agenda-backend";
-import { branch, ids, meFixture } from "../../../../../test/fixtures";
+import { branch, ids, meFixture, problem } from "../../../../../test/fixtures";
 import { renderApp } from "../../../../../test/render-app";
 import { server, signedInBackend } from "../../../../../test/server";
 
@@ -89,12 +89,42 @@ async function pickCustomer(dialog: HTMLElement, user: User) {
   await user.click(await within(dialog).findByRole("button", { name: /Ana Ruiz/ }));
 }
 
+async function createCustomer(dialog: HTMLElement, user: User) {
+  await user.click(within(dialog).getByRole("button", { name: "Crear cliente nuevo" }));
+  await user.type(within(dialog).getByLabelText("Nombre completo"), "Eva Luna");
+  await user.type(within(dialog).getByLabelText("Teléfono"), "88881234");
+  await user.click(within(dialog).getByRole("button", { name: "Crear y usar en la cita" }));
+}
+
 async function fill(user: User) {
   const dialog = await openDialog(user);
   await pickCustomer(dialog, user);
   await user.click(await service(dialog, /Corte de dama/));
   await user.click(await hour(dialog, /^10:00/));
   return dialog;
+}
+
+/** Every read has answered and what it brought is on screen. */
+async function refreshed(app: Awaited<ReturnType<typeof renderApp>>["app"]) {
+  await waitFor(() => expect(app.queryClient.isFetching()).toBe(0));
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+}
+
+/** Takes over the minute timers; the returned function moves the clock and fires them. */
+function controlClock() {
+  const ticks: (() => void)[] = [];
+  const real = window.setInterval.bind(window);
+  vi.spyOn(globalThis, "setInterval").mockImplementation(((
+    callback: () => void,
+    delay?: number,
+  ) => {
+    if (delay === 60_000) ticks.push(callback);
+    return real(callback, delay);
+  }) as typeof setInterval);
+  return (instant: string) => {
+    vi.setSystemTime(instant);
+    act(() => ticks.forEach((tick) => tick()));
+  };
 }
 
 beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
@@ -268,8 +298,103 @@ describe("Nueva cita: servicios, profesional y horas", () => {
     expect(state.availabilityQueries).toHaveLength(1);
   });
 
+  it("con «Cualquiera», sumar un servicio conserva la hora aunque pase a otra persona", async () => {
+    const state = backend({ availability: [free(ten.starts_at, "p2")] });
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+    expect(within(summary(dialog)).getByText("Cualquiera → Luis Pérez")).toBeTruthy();
+
+    state.availability = [ten];
+    await user.click(await service(dialog, /Tinte completo/));
+
+    expect(await within(summary(dialog)).findByText("Cualquiera → Rosa Martínez")).toBeTruthy();
+    expect((await hour(dialog, /^10:00/)).getAttribute("aria-checked")).toBe("true");
+    await user.click(submit(dialog));
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    expect(state.writes[0]?.body).toMatchObject({
+      service_ids: ["s1", "s2"],
+      professional_id: "p1",
+      starts_at: ten.starts_at,
+    });
+  });
+
+  it.each([500, 403, 404])(
+    "con un %s en el catálogo lo dice, no lo da por vacío, y deja reintentar",
+    async (status) => {
+      backend();
+      let failing = true;
+      server.use(
+        http.get("*/appointments/services", () =>
+          failing ? HttpResponse.json(problem(status, "fallo"), { status }) : undefined,
+        ),
+      );
+      const { user } = await renderApp({ route });
+      const dialog = await openDialog(user);
+
+      expect((await within(dialog).findByRole("alert")).textContent).toBe(
+        "No se pudieron cargar los servicios.",
+      );
+      expect(within(dialog).queryByText("No hay servicios activos.")).toBeNull();
+      failing = false;
+      await user.click(within(dialog).getByRole("button", { name: "Reintentar" }));
+
+      expect(await service(dialog, /Corte de dama/)).toBeTruthy();
+      expect(within(dialog).queryByRole("alert")).toBeNull();
+    },
+  );
+
+  it("no muestra los servicios hasta conocer los precios de la sucursal", async () => {
+    backend({ overrides: { s1: { price_minor: 40_000 } } });
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    server.use(http.get("*/service_overrides", () => held));
+    const { app, user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    // Only the branch's own values are still on their way.
+    await waitFor(() => expect(app.queryClient.isFetching()).toBe(1));
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+
+    answer();
+
+    expect((await service(dialog, /Corte de dama/)).textContent).toMatch(/C\$\s?400/);
+  });
+
+  it("sin los precios de la sucursal no muestra ninguno y el total es solo el de la respuesta", async () => {
+    backend({ availabilityMeta: { price: { amount_minor: 45_000, currency: "NIO" } } });
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get("*/service_overrides", () =>
+        HttpResponse.json(problem(500, "internal.error"), { status: 500 }),
+      ),
+      http.get("*/availability", () => held),
+    );
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+
+    const card = await service(dialog, /Corte de dama/);
+    expect(card.textContent).not.toContain("C$");
+    expect(
+      within(dialog).getByText(/^No se pudieron cargar los precios de esta sucursal/),
+    ).toBeTruthy();
+    await user.click(card);
+    expect(summary(dialog).textContent).not.toContain("C$");
+
+    answer();
+
+    await waitFor(() => expect(summary(dialog).textContent).toMatch(/Total · 45 minC\$\s?450/));
+  });
+
   it("el total sale de la respuesta y la tarjeta muestra el precio propio de la sucursal", async () => {
-    backend({ overrides: { s1: { price_minor: 40_000, duration_minutes: 60 } } });
+    backend({
+      overrides: { s1: { price_minor: 40_000, duration_minutes: 60 } },
+      // Not what the cards add up to: only the answer can bring it.
+      availabilityMeta: {
+        duration_minutes: 70,
+        price: { amount_minor: 45_000, currency: "NIO" },
+      },
+    });
     const { user } = await renderApp({ route });
     const dialog = await openDialog(user);
 
@@ -277,7 +402,7 @@ describe("Nueva cita: servicios, profesional y horas", () => {
     await waitFor(() => expect(card.textContent).toMatch(/1 h · C\$\s?400/));
     await user.click(card);
 
-    await waitFor(() => expect(summary(dialog).textContent).toMatch(/Total · 1 hC\$\s?400/));
+    await waitFor(() => expect(summary(dialog).textContent).toMatch(/Total · 1 h 10 minC\$\s?450/));
   });
 });
 
@@ -312,23 +437,33 @@ describe("Nueva cita: fechas pasadas", () => {
   });
 
   it("con el modal abierto, la hora que acaba de pasar deja de ofrecerse", async () => {
-    const ticks: (() => void)[] = [];
-    const real = window.setInterval.bind(window);
-    vi.spyOn(globalThis, "setInterval").mockImplementation(((
-      callback: () => void,
-      delay?: number,
-    ) => {
-      if (delay === 60_000) ticks.push(callback);
-      return real(callback, delay);
-    }) as typeof setInterval);
+    const moveTo = controlClock();
     backend({ availability: [free("2026-11-17T16:30:00.000Z"), free("2026-11-17T17:00:00.000Z")] });
     const { user } = await renderApp({ route: "/agenda?date=2026-11-17" });
     const dialog = await openDialog(user);
     await user.click(await service(dialog, /Corte de dama/));
     await hour(dialog, /^10:30/);
 
-    vi.setSystemTime("2026-11-17T16:31:00.000Z");
-    act(() => ticks.forEach((tick) => tick()));
+    moveTo("2026-11-17T16:31:00.000Z");
+
+    expect(within(dialog).queryByRole("radio", { name: /^10:30/ })).toBeNull();
+    expect(within(dialog).getByRole("radio", { name: /^11:00/ })).toBeTruthy();
+  });
+
+  it("la hora cuya preparación ya tendría que haber empezado deja de ofrecerse", async () => {
+    const moveTo = controlClock();
+    backend({
+      availability: [free("2026-11-17T16:30:00.000Z"), free("2026-11-17T17:00:00.000Z")],
+      availabilityMeta: { buffer_before_minutes: 15 },
+    });
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-17" });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+    await hour(dialog, /^10:30/);
+
+    moveTo("2026-11-17T16:15:00.000Z");
+    expect(within(dialog).getByRole("radio", { name: /^10:30/ })).toBeTruthy();
+    moveTo("2026-11-17T16:16:00.000Z");
 
     expect(within(dialog).queryByRole("radio", { name: /^10:30/ })).toBeNull();
     expect(within(dialog).getByRole("radio", { name: /^11:00/ })).toBeTruthy();
@@ -368,15 +503,61 @@ describe("Nueva cita: cliente", () => {
     const { user } = await renderApp({ route });
     const dialog = await openDialog(user);
 
-    await user.click(within(dialog).getByRole("button", { name: "Crear cliente nuevo" }));
-    await user.type(within(dialog).getByLabelText("Nombre completo"), "Eva Luna");
-    await user.type(within(dialog).getByLabelText("Teléfono"), "88881234");
-    await user.click(within(dialog).getByRole("button", { name: "Crear y usar en la cita" }));
+    await createCustomer(dialog, user);
 
     expect(await within(dialog).findByText("Nuevo")).toBeTruthy();
     expect(within(summary(dialog)).getByText("Eva Luna")).toBeTruthy();
     expect(state.createdCustomers).toEqual([{ full_name: "Eva Luna", phone_e164: "88881234" }]);
     expect(state.customerStatsReads).toEqual([]);
+  });
+
+  it("si la creación restauró a un cliente archivado no lo llama nuevo ni pide su historial", async () => {
+    const state = backend({ customerRestored: true, stats: { total: 14 } });
+    const { app, user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+
+    await createCustomer(dialog, user);
+
+    expect(await within(dialog).findByRole("button", { name: "Cambiar" })).toBeTruthy();
+    await refreshed(app);
+    expect(within(summary(dialog)).getByText("Eva Luna")).toBeTruthy();
+    expect(within(dialog).queryByText("Nuevo")).toBeNull();
+    expect(within(dialog).queryByText(/Cliente nuevo|14 citas/)).toBeNull();
+    expect(state.customerStatsReads).toEqual([]);
+  });
+
+  it("el creado aparece enseguida al volver a buscarlo", async () => {
+    const state = backend({ customers: [] });
+    const { user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+    await user.type(within(dialog).getByRole("searchbox"), "Eva");
+    await within(dialog).findByText("No encontramos clientes con esa búsqueda.");
+    state.customers = [{ id: "c-nuevo", full_name: "Eva Luna", phone_e164: "+50588881234" }];
+
+    await createCustomer(dialog, user);
+    await user.click(await within(dialog).findByRole("button", { name: "Cambiar" }));
+    await user.type(within(dialog).getByRole("searchbox"), "Eva");
+
+    expect(await within(dialog).findByRole("button", { name: /Eva Luna/ })).toBeTruthy();
+  });
+
+  it("crear un cliente refresca los ya leídos sin retrasar la elección", async () => {
+    backend();
+    const { user } = await renderApp({ route: `${route}&customer=c1` });
+    const dialog = await screen.findByRole("dialog", { name: "Nueva cita" });
+    await user.click(await within(dialog).findByRole("button", { name: "Cambiar" }));
+    let rereads = 0;
+    server.use(
+      http.get("*/customers/c1", async () => {
+        rereads += 1;
+        await delay("infinite");
+      }),
+    );
+
+    await createCustomer(dialog, user);
+
+    expect(await within(summary(dialog)).findByText("Eva Luna")).toBeTruthy();
+    await waitFor(() => expect(rereads).toBe(1), { timeout: 1_000 });
   });
 
   it("un 422 al crear se muestra en su campo", async () => {
@@ -475,6 +656,20 @@ describe("Nueva cita: agendar", () => {
     },
   );
 
+  it("el aviso del 409 se trae a la vista, sin animación", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    backend({ writeFailure: CONFLICT });
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+
+    await user.click(submit(dialog));
+
+    const alert = await within(dialog).findByRole("alert");
+    const calls = scroll.mock.calls.filter((_, index) => scroll.mock.contexts[index] === alert);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[0]).not.toMatchObject({ behavior: "smooth" });
+  });
+
   it("la hora perdida con unos servicios vuelve a ofrecerse con otros", async () => {
     backend({ writeFailure: CONFLICT });
     const { user } = await renderApp({ route });
@@ -534,23 +729,46 @@ describe("Nueva cita: agendar", () => {
     expect(rosa.getAttribute("aria-checked")).toBe("true");
   });
 
+  const fiveHundred = { status: 500, code: "internal.error" };
+  const dropped = { status: 0, code: "" };
   it.each([
-    ["un 500", { status: 500, code: "internal.error" }],
-    ["un corte de red", { status: 0, code: "" }],
+    ["un 500", "ya no se ofrece", fiveHundred, [nine, two]],
+    ["un corte de red", "ya no se ofrece", dropped, [nine, two]],
+    ["un 500", "pasa a otra persona", fiveHundred, [nine, free(ten.starts_at, "p2"), two]],
   ])(
-    "tras %s el reintento repite cuerpo y clave aunque el hueco ya no se ofrezca",
-    async (_, failure) => {
-      const state = backend({ writeFailure: failure });
-      const { user } = await renderApp({ route });
+    "tras %s, si el hueco %s, el resumen sigue en lo enviado y el reintento repite cuerpo y clave",
+    async (_, __, failure, offeredLater) => {
+      const state = backend({
+        writeFailure: failure,
+        availability: [nine, free(ten.starts_at, "p1", "r1"), two],
+      });
+      const { app, user } = await renderApp({ route });
       const dialog = await fill(user);
-      // The booking was saved and only its answer was lost: the engine no longer offers that hour.
+      await refreshed(app);
+      const details = () => summary(dialog).firstElementChild?.textContent;
+      const sent = details();
+      for (const part of [
+        /Miércoles 18 de nov, 10:00/,
+        /10:00\sa\.\sm\. – 10:45/,
+        /Cualquiera → Rosa Martínez/,
+        /Sillón 1/,
+        /Total · 45 minC\$\s?350/,
+        /Así queda el día de Rosa Martínez/,
+      ]) {
+        expect(sent).toMatch(part);
+      }
+      // The booking was saved and only its answer was lost: the engine no longer offers that hour like before.
       state.onWrite = () => {
-        state.availability = [nine, two];
+        state.availability = offeredLater;
+        state.availabilityMeta = { price: { amount_minor: 99_900, currency: "NIO" } };
       };
 
       await user.click(submit(dialog));
       const retry = await within(dialog).findByRole("button", { name: "Reintentar" });
       await waitFor(() => expect(state.availabilityQueries.length).toBeGreaterThan(1));
+      await refreshed(app);
+      expect(details()).toBe(sent);
+      expect((await hour(dialog, /^10:00/)).getAttribute("aria-checked")).toBe("true");
       state.failure = undefined;
       await user.click(retry);
 
@@ -562,6 +780,31 @@ describe("Nueva cita: agendar", () => {
 });
 
 describe("Nueva cita: teclado y cierre", () => {
+  it.each(["escritorio", "celular"])(
+    "con el resultado incierto, en %s no promete cerrar sin guardar, pide revisar la agenda y deja cerrar",
+    async (size) => {
+      if (size === "celular") {
+        const media = window.matchMedia.bind(window);
+        vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+          ...media(query),
+          matches: query.includes("max-width"),
+        }));
+      }
+      backend({ writeFailure: { status: 500, code: "internal.error" } });
+      const { user } = await renderApp({ route });
+      const dialog = await fill(user);
+
+      await user.click(submit(dialog));
+
+      expect((await within(dialog).findByRole("alert")).textContent).toMatch(
+        /pudo haberse guardado: revise la agenda antes de agendarla otra vez/,
+      );
+      expect(within(dialog).queryByText("Esc o la X cierran sin guardar.")).toBeNull();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva cita" })).toBeNull());
+    },
+  );
+
   it("es modal, atrapa el foco, Esc cierra sin escribir y un clic fuera no cierra", async () => {
     const state = backend();
     const { user } = await renderApp({ route });
