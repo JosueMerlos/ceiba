@@ -169,7 +169,7 @@ export function NewAppointmentDialog({
                 services={booking.services}
                 loading={booking.servicesLoading}
                 failed={booking.servicesFailed}
-                pricesUnknown={booking.pricesUnknown}
+                branchValuesUnknown={booking.branchValuesUnknown}
                 onRetry={booking.retryServices}
                 selected={booking.serviceIds}
                 onToggle={booking.toggleService}

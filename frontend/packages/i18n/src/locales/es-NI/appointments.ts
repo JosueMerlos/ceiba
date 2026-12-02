@@ -127,7 +127,7 @@ export const appointments = {
         none: "No hay servicios activos.",
         failed: "No se pudieron cargar los servicios.",
         pricesFailed:
-          "No se pudieron cargar los precios de esta sucursal. El total se muestra al elegir los servicios.",
+          "No se pudieron cargar los precios ni las duraciones de esta sucursal. El total se muestra al elegir los servicios.",
       },
       professional: {
         title: "Profesional",
@@ -176,6 +176,7 @@ export const appointments = {
         when: "{{day}}, {{time}}",
         span: "{{start}} – {{end}} · {{duration}}",
         pickHour: "Elija una hora · {{duration}}",
+        pickHourOnly: "Elija una hora",
         pickAll: "Elija servicios y hora",
         customer: "Cliente",
         professional: "Profesional",

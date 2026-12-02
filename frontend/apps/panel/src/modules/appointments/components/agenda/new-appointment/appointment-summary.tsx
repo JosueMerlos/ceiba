@@ -36,7 +36,7 @@ function useSummaryTexts({
   const { t } = useTranslation("appointments");
   const { chosen, choice, day, shownStart, timeZone, total } = booking;
   const heading = formatDayHeading(day);
-  const duration = total ? formatDuration(total.minutes) : "";
+  const duration = total && total.minutes !== null ? formatDuration(total.minutes) : "";
   const assigned = chosen ? professionalName(chosen.professional_id) : null;
   return {
     when: shownStart
@@ -52,7 +52,9 @@ function useSummaryTexts({
           duration,
         })
       : total
-        ? t("agenda.booking.summary.pickHour", { duration })
+        ? duration
+          ? t("agenda.booking.summary.pickHour", { duration })
+          : t("agenda.booking.summary.pickHourOnly")
         : t("agenda.booking.summary.pickAll"),
     professional:
       choice !== ANYONE
@@ -198,9 +200,11 @@ function ServiceLines({ booking }: { booking: NewAppointment }) {
       {booking.chosenServices.map((item) => (
         <span key={item.id} className="flex gap-2">
           <span className="min-w-0 flex-1">{item.name}</span>
-          <span className="text-muted-foreground tabular-nums">
-            {formatDuration(item.duration_minutes)}
-          </span>
+          {booking.branchValuesUnknown ? null : (
+            <span className="text-muted-foreground tabular-nums">
+              {formatDuration(item.duration_minutes)}
+            </span>
+          )}
         </span>
       ))}
     </span>

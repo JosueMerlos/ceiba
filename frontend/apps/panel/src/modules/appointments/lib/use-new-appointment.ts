@@ -106,13 +106,13 @@ export function useNewAppointment({
 
   const catalog = useEveryActiveServiceQuery({ throwOnError: false });
   const overrides = useEveryServiceOverrideQuery(branch.id);
-  // The base price is not the branch's: nothing is listed until both are known.
+  // The base price and duration are not the branch's: nothing is listed until both are known.
   const servicesLoading = catalog.isPending || (!catalog.isLoadingError && overrides.isPending);
   const services = useMemo(
     () => (servicesLoading ? [] : effectiveServices(catalog.data ?? [], overrides.data ?? [])),
     [servicesLoading, catalog.data, overrides.data],
   );
-  const pricesUnknown = overrides.isLoadingError;
+  const branchValuesUnknown = overrides.isLoadingError;
   const chosenServices = serviceIds.flatMap((id) => services.find((item) => item.id === id) ?? []);
 
   const professional = professionals.find((person) => person.id === choice) ?? null;
@@ -152,13 +152,13 @@ export function useNewAppointment({
 
   const meta = hasServices && canAttend ? availability.data?.meta : undefined;
   const sum = (field: "duration_minutes" | "price_minor") =>
-    chosenServices.reduce((total, item) => total + item[field], 0);
+    branchValuesUnknown ? null : chosenServices.reduce((total, item) => total + item[field], 0);
   const currency = chosenServices[0]?.currency;
   const total =
     hasServices && currency
       ? {
           minutes: meta?.duration_minutes ?? sum("duration_minutes"),
-          priceMinor: meta?.price.amount_minor ?? (pricesUnknown ? null : sum("price_minor")),
+          priceMinor: meta?.price.amount_minor ?? sum("price_minor"),
           currency,
         }
       : null;
@@ -177,6 +177,7 @@ export function useNewAppointment({
     slotsLoading: hasServices && canAttend && availability.isPending,
     slotsError: hasServices && canAttend ? availability.error : null,
     total,
+    missing,
   };
   // While the answer is pending or unknown, what is on screen is what was sent: the engine may already offer something else.
   const frozen = isBooking || outcome?.kind === "uncertain";
@@ -231,7 +232,7 @@ export function useNewAppointment({
     servicesLoading,
     servicesFailed: catalog.isLoadingError,
     retryServices: () => void catalog.refetch(),
-    pricesUnknown,
+    branchValuesUnknown,
     customerLoading,
     serviceIds,
     choice,
@@ -239,7 +240,6 @@ export function useNewAppointment({
     frozen,
     retrySlots: () => void availability.refetch(),
     notes,
-    missing,
     outcome,
     isBooking,
     submit,

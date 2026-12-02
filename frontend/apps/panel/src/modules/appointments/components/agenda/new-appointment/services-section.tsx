@@ -13,8 +13,8 @@ interface ServicesSectionProps {
   services: readonly Service[];
   loading: boolean;
   failed: boolean;
-  /** The branch's own prices could not be read, and the base ones may not be what is charged here. */
-  pricesUnknown: boolean;
+  /** The branch's own prices and durations could not be read, and the base ones may not be what applies here. */
+  branchValuesUnknown: boolean;
   onRetry(): void;
   /** In the order they are done. */
   selected: readonly string[];
@@ -25,7 +25,7 @@ export function ServicesSection({
   services,
   loading,
   failed,
-  pricesUnknown,
+  branchValuesUnknown,
   onRetry,
   selected,
   onToggle,
@@ -79,7 +79,7 @@ export function ServicesSection({
           {t("agenda.booking.services.none")}
         </p>
       ) : null}
-      {pricesUnknown && services.length > 0 ? (
+      {branchValuesUnknown && services.length > 0 ? (
         <p role="status" className="text-[0.8125rem] text-muted-foreground">
           {t("agenda.booking.services.pricesFailed")}
         </p>
@@ -113,14 +113,14 @@ export function ServicesSection({
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-px">
                 <span className="text-sm font-semibold md:text-[0.8125rem]">{item.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {[
-                    formatDuration(item.duration_minutes),
-                    ...(pricesUnknown
-                      ? []
-                      : [formatCurrency(item.price_minor / 100, item.currency)]),
-                  ].join(" · ")}
-                </span>
+                {branchValuesUnknown ? null : (
+                  <span className="text-xs text-muted-foreground">
+                    {[
+                      formatDuration(item.duration_minutes),
+                      formatCurrency(item.price_minor / 100, item.currency),
+                    ].join(" · ")}
+                  </span>
+                )}
               </span>
             </button>
           );
