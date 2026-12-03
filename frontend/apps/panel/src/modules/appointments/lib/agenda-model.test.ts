@@ -5,8 +5,6 @@ import {
   closeUnknownHours,
   closedBlocks,
   mergeProfessionalColumns,
-  openForProfessional,
-  openForResource,
   timeRange,
   upcomingArrivals,
   visibleAppointments,
@@ -82,27 +80,6 @@ describe("columnas de profesionales", () => {
   });
 });
 
-describe("franjas abiertas (la misma regla del motor de disponibilidad)", () => {
-  const branch = [slot(3, "08:00", "18:00")];
-
-  it("un profesional abre en la intersección de la sucursal y su horario", () => {
-    expect(openForProfessional(branch, [slot(3, "07:00", "12:00")], 3)).toEqual([[480, 720]]);
-  });
-
-  it("un profesional sin franjas propias queda cerrado", () => {
-    expect(openForProfessional(branch, [], 3)).toEqual([]);
-  });
-
-  it("sin horario de sucursal disponible (rol profesional) usa solo el propio", () => {
-    expect(openForProfessional(null, [slot(3, "07:00", "12:00")], 3)).toEqual([[420, 720]]);
-  });
-
-  it("un recurso sin franjas hereda la sucursal y con franjas intersecta", () => {
-    expect(openForResource(branch, [], 3)).toEqual([[480, 1080]]);
-    expect(openForResource(branch, [slot(3, "17:00", "20:00")], 3)).toEqual([[1020, 1080]]);
-  });
-});
-
 describe("bloqueos", () => {
   const range = { startMinute: 480, endMinute: 1080 };
 
@@ -119,12 +96,66 @@ describe("bloqueos", () => {
         start: "2026-11-18T08:00:00",
         end: "2026-11-18T09:00:00",
         kind: "closed",
+        reason: "owner",
       },
       {
         resourceId: "p1",
         start: "2026-11-18T12:00:00",
         end: "2026-11-18T18:00:00",
         kind: "closed",
+        reason: "owner",
+      },
+    ]);
+  });
+
+  it("parte el hueco donde cambia el motivo y marca el almuerzo de la sucursal", () => {
+    const blocks = closedBlocks({
+      columns: [
+        {
+          id: "p1",
+          openOn: () => [
+            [540, 720],
+            [840, 1020],
+          ],
+          branchOpenOn: () => [
+            [540, 780],
+            [840, 1080],
+          ],
+          timeOffs: [],
+        },
+      ],
+      days: [WEDNESDAY],
+      timeZone: MANAGUA,
+      range,
+    });
+    expect(blocks).toEqual([
+      {
+        resourceId: "p1",
+        start: "2026-11-18T08:00:00",
+        end: "2026-11-18T09:00:00",
+        kind: "closed",
+        reason: "branch",
+      },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T12:00:00",
+        end: "2026-11-18T13:00:00",
+        kind: "closed",
+        reason: "owner",
+      },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T13:00:00",
+        end: "2026-11-18T14:00:00",
+        kind: "closed",
+        reason: "branch",
+      },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T17:00:00",
+        end: "2026-11-18T18:00:00",
+        kind: "closed",
+        reason: "owner",
       },
     ]);
   });
@@ -185,6 +216,7 @@ describe("bloqueos", () => {
       start: "2026-11-18T12:00:00",
       end: "2026-11-18T13:00:00",
       kind: "closed",
+      reason: "owner",
     });
   });
 

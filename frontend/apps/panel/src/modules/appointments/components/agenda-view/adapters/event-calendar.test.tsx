@@ -1,9 +1,10 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { HOUR_HEIGHT } from "../card-tier";
 import { AgendaDensityContext } from "../density";
-import type { AgendaDensity, AgendaViewEvent, AgendaViewProps } from "../types";
-import EventCalendarAdapter from "./event-calendar";
+import type { AgendaDensity, AgendaViewBlock, AgendaViewEvent, AgendaViewProps } from "../types";
+import { wallClockToInstant } from "../../../lib/agenda-time";
+import EventCalendarAdapter, { agendaHandlers, type AgendaHandlersDeps } from "./event-calendar";
 
 const DAY = "2026-11-18";
 const browserZone = process.env.TZ;
@@ -364,5 +365,98 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
     expect(
       (await card(/Ana Ruiz/)).querySelector(".agenda-card")?.getAttribute("data-dimmed"),
     ).toBe("true");
+  });
+});
+
+describe("agendaHandlers: bandas y pasado", () => {
+  const DAY = "2026-11-18";
+  const blocks: readonly AgendaViewBlock[] = [
+    {
+      resourceId: "luis",
+      start: `${DAY}T12:00:00`,
+      end: `${DAY}T13:00:00`,
+      kind: "closed",
+      reason: "owner",
+      label: "No atiende",
+    },
+  ];
+  // The library hands back Dates whose local fields are the branch's wall clock.
+  const local = (hours: number, minutes = 0) => new Date(2026, 10, 18, hours, minutes);
+  const instant = (clock: string) => wallClockToInstant(`${DAY}T${clock}:00`, "America/Managua");
+
+  const setup = (overrides: Partial<AgendaHandlersDeps> = {}) => {
+    const deps: AgendaHandlersDeps = {
+      blocks,
+      now: null,
+      timeZone: "America/Managua",
+      onSelectSlot: vi.fn(),
+      onMoveEvent: vi.fn().mockResolvedValue(true),
+      onRefuseMove: vi.fn(),
+      ...overrides,
+    };
+    return { deps, handlers: agendaHandlers(() => deps) };
+  };
+
+  const drop = (clock: [number, number], revert = vi.fn()) => ({
+    event: { id: "a", start: local(...clock) },
+    newResource: { id: "luis" },
+    oldEvent: { resourceIds: ["luis"] },
+    revert,
+  });
+
+  it("un clic sobre una banda no abre el hueco; en un hueco libre sí", () => {
+    const { deps, handlers } = setup();
+
+    handlers.dateClick({ date: local(12, 30), resource: { id: "luis" } });
+    expect(deps.onSelectSlot).not.toHaveBeenCalled();
+
+    handlers.dateClick({ date: local(13, 30), resource: { id: "luis" } });
+    expect(deps.onSelectSlot).toHaveBeenCalledWith({
+      startsAt: instant("13:30"),
+      resourceId: "luis",
+    });
+  });
+
+  it("negar el arrastre sobre una banda avisa al soltar y un arrastre limpio no avisa", () => {
+    const { deps, handlers } = setup();
+
+    expect(handlers.dragConstraint(drop([12, 30]))).toBe(false);
+    handlers.eventDragStop();
+    expect(deps.onRefuseMove).toHaveBeenCalledWith("closed");
+
+    expect(handlers.dragConstraint(drop([13, 30]))).toBe(true);
+    handlers.eventDragStop();
+    expect(deps.onRefuseMove).toHaveBeenCalledTimes(1);
+  });
+
+  it("soltar sobre una banda no mueve la cita: la librería la devuelve", () => {
+    const { deps, handlers } = setup();
+    const revert = vi.fn();
+
+    handlers.eventDrop(drop([12, 30], revert));
+
+    expect(revert).toHaveBeenCalled();
+    expect(deps.onMoveEvent).not.toHaveBeenCalled();
+  });
+
+  it("soltar en el pasado avisa y no mueve; soltar en el futuro sí mueve", async () => {
+    const { deps, handlers } = setup({ now: `${DAY}T15:00:00` });
+
+    expect(handlers.dragConstraint(drop([13, 30]))).toBe(false);
+    handlers.eventDragStop();
+    expect(deps.onRefuseMove).toHaveBeenCalledWith("past");
+
+    const past = vi.fn();
+    handlers.eventDrop(drop([13, 30], past));
+    expect(past).toHaveBeenCalled();
+    expect(deps.onMoveEvent).not.toHaveBeenCalled();
+
+    const free = setup();
+    free.handlers.eventDrop(drop([13, 30]));
+    await Promise.resolve();
+    expect(free.deps.onMoveEvent).toHaveBeenCalledWith("a", {
+      startsAt: instant("13:30"),
+      resourceId: "luis",
+    });
   });
 });
