@@ -16,8 +16,8 @@ export interface AgendaViewResource {
   occupancy?: { percent: number; label: string };
 }
 
-/** A block as drawn: the band's text, already translated, when it has one (an absence). */
-export type AgendaViewBlock = AgendaBlock & { label?: string };
+/** A block as drawn: the band's text, already translated, when it has one (an absence or a known closure). */
+export type AgendaViewBlock = AgendaBlock & { label?: string; ariaLabel?: string };
 
 export interface AgendaViewEvent {
   id: string;
@@ -58,6 +58,8 @@ export interface AgendaViewProps {
   now: WallClock | null;
   onSelectSlot?(slot: AgendaSlot): void;
   onOpenEvent?(id: string): void;
+  /** A drag was refused: the block is closed or the hour already passed. */
+  onRefuseMove?(reason: "closed" | "past"): void;
   /** Resolves false when the move was refused: the event goes back to where it was. */
   onMoveEvent?(id: string, to: AgendaSlot): Promise<boolean>;
 }

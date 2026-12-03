@@ -209,10 +209,14 @@ export function useAgendaScreen({
   const { range, openMinutes } = availability;
   const blocks = useMemo(
     () =>
-      availability.blocks.map((block) => ({
-        ...block,
-        label: bandLabel(block, lens.ownerKind, t),
-      })),
+      availability.blocks.map((block) => {
+        const label = bandLabel(block, lens.ownerKind, t);
+        return {
+          ...block,
+          label,
+          ariaLabel: label ? t("agenda.band.notBookable", { text: label }) : undefined,
+        };
+      }),
     [availability.blocks, lens.ownerKind, t],
   );
 

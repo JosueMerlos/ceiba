@@ -11,6 +11,7 @@ import {
   minutesOfWall,
   nextMinute,
   timeOfWall,
+  type WallClock,
 } from "../../../lib/agenda-time";
 import { element } from "../../../lib/calendar-dom";
 import {
@@ -22,8 +23,10 @@ import {
 import { cardTier, HOUR_HEIGHT, type CardTier } from "../card-tier";
 import { useAgendaViewDensity } from "../density";
 import "../agenda-view.css";
+import { refusalReason, type RefusalReason } from "../../../lib/effective-schedule";
 import type {
   AgendaDensity,
+  AgendaSlot,
   AgendaViewBlock,
   AgendaViewEvent,
   AgendaViewProps,
@@ -106,10 +109,15 @@ function weekCard(event: AgendaViewEvent) {
   return card;
 }
 
-/** A closed stretch or an absence: a striped band, with the absence's text when it has one. */
+/** A closed stretch or an absence: a striped band, with its text, tooltip and accessible name when it has one. */
 function band(block: AgendaViewBlock) {
   const node = element("div", "agenda-band", block.label ?? "");
   node.dataset.kind = block.kind;
+  if (block.kind === "closed" && block.reason) node.dataset.reason = block.reason;
+  if (block.label) {
+    node.title = block.label;
+    if (block.ariaLabel) node.setAttribute("aria-label", block.ariaLabel);
+  }
   return node;
 }
 
@@ -155,6 +163,81 @@ function nowOffset(now: string, range: MinuteRange, density: AgendaDensity) {
   const minutes = minutesOfWall(now);
   if (minutes < range.startMinute || minutes > range.endMinute) return null;
   return ((minutes - range.startMinute) * HOUR_HEIGHT[density]) / 60;
+}
+
+/** What a drop or a click needs to decide whether that hour can be booked; the adapter reads it fresh on every call. */
+export interface AgendaHandlersDeps {
+  blocks: readonly AgendaViewBlock[];
+  now: WallClock | null;
+  timeZone: string;
+  onSelectSlot?(slot: AgendaSlot): void;
+  onMoveEvent?(id: string, to: AgendaSlot): Promise<boolean>;
+  onRefuseMove?(reason: RefusalReason): void;
+}
+
+/** The part of the library's drop info the handlers read, kept small so the tests need no calendar. */
+export interface AgendaDropInfo {
+  event: { id: unknown; start: Date };
+  oldEvent: { resourceIds?: readonly unknown[] };
+  newResource?: { id: unknown } | null;
+  revert(): void;
+}
+
+/**
+ * The four handlers of the library, separated from the calendar so they can be tested without geometry. A click or a
+ * drop over a closed band, or over an hour that already passed, is refused: the click only tells, the drop also reverts
+ * and never reaches `onMoveEvent`. `dragConstraint` runs while dragging, `eventDragStop` always ends the drag, so the
+ * refusal is kept there and read once when the drag stops.
+ */
+export function agendaHandlers(get: () => AgendaHandlersDeps) {
+  let refused: RefusalReason | null = null;
+
+  const toSlot = (start: Date, resource?: { id: unknown } | null): AgendaSlot | null => {
+    const startsAt = localDateToInstant(start, get().timeZone);
+    return startsAt ? { startsAt, resourceId: resource ? String(resource.id) : null } : null;
+  };
+
+  // A drag inside the same column may come without `newResource`: the event keeps its own.
+  const dropResource = (info: AgendaDropInfo): { id: unknown } | null => {
+    if (info.newResource) return info.newResource;
+    const own = info.oldEvent.resourceIds?.[0];
+    return own === undefined ? null : { id: own };
+  };
+
+  const reasonOf = (start: Date, resource?: { id: unknown } | null) => {
+    const deps = get();
+    const slot = toSlot(start, resource);
+    return slot ? refusalReason(deps.blocks, slot, deps) : null;
+  };
+
+  return {
+    dateClick: ({ date, resource }: { date: Date; resource?: { id: unknown } | null }) => {
+      const deps = get();
+      const slot = toSlot(date, resource);
+      if (!slot || refusalReason(deps.blocks, slot, deps) !== null) return;
+      deps.onSelectSlot?.(slot);
+    },
+    dragConstraint: (info: AgendaDropInfo) => {
+      // Written on every call, so a drag that ends on a free hour does not report the previous refusal.
+      refused = reasonOf(info.event.start, dropResource(info));
+      return refused === null;
+    },
+    eventDragStop: () => {
+      const reason = refused;
+      refused = null;
+      if (reason) get().onRefuseMove?.(reason);
+    },
+    eventDrop: (info: AgendaDropInfo) => {
+      const resource = dropResource(info);
+      if (reasonOf(info.event.start, resource) !== null) return info.revert();
+      const slot = toSlot(info.event.start, resource);
+      const move = get().onMoveEvent;
+      if (!slot || !move) return info.revert();
+      void move(String(info.event.id), slot).then((moved) => {
+        if (!moved) info.revert();
+      });
+    },
+  };
 }
 
 /** `@event-calendar/core` behind AgendaView. It runs in UTC and receives the branch's wall clock as floating times. */
@@ -208,10 +291,7 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
   );
 
   const calendar = useEventCalendar(host, [ResourceTimeGrid, TimeGrid, Interaction], () => {
-    const toSlot = (start: Date, resource?: { id: unknown } | null) => {
-      const startsAt = localDateToInstant(start, latest.current.timeZone);
-      return startsAt ? { startsAt, resourceId: resource ? String(resource.id) : null } : null;
-    };
+    const handlers = agendaHandlers(() => latest.current);
     return {
       view: VIEW[latest.current.mode],
       date: latest.current.date,
@@ -252,24 +332,10 @@ export default function EventCalendarAdapter(props: AgendaViewProps) {
         const { card } = parts(event);
         if (card) latest.current.onOpenEvent?.(card.id);
       },
-      dateClick: ({ date: clicked, resource }: { date: Date; resource?: { id: unknown } }) => {
-        const slot = toSlot(clicked, resource);
-        if (slot) latest.current.onSelectSlot?.(slot);
-      },
-      eventDrop: (info: {
-        event: Calendar.Event;
-        newResource?: { id: unknown } | null;
-        oldEvent: Calendar.Event;
-        revert(): void;
-      }) => {
-        const resourceId = info.newResource ?? { id: info.oldEvent.resourceIds?.[0] };
-        const slot = toSlot(info.event.start as Date, resourceId);
-        const move = latest.current.onMoveEvent;
-        if (!slot || !move) return info.revert();
-        void move(String(info.event.id), slot).then((moved) => {
-          if (!moved) info.revert();
-        });
-      },
+      dateClick: handlers.dateClick,
+      dragConstraint: handlers.dragConstraint,
+      eventDragStop: handlers.eventDragStop,
+      eventDrop: handlers.eventDrop,
     };
   });
 

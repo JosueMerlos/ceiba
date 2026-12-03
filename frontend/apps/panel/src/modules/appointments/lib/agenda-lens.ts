@@ -1,10 +1,9 @@
 import {
   NO_RESOURCE,
-  openForProfessional,
-  openForResource,
   type AgendaAppointment,
   type Interval,
 } from "./agenda-model";
+import { openForProfessional, openForResource } from "./effective-schedule";
 
 export type AgendaMode = "professionals" | "resources" | "week";
 export const AGENDA_MODES: readonly AgendaMode[] = ["professionals", "resources", "week"];

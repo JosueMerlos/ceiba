@@ -21,7 +21,6 @@ const MANAGUA = "America/Managua";
 const MONDAY = 1;
 const TUESDAY = 2;
 const SATURDAY = 6;
-const SUNDAY = 0;
 
 const slot = (weekday: number, starts: string, ends: string): Slot =>
   ({
@@ -54,7 +53,7 @@ const branchDay = (weekday: number) => slotsOn(branchWeek, weekday);
 
 describe("franjas abiertas (la misma regla del motor de disponibilidad)", () => {
   it("un profesional abre en la intersección de la sucursal y su horario", () => {
-    expect(openForProfessional(branchWeek, [slot(3, "07:00", "12:00")], 3)).toEqual([[480, 720]]);
+    expect(openForProfessional(branchWeek, [slot(3, "07:00", "12:00")], 3)).toEqual([[540, 720]]);
   });
 
   it("un profesional sin franjas propias queda cerrado", () => {
@@ -88,7 +87,8 @@ describe("horario efectivo del escenario", () => {
       [540, 780],
       [840, 1080],
     ]);
-    expect(outsideRanges(branchDay(TUESDAY), [540, 1080])).toEqual([]);
+    expect(outsideRanges(branchDay(TUESDAY), [540, 780])).toEqual([]);
+    expect(outsideRanges(branchDay(TUESDAY), [840, 1080])).toEqual([]);
     expect(effectiveRanges(MONDAY, branchWeek, [], "resource")).toEqual([
       [540, 780],
       [840, 1080],
@@ -132,8 +132,9 @@ describe("tramos fuera de la sucursal", () => {
     ]);
   });
 
-  it("una franja pegada a la apertura y al cierre no deja ningún tramo", () => {
-    expect(outsideRanges(branchDay(MONDAY), [540, 1080])).toEqual([]);
+  it("una franja por tramo abierto, pegada a la apertura y al cierre, no deja ningún tramo", () => {
+    expect(outsideRanges(branchDay(MONDAY), [540, 720])).toEqual([]);
+    expect(outsideRanges(branchDay(MONDAY), [840, 1020])).toEqual([]);
   });
 
   it("una franja de longitud cero no es efectiva", () => {

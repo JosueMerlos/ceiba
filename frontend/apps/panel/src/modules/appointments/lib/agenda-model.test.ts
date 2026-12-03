@@ -11,7 +11,6 @@ import {
 } from "./agenda-model";
 
 type Appointment = components["schemas"]["AgendaAppointment"];
-type Slot = components["schemas"]["WeeklyScheduleSlot"];
 type TimeOff = components["schemas"]["TimeOff"];
 
 const MANAGUA = "America/Managua";
@@ -30,9 +29,6 @@ const appointment = (overrides: Partial<Appointment>): Appointment =>
     ends_at: "2026-11-18T15:30:00.000Z",
     ...overrides,
   }) as Appointment;
-
-const slot = (weekday: number, starts: string, ends: string): Slot =>
-  ({ id: `${weekday}${starts}`, weekday, starts_at_local: starts, ends_at_local: ends }) as Slot;
 
 const timeOff = (starts_at: string, ends_at: string, reason: string | null = null): TimeOff =>
   ({ id: "t1", starts_at, ends_at, reason }) as TimeOff;

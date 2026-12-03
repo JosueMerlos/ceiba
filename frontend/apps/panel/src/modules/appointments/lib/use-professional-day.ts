@@ -4,7 +4,7 @@ import {
   useOwnerAvailability,
   type AvailabilitySlot,
 } from "../api/agenda-availability";
-import { openForProfessional } from "./agenda-model";
+import { openForProfessional } from "./effective-schedule";
 import { useAgendaPermissions } from "./agenda-permissions";
 import { weekdayOf, type PlainDate } from "./agenda-time";
 import { dayContext } from "./new-appointment-model";

@@ -10,7 +10,8 @@ beforeAll(async () => {
 });
 
 const DAY = "2026-11-18";
-const absence = (overrides: Partial<AgendaBlock> = {}): AgendaBlock => ({
+type Absence = Extract<AgendaBlock, { kind: "absence" }>;
+const absence = (overrides: Partial<Absence> = {}): Absence => ({
   resourceId: "p1",
   start: `${DAY}T14:00:00`,
   end: `${DAY}T18:00:00`,

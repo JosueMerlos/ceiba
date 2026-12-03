@@ -11,12 +11,19 @@ const SPAN_KEY = {
   },
 } as const;
 
-/** The text of an absence's band, "Ausente desde las 2:00 p. m. · Cita médica"; closed hours have none. */
+/** The text of a band: an absence with its reason, or why the hours are closed; unknown hours have none. */
 export function bandLabel(
   block: AgendaBlock,
   ownerKind: "professional" | "resource",
   t: TFunction<"appointments">,
 ): string | undefined {
+  if (block.kind === "closed") {
+    if (block.reason === "branch") return t("agenda.band.branchClosed");
+    if (block.reason === "owner") {
+      return t(ownerKind === "professional" ? "agenda.band.ownerOff" : "agenda.band.resourceOff");
+    }
+    return undefined;
+  }
   if (block.kind !== "absence") return undefined;
   const text = t(`agenda.band.${SPAN_KEY[ownerKind][block.span]}`, {
     start: clockOfWall(block.start),
