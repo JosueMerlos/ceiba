@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -1002,5 +1002,96 @@ describe("Nueva cita desde la ficha del cliente", () => {
     await waitFor(() => expect(app.router.state.location.search).toBe("?date=2026-11-18"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(state.customerReads).toEqual([]);
+  });
+});
+
+describe("Nueva cita: pendientes de M2.11", () => {
+  it("un cliente restaurado sigue siendo restaurado al volver a elegirlo desde la búsqueda", async () => {
+    const state = backend({ customerRestored: true, stats: { total: 14 } });
+    const { app, user } = await renderApp({ route });
+    const dialog = await openDialog(user);
+
+    await createCustomer(dialog, user);
+    await within(dialog).findByRole("button", { name: "Cambiar" });
+    state.customers = [{ id: "c-nuevo", full_name: "Eva Luna", phone_e164: "88881234" }];
+
+    await user.click(within(dialog).getByRole("button", { name: "Cambiar" }));
+    await user.type(within(dialog).getByRole("searchbox"), "Eva");
+    await user.click(await within(dialog).findByRole("button", { name: /Eva Luna/ }));
+    await refreshed(app);
+
+    expect(within(summary(dialog)).getByText("Eva Luna")).toBeTruthy();
+    expect(within(dialog).queryByText("Nuevo")).toBeNull();
+    expect(within(dialog).queryByText(/Cliente nuevo|14 citas/)).toBeNull();
+    expect(state.customerStatsReads).toEqual([]);
+  });
+
+  it("al enviar ya no promete cerrar sin guardar y, pasado el límite, el resultado es incierto con la misma clave", async () => {
+    const state = backend({ writeDelayMs: "infinite" });
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+    expect(within(dialog).getByText("Esc o la X cierran sin guardar.")).toBeTruthy();
+
+    // Only the request's timeout runs on the clock: the booking itself stays in flight until it fires.
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"], now: NOW });
+    fireEvent.click(submit(dialog));
+    await act(async () => {});
+    expect(within(dialog).queryByText("Esc o la X cierran sin guardar.")).toBeNull();
+
+    await act(async () => {
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(
+      within(dialog).getByText(/pudo haberse guardado: revise la agenda antes de agendarla otra vez/),
+    ).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reintentar" }));
+    await act(async () => {});
+    expect(state.writes).toHaveLength(2);
+    expect(state.writes[1]).toEqual(state.writes[0]);
+  });
+
+  it("la hora que la respuesta deja de ofrecer se suelta y no vuelve a quedar elegida si reaparece", async () => {
+    const state = backend();
+    const { app, user } = await renderApp({ route });
+    const dialog = await fill(user);
+    expect((await hour(dialog, /^10:00/)).getAttribute("aria-checked")).toBe("true");
+
+    state.availability = [nine, two];
+    await act(() =>
+      app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }),
+    );
+    await waitFor(() => expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull());
+    expect(within(dialog).getByText("Falta: hora.")).toBeTruthy();
+
+    state.availability = [nine, ten, two];
+    await act(() =>
+      app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }),
+    );
+    expect(await hour(dialog, /^10:00/)).toBeTruthy();
+    expect(within(dialog).getByRole("radio", { name: /^10:00/ }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    expect(within(dialog).getByText("Falta: hora.")).toBeTruthy();
+  });
+
+  it("un profesional que no hace el servicio deja la tira en «Lleno», como el artboard", async () => {
+    backend();
+    const { user } = await renderApp({ route: `${route}&view=week&pro=p2` });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Tinte completo/));
+
+    const days = within(within(dialog).getByRole("radiogroup", { name: "Día" })).getAllByRole(
+      "radio",
+    );
+    expect(days.map((item) => item.textContent)).toEqual([
+      "mié18Lleno",
+      "jue19Lleno",
+      "vie20Lleno",
+      "sáb21Lleno",
+      "dom22Cerrado",
+      "lun23Lleno",
+      "mar24Lleno",
+    ]);
   });
 });
