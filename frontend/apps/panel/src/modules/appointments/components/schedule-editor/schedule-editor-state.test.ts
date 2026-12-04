@@ -183,3 +183,64 @@ describe("estado del editor de horarios", () => {
     });
   });
 });
+
+describe("estado del editor: horario de la sucursal", () => {
+  const tuesday: SlotDraft = { key: "b", weekday: 2, start: "09:00", end: "13:00" };
+
+  it("replaceDay sustituye solo su día y regenera las claves", () => {
+    const state = initialEditorState([monday, tuesday], "edit");
+
+    const next = editorReducer(state, {
+      type: "replaceDay",
+      weekday: 1,
+      slots: [
+        { weekday: 1, start: "09:00", end: "12:00" },
+        { weekday: 1, start: "14:00", end: "17:00" },
+      ],
+    });
+
+    expect(next.drafts.filter((slot) => slot.weekday === 2)).toEqual([tuesday]);
+    expect(next.drafts.filter((slot) => slot.weekday === 1)).toEqual([
+      { key: "new-1", weekday: 1, start: "09:00", end: "12:00" },
+      { key: "new-2", weekday: 1, start: "14:00", end: "17:00" },
+    ]);
+  });
+
+  it("con límites, la franja nueva nace y termina dentro de la sucursal", () => {
+    const state = initialEditorState([], "edit");
+
+    const next = editorReducer(state, {
+      type: "add",
+      weekday: 1,
+      bounds: { opens: 9 * 60, closes: 13 * 60 },
+    });
+
+    expect(next.drafts).toEqual([{ key: "new-1", weekday: 1, start: "09:00", end: "13:00" }]);
+  });
+
+  it("con límites, la franja nueva no deja el día si no cabe", () => {
+    const late: SlotDraft = { key: "a", weekday: 1, start: "12:00", end: "13:00" };
+    const state = initialEditorState([late], "edit");
+
+    const next = editorReducer(state, {
+      type: "add",
+      weekday: 1,
+      bounds: { opens: 9 * 60, closes: 13 * 60 },
+    });
+
+    expect(next.drafts).toEqual([late]);
+  });
+
+  it("con límites, un día que vuelve a encenderse se recorta a la sucursal", () => {
+    const state = initialEditorState([monday], "edit");
+
+    const next = editorReducer(state, {
+      type: "toggleDay",
+      weekday: 1,
+      on: true,
+      bounds: { opens: 10 * 60, closes: 12 * 60 },
+    });
+
+    expect(next.drafts).toEqual([{ key: "new-1", weekday: 1, start: "10:00", end: "12:00" }]);
+  });
+});

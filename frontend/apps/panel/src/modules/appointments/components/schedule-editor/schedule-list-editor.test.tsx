@@ -307,3 +307,237 @@ describe("ScheduleListEditor: la semana como lista de días", () => {
     });
   });
 });
+
+describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
+  const branchWeek = [1, 2, 3, 4, 5].flatMap((weekday) => [
+    scheduleSlot(`b${weekday}m`, weekday, "09:00", "13:00"),
+    scheduleSlot(`b${weekday}t`, weekday, "14:00", "18:00"),
+  ]);
+  const ramiroTuesday = [
+    scheduleSlot("rt1", 2, "09:00", "13:00"),
+    scheduleSlot("rt2", 2, "14:00", "18:00"),
+  ];
+  const efrainWeek = [
+    scheduleSlot("em1", 1, "08:00", "12:00"),
+    scheduleSlot("em2", 1, "13:00", "17:00"),
+    scheduleSlot("es1", 6, "08:00", "12:00"),
+  ];
+
+  it("limita cada franja al horario de la sucursal y lo escribe bajo el día", async () => {
+    await renderList({ slots: ramiroTuesday, branchSlots: branchWeek });
+
+    expect(times("Martes")).toEqual([
+      formatClock("09:00"),
+      formatClock("13:00"),
+      formatClock("14:00"),
+      formatClock("18:00"),
+    ]);
+    expect(spaced(within(day("Martes")).getByText(/^Sucursal:/).textContent)).toBe(
+      "Sucursal: 9:00 a. m. – 1:00 p. m., 2:00 p. m. – 6:00 p. m.",
+    );
+    // The branch closes on Sunday: it cannot be switched on.
+    const sunday = day("Domingo");
+    expect(within(sunday).getByRole("switch", { name: "Atiende el domingo" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(within(sunday).getByText("No atiende")).toBeTruthy();
+  });
+
+  it("escribir fuera del horario de la sucursal marca el campo y no guarda", async () => {
+    const { user, onSave } = await renderList({ slots: ramiroTuesday, branchSlots: branchWeek });
+
+    const start = within(day("Martes")).getAllByRole("combobox", { name: "Martes: desde" })[0]!;
+    setTime(start, "07:30");
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(start.getAttribute("aria-invalid")).toBe("true");
+    expect(within(day("Martes")).getByRole("alert")).toBeTruthy();
+  });
+
+  it("un día con franjas de una sucursal cerrada dice que la sucursal cierra y se puede apagar", async () => {
+    const { user } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+
+    const saturday = day("Sábado");
+    expect(within(saturday).getByText("La sucursal cierra este día")).toBeTruthy();
+    const toggle = within(saturday).getByRole("switch", { name: "Atiende el sábado" });
+    expect(toggle).toHaveProperty("disabled", false);
+
+    await user.click(toggle);
+    expect(within(day("Sábado")).getByText("No atiende")).toBeTruthy();
+    expect(within(day("Sábado")).getByRole("switch", { name: "Atiende el sábado" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("una franja nueva nace dentro del horario de la sucursal", async () => {
+    const { user } = await renderList({
+      slots: [scheduleSlot("m1", 1, "08:00", "12:00")],
+      branchSlots: branchWeek,
+    });
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Agregar franja" }));
+
+    expect(times("Lunes")).toEqual([
+      formatClock("08:00"),
+      formatClock("12:00"),
+      formatClock("12:00"),
+      formatClock("16:00"),
+    ]);
+  });
+
+  it("avisa por franja lo que queda fuera, con su descripción accesible", async () => {
+    await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+
+    const monday = day("Lunes");
+    expect(spaced(within(monday).getByText(/antes de abrir/).textContent)).toBe(
+      "8:00 a. m. – 12:00 p. m.: antes de abrir (9:00 a. m.).",
+    );
+    const start = within(monday).getAllByRole("combobox", { name: "Lunes: desde" })[0]!;
+    expect(start.getAttribute("aria-describedby")).toBe(
+      within(monday).getByText(/antes de abrir/).id,
+    );
+    expect(
+      spaced(within(day("Sábado")).getByText(/día cerrado de la sucursal/).textContent),
+    ).toBe("8:00 a. m. – 12:00 p. m.: en un día cerrado de la sucursal.");
+  });
+
+  it("guardar con horas fuera no envía y pide ajustar el día", async () => {
+    const { user, onSave } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(
+      within(day("Lunes")).getByText("Ajuste las franjas al horario de la sucursal para guardar."),
+    ).toBeTruthy();
+    expect(
+      within(day("Lunes")).getByRole("button", { name: "Ajustar el lunes" }),
+    ).toBeTruthy();
+  });
+
+  it("«Ajustar» recorta el día, quita los avisos y «Deshacer» lo devuelve", async () => {
+    const onDirtyChange = vi.fn();
+    const { user, onSave } = await renderList({
+      slots: efrainWeek,
+      branchSlots: branchWeek,
+      onDirtyChange,
+    });
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Ajustar el lunes" }));
+
+    expect(times("Lunes")).toEqual([
+      formatClock("09:00"),
+      formatClock("12:00"),
+      formatClock("14:00"),
+      formatClock("17:00"),
+    ]);
+    expect(within(day("Lunes")).queryByText(/antes de abrir/)).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Deshacer el lunes" }));
+    expect(times("Lunes")).toEqual([
+      formatClock("08:00"),
+      formatClock("12:00"),
+      formatClock("13:00"),
+      formatClock("17:00"),
+    ]);
+    expect(within(day("Lunes")).getByText(/antes de abrir/)).toBeTruthy();
+  });
+
+  it("«Ajustar» un día sin nada dentro de la sucursal lo deja apagado", async () => {
+    const { user } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+
+    await user.click(within(day("Sábado")).getByRole("button", { name: "Ajustar el sábado" }));
+
+    expect(within(day("Sábado")).getByText("No atiende")).toBeTruthy();
+    expect(within(day("Sábado")).getByRole("switch", { name: "Atiende el sábado" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("con todo ajustado guarda solo lo que cae dentro y sin el sábado", async () => {
+    const { user, onSave } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Ajustar el lunes" }));
+    await user.click(within(day("Sábado")).getByRole("button", { name: "Ajustar el sábado" }));
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave).toHaveBeenCalledWith({
+      slots: [
+        { weekday: 1, starts_at_local: "09:00", ends_at_local: "12:00" },
+        { weekday: 1, starts_at_local: "14:00", ends_at_local: "17:00" },
+      ],
+    });
+  });
+
+  it("una franja que solo cruza el almuerzo avisa pero guarda", async () => {
+    const { user, onSave } = await renderList({
+      slots: [scheduleSlot("m1", 1, "12:00", "15:00")],
+      branchSlots: branchWeek,
+    });
+
+    expect(within(day("Lunes")).getByText(/en el cierre de 1:00 p\. m\. a 2:00 p\. m\./)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({
+        slots: [{ weekday: 1, starts_at_local: "12:00", ends_at_local: "15:00" }],
+      }),
+    );
+  });
+
+  it("con la sucursal ilegible lo dice, no limita las horas y deja guardar", async () => {
+    const { user, onSave } = await renderList({
+      slots: [scheduleSlot("m1", 1, "07:30", "12:00")],
+      branchSlots: null,
+    });
+
+    expect(
+      screen.getByText("No se pudo leer el horario de la sucursal; las horas no se limitan."),
+    ).toBeTruthy();
+    expect(within(day("Lunes")).queryByText(/antes de abrir/)).toBeNull();
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Agregar franja" }));
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+  });
+
+  it("un recurso sin franjas propias lo dice y, al vaciar, confirma que seguirá el horario de la sucursal", async () => {
+    const { user, onSave } = await renderList({
+      slots: [scheduleSlot("r1", 1, "09:00", "13:00")],
+      branchSlots: branchWeek,
+      ownerKind: "resource",
+    });
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Quitar franja" }));
+    expect(
+      screen.getByText("Sin horario propio: sigue el horario de la sucursal."),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Dejar sin horario?" });
+    expect(within(confirm).getByText("Seguirá el horario de la sucursal.")).toBeTruthy();
+    await user.click(within(confirm).getByRole("button", { name: "Dejar sin horario" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ slots: [] }));
+  });
+
+  it("un recurso con franjas se limita igual que un profesional", async () => {
+    await renderList({
+      slots: [scheduleSlot("r1", 1, "08:00", "12:00")],
+      branchSlots: branchWeek,
+      ownerKind: "resource",
+    });
+
+    expect(
+      spaced(within(day("Lunes")).getByText(/antes de abrir/).textContent),
+    ).toBe("8:00 a. m. – 12:00 p. m.: antes de abrir (9:00 a. m.).");
+  });
+});

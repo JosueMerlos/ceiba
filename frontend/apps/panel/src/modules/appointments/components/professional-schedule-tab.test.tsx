@@ -118,6 +118,29 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
     });
   });
 
+  it("al abrir la pestaña lee el horario de la sucursal una sola vez y limita las horas a él", async () => {
+    asCompanyManager();
+    servicesBackend();
+    const backend = staffBackend({
+      professionals: [efrain],
+      schedules: { p1: [scheduleSlot("own", 1, "07:00", "12:00")] },
+      branchSchedules: { [ids.branchA]: BRANCH_WEEK },
+    });
+    const { user } = await openProfessionals();
+
+    const dialog = await openEditSchedule(user);
+    const monday = await within(dialog).findByRole("group", { name: "Lunes" });
+    expect(backend.branchScheduleReads).toEqual([ids.branchA]);
+    expect(within(monday).getByText(/antes de abrir/)).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Usar horario de la sucursal" }));
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "¿Usar el horario de la sucursal?",
+    });
+    await user.click(within(confirm).getByRole("button", { name: "Reemplazar" }));
+    expect(backend.branchScheduleReads).toEqual([ids.branchA]);
+  });
+
   it("sin permiso de editar el horario del profesional no se ofrece copiar ni se lee el de la sucursal", async () => {
     asCompanyManager(
       STAFF_MANAGER_PERMISSIONS.filter((item) => item !== "appointments.schedule.manage"),

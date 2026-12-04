@@ -4,6 +4,8 @@ import {
   copyDay,
   isUsableSlot,
   moveSlot,
+  outsideBranchProblems,
+  reopenedDay,
   resizeEnd,
   resizeStart,
   sameWeek,
@@ -284,5 +286,64 @@ describe("sameWeek", () => {
       false,
     );
     expect(sameWeek([], [])).toBe(true);
+  });
+});
+
+describe("horas fuera del horario de la sucursal", () => {
+  const branch = (...slots: Array<[number, string, string]>) =>
+    slots.map(([weekday, start, end]) => ({ weekday, start, end }));
+
+  it("clasifica antes de abrir, en el cierre y los días cerrados; el cierre intermedio no bloquea", () => {
+    const { parts, blockingDays } = outsideBranchProblems(
+      [draft("a", 1, "08:00", "12:00"), draft("b", 1, "13:00", "17:00")],
+      branch([1, "09:00", "13:00"], [1, "14:00", "18:00"]),
+    );
+
+    expect(parts.get("a")).toEqual([{ kind: "beforeOpen", start: 8 * 60, end: 9 * 60 }]);
+    expect(parts.get("b")).toEqual([{ kind: "gap", start: 13 * 60, end: 14 * 60 }]);
+    expect([...blockingDays]).toEqual([1]);
+  });
+
+  it("un día que la sucursal cierra bloquea con su propio motivo", () => {
+    const { parts, blockingDays } = outsideBranchProblems(
+      [draft("s", 6, "08:00", "12:00")],
+      branch([1, "09:00", "13:00"]),
+    );
+
+    expect(parts.get("s")).toEqual([{ kind: "branchClosed", start: 8 * 60, end: 12 * 60 }]);
+    expect([...blockingDays]).toEqual([6]);
+  });
+
+  it("una franja dentro de la sucursal no deja tramos ni bloqueos", () => {
+    const { parts, blockingDays } = outsideBranchProblems(
+      [draft("m", 1, "09:00", "12:00")],
+      branch([1, "09:00", "13:00"], [1, "14:00", "18:00"]),
+    );
+
+    expect(parts.size).toBe(0);
+    expect(blockingDays.size).toBe(0);
+  });
+});
+
+describe("franjas nuevas con el horario de la sucursal", () => {
+  it("addSlotTo nace y termina dentro de los límites del día", () => {
+    expect(addSlotTo([], 1, "k", { opens: 9 * 60, closes: 13 * 60 })).toEqual([
+      { key: "k", weekday: 1, start: "09:00", end: "13:00" },
+    ]);
+  });
+
+  it("addSlotTo no añade nada si no queda hueco antes del cierre", () => {
+    expect(
+      addSlotTo([draft("a", 1, "12:00", "13:00")], 1, "k", { opens: 9 * 60, closes: 13 * 60 }),
+    ).toEqual([draft("a", 1, "12:00", "13:00")]);
+  });
+
+  it("reopenedDay recorta lo restaurado a los límites y usa la apertura si no queda nada", () => {
+    expect(
+      reopenedDay([draft("a", 1, "08:00", "12:00")], 1, () => "k", { opens: 10 * 60, closes: 11 * 60 }),
+    ).toEqual([{ key: "k", weekday: 1, start: "10:00", end: "11:00" }]);
+    expect(reopenedDay([], 6, () => "k", { opens: 9 * 60, closes: 10 * 60 })).toEqual([
+      { key: "k", weekday: 6, start: "09:00", end: "10:00" },
+    ]);
   });
 });

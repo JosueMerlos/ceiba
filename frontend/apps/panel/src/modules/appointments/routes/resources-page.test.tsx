@@ -92,7 +92,10 @@ describe("Recursos", () => {
 
     it("Datos crea el recurso al continuar y Horario lo guarda al terminar", async () => {
       asManager();
-      const backend = staffBackend({ resources: [sillon] });
+      const backend = staffBackend({
+        resources: [sillon],
+        branchSchedules: { [ids.branchA]: [scheduleSlot("b2", 2, "09:00", "17:00")] },
+      });
       const { user } = await openResources();
 
       const dialog = await fillData(user);
@@ -262,6 +265,7 @@ describe("Recursos", () => {
       const backend = staffBackend({
         resources: [sillon],
         schedules: { r1: [scheduleSlot("sl1", 2, "09:00", "13:00")] },
+        branchSchedules: { [ids.branchA]: [scheduleSlot("b2", 2, "09:00", "13:00")] },
       });
       const { user } = await openResources();
 
@@ -451,6 +455,31 @@ describe("Recursos", () => {
 });
 
 describe("Recursos: detalle compacto", () => {
+  it("un recurso sin franjas sigue el horario de la sucursal y lo dice", async () => {
+    asManager(STAFF_READER_PERMISSIONS);
+    staffBackend({
+      resources: [sillon],
+      schedules: { r1: [] },
+      branchSchedules: {
+        [ids.branchA]: [1, 2, 3, 4, 5].flatMap((day) => [
+          scheduleSlot(`bm${day}`, day, "09:00", "13:00"),
+          scheduleSlot(`bt${day}`, day, "14:00", "18:00"),
+        ]),
+      },
+    });
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
+    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
+
+    const terms = await within(schedule).findAllByRole("term");
+    expect(terms.map((term) => term.textContent)).toEqual(["Lun–Vie:", "Sáb–Dom:"]);
+    expect(terms[0]!.nextElementSibling?.textContent).toContain("9:00");
+    expect(within(schedule).getByText("Sigue el horario de la sucursal")).toBeTruthy();
+    expect(within(schedule).queryByText("Sin horario")).toBeNull();
+  });
+
   it("un recurso sin franjas muestra una sola línea «Sin horario», no siete días cerrados", async () => {
     asManager(STAFF_READER_PERMISSIONS);
     staffBackend({ resources: [sillon], schedules: { r1: [] } });

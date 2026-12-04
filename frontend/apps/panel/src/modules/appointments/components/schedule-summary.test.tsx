@@ -51,3 +51,55 @@ describe("ScheduleSummary", () => {
     expect(screen.queryByText("Cerrado")).toBeNull();
   });
 });
+
+describe("ScheduleSummary: horario efectivo", () => {
+  const branchWeek = [1, 2, 3, 4, 5].flatMap((day) => [
+    scheduleSlot(`b${day}m`, day, "09:00", "13:00"),
+    scheduleSlot(`b${day}t`, day, "14:00", "18:00"),
+  ]);
+  const declaredWeek = [1, 2, 3, 4, 5].flatMap((day) => [
+    scheduleSlot(`d${day}m`, day, "08:00", "12:00"),
+    scheduleSlot(`d${day}t`, day, "13:00", "17:00"),
+  ]);
+
+  it("muestra el efectivo y, si difiere, también lo declarado con su chip", async () => {
+    await renderWithI18n(
+      <ScheduleSummary slots={declaredWeek} branchSlots={branchWeek} ownerKind="professional" />,
+    );
+
+    expect(rows()).toEqual([
+      ["Lun–Vie:", `${range("09:00", "12:00")}, ${range("14:00", "17:00")}`],
+    ]);
+    expect(screen.getByText(/^Declarado:/).textContent).toContain(range("08:00", "12:00"));
+    expect(screen.getByText(/^Declarado:/).textContent).toContain(range("13:00", "17:00"));
+    expect(screen.getByText("Horas fuera de la sucursal")).toBeTruthy();
+  });
+
+  it("sin diferencia muestra solo el resumen", async () => {
+    await renderWithI18n(<ScheduleSummary slots={branchWeek} branchSlots={branchWeek} />);
+
+    expect(rows()).toHaveLength(1);
+    expect(screen.queryByText(/^Declarado:/)).toBeNull();
+    expect(screen.queryByText("Horas fuera de la sucursal")).toBeNull();
+  });
+
+  it("un recurso sin franjas sigue el horario de la sucursal", async () => {
+    await renderWithI18n(
+      <ScheduleSummary slots={[]} branchSlots={branchWeek} ownerKind="resource" />,
+    );
+
+    expect(rows()).toEqual([
+      ["Lun–Vie:", `${range("09:00", "13:00")}, ${range("14:00", "18:00")}`],
+    ]);
+    expect(screen.getByText("Sigue el horario de la sucursal")).toBeTruthy();
+  });
+
+  it("un profesional sin franjas no hereda la sucursal: «Sin horario»", async () => {
+    await renderWithI18n(
+      <ScheduleSummary slots={[]} branchSlots={branchWeek} ownerKind="professional" />,
+    );
+
+    expect(screen.getByText("Sin horario")).toBeTruthy();
+    expect(screen.queryAllByRole("term")).toHaveLength(0);
+  });
+});

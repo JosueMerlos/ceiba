@@ -757,6 +757,10 @@ describe("Profesionales: sucursal y horario", () => {
     const backend = staffBackend({
       professionals: [bothBranches],
       schedules: { p1: [scheduleSlot("sl1", 1, "08:00", "12:00")] },
+      branchSchedules: {
+        [ids.branchA]: [scheduleSlot("bc1", 1, "08:00", "18:00")],
+        [ids.branchA2]: [scheduleSlot("bn1", 1, "08:00", "18:00")],
+      },
     });
     const { user } = await openProfessionals();
 
@@ -795,7 +799,10 @@ describe("Profesionales: sucursal y horario", () => {
   it("mientras se guarda el horario, el botón del pie queda ocupado", async () => {
     asCompanyManager();
     servicesBackend();
-    staffBackend({ professionals: [efrain] });
+    staffBackend({
+      professionals: [efrain],
+      branchSchedules: { [ids.branchA]: [scheduleSlot("b1", 1, "09:00", "17:00")] },
+    });
     let release = () => {};
     server.use(
       http.put(
@@ -846,6 +853,7 @@ describe("Profesionales: sucursal y horario", () => {
     staffBackend({
       professionals: [efrain],
       schedules: { p1: [scheduleSlot("sl1", 1, "08:00", "12:00")] },
+      branchSchedules: { [ids.branchA]: [scheduleSlot("b1", 1, "08:00", "18:00")] },
       scheduleOverlap: true,
     });
     const { user } = await openProfessionals();
@@ -1022,6 +1030,42 @@ describe("Profesionales: detalle compacto", () => {
       }),
       branches: [centro],
     });
+
+  it("muestra el horario efectivo y, debajo, el declarado con el chip de horas fuera", async () => {
+    asReception();
+    servicesBackend({ services: [corte] });
+    staffBackend({
+      professionals: [efrain],
+      schedules: { p1: week },
+      branchSchedules: {
+        [ids.branchA]: [1, 2, 3, 4, 5].flatMap((day) => [
+          scheduleSlot(`bm${day}`, day, "09:00", "13:00"),
+          scheduleSlot(`bt${day}`, day, "14:00", "18:00"),
+        ]),
+      },
+    });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
+
+    const terms = await within(schedule).findAllByRole("term");
+    expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+      [
+        "Lun–Vie:",
+        `${formatClock("09:00")} – ${formatClock("12:00")}, ${formatClock("14:00")} – ${formatClock("18:00")}`,
+      ],
+      ["Sáb–Dom:", "Cerrado"],
+    ]);
+    expect(screen.getByText(/^Declarado:/).textContent).toContain(
+      `${formatClock("08:00")} – ${formatClock("12:00")}`,
+    );
+    expect(screen.getByText(/^Declarado:/).textContent).toContain(
+      `${formatClock("13:00")} – ${formatClock("18:00")}`,
+    );
+    expect(within(panel).getByText("Horas fuera de la sucursal")).toBeTruthy();
+  });
 
   it("la recepción ve la tarjeta flotante con el horario resumido en tres líneas, sin grilla ni scroll", async () => {
     asReception();
