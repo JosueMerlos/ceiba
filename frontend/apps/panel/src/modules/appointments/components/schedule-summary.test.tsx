@@ -69,6 +69,7 @@ describe("ScheduleSummary: horario efectivo", () => {
 
     expect(rows()).toEqual([
       ["Lun–Vie:", `${range("09:00", "12:00")}, ${range("14:00", "17:00")}`],
+      ["Sáb–Dom:", "Cerrado"],
     ]);
     expect(screen.getByText(/^Declarado:/).textContent).toContain(range("08:00", "12:00"));
     expect(screen.getByText(/^Declarado:/).textContent).toContain(range("13:00", "17:00"));
@@ -78,7 +79,8 @@ describe("ScheduleSummary: horario efectivo", () => {
   it("sin diferencia muestra solo el resumen", async () => {
     await renderWithI18n(<ScheduleSummary slots={branchWeek} branchSlots={branchWeek} />);
 
-    expect(rows()).toHaveLength(1);
+    expect(rows()).toHaveLength(2);
+    expect(rows()[1]).toEqual(["Sáb–Dom:", "Cerrado"]);
     expect(screen.queryByText(/^Declarado:/)).toBeNull();
     expect(screen.queryByText("Horas fuera de la sucursal")).toBeNull();
   });
@@ -90,6 +92,7 @@ describe("ScheduleSummary: horario efectivo", () => {
 
     expect(rows()).toEqual([
       ["Lun–Vie:", `${range("09:00", "13:00")}, ${range("14:00", "18:00")}`],
+      ["Sáb–Dom:", "Cerrado"],
     ]);
     expect(screen.getByText("Sigue el horario de la sucursal")).toBeTruthy();
   });

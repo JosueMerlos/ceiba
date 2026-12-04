@@ -1,11 +1,6 @@
 import type { components } from "@ceiba/api-client";
 import type { AgendaBlock, Interval } from "./agenda-model";
-import {
-  clockOfMinutes,
-  minutesOfClock,
-  toWallClock,
-  type WallClock,
-} from "./agenda-time";
+import { clockOfMinutes, minutesOfClock, toWallClock, type WallClock } from "./agenda-time";
 
 type WeeklyScheduleSlot = components["schemas"]["WeeklyScheduleSlot"];
 type OwnerKind = "professional" | "resource";
@@ -43,10 +38,7 @@ const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 const hhmm = (minutes: number) => clockOfMinutes(minutes).slice(0, 5);
 
 /** Minutes since local midnight: [start, end). */
-export const slotsOn = (
-  slots: readonly WeeklyScheduleSlot[],
-  weekday: number,
-): Interval[] =>
+export const slotsOn = (slots: readonly WeeklyScheduleSlot[], weekday: number): Interval[] =>
   slots
     .filter((slot) => slot.weekday === weekday)
     .map(
@@ -193,7 +185,13 @@ export function closedReasons(
   return points.slice(0, -1).flatMap((from, index) => {
     const to = points[index + 1]!;
     return from < to
-      ? [{ start: from, end: to, reason: insideBranch(from) ? ("owner" as const) : ("branch" as const) }]
+      ? [
+          {
+            start: from,
+            end: to,
+            reason: insideBranch(from) ? ("owner" as const) : ("branch" as const),
+          },
+        ]
       : [];
   });
 }

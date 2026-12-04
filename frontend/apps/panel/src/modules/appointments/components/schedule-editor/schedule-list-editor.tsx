@@ -5,9 +5,10 @@ import {
   formatList,
   formatZoneName,
   useTranslation,
+  type TFunction,
 } from "@ceiba/i18n";
 import { Button, ConfirmDialog, Switch, toast } from "@ceiba/ui";
-import { CircleAlert, Copy, Plus, X } from "lucide-react";
+import { CircleAlert, Copy, Plus, TriangleAlert, X } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -20,6 +21,14 @@ import {
 } from "react";
 import { BranchTimeRangeField } from "../../../../platform/forms/branch-fields";
 import {
+  branchBounds,
+  clipDay,
+  type BranchBounds,
+  type OutsideRange,
+} from "../../lib/effective-schedule";
+import {
+  clockAt,
+  outsideBranchProblems,
   sameWeek,
   toDrafts,
   toPayload,
@@ -34,6 +43,7 @@ import { FormAlert } from "../form-alert";
 import { editorReducer, initialEditorState, type EditorAction } from "./schedule-editor-state";
 
 type WeeklyScheduleSlot = components["schemas"]["WeeklyScheduleSlot"];
+type OwnerKind = "professional" | "resource";
 
 export interface ScheduleListEditorProps {
   slots: readonly WeeklyScheduleSlot[];
@@ -51,9 +61,46 @@ export interface ScheduleListEditorProps {
   switcher?: ReactNode;
   /** Present (and editable): «Usar horario de la sucursal» copies the branch's week it resolves to. */
   loadBranchSchedule?(): Promise<readonly WeeklyScheduleSlot[]>;
+  /** The branch's week: limits and warnings. Absent while it is being read, `null` when it could not be read. */
+  branchSlots?: readonly WeeklyScheduleSlot[] | null;
+  /** A resource without hours of its own follows the branch; a professional without hours is closed. */
+  ownerKind?: OwnerKind;
 }
 
 const byStart = (a: SlotDraft, b: SlotDraft) => a.start.localeCompare(b.start);
+
+/** The ranges of one day, sorted: what «Deshacer» compares to know whether the day still is as it was adjusted. */
+const daySignature = (slots: readonly Pick<SlotDraft, "start" | "end">[]) =>
+  slots
+    .map(({ start, end }) => `${start}-${end}`)
+    .sort()
+    .join(",");
+
+/** «Fuera del horario de la sucursal (abre 9:00 a. m.; cerrada de 1:00 p. m. a 2:00 p. m.)». */
+function outsideLabel(parts: readonly OutsideRange[], t: TFunction<"appointments">): string {
+  const reasons = parts.map((part) => {
+    switch (part.kind) {
+      case "beforeOpen":
+        // The stretch runs from the slot's start to the branch's opening: the warning names the opening.
+        return t("catalog.schedule.list.outside.opens", { time: formatClock(clockAt(part.end)) });
+      case "afterClose":
+        // The stretch runs from the branch's closing to the slot's end: the warning names the closing.
+        return t("catalog.schedule.list.outside.closes", {
+          time: formatClock(clockAt(part.start)),
+        });
+      case "gap":
+        return t("catalog.schedule.list.outside.gap", {
+          start: formatClock(clockAt(part.start)),
+          end: formatClock(clockAt(part.end)),
+        });
+      default:
+        return t("catalog.schedule.list.outside.branchClosedDay");
+    }
+  });
+  return t("catalog.schedule.list.outside.text", { reasons: reasons.join("; ") });
+}
+
+const isBlocking = (parts: readonly OutsideRange[]) => parts.some((part) => part.kind !== "gap");
 
 /**
  * Weekly hours as a list of days, for modals: a switch per day and each slot as a time pill. Same reducer, validations
@@ -70,13 +117,15 @@ export function ScheduleListEditor({
   timeZone,
   switcher,
   loadBranchSchedule,
+  branchSlots,
+  ownerKind = "professional",
 }: ScheduleListEditorProps) {
   const { t } = useTranslation(["appointments", "common"]);
   const editable = onSave !== undefined;
   const [state, dispatch] = useReducer(editorReducer, undefined, () =>
     initialEditorState(toDrafts(slots), "edit"),
   );
-  const { drafts } = state;
+  const { drafts, attempted } = state;
   // The branch week arrives after an await; whether to ask first depends on the week by then, not when it was asked.
   const latestDrafts = useRef(drafts);
   useEffect(() => {
@@ -85,6 +134,10 @@ export function ScheduleListEditor({
   const [pendingCopy, setPendingCopy] = useState<readonly WeeklyScheduleSlot[] | null>(null);
   const [copying, setCopying] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  /** The days adjusted with «Ajustar», with the slots they had and the result they must still show to offer «Deshacer». */
+  const [adjusted, setAdjusted] = useState<
+    Record<number, { before: Array<Omit<SlotDraft, "key">>; signature: string }>
+  >({});
 
   const saved = useMemo(() => toDrafts(slots), [slots]);
   const dirty = !sameWeek(drafts, saved);
@@ -93,6 +146,19 @@ export function ScheduleListEditor({
   // A pill shows its problem as soon as it has one: a picked time is a deliberate choice, not half-typed text.
   const problems = editable ? validateSlots(drafts) : new Map<string, SlotProblem>();
   const dayLabels = useWeekdayLabels();
+
+  const branchWeek = useMemo(
+    () =>
+      branchSlots
+        ? toDrafts(branchSlots).map(({ weekday, start, end }) => ({ weekday, start, end }))
+        : [],
+    [branchSlots],
+  );
+  const outside = useMemo(
+    () => (Array.isArray(branchSlots) ? outsideBranchProblems(drafts, branchWeek) : null),
+    [drafts, branchSlots, branchWeek],
+  );
+  const blocking = (outside?.blockingDays.size ?? 0) > 0;
 
   const copyWeek = (week: readonly WeeklyScheduleSlot[]) =>
     dispatch({
@@ -118,6 +184,10 @@ export function ScheduleListEditor({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!onSave || validateSlots(drafts).size > 0) return;
+    if (blocking) {
+      dispatch({ type: "attempt" });
+      return;
+    }
     // Emptying a week that had hours stops all booking: that is asked, not assumed.
     if (drafts.length === 0 && saved.length > 0) setConfirmEmpty(true);
     else await save();
@@ -127,9 +197,33 @@ export function ScheduleListEditor({
     if (!onSave) return;
     try {
       await onSave(toPayload(drafts));
+      setAdjusted({});
     } catch {
       // The caller already shows why (serverMessages); the week stays as it is to be fixed.
     }
+  }
+
+  function adjustDay(weekday: number) {
+    if (!Array.isArray(branchSlots)) return;
+    const before = drafts
+      .filter((slot) => slot.weekday === weekday)
+      .map(({ weekday: day, start, end }) => ({ weekday: day, start, end }));
+    const clipped = clipDay(drafts, weekday, branchSlots);
+    dispatch({ type: "replaceDay", weekday, slots: clipped });
+    setAdjusted((current) => ({
+      ...current,
+      [weekday]: { before, signature: daySignature(clipped) },
+    }));
+  }
+
+  function undoDay(weekday: number) {
+    const entry = adjusted[weekday];
+    if (!entry) return;
+    dispatch({ type: "replaceDay", weekday, slots: entry.before });
+    setAdjusted((current) => {
+      const { [weekday]: _removed, ...rest } = current;
+      return rest;
+    });
   }
 
   const content = (
@@ -158,18 +252,54 @@ export function ScheduleListEditor({
         ) : null}
       </div>
 
+      {branchSlots === null ? (
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {t("catalog.schedule.list.branchUnknown")}
+        </p>
+      ) : null}
+
+      {Array.isArray(branchSlots) && ownerKind === "resource" && drafts.length === 0 ? (
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {t("catalog.schedule.list.followsBranchNote")}
+        </p>
+      ) : null}
+
       <div className="overflow-hidden rounded-xl border">
-        {WEEK_ORDER.map((weekday) => (
-          <DayRow
-            key={weekday}
-            weekday={weekday}
-            name={dayLabels[weekday] ?? ""}
-            slots={drafts.filter((slot) => slot.weekday === weekday).sort(byStart)}
-            problems={problems}
-            editable={editable}
-            dispatch={dispatch}
-          />
-        ))}
+        {WEEK_ORDER.map((weekday) => {
+          const daySlots = drafts.filter((slot) => slot.weekday === weekday).sort(byStart);
+          const dayParts = daySlots.flatMap((slot) => outside?.parts.get(slot.key) ?? []);
+          const dayOutside = new Map(
+            daySlots.map((slot) => [slot.key, outside?.parts.get(slot.key) ?? []]),
+          );
+          const undo = adjusted[weekday];
+          return (
+            <DayRow
+              key={weekday}
+              weekday={weekday}
+              name={dayLabels[weekday] ?? ""}
+              slots={daySlots}
+              problems={problems}
+              editable={editable}
+              dispatch={dispatch}
+              branchDay={
+                Array.isArray(branchSlots)
+                  ? branchSlots.filter((slot) => slot.weekday === weekday)
+                  : undefined
+              }
+              bounds={Array.isArray(branchSlots) ? branchBounds(branchSlots, weekday) : null}
+              outside={dayOutside}
+              ownerKind={ownerKind}
+              mustClip={attempted && (outside?.blockingDays.has(weekday) ?? false)}
+              adjustable={
+                dayParts.length > 0 ||
+                (undo !== undefined && daySignature(daySlots) === undo.signature)
+              }
+              canUndo={undo !== undefined && daySignature(daySlots) === undo.signature}
+              onAdjust={() => adjustDay(weekday)}
+              onUndo={() => undoDay(weekday)}
+            />
+          );
+        })}
       </div>
 
       <FormAlert
@@ -195,7 +325,11 @@ export function ScheduleListEditor({
         open={confirmEmpty}
         onOpenChange={setConfirmEmpty}
         title={t("catalog.schedule.list.emptyConfirm.title")}
-        description={t("catalog.schedule.list.emptyConfirm.description")}
+        description={t(
+          ownerKind === "resource"
+            ? "catalog.schedule.list.emptyConfirm.resourceDescription"
+            : "catalog.schedule.list.emptyConfirm.description",
+        )}
         confirmLabel={t("catalog.schedule.list.emptyConfirm.confirm")}
         cancelLabel={t("common:cancel")}
         onConfirm={() => {
@@ -222,6 +356,15 @@ function DayRow({
   problems,
   editable,
   dispatch,
+  branchDay,
+  bounds,
+  outside,
+  ownerKind,
+  mustClip,
+  adjustable,
+  canUndo,
+  onAdjust,
+  onUndo,
 }: {
   weekday: number;
   name: string;
@@ -229,18 +372,31 @@ function DayRow({
   problems: ReadonlyMap<string, SlotProblem>;
   editable: boolean;
   dispatch(action: EditorAction): void;
+  /** The branch's slots that day; `undefined` while unknown or unreadable. */
+  branchDay: WeeklyScheduleSlot[] | undefined;
+  bounds: BranchBounds | null;
+  outside: ReadonlyMap<string, OutsideRange[]>;
+  ownerKind: OwnerKind;
+  mustClip: boolean;
+  adjustable: boolean;
+  canUndo: boolean;
+  onAdjust(): void;
+  onUndo(): void;
 }) {
   const { t } = useTranslation("appointments");
   const errorId = useId();
   const day = name.toLocaleLowerCase("es");
   const open = slots.length > 0;
-  const messages = dayProblems(slots, problems).map((problem) =>
+  const closedByBranch = branchDay !== undefined && branchDay.length === 0;
+  const branchOpen = branchDay !== undefined && branchDay.length > 0;
+  const messages: string[] = dayProblems(slots, problems).map((problem) =>
     problem.kind === "required"
       ? t("catalog.schedule.list.errors.required")
       : problem.kind === "endBeforeStart"
         ? t("catalog.schedule.list.errors.endBeforeStart", { range: problem.range })
         : t("catalog.schedule.list.errors.overlap", { ranges: problem.ranges }),
   );
+  if (mustClip) messages.push(t("catalog.schedule.list.mustClip"));
 
   return (
     <div
@@ -257,7 +413,10 @@ function DayRow({
       {editable ? (
         <Switch
           checked={open}
-          onCheckedChange={(on) => dispatch({ type: "toggleDay", weekday, on })}
+          disabled={closedByBranch && !open}
+          onCheckedChange={(on) =>
+            dispatch({ type: "toggleDay", weekday, on, bounds: bounds ?? undefined })
+          }
           aria-label={t("catalog.schedule.list.attends", { day })}
           className="h-5 w-[34px] data-[state=unchecked]:bg-muted-foreground/40 [&>span]:size-3.5 [&>span[data-state=checked]]:translate-x-[17px] [&>span[data-state=unchecked]]:translate-x-px"
         />
@@ -270,8 +429,10 @@ function DayRow({
                 key={slot.key}
                 slot={slot}
                 day={name}
-                invalid={problems.has(slot.key)}
+                invalid={problems.has(slot.key) || isBlocking(outside.get(slot.key) ?? [])}
                 errorId={messages.length > 0 ? errorId : undefined}
+                outside={branchOpen ? outside.get(slot.key) : undefined}
+                bounds={bounds}
                 dispatch={dispatch}
               />
             ) : (
@@ -286,21 +447,62 @@ function DayRow({
               </span>
             ),
           )}
-          {editable ? (
+          {editable && !closedByBranch ? (
             <button
               type="button"
               aria-label={t("catalog.schedule.addSlot")}
               title={t("catalog.schedule.addSlot")}
-              onClick={() => dispatch({ type: "add", weekday })}
+              onClick={() => dispatch({ type: "add", weekday, bounds: bounds ?? undefined })}
               className="grid size-[30px] place-items-center rounded-lg border border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary/35 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Plus className="size-3.5" aria-hidden="true" />
             </button>
           ) : null}
+          {editable && adjustable ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-[30px] rounded-lg px-2.5 text-[0.8125rem] font-semibold"
+              aria-label={
+                canUndo
+                  ? t("catalog.schedule.list.undoNamed", { day })
+                  : t("catalog.schedule.list.clipNamed", { day })
+              }
+              onClick={canUndo ? onUndo : onAdjust}
+            >
+              {canUndo
+                ? t("catalog.schedule.list.undo", { day })
+                : t("catalog.schedule.list.clip", { day })}
+            </Button>
+          ) : null}
         </div>
       ) : (
-        <span className="flex-1 text-muted-foreground">{t("catalog.schedule.list.off")}</span>
+        <span className="flex-1 text-muted-foreground">
+          {ownerKind === "resource"
+            ? t("catalog.schedule.list.offResource")
+            : t("catalog.schedule.list.off")}
+        </span>
       )}
+      {branchOpen ? (
+        <span className="basis-full pl-[96px] text-xs text-muted-foreground">
+          {t("catalog.schedule.list.branchHours", {
+            ranges: branchDay
+              .map((slot) =>
+                t("catalog.schedule.slotRange", {
+                  start: formatClock(slot.starts_at_local),
+                  end: formatClock(slot.ends_at_local),
+                }),
+              )
+              .join(", "),
+          })}
+        </span>
+      ) : null}
+      {closedByBranch && open ? (
+        <span className="basis-full pl-[96px] text-xs text-muted-foreground">
+          {t("catalog.schedule.list.branchClosedDay")}
+        </span>
+      ) : null}
       {messages.length > 0 ? (
         <div
           role="alert"
@@ -325,38 +527,59 @@ function SlotPill({
   day,
   invalid,
   errorId,
+  outside,
+  bounds,
   dispatch,
 }: {
   slot: SlotDraft;
   day: string;
   invalid: boolean;
   errorId: string | undefined;
+  outside: readonly OutsideRange[] | undefined;
+  bounds: BranchBounds | null;
   dispatch(action: EditorAction): void;
 }) {
   const { t } = useTranslation("appointments");
+  const warningId = useId();
+  const warning = outside && outside.length > 0 ? outsideLabel(outside, t) : null;
+  const describedBy =
+    [warning ? warningId : null, invalid ? errorId : null].filter(Boolean).join(" ") || undefined;
   return (
-    <span
-      data-slot="slot-pill"
-      data-invalid={invalid || undefined}
-      className="inline-flex h-[30px] items-center gap-1 rounded-lg bg-sidebar pr-1 pl-2.5 text-[0.8125rem] tabular-nums data-invalid:bg-(--appointment-missed-bg)"
-    >
-      <BranchTimeRangeField
-        variant="inline"
-        value={{ start: slot.start, end: slot.end }}
-        onChange={(range) => dispatch({ type: "change", key: slot.key, ...range })}
-        startLabel={t("catalog.schedule.list.start", { day })}
-        endLabel={t("catalog.schedule.list.end", { day })}
-        aria-invalid={invalid}
-        aria-describedby={invalid ? errorId : undefined}
-      />
-      <button
-        type="button"
-        aria-label={t("catalog.schedule.removeSlot")}
-        onClick={() => dispatch({ type: "remove", key: slot.key })}
-        className="grid size-[22px] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+    <span className="grid gap-0.5">
+      <span
+        data-slot="slot-pill"
+        data-invalid={invalid || undefined}
+        className="inline-flex h-[30px] items-center gap-1 rounded-lg bg-sidebar pr-1 pl-2.5 text-[0.8125rem] tabular-nums data-invalid:bg-(--appointment-missed-bg)"
       >
-        <X className="size-3" aria-hidden="true" />
-      </button>
+        <BranchTimeRangeField
+          variant="inline"
+          value={{ start: slot.start, end: slot.end }}
+          onChange={(range) => dispatch({ type: "change", key: slot.key, ...range })}
+          startLabel={t("catalog.schedule.list.start", { day })}
+          endLabel={t("catalog.schedule.list.end", { day })}
+          min={bounds ? clockAt(bounds.opens) : undefined}
+          max={bounds ? clockAt(bounds.closes) : undefined}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+        />
+        <button
+          type="button"
+          aria-label={t("catalog.schedule.removeSlot")}
+          onClick={() => dispatch({ type: "remove", key: slot.key })}
+          className="grid size-[22px] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <X className="size-3" aria-hidden="true" />
+        </button>
+      </span>
+      {warning ? (
+        <span
+          id={warningId}
+          className="inline-flex items-center gap-1 text-xs text-override-foreground"
+        >
+          <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
+          {warning}
+        </span>
+      ) : null}
     </span>
   );
 }

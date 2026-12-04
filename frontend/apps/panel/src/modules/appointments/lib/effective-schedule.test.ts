@@ -172,9 +172,7 @@ describe("closedReasons", () => {
   });
 
   it("sin horario de sucursal conocido todo es del dueño", () => {
-    expect(closedReasons([720, 840], null)).toEqual([
-      { start: 720, end: 840, reason: "owner" },
-    ]);
+    expect(closedReasons([720, 840], null)).toEqual([{ start: 720, end: 840, reason: "owner" }]);
   });
 });
 
@@ -204,22 +202,42 @@ const absence: AgendaBlock = {
 describe("refusalReason", () => {
   it("una banda cerrada o una ausencia no se puede agendar; un hueco sí", () => {
     expect(
-      refusalReason([closed, absence], { resourceId: "p1", startsAt: at("12:30") }, { now: null, timeZone: MANAGUA }),
+      refusalReason(
+        [closed, absence],
+        { resourceId: "p1", startsAt: at("12:30") },
+        { now: null, timeZone: MANAGUA },
+      ),
     ).toBe("closed");
     expect(
-      refusalReason([closed, absence], { resourceId: "p2", startsAt: at("15:30") }, { now: null, timeZone: MANAGUA }),
+      refusalReason(
+        [closed, absence],
+        { resourceId: "p2", startsAt: at("15:30") },
+        { now: null, timeZone: MANAGUA },
+      ),
     ).toBe("closed");
     expect(
-      refusalReason([closed, absence], { resourceId: "p1", startsAt: at("13:30") }, { now: null, timeZone: MANAGUA }),
+      refusalReason(
+        [closed, absence],
+        { resourceId: "p1", startsAt: at("13:30") },
+        { now: null, timeZone: MANAGUA },
+      ),
     ).toBeNull();
   });
 
   it("la banda de otra columna no bloquea; la vista Semana mira todas", () => {
     expect(
-      refusalReason([closed], { resourceId: "p2", startsAt: at("12:30") }, { now: null, timeZone: MANAGUA }),
+      refusalReason(
+        [closed],
+        { resourceId: "p2", startsAt: at("12:30") },
+        { now: null, timeZone: MANAGUA },
+      ),
     ).toBeNull();
     expect(
-      refusalReason([closed], { resourceId: null, startsAt: at("12:30") }, { now: null, timeZone: MANAGUA }),
+      refusalReason(
+        [closed],
+        { resourceId: null, startsAt: at("12:30") },
+        { now: null, timeZone: MANAGUA },
+      ),
     ).toBe("closed");
   });
 
@@ -232,7 +250,11 @@ describe("refusalReason", () => {
       refusalReason([], { resourceId: "p1", startsAt: at("14:00") }, { now, timeZone: MANAGUA }),
     ).toBeNull();
     expect(
-      refusalReason([], { resourceId: "p1", startsAt: at("09:00") }, { now: null, timeZone: MANAGUA }),
+      refusalReason(
+        [],
+        { resourceId: "p1", startsAt: at("09:00") },
+        { now: null, timeZone: MANAGUA },
+      ),
     ).toBeNull();
   });
 });

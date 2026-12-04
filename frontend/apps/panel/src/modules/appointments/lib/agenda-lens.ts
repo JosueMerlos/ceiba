@@ -1,8 +1,4 @@
-import {
-  NO_RESOURCE,
-  type AgendaAppointment,
-  type Interval,
-} from "./agenda-model";
+import { NO_RESOURCE, type AgendaAppointment, type Interval } from "./agenda-model";
 import { openForProfessional, openForResource } from "./effective-schedule";
 
 export type AgendaMode = "professionals" | "resources" | "week";

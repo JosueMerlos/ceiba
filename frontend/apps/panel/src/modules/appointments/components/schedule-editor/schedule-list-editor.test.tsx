@@ -392,16 +392,22 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     await renderList({ slots: efrainWeek, branchSlots: branchWeek });
 
     const monday = day("Lunes");
-    expect(spaced(within(monday).getByText(/antes de abrir/).textContent)).toBe(
-      "8:00 a. m. – 12:00 p. m.: antes de abrir (9:00 a. m.).",
-    );
+    expect(
+      spaced(
+        within(monday).getByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/)
+          .textContent,
+      ),
+    ).toBe("Fuera del horario de la sucursal (abre 9:00 a. m.)");
+    expect(
+      spaced(within(monday).getByText(/cerrada de 1:00 p\. m\. a 2:00 p\. m\./).textContent),
+    ).toBe("Fuera del horario de la sucursal (cerrada de 1:00 p. m. a 2:00 p. m.)");
     const start = within(monday).getAllByRole("combobox", { name: "Lunes: desde" })[0]!;
     expect(start.getAttribute("aria-describedby")).toBe(
-      within(monday).getByText(/antes de abrir/).id,
+      within(monday).getByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/).id,
     );
-    expect(
-      spaced(within(day("Sábado")).getByText(/día cerrado de la sucursal/).textContent),
-    ).toBe("8:00 a. m. – 12:00 p. m.: en un día cerrado de la sucursal.");
+    // A day the branch closes does not repeat a warning per slot.
+    expect(within(day("Sábado")).getByText("La sucursal cierra este día")).toBeTruthy();
+    expect(within(day("Sábado")).queryByText(/^Fuera del horario/)).toBeNull();
   });
 
   it("guardar con horas fuera no envía y pide ajustar el día", async () => {
@@ -414,7 +420,9 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
       within(day("Lunes")).getByText("Ajuste las franjas al horario de la sucursal para guardar."),
     ).toBeTruthy();
     expect(
-      within(day("Lunes")).getByRole("button", { name: "Ajustar el lunes" }),
+      within(day("Lunes")).getByRole("button", {
+        name: "Ajustar el lunes al horario de la sucursal",
+      }),
     ).toBeTruthy();
   });
 
@@ -426,7 +434,11 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
       onDirtyChange,
     });
 
-    await user.click(within(day("Lunes")).getByRole("button", { name: "Ajustar el lunes" }));
+    await user.click(
+      within(day("Lunes")).getByRole("button", {
+        name: "Ajustar el lunes al horario de la sucursal",
+      }),
+    );
 
     expect(times("Lunes")).toEqual([
       formatClock("09:00"),
@@ -434,7 +446,9 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
       formatClock("14:00"),
       formatClock("17:00"),
     ]);
-    expect(within(day("Lunes")).queryByText(/antes de abrir/)).toBeNull();
+    expect(
+      within(day("Lunes")).queryByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/),
+    ).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
 
@@ -445,13 +459,19 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
       formatClock("13:00"),
       formatClock("17:00"),
     ]);
-    expect(within(day("Lunes")).getByText(/antes de abrir/)).toBeTruthy();
+    expect(
+      within(day("Lunes")).getByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/),
+    ).toBeTruthy();
   });
 
   it("«Ajustar» un día sin nada dentro de la sucursal lo deja apagado", async () => {
     const { user } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
 
-    await user.click(within(day("Sábado")).getByRole("button", { name: "Ajustar el sábado" }));
+    await user.click(
+      within(day("Sábado")).getByRole("button", {
+        name: "Ajustar el sábado al horario de la sucursal",
+      }),
+    );
 
     expect(within(day("Sábado")).getByText("No atiende")).toBeTruthy();
     expect(within(day("Sábado")).getByRole("switch", { name: "Atiende el sábado" })).toHaveProperty(
@@ -463,8 +483,16 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   it("con todo ajustado guarda solo lo que cae dentro y sin el sábado", async () => {
     const { user, onSave } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
 
-    await user.click(within(day("Lunes")).getByRole("button", { name: "Ajustar el lunes" }));
-    await user.click(within(day("Sábado")).getByRole("button", { name: "Ajustar el sábado" }));
+    await user.click(
+      within(day("Lunes")).getByRole("button", {
+        name: "Ajustar el lunes al horario de la sucursal",
+      }),
+    );
+    await user.click(
+      within(day("Sábado")).getByRole("button", {
+        name: "Ajustar el sábado al horario de la sucursal",
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "Pie del modal" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
@@ -482,7 +510,11 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
       branchSlots: branchWeek,
     });
 
-    expect(within(day("Lunes")).getByText(/en el cierre de 1:00 p\. m\. a 2:00 p\. m\./)).toBeTruthy();
+    expect(
+      within(day("Lunes")).getByText(
+        /^Fuera del horario de la sucursal \(cerrada de 1:00 p\. m\. a 2:00 p\. m\.\)$/,
+      ),
+    ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Pie del modal" }));
 
     await waitFor(() =>
@@ -501,7 +533,9 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     expect(
       screen.getByText("No se pudo leer el horario de la sucursal; las horas no se limitan."),
     ).toBeTruthy();
-    expect(within(day("Lunes")).queryByText(/antes de abrir/)).toBeNull();
+    expect(
+      within(day("Lunes")).queryByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/),
+    ).toBeNull();
 
     await user.click(within(day("Lunes")).getByRole("button", { name: "Agregar franja" }));
     await user.click(screen.getByRole("button", { name: "Pie del modal" }));
@@ -517,9 +551,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     });
 
     await user.click(within(day("Lunes")).getByRole("button", { name: "Quitar franja" }));
-    expect(
-      screen.getByText("Sin horario propio: sigue el horario de la sucursal."),
-    ).toBeTruthy();
+    expect(screen.getByText("Sin horario propio: sigue el horario de la sucursal.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Pie del modal" }));
 
     const confirm = await screen.findByRole("alertdialog", { name: "¿Dejar sin horario?" });
@@ -537,7 +569,10 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     });
 
     expect(
-      spaced(within(day("Lunes")).getByText(/antes de abrir/).textContent),
-    ).toBe("8:00 a. m. – 12:00 p. m.: antes de abrir (9:00 a. m.).");
+      spaced(
+        within(day("Lunes")).getByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/)
+          .textContent,
+      ),
+    ).toBe("Fuera del horario de la sucursal (abre 9:00 a. m.)");
   });
 });

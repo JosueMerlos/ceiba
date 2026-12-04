@@ -58,9 +58,7 @@ describe("bandLabel", () => {
   });
 
   it("una banda cerrada dice por qué: sucursal cerrada o el dueño no atiende", () => {
-    const closed = (
-      reason?: "branch" | "owner",
-    ): AgendaBlock => ({
+    const closed = (reason?: "branch" | "owner"): AgendaBlock => ({
       resourceId: "p1",
       start: `${DAY}T12:00:00`,
       end: `${DAY}T13:00:00`,

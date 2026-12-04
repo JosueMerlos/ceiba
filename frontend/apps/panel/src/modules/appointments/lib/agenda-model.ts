@@ -120,15 +120,13 @@ export function closedBlocks({
       const open = column.openOn(weekday);
       const branchOpen = column.branchOpenOn?.(weekday) ?? null;
       const closed = closedWithin(open, range).flatMap((gap) =>
-        closedReasons(gap, branchOpen).map(
-          (part): AgendaBlock => ({
-            resourceId: column.id,
-            start: at(part.start),
-            end: at(part.end),
-            kind: "closed",
-            reason: part.reason,
-          }),
-        ),
+        closedReasons(gap, branchOpen).map((part): AgendaBlock => ({
+          resourceId: column.id,
+          start: at(part.start),
+          end: at(part.end),
+          kind: "closed",
+          reason: part.reason,
+        })),
       );
       const absent = column.timeOffs.flatMap((timeOff): AgendaBlock[] => {
         const startWall = toWallClock(timeOff.starts_at, timeZone);

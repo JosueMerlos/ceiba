@@ -368,12 +368,17 @@ export function scheduleQuery(
   };
 }
 
-export function useBranchScheduleQuery(branchId: string | undefined) {
+export function useBranchScheduleQuery(
+  branchId: string | undefined,
+  options: { enabled?: boolean } = {},
+) {
   const client = useApiClient();
   const scope = useCatalogScope();
   return useQuery({
     ...scheduleQuery(client, scope, branchId ?? ""),
-    enabled: !!branchId,
+    enabled: !!branchId && (options.enabled ?? true),
+    // A branch whose hours cannot be read is a state of the screen, not an error that unmounts it.
+    throwOnError: false,
   });
 }
 

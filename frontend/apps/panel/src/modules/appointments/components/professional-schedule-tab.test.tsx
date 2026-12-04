@@ -131,7 +131,9 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
     const dialog = await openEditSchedule(user);
     const monday = await within(dialog).findByRole("group", { name: "Lunes" });
     expect(backend.branchScheduleReads).toEqual([ids.branchA]);
-    expect(within(monday).getByText(/antes de abrir/)).toBeTruthy();
+    expect(
+      within(monday).getByText(/^Fuera del horario de la sucursal \(abre 8:00 a\. m\.\)$/),
+    ).toBeTruthy();
 
     await user.click(within(dialog).getByRole("button", { name: "Usar horario de la sucursal" }));
     const confirm = await screen.findByRole("alertdialog", {
@@ -153,12 +155,22 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
     });
     const { user } = await openProfessionals();
 
-    const dialog = await openEditSchedule(user);
+    // The read-only detail card reads the branch's week to show the effective hours; the dialog must not add a read.
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    await within(panel).findByRole("region", { name: "Horario semanal" });
+    const reads = backend.branchScheduleReads.length;
+
+    await user.click(within(panel).getByRole("button", { name: "Editar profesional" }));
+    const dialog = await screen.findByRole("dialog", { name: "Don Efraín" });
+    const tabs = within(dialog).getByRole("tablist", { name: "Secciones" });
+    await user.click(within(tabs).getByRole("tab", { name: "Sucursal y horario" }));
+    await within(dialog).findByRole("group", { name: "Lunes" });
 
     expect(
       within(dialog).queryByRole("button", { name: "Usar horario de la sucursal" }),
     ).toBeNull();
     expect(within(dialog).queryByRole("switch")).toBeNull();
-    expect(backend.branchScheduleReads).toEqual([]);
+    expect(backend.branchScheduleReads).toHaveLength(reads);
   });
 });

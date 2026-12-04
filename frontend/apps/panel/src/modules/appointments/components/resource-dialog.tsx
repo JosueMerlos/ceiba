@@ -93,6 +93,7 @@ export function NewResourceDialog({ branch, onOpenChange }: ResourceDialogProps)
         <OwnerScheduleTab
           slots={reads.schedule}
           branch={branch}
+          ownerKind="resource"
           writes={writes}
           formId={formId}
           onDirtyChange={flow.setDirty}
@@ -168,6 +169,7 @@ export function EditResourceDialog({
         <OwnerScheduleTab
           slots={reads.schedule}
           branch={branch}
+          ownerKind="resource"
           writes={writes}
           formId={footer.editable ? formId : undefined}
           onDirtyChange={setDirty}

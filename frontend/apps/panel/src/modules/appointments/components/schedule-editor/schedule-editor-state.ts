@@ -6,6 +6,7 @@ import {
   resizeEnd,
   resizeStart,
   slotProblem,
+  type BranchBounds,
   type SlotDraft,
 } from "../../lib/schedule";
 
@@ -39,12 +40,14 @@ export interface EditorState {
 export type EditorAction =
   | { type: "edit" }
   | { type: "reset"; drafts: SlotDraft[]; mode: EditorMode }
-  | { type: "add"; weekday: number }
+  | { type: "add"; weekday: number; bounds?: BranchBounds }
   | { type: "create"; weekday: number; start: string; end: string }
   | { type: "move"; key: string; weekday: number; start: string }
   | { type: "resizeStart"; key: string; start: string }
   | { type: "resizeEnd"; key: string; end: string }
-  | { type: "toggleDay"; weekday: number; on: boolean }
+  | { type: "toggleDay"; weekday: number; on: boolean; bounds?: BranchBounds }
+  /** The day becomes exactly these ranges (clipped to the branch): what «Ajustar» applies. */
+  | { type: "replaceDay"; weekday: number; slots: readonly Omit<SlotDraft, "key">[] }
   /** A range picked in the list editor, kept as chosen: the validation says when it is reversed. */
   | { type: "change"; key: string; start: string; end: string }
   | { type: "remove"; key: string }
@@ -100,7 +103,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "reset":
       return { ...initialEditorState(action.drafts, action.mode), lastKey: state.lastKey };
     case "add":
-      return withNewKey(state, (key) => addSlotTo(state.drafts, action.weekday, key));
+      return withNewKey(state, (key) =>
+        addSlotTo(state.drafts, action.weekday, key, action.bounds),
+      );
     case "create": {
       const { weekday, start, end } = action;
       return withNewKey(state, (key) => [...state.drafts, { key, weekday, start, end }]);
@@ -115,8 +120,19 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
       if (!action.on) return { ...state, drafts: others, popover: null };
       let lastKey = state.lastKey;
-      const restored = reopenedDay(state.entry, action.weekday, () => `new-${++lastKey}`);
+      const restored = reopenedDay(
+        state.entry,
+        action.weekday,
+        () => `new-${++lastKey}`,
+        action.bounds,
+      );
       return { ...state, drafts: [...others, ...restored], lastKey };
+    }
+    case "replaceDay": {
+      let lastKey = state.lastKey;
+      const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
+      const replaced = action.slots.map((slot) => ({ ...slot, key: `new-${++lastKey}` }));
+      return { ...state, drafts: [...others, ...replaced], lastKey, popover: null };
     }
     case "change": {
       const { key, start, end } = action;

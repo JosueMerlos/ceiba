@@ -340,7 +340,10 @@ describe("franjas nuevas con el horario de la sucursal", () => {
 
   it("reopenedDay recorta lo restaurado a los límites y usa la apertura si no queda nada", () => {
     expect(
-      reopenedDay([draft("a", 1, "08:00", "12:00")], 1, () => "k", { opens: 10 * 60, closes: 11 * 60 }),
+      reopenedDay([draft("a", 1, "08:00", "12:00")], 1, () => "k", {
+        opens: 10 * 60,
+        closes: 11 * 60,
+      }),
     ).toEqual([{ key: "k", weekday: 1, start: "10:00", end: "11:00" }]);
     expect(reopenedDay([], 6, () => "k", { opens: 9 * 60, closes: 10 * 60 })).toEqual([
       { key: "k", weekday: 6, start: "09:00", end: "10:00" },
