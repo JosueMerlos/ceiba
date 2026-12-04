@@ -1035,19 +1035,22 @@ describe("Nueva cita: pendientes de M2.11", () => {
     // Only the request's timeout runs on the clock: the booking itself stays in flight until it fires.
     vi.useFakeTimers({ toFake: ["Date", "setTimeout"], now: NOW });
     fireEvent.click(submit(dialog));
-    await act(async () => {});
+    // Let the request reach the backend before the clock moves: only the timeout is on it.
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(state.writes).toHaveLength(1);
     expect(within(dialog).queryByText("Esc o la X cierran sin guardar.")).toBeNull();
 
-    await act(async () => {
-      vi.advanceTimersByTime(15_000);
-    });
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(
-      within(dialog).getByText(/pudo haberse guardado: revise la agenda antes de agendarla otra vez/),
+      within(dialog).getByText(
+        /pudo haberse guardado: revise la agenda antes de agendarla otra vez/,
+      ),
     ).toBeTruthy();
 
+    // The retry itself is not on the clock: only the timeout above needed it.
+    vi.useRealTimers();
     fireEvent.click(within(dialog).getByRole("button", { name: "Reintentar" }));
-    await act(async () => {});
-    expect(state.writes).toHaveLength(2);
+    await waitFor(() => expect(state.writes).toHaveLength(2));
     expect(state.writes[1]).toEqual(state.writes[0]);
   });
 
@@ -1058,20 +1061,18 @@ describe("Nueva cita: pendientes de M2.11", () => {
     expect((await hour(dialog, /^10:00/)).getAttribute("aria-checked")).toBe("true");
 
     state.availability = [nine, two];
-    await act(() =>
-      app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }),
-    );
+    await act(() => app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }));
     await waitFor(() => expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull());
     expect(within(dialog).getByText("Falta: hora.")).toBeTruthy();
 
     state.availability = [nine, ten, two];
-    await act(() =>
-      app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }),
-    );
+    await act(() => app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }));
     expect(await hour(dialog, /^10:00/)).toBeTruthy();
-    expect(within(dialog).getByRole("radio", { name: /^10:00/ }).getAttribute("aria-checked")).toBe(
-      "false",
-    );
+    expect(
+      within(dialog)
+        .getByRole("radio", { name: /^10:00/ })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
     expect(within(dialog).getByText("Falta: hora.")).toBeTruthy();
   });
 

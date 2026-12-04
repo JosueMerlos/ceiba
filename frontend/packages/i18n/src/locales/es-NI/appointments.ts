@@ -98,6 +98,7 @@ export const appointments = {
       time: "Hora",
       noSlots: "No hay horas libres ese día.",
       slotsFailed: "No se pudieron cargar las horas libres.",
+      inThePast: "Esa hora ya pasó. Elija otra.",
     },
     booking: {
       subtitle: "{{branch}} · horas de {{zone}}",

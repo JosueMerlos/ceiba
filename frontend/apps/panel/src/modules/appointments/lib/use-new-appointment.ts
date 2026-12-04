@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCustomerQuery } from "../../../platform/customers/api";
 import type { AgendaProfessional } from "../api/agenda";
 import { useAgendaBranchSchedule, useFreeSlots } from "../api/agenda-availability";
@@ -45,7 +45,10 @@ export interface PickedCustomer {
 
 /** The customer of the booking: the one picked here or, until someone touches it, the one whose file opened the modal. */
 function useBookingCustomer(branchId: string, customerId: string | null) {
-  const [picked, pick] = useState<PickedCustomer | null | undefined>(undefined);
+  const [picked, setPicked] = useState<PickedCustomer | null | undefined>(undefined);
+  // The search list knows nothing of the archived record behind a phone: an id restored here must stay restored when
+  // the same customer is picked again from the search, or its history would be shown and its figures asked for.
+  const restored = useRef(new Set<string>());
   const fromFile = useCustomerQuery(branchId, customerId ?? "", {
     enabled: customerId !== null,
     throwOnError: false,
@@ -60,6 +63,14 @@ function useBookingCustomer(branchId: string, customerId: string | null) {
           origin: "known" as const,
         }
       : null;
+  const pick = (customer: PickedCustomer | null) => {
+    if (customer?.origin === "restored") restored.current.add(customer.id);
+    setPicked(
+      customer && customer.origin === "known" && restored.current.has(customer.id)
+        ? { ...customer, origin: "restored" }
+        : customer,
+    );
+  };
   return {
     customer: picked === undefined ? initial : picked,
     customerLoading: picked === undefined && fromFile.isLoading,
@@ -144,6 +155,16 @@ export function useNewAppointment({
         )
       : null;
   }, [serviceIds, canAttend, answer, now, choice, lost, bufferBeforeMinutes, timeZone]);
+  // The chosen hour is only as good as the current answer: once it is no longer offered it is let go, and it does not
+  // come back by itself if a later answer offers it again. While another query is pending there is no answer yet, so
+  // the hour survives a change of professional that still offers it.
+  useEffect(() => {
+    if (!wanted || !byDay || !availability.isSuccess) return;
+    const offered = [...byDay.values()].some((slots) => findWanted(slots, wanted) !== null);
+    // Forgetting it (not just hiding it) is what keeps a later answer from selecting it again.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the selection must be reconciled with the server answer
+    if (!offered) setWanted(null);
+  }, [wanted, byDay, availability.isSuccess]);
   const cells = dayCells({ days, today, byDay, schedule: schedule ?? null });
   const day = shownDay(cells, pickedDay);
   const slots = byDay?.get(day) ?? [];

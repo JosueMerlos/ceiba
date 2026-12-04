@@ -132,7 +132,7 @@ export function SummaryAside(props: SummaryProps) {
       </div>
       <footer className="flex flex-col gap-2 border-t bg-card px-5 py-4">
         <SubmitArea booking={booking} onSubmit={props.onSubmit} />
-        {booking.outcome?.kind === "uncertain" ? null : (
+        {booking.outcome?.kind === "uncertain" || booking.isBooking ? null : (
           <span className="text-center text-xs text-muted-foreground">
             {t("agenda.booking.escape")}
           </span>

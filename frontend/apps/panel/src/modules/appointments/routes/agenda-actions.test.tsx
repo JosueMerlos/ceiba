@@ -16,9 +16,7 @@ const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
 const CONFLICT = { status: 409, code: "appointments.slot_unavailable" };
 
 // Wednesday 18 November 2026, 10:00 in Managua: the day of the scenario is still ahead.
-beforeEach(() =>
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-17T16:00:00.000Z") }),
-);
+beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-17T16:00:00.000Z") }));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();

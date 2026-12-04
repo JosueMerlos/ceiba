@@ -1,11 +1,14 @@
+import { isApiError } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import { Button, toast } from "@ceiba/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { validationMessage } from "../../../../platform/forms/api-error-messages";
-import type { AgendaAppointment, AgendaProfessional } from "../../api/agenda";
+import { agendaKeys, type AgendaAppointment, type AgendaProfessional } from "../../api/agenda";
 import { useRescheduleAppointment } from "../../api/agenda-mutations";
 import type { Branch } from "../../api/catalog";
-import { dayInZone } from "../../lib/agenda-time";
+import { useCatalogScope } from "../../api/shared";
+import { dayInZone, todayInZone } from "../../lib/agenda-time";
 import { createIdempotencyKeys } from "../../lib/idempotency-keys";
 import { FormAlert } from "../form-alert";
 import { DayAndTimeFields, ProfessionalField, useSlotSelection } from "./slot-fields";
@@ -27,12 +30,15 @@ export function RescheduleForm({
 }: RescheduleFormProps) {
   const { t } = useTranslation("appointments");
   const timeZone = branch.time_zone;
+  const queryClient = useQueryClient();
+  const { organizationId, companyId } = useCatalogScope();
   const [keys] = useState(() => createIdempotencyKeys());
   const move = useRescheduleAppointment(branch.id);
   const serviceIds = useMemo(
     () => appointment.services.map((line) => line.service_id),
     [appointment.services],
   );
+  const today = todayInZone(timeZone);
   const selection = useSlotSelection({
     branchId: branch.id,
     serviceIds,
@@ -40,8 +46,14 @@ export function RescheduleForm({
       professionalId: appointment.professional_id,
       day: dayInZone(appointment.starts_at, timeZone),
     },
+    today,
   });
-  const invalid = validationMessage(move.error, t);
+  // The hour was free when it was offered and is gone by the time it is saved: the list must be asked again.
+  const pastHour =
+    isApiError(move.error) &&
+    move.error.status === 422 &&
+    move.error.errors.some((item) => item.field === "starts_at" && item.code === "in_the_past");
+  const invalid = pastHour ? t("agenda.form.inThePast") : validationMessage(move.error, t);
 
   function submit() {
     if (!selection.startsAt) return;
@@ -53,6 +65,11 @@ export function RescheduleForm({
           keys.settle();
           toast.success(t("agenda.detail.moved"));
           onDone();
+        },
+        onError: () => {
+          void queryClient.invalidateQueries({
+            queryKey: agendaKeys.availability(organizationId, companyId),
+          });
         },
       },
     );
