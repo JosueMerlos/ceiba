@@ -1,5 +1,5 @@
-import { NO_RESOURCE, type AgendaAppointment, type Interval } from "./agenda-model";
-import { openForProfessional, openForResource } from "./effective-schedule";
+import { NO_RESOURCE, type AgendaAppointment } from "./agenda-model";
+import { effectiveRanges, openForProfessional, type Interval } from "./effective-schedule";
 
 export type AgendaMode = "professionals" | "resources" | "week";
 export const AGENDA_MODES: readonly AgendaMode[] = ["professionals", "resources", "week"];
@@ -25,7 +25,7 @@ const byProfessional: AgendaLens = {
 const byResource: AgendaLens = {
   ownerKind: "resource",
   columnOf: ({ resource_id: id }, columnIds) => (id && columnIds.has(id) ? id : NO_RESOURCE),
-  openOn: (branch, own, weekday) => (branch ? openForResource(branch, own, weekday) : []),
+  openOn: (branch, own, weekday) => effectiveRanges(weekday, branch, own, "resource"),
   movable: false,
 };
 

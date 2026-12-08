@@ -1,5 +1,5 @@
 import type { components } from "@ceiba/api-client";
-import { closedReasons } from "./effective-schedule";
+import { closedReasons, type Interval } from "./effective-schedule";
 import { ACTIVE_STATUSES } from "./agenda-status";
 import {
   clockOfMinutes,
@@ -13,9 +13,6 @@ import {
 type Schemas = components["schemas"];
 export type AgendaAppointment = Schemas["AgendaAppointment"];
 type TimeOff = Schemas["TimeOff"];
-
-/** Minutes since local midnight: [start, end). */
-export type Interval = readonly [number, number];
 
 export interface MinuteRange {
   startMinute: number;

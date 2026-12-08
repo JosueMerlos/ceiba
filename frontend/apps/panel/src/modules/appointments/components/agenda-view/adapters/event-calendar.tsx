@@ -23,7 +23,7 @@ import {
 import { cardTier, HOUR_HEIGHT, type CardTier } from "../card-tier";
 import { useAgendaViewDensity } from "../density";
 import "../agenda-view.css";
-import { refusalReason, type RefusalReason } from "../../../lib/effective-schedule";
+import { refusalReason, type RefusalReason } from "../../../lib/agenda-bookability";
 import type {
   AgendaDensity,
   AgendaSlot,

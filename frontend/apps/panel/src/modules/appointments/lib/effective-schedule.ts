@@ -1,9 +1,11 @@
 import type { components } from "@ceiba/api-client";
-import type { AgendaBlock, Interval } from "./agenda-model";
-import { clockOfMinutes, minutesOfClock, toWallClock, type WallClock } from "./agenda-time";
+import { clockAt, isClock, minutesOfClock, WEEK_ORDER } from "./agenda-time";
 
 type WeeklyScheduleSlot = components["schemas"]["WeeklyScheduleSlot"];
 type OwnerKind = "professional" | "resource";
+
+/** Minutes since local midnight: [start, end). */
+export type Interval = readonly [number, number];
 
 /** A range of the week in the editor's "HH:MM" form, ready for `summarizeWeek`. */
 export interface WeekRange {
@@ -23,9 +25,6 @@ export type OutsideRange =
   | { kind: "beforeOpen" | "afterClose" | "gap"; start: number; end: number }
   | { kind: "branchClosed"; start: number; end: number };
 
-/** Why a start cannot be booked: the branch or the owner is closed, or the hour already passed. */
-export type RefusalReason = "closed" | "past";
-
 /** A closed stretch split by what closes it: the branch itself (its lunch, its night) or the owner. */
 export interface ClosedPart {
   start: number;
@@ -33,18 +32,20 @@ export interface ClosedPart {
   reason: "branch" | "owner";
 }
 
-const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+/** The API's slots as editable week ranges. */
+export const toRanges = (slots: readonly WeeklyScheduleSlot[]): WeekRange[] =>
+  slots.map(({ weekday, starts_at_local: start, ends_at_local: end }) => ({ weekday, start, end }));
 
-const hhmm = (minutes: number) => clockOfMinutes(minutes).slice(0, 5);
-
-/** Minutes since local midnight: [start, end). */
-export const slotsOn = (slots: readonly WeeklyScheduleSlot[], weekday: number): Interval[] =>
-  slots
-    .filter((slot) => slot.weekday === weekday)
-    .map(
-      (slot) => [minutesOfClock(slot.starts_at_local), minutesOfClock(slot.ends_at_local)] as const,
-    )
+/** The usable ranges of one day as minutes since midnight, sorted: [start, end). */
+export const rangesOn = (ranges: readonly WeekRange[], weekday: number): Interval[] =>
+  ranges
+    .filter((range) => range.weekday === weekday && isClock(range.start) && isClock(range.end))
+    .map(({ start, end }) => [minutesOfClock(start), minutesOfClock(end)] as const)
     .sort((a, b) => a[0] - b[0]);
+
+/** The hours of one day of a weekly schedule, sorted: [start, end). */
+export const slotsOn = (slots: readonly WeeklyScheduleSlot[], weekday: number): Interval[] =>
+  rangesOn(toRanges(slots), weekday);
 
 export function intersect(first: readonly Interval[], second: readonly Interval[]): Interval[] {
   return first.flatMap(([startA, endA]) =>
@@ -54,6 +55,21 @@ export function intersect(first: readonly Interval[], second: readonly Interval[
       return start < end ? [[start, end]] : [];
     }),
   );
+}
+
+/** The parts of `[start, end)` that `covered` leaves open: the complement of `intersect`. */
+export function subtract([start, end]: Interval, covered: readonly Interval[]): Interval[] {
+  const parts: Interval[] = [];
+  let cursor = start;
+  for (const [opens, closes] of [...covered].sort((a, b) => a[0] - b[0])) {
+    if (closes <= cursor) continue;
+    if (opens >= end) break;
+    if (opens > cursor) parts.push([cursor, Math.min(opens, end)]);
+    cursor = Math.max(cursor, closes);
+    if (cursor >= end) break;
+  }
+  if (cursor < end) parts.push([cursor, end]);
+  return parts;
 }
 
 /** A professional works inside the branch's hours; without hours of their own they are closed. */
@@ -96,8 +112,8 @@ export function effectiveWeek(
   return WEEK_ORDER.flatMap((weekday) =>
     effectiveRanges(weekday, branch, own, ownerKind).map(([start, end]) => ({
       weekday,
-      start: hhmm(start),
-      end: hhmm(end),
+      start: clockAt(start),
+      end: clockAt(end),
     })),
   );
 }
@@ -115,31 +131,27 @@ export function branchBounds(
   };
 }
 
-/** Which stretches of an owner's range fall outside the branch's open hours, and how. */
+/**
+ * Which stretches of an owner's range fall outside the branch's open hours, and how: before the first opening, after
+ * the last closing, or in a closure between two open stretches (the lunch break).
+ */
 export function outsideRanges(
-  branchDay: readonly Interval[] | null,
+  branchDay: readonly Interval[],
   [start, end]: Interval,
 ): OutsideRange[] {
-  if (!branchDay || branchDay.length === 0) return [{ kind: "branchClosed", start, end }];
-  const parts: OutsideRange[] = [];
-  // A range that starts after a branch stretch has already closed is in a middle gap, not before opening.
-  let passed = branchDay.some(([, closes]) => closes <= start);
-  let cursor = start;
-  for (const [opens, closes] of branchDay) {
-    if (closes <= cursor) continue;
-    if (opens > cursor) {
-      const to = Math.min(opens, end);
-      if (cursor < to) {
-        parts.push({ kind: passed ? "gap" : "beforeOpen", start: cursor, end: to });
-      }
-    }
-    cursor = Math.max(cursor, closes);
-    passed = true;
-    if (cursor >= end) break;
-  }
-  if (cursor < end) parts.push({ kind: "afterClose", start: cursor, end });
-  return parts;
+  if (branchDay.length === 0) return [{ kind: "branchClosed", start, end }];
+  const opens = Math.min(...branchDay.map(([open]) => open));
+  const closes = Math.max(...branchDay.map(([, close]) => close));
+  return subtract([start, end], branchDay).map(([from, to]) => ({
+    kind: to <= opens ? "beforeOpen" : from >= closes ? "afterClose" : "gap",
+    start: from,
+    end: to,
+  }));
 }
+
+/** A stretch outside the branch blocks the save unless it only falls in an intermediate closure. */
+export const isBlocking = (parts: readonly OutsideRange[]) =>
+  parts.some((part) => part.kind !== "gap");
 
 /**
  * The owner's ranges of one day clipped to the branch: a range that crosses the lunch break comes out in two. Empty
@@ -155,7 +167,7 @@ export function clipDay(
     .filter((draft) => draft.weekday === weekday)
     .flatMap((draft) =>
       intersect(open, [[minutesOfClock(draft.start), minutesOfClock(draft.end)]]).map(
-        ([start, end]) => ({ weekday, start: hhmm(start), end: hhmm(end) }),
+        ([start, end]) => ({ weekday, start: clockAt(start), end: clockAt(end) }),
       ),
     );
 }
@@ -170,56 +182,15 @@ export function closedReasons(
   branchOpen: readonly Interval[] | null,
 ): ClosedPart[] {
   if (branchOpen === null) return [{ start, end, reason: "owner" }];
-  const edges = new Set<number>([start, end]);
-  for (const [opens, closes] of branchOpen) {
-    const from = Math.max(opens, start);
-    const to = Math.min(closes, end);
-    if (from < to) {
-      edges.add(from);
-      edges.add(to);
-    }
-  }
-  const points = [...edges].sort((a, b) => a - b);
-  const insideBranch = (minute: number) =>
-    branchOpen.some(([opens, closes]) => opens <= minute && minute < closes);
-  return points.slice(0, -1).flatMap((from, index) => {
-    const to = points[index + 1]!;
-    return from < to
-      ? [
-          {
-            start: from,
-            end: to,
-            reason: insideBranch(from) ? ("owner" as const) : ("branch" as const),
-          },
-        ]
-      : [];
-  });
+  const owner = intersect([[start, end]], branchOpen).map(([from, to]) => ({
+    start: from,
+    end: to,
+    reason: "owner" as const,
+  }));
+  const branch = subtract([start, end], branchOpen).map(([from, to]) => ({
+    start: from,
+    end: to,
+    reason: "branch" as const,
+  }));
+  return [...owner, ...branch].sort((a, b) => a.start - b.start);
 }
-
-/**
- * Why a start cannot be booked, or null when it can. The branch wall clock decides, never the browser's zone: the past
- * only applies while `now` is known (today is on screen) and the band check only looks at closed or absent time.
- */
-export function refusalReason(
-  blocks: readonly AgendaBlock[],
-  slot: { resourceId: string | null; startsAt: string },
-  { now, timeZone }: { now: WallClock | null; timeZone: string },
-): RefusalReason | null {
-  const wall = toWallClock(slot.startsAt, timeZone);
-  const blocked = blocks.some(
-    (block) =>
-      (block.kind === "closed" || block.kind === "absence") &&
-      (slot.resourceId === null || block.resourceId === slot.resourceId) &&
-      block.start <= wall &&
-      wall < block.end,
-  );
-  if (blocked) return "closed";
-  if (now !== null && wall < now) return "past";
-  return null;
-}
-
-export const isBookable = (
-  blocks: readonly AgendaBlock[],
-  slot: { resourceId: string | null; startsAt: string },
-  clock: { now: WallClock | null; timeZone: string },
-) => refusalReason(blocks, slot, clock) === null;

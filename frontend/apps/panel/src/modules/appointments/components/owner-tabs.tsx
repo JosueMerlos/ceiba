@@ -3,7 +3,7 @@ import { toast } from "@ceiba/ui";
 import { useState, type ReactNode } from "react";
 import { apiErrorMessages } from "../../../platform/forms/api-error-messages";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
-import { useBranchScheduleQuery, useFetchBranchSchedule, type Branch } from "../api/catalog";
+import { useBranchWeek, useFetchBranchSchedule, type Branch } from "../api/catalog";
 import type { OwnerReads, OwnerWrites } from "../api/owners";
 import { TimeOffsSection } from "./owner-sections";
 import { ScheduleListEditor } from "./schedule-editor/schedule-list-editor";
@@ -41,8 +41,7 @@ export function OwnerScheduleTab({
   const fetchBranchSchedule = useFetchBranchSchedule();
   const editable = formId !== undefined;
   // The same cached query as the agenda and the branch page: the editor limits hours to what the branch opens.
-  const branchSchedule = useBranchScheduleQuery(branch.id, { enabled: editable });
-  const branchSlots = branchSchedule.isError ? null : branchSchedule.data?.data;
+  const branchWeek = useBranchWeek(branch.id, { enabled: editable });
 
   return (
     <QueryBoundary query={slots}>
@@ -51,7 +50,7 @@ export function OwnerScheduleTab({
           // Re-seed the list when the saved week changes (its drafts are local state).
           key={slotList.map((slot) => slot.id).join(",")}
           slots={slotList}
-          branchSlots={branchSlots}
+          branchWeek={branchWeek}
           ownerKind={ownerKind}
           branchName={branch.name}
           timeZone={branch.time_zone}

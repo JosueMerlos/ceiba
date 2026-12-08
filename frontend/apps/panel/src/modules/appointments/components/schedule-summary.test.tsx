@@ -64,7 +64,11 @@ describe("ScheduleSummary: horario efectivo", () => {
 
   it("muestra el efectivo y, si difiere, también lo declarado con su chip", async () => {
     await renderWithI18n(
-      <ScheduleSummary slots={declaredWeek} branchSlots={branchWeek} ownerKind="professional" />,
+      <ScheduleSummary
+        slots={declaredWeek}
+        branchWeek={{ status: "ready", slots: branchWeek }}
+        ownerKind="professional"
+      />,
     );
 
     expect(rows()).toEqual([
@@ -77,7 +81,9 @@ describe("ScheduleSummary: horario efectivo", () => {
   });
 
   it("sin diferencia muestra solo el resumen", async () => {
-    await renderWithI18n(<ScheduleSummary slots={branchWeek} branchSlots={branchWeek} />);
+    await renderWithI18n(
+      <ScheduleSummary slots={branchWeek} branchWeek={{ status: "ready", slots: branchWeek }} />,
+    );
 
     expect(rows()).toHaveLength(2);
     expect(rows()[1]).toEqual(["Sáb–Dom:", "Cerrado"]);
@@ -87,7 +93,11 @@ describe("ScheduleSummary: horario efectivo", () => {
 
   it("un recurso sin franjas sigue el horario de la sucursal", async () => {
     await renderWithI18n(
-      <ScheduleSummary slots={[]} branchSlots={branchWeek} ownerKind="resource" />,
+      <ScheduleSummary
+        slots={[]}
+        branchWeek={{ status: "ready", slots: branchWeek }}
+        ownerKind="resource"
+      />,
     );
 
     expect(rows()).toEqual([
@@ -99,7 +109,11 @@ describe("ScheduleSummary: horario efectivo", () => {
 
   it("un profesional sin franjas no hereda la sucursal: «Sin horario»", async () => {
     await renderWithI18n(
-      <ScheduleSummary slots={[]} branchSlots={branchWeek} ownerKind="professional" />,
+      <ScheduleSummary
+        slots={[]}
+        branchWeek={{ status: "ready", slots: branchWeek }}
+        ownerKind="professional"
+      />,
     );
 
     expect(screen.getByText("Sin horario")).toBeTruthy();

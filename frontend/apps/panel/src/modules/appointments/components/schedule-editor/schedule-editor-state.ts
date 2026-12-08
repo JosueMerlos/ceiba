@@ -33,8 +33,16 @@ export interface EditorState {
   confirmingClosed: boolean;
   /** The week as it was when editing began: switching a day back on restores its slots from here. */
   entry: SlotDraft[];
+  /** Days adjusted with «Ajustar»: the ranges they had, to undo while the day still shows the adjusted result. */
+  adjusted: Partial<Record<number, AdjustedDay>>;
   /** Counter behind the keys of new slots (UI keys only: the server gives new ids on every replace). */
   lastKey: number;
+}
+
+/** What «Ajustar» left behind for a day: the ranges it had and the ones it now shows. */
+interface AdjustedDay {
+  before: Array<Omit<SlotDraft, "key">>;
+  signature: string;
 }
 
 export type EditorAction =
@@ -48,6 +56,10 @@ export type EditorAction =
   | { type: "toggleDay"; weekday: number; on: boolean; bounds?: BranchBounds }
   /** The day becomes exactly these ranges (clipped to the branch): what «Ajustar» applies. */
   | { type: "replaceDay"; weekday: number; slots: readonly Omit<SlotDraft, "key">[] }
+  /** Brings back the ranges the day had before «Ajustar», while it still shows the adjusted result. */
+  | { type: "undoDay"; weekday: number }
+  /** A save went through: there is no adjustment left to undo. */
+  | { type: "clearAdjusted" }
   /** A range picked in the list editor, kept as chosen: the validation says when it is reversed. */
   | { type: "change"; key: string; start: string; end: string }
   | { type: "remove"; key: string }
@@ -76,8 +88,25 @@ export const initialEditorState = (drafts: SlotDraft[], mode: EditorMode): Edito
   popover: null,
   copyFrom: null,
   confirmingClosed: false,
+  adjusted: {},
   lastKey: 0,
 });
+
+/** The ranges of one day as a comparable string: whether the day still shows what «Ajustar» left. */
+const daySignature = (slots: readonly Pick<SlotDraft, "start" | "end">[]) =>
+  slots
+    .map(({ start, end }) => `${start}-${end}`)
+    .sort()
+    .join(",");
+
+/** Whether «Deshacer» is offered for the day: it was adjusted and still shows the adjusted ranges. */
+export function canUndoDay(state: EditorState, weekday: number): boolean {
+  const adjusted = state.adjusted[weekday];
+  return (
+    adjusted !== undefined &&
+    daySignature(state.drafts.filter((slot) => slot.weekday === weekday)) === adjusted.signature
+  );
+}
 
 /** The popover's range problem, if any: while there is one, it can neither be committed nor saved over. */
 export const popoverProblem = (popover: PopoverDraft | null) =>
@@ -130,10 +159,40 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
     case "replaceDay": {
       let lastKey = state.lastKey;
+      const before = state.drafts
+        .filter((slot) => slot.weekday === action.weekday)
+        .map(({ weekday, start, end }) => ({ weekday, start, end }));
       const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
       const replaced = action.slots.map((slot) => ({ ...slot, key: `new-${++lastKey}` }));
-      return { ...state, drafts: [...others, ...replaced], lastKey, popover: null };
+      return {
+        ...state,
+        drafts: [...others, ...replaced],
+        lastKey,
+        popover: null,
+        adjusted: {
+          ...state.adjusted,
+          [action.weekday]: { before, signature: daySignature(action.slots) },
+        },
+      };
     }
+    case "undoDay": {
+      const adjusted = state.adjusted[action.weekday];
+      if (!adjusted) return state;
+      let lastKey = state.lastKey;
+      const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
+      const restored = adjusted.before.map((slot) => ({ ...slot, key: `new-${++lastKey}` }));
+      const remaining = { ...state.adjusted };
+      delete remaining[action.weekday];
+      return {
+        ...state,
+        drafts: [...others, ...restored],
+        lastKey,
+        popover: null,
+        adjusted: remaining,
+      };
+    }
+    case "clearAdjusted":
+      return { ...state, adjusted: {} };
     case "change": {
       const { key, start, end } = action;
       return {
@@ -146,7 +205,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "replace": {
       let lastKey = state.lastKey;
       const drafts = action.slots.map((slot) => ({ ...slot, key: `new-${++lastKey}` }));
-      return { ...state, drafts, lastKey, popover: null, copyFrom: null };
+      return { ...state, drafts, lastKey, popover: null, copyFrom: null, adjusted: {} };
     }
     // A range being fixed in the popover stays until it is valid, removed or dropped with Escape.
     case "askCopy":
@@ -193,7 +252,14 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "saving":
       return { ...state, saving: true, confirmingClosed: false };
     case "saved":
-      return { ...state, saving: false, attempted: false, popover: null, mode: action.mode };
+      return {
+        ...state,
+        saving: false,
+        attempted: false,
+        popover: null,
+        mode: action.mode,
+        adjusted: {},
+      };
     case "saveFailed":
       return { ...state, saving: false };
   }

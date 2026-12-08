@@ -1,8 +1,16 @@
 import type { components } from "@ceiba/api-client";
-import { clockOfMinutes, minutesOfClock } from "./agenda-time";
-import { outsideRanges, type BranchBounds, type OutsideRange } from "./effective-schedule";
+import { clockAt, isClock, minutesOfClock, WEEK_ORDER, type Weekday } from "./agenda-time";
+import {
+  isBlocking,
+  outsideRanges,
+  rangesOn,
+  type BranchBounds,
+  type OutsideRange,
+  type WeekRange,
+} from "./effective-schedule";
 
-export type { BranchBounds };
+export { WEEK_ORDER, clockAt };
+export type { BranchBounds, Weekday };
 
 type Slot = components["schemas"]["WeeklyScheduleSlot"];
 export type SchedulePayload = components["schemas"]["WeeklyScheduleInput"];
@@ -17,12 +25,6 @@ export interface SlotDraft {
 
 export type SlotProblem = "required" | "endBeforeStart" | "overlap";
 
-/** The contract numbers Sunday 0 (Date#wday); the editor shows Monday first. */
-export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
-export type Weekday = (typeof WEEK_ORDER)[number];
-
-const HHMM = /^\d{2}:\d{2}$/;
-
 /** The API stores wall times within one day: the last one it takes is 23:59, never "24:00". */
 export const DAY_LAST_MINUTE = 24 * 60 - 1;
 export const END_OF_DAY = "23:59";
@@ -32,15 +34,12 @@ const NEW_SLOT_MINUTES = 4 * 60;
 const DEFAULT_WINDOW = { startMinute: 6 * 60, endMinute: 21 * 60 };
 
 type Range = Pick<SlotDraft, "start" | "end">;
-type WeekRange = Pick<SlotDraft, "weekday" | "start" | "end">;
 
-/** "HH:MM" of a minute of the day. */
-export const clockAt = (minutes: number) => clockOfMinutes(minutes).slice(0, 5);
 const clampToDay = (minutes: number) => Math.min(Math.max(minutes, 0), DAY_LAST_MINUTE);
 
 /** Why a range cannot be part of the week yet, or null when it can. */
 export function slotProblem({ start, end }: Range): Exclude<SlotProblem, "overlap"> | null {
-  if (!HHMM.test(start) || !HHMM.test(end)) return "required";
+  if (!isClock(start) || !isClock(end)) return "required";
   return end <= start ? "endBeforeStart" : null;
 }
 
@@ -60,7 +59,7 @@ export function addSlotTo(
   bounds?: BranchBounds,
 ): SlotDraft[] {
   const ends = drafts
-    .filter((slot) => slot.weekday === weekday && HHMM.test(slot.end))
+    .filter((slot) => slot.weekday === weekday && isClock(slot.end))
     .map((slot) => minutesOfClock(slot.end));
   const first = bounds
     ? Math.max(bounds.opens, ...ends)
@@ -125,7 +124,7 @@ export function reopenedDay(
   if (bounds) {
     if (bounds.closes - bounds.opens < MIN_SLOT_MINUTES) return [];
     const clipped = (before.length > 0 ? before : [REOPENED_DAY]).flatMap(({ start, end }) => {
-      if (!HHMM.test(start) || !HHMM.test(end)) return [];
+      if (!isClock(start) || !isClock(end)) return [];
       const from = Math.max(minutesOfClock(start), bounds.opens);
       const to = Math.min(minutesOfClock(end), bounds.closes);
       return from < to ? [{ start: clockAt(from), end: clockAt(to) }] : [];
@@ -263,16 +262,13 @@ export function outsideBranchProblems(
   const blockingDays = new Set<number>();
   for (const slot of drafts) {
     if (!isUsableSlot(slot)) continue;
-    const day = branch
-      .filter(
-        (item) => item.weekday === slot.weekday && HHMM.test(item.start) && HHMM.test(item.end),
-      )
-      .map((item) => [minutesOfClock(item.start), minutesOfClock(item.end)] as const)
-      .sort(([startA], [startB]) => startA - startB);
-    const found = outsideRanges(day, [minutesOfClock(slot.start), minutesOfClock(slot.end)]);
+    const found = outsideRanges(rangesOn(branch, slot.weekday), [
+      minutesOfClock(slot.start),
+      minutesOfClock(slot.end),
+    ]);
     if (found.length === 0) continue;
     parts.set(slot.key, found);
-    if (found.some((part) => part.kind !== "gap")) blockingDays.add(slot.weekday);
+    if (isBlocking(found)) blockingDays.add(slot.weekday);
   }
   return { parts, blockingDays };
 }

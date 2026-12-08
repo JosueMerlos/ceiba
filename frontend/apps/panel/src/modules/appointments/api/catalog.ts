@@ -13,6 +13,7 @@ import {
   useCatalogScope,
   type CatalogScope,
   type WeeklyScheduleInput,
+  type WeeklyScheduleSlot,
 } from "./shared";
 
 type Schemas = components["schemas"];
@@ -380,6 +381,25 @@ export function useBranchScheduleQuery(
     // A branch whose hours cannot be read is a state of the screen, not an error that unmounts it.
     throwOnError: false,
   });
+}
+
+/**
+ * The branch's week as a screen state, for the places that limit or explain an owner's hours: "loading" while it is on
+ * its way (or not asked for), "unreadable" when it failed, "ready" with the slots otherwise.
+ */
+export type BranchWeek =
+  | { status: "loading" }
+  | { status: "unreadable" }
+  | { status: "ready"; slots: WeeklyScheduleSlot[] };
+
+export function useBranchWeek(
+  branchId: string | undefined,
+  options: { enabled?: boolean } = {},
+): BranchWeek {
+  const query = useBranchScheduleQuery(branchId, options);
+  if (query.isError) return { status: "unreadable" };
+  if (query.data === undefined) return { status: "loading" };
+  return { status: "ready", slots: query.data.data };
 }
 
 /**

@@ -45,6 +45,15 @@ export const weekdayOf = (day: PlainDate) => new Date(utcMidnight(day)).getUTCDa
 
 export const mondayOf = (day: PlainDate): PlainDate => addDays(day, -((weekdayOf(day) + 6) % 7));
 
+/** The contract numbers Sunday 0 (Date#wday); the editor shows Monday first. */
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+export type Weekday = (typeof WEEK_ORDER)[number];
+
+const CLOCK = /^\d{2}:\d{2}$/;
+
+/** A time of the day in "HH:MM" form, the one the weekly schedules are written in. */
+export const isClock = (value: string) => CLOCK.test(value);
+
 export const minutesOfClock = (clock: string) =>
   Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
@@ -68,3 +77,6 @@ export const clockOfWall = (wall: WallClock) => formatClock(timeOfWall(wall));
 
 export const clockOfMinutes = (minutes: number) =>
   `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}:00`;
+
+/** "HH:MM" of a minute of the day. */
+export const clockAt = (minutes: number) => clockOfMinutes(minutes).slice(0, 5);

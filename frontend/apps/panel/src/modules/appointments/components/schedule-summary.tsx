@@ -1,5 +1,6 @@
 import { formatClock, useTranslation } from "@ceiba/i18n";
 import { Badge } from "@ceiba/ui";
+import type { BranchWeek } from "../api/catalog";
 import type { WeeklyScheduleSlot } from "../api/shared";
 import { effectiveWeek } from "../lib/effective-schedule";
 import { sameWeek, summarizeWeek, toDrafts, type DaySummary, type Weekday } from "../lib/schedule";
@@ -26,19 +27,19 @@ const rowsText = (
  */
 export function ScheduleSummary({
   slots,
-  branchSlots,
+  branchWeek,
   ownerKind = "professional",
 }: {
   slots: readonly WeeklyScheduleSlot[];
-  /** The branch's week; absent while it is being read, `null` when it could not be read. */
-  branchSlots?: readonly WeeklyScheduleSlot[] | null;
+  /** The branch's week, with its loading and unreadable states. */
+  branchWeek?: BranchWeek;
   ownerKind?: "professional" | "resource";
 }) {
   const { t } = useTranslation("appointments");
   const declared = toDrafts(slots);
-  const hasBranch = branchSlots !== undefined && branchSlots !== null;
-  const effective = hasBranch ? effectiveWeek(branchSlots, slots, ownerKind) : null;
-  const inherited = hasBranch && ownerKind === "resource" && slots.length === 0;
+  const ready = branchWeek?.status === "ready";
+  const effective = ready ? effectiveWeek(branchWeek.slots, slots, ownerKind) : null;
+  const inherited = ready && ownerKind === "resource" && slots.length === 0;
   const effectiveRows = effective ? summarizeWeek(effective) : [];
   // A week that is entirely outside the branch still has declared hours worth showing; only a professional without
   // hours of their own reads as "Sin horario".

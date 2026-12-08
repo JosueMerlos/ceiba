@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SlotDraft } from "../../lib/schedule";
 import {
+  canUndoDay,
   draftsWithPopover,
   editorReducer,
   initialEditorState,
@@ -242,5 +243,54 @@ describe("estado del editor: horario de la sucursal", () => {
     });
 
     expect(next.drafts).toEqual([{ key: "new-1", weekday: 1, start: "10:00", end: "12:00" }]);
+  });
+
+  describe("ajustar un día y deshacer", () => {
+    const adjusted = (state: EditorState) =>
+      editorReducer(state, {
+        type: "replaceDay",
+        weekday: 1,
+        slots: [
+          { weekday: 1, start: "09:00", end: "12:00" },
+          { weekday: 1, start: "14:00", end: "17:00" },
+        ],
+      });
+
+    it("«replaceDay» recuerda lo que el día tenía y ofrece deshacer mientras siga ajustado", () => {
+      const state = initialEditorState(
+        [monday, { key: "t", weekday: 2, start: "09:00", end: "13:00" }],
+        "edit",
+      );
+      const next = adjusted(state);
+
+      expect(canUndoDay(next, 1)).toBe(true);
+      expect(canUndoDay(next, 2)).toBe(false);
+    });
+
+    it("editar el día después de ajustarlo retira «Deshacer»", () => {
+      const next = adjusted(initialEditorState([monday], "edit"));
+      const moved = editorReducer(next, { type: "move", key: "new-1", weekday: 1, start: "10:00" });
+
+      expect(canUndoDay(moved, 1)).toBe(false);
+    });
+
+    it("«undoDay» devuelve las franjas anteriores con claves nuevas y sin dejar el ajuste", () => {
+      const next = adjusted(initialEditorState([monday], "edit"));
+      const undone = editorReducer(next, { type: "undoDay", weekday: 1 });
+
+      expect(undone.drafts.map(({ weekday, start, end }) => ({ weekday, start, end }))).toEqual([
+        { weekday: 1, start: "09:00", end: "13:00" },
+      ]);
+      expect(new Set(undone.drafts.map((slot) => slot.key)).size).toBe(1);
+      expect(canUndoDay(undone, 1)).toBe(false);
+    });
+
+    it("«clearAdjusted» deja de ofrecer «Deshacer» tras guardar", () => {
+      const next = adjusted(initialEditorState([monday], "edit"));
+      const cleared = editorReducer(next, { type: "clearAdjusted" });
+
+      expect(canUndoDay(cleared, 1)).toBe(false);
+      expect(cleared.drafts).toEqual(next.drafts);
+    });
   });
 });

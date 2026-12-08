@@ -20,9 +20,12 @@ import {
   type ReactNode,
 } from "react";
 import { BranchTimeRangeField } from "../../../../platform/forms/branch-fields";
+import type { BranchWeek } from "../../api/catalog";
 import {
   branchBounds,
   clipDay,
+  isBlocking,
+  toRanges,
   type BranchBounds,
   type OutsideRange,
 } from "../../lib/effective-schedule";
@@ -40,7 +43,12 @@ import {
 } from "../../lib/schedule";
 import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import { FormAlert } from "../form-alert";
-import { editorReducer, initialEditorState, type EditorAction } from "./schedule-editor-state";
+import {
+  canUndoDay,
+  editorReducer,
+  initialEditorState,
+  type EditorAction,
+} from "./schedule-editor-state";
 
 type WeeklyScheduleSlot = components["schemas"]["WeeklyScheduleSlot"];
 type OwnerKind = "professional" | "resource";
@@ -61,20 +69,13 @@ export interface ScheduleListEditorProps {
   switcher?: ReactNode;
   /** Present (and editable): «Usar horario de la sucursal» copies the branch's week it resolves to. */
   loadBranchSchedule?(): Promise<readonly WeeklyScheduleSlot[]>;
-  /** The branch's week: limits and warnings. Absent while it is being read, `null` when it could not be read. */
-  branchSlots?: readonly WeeklyScheduleSlot[] | null;
+  /** The branch's week: limits and warnings, with its loading and unreadable states. */
+  branchWeek?: BranchWeek;
   /** A resource without hours of its own follows the branch; a professional without hours is closed. */
   ownerKind?: OwnerKind;
 }
 
 const byStart = (a: SlotDraft, b: SlotDraft) => a.start.localeCompare(b.start);
-
-/** The ranges of one day, sorted: what «Deshacer» compares to know whether the day still is as it was adjusted. */
-const daySignature = (slots: readonly Pick<SlotDraft, "start" | "end">[]) =>
-  slots
-    .map(({ start, end }) => `${start}-${end}`)
-    .sort()
-    .join(",");
 
 /** «Fuera del horario de la sucursal (abre 9:00 a. m.; cerrada de 1:00 p. m. a 2:00 p. m.)». */
 function outsideLabel(parts: readonly OutsideRange[], t: TFunction<"appointments">): string {
@@ -100,8 +101,6 @@ function outsideLabel(parts: readonly OutsideRange[], t: TFunction<"appointments
   return t("catalog.schedule.list.outside.text", { reasons: reasons.join("; ") });
 }
 
-const isBlocking = (parts: readonly OutsideRange[]) => parts.some((part) => part.kind !== "gap");
-
 /**
  * Weekly hours as a list of days, for modals: a switch per day and each slot as a time pill. Same reducer, validations
  * and payload as the block grid of the branch page, without its calendar library (nothing scrolls sideways here).
@@ -117,7 +116,7 @@ export function ScheduleListEditor({
   timeZone,
   switcher,
   loadBranchSchedule,
-  branchSlots,
+  branchWeek,
   ownerKind = "professional",
 }: ScheduleListEditorProps) {
   const { t } = useTranslation(["appointments", "common"]);
@@ -134,10 +133,6 @@ export function ScheduleListEditor({
   const [pendingCopy, setPendingCopy] = useState<readonly WeeklyScheduleSlot[] | null>(null);
   const [copying, setCopying] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
-  /** The days adjusted with «Ajustar», with the slots they had and the result they must still show to offer «Deshacer». */
-  const [adjusted, setAdjusted] = useState<
-    Record<number, { before: Array<Omit<SlotDraft, "key">>; signature: string }>
-  >({});
 
   const saved = useMemo(() => toDrafts(slots), [slots]);
   const dirty = !sameWeek(drafts, saved);
@@ -147,24 +142,16 @@ export function ScheduleListEditor({
   const problems = editable ? validateSlots(drafts) : new Map<string, SlotProblem>();
   const dayLabels = useWeekdayLabels();
 
-  const branchWeek = useMemo(
-    () =>
-      branchSlots
-        ? toDrafts(branchSlots).map(({ weekday, start, end }) => ({ weekday, start, end }))
-        : [],
-    [branchSlots],
-  );
+  const branchSlots = branchWeek?.status === "ready" ? branchWeek.slots : null;
+  const branchRanges = useMemo(() => (branchSlots ? toRanges(branchSlots) : []), [branchSlots]);
   const outside = useMemo(
-    () => (Array.isArray(branchSlots) ? outsideBranchProblems(drafts, branchWeek) : null),
-    [drafts, branchSlots, branchWeek],
+    () => (branchSlots ? outsideBranchProblems(drafts, branchRanges) : null),
+    [drafts, branchSlots, branchRanges],
   );
   const blocking = (outside?.blockingDays.size ?? 0) > 0;
 
   const copyWeek = (week: readonly WeeklyScheduleSlot[]) =>
-    dispatch({
-      type: "replace",
-      slots: toDrafts(week).map(({ weekday, start, end }) => ({ weekday, start, end })),
-    });
+    dispatch({ type: "replace", slots: toRanges(week) });
 
   async function copyBranchWeek() {
     if (!loadBranchSchedule) return;
@@ -197,33 +184,15 @@ export function ScheduleListEditor({
     if (!onSave) return;
     try {
       await onSave(toPayload(drafts));
-      setAdjusted({});
+      dispatch({ type: "clearAdjusted" });
     } catch {
       // The caller already shows why (serverMessages); the week stays as it is to be fixed.
     }
   }
 
   function adjustDay(weekday: number) {
-    if (!Array.isArray(branchSlots)) return;
-    const before = drafts
-      .filter((slot) => slot.weekday === weekday)
-      .map(({ weekday: day, start, end }) => ({ weekday: day, start, end }));
-    const clipped = clipDay(drafts, weekday, branchSlots);
-    dispatch({ type: "replaceDay", weekday, slots: clipped });
-    setAdjusted((current) => ({
-      ...current,
-      [weekday]: { before, signature: daySignature(clipped) },
-    }));
-  }
-
-  function undoDay(weekday: number) {
-    const entry = adjusted[weekday];
-    if (!entry) return;
-    dispatch({ type: "replaceDay", weekday, slots: entry.before });
-    setAdjusted((current) => {
-      const { [weekday]: _removed, ...rest } = current;
-      return rest;
-    });
+    if (!branchSlots) return;
+    dispatch({ type: "replaceDay", weekday, slots: clipDay(drafts, weekday, branchSlots) });
   }
 
   const content = (
@@ -252,13 +221,13 @@ export function ScheduleListEditor({
         ) : null}
       </div>
 
-      {branchSlots === null ? (
+      {branchWeek?.status === "unreadable" ? (
         <p className="text-[0.8125rem] text-muted-foreground">
           {t("catalog.schedule.list.branchUnknown")}
         </p>
       ) : null}
 
-      {Array.isArray(branchSlots) && ownerKind === "resource" && drafts.length === 0 ? (
+      {branchSlots && ownerKind === "resource" && drafts.length === 0 ? (
         <p className="text-[0.8125rem] text-muted-foreground">
           {t("catalog.schedule.list.followsBranchNote")}
         </p>
@@ -271,7 +240,7 @@ export function ScheduleListEditor({
           const dayOutside = new Map(
             daySlots.map((slot) => [slot.key, outside?.parts.get(slot.key) ?? []]),
           );
-          const undo = adjusted[weekday];
+          const canUndo = canUndoDay(state, weekday);
           return (
             <DayRow
               key={weekday}
@@ -282,21 +251,16 @@ export function ScheduleListEditor({
               editable={editable}
               dispatch={dispatch}
               branchDay={
-                Array.isArray(branchSlots)
-                  ? branchSlots.filter((slot) => slot.weekday === weekday)
-                  : undefined
+                branchSlots ? branchSlots.filter((slot) => slot.weekday === weekday) : undefined
               }
-              bounds={Array.isArray(branchSlots) ? branchBounds(branchSlots, weekday) : null}
+              bounds={branchSlots ? branchBounds(branchSlots, weekday) : null}
               outside={dayOutside}
               ownerKind={ownerKind}
               mustClip={attempted && (outside?.blockingDays.has(weekday) ?? false)}
-              adjustable={
-                dayParts.length > 0 ||
-                (undo !== undefined && daySignature(daySlots) === undo.signature)
-              }
-              canUndo={undo !== undefined && daySignature(daySlots) === undo.signature}
+              adjustable={dayParts.length > 0 || canUndo}
+              canUndo={canUndo}
               onAdjust={() => adjustDay(weekday)}
-              onUndo={() => undoDay(weekday)}
+              onUndo={() => dispatch({ type: "undoDay", weekday })}
             />
           );
         })}

@@ -324,7 +324,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   ];
 
   it("limita cada franja al horario de la sucursal y lo escribe bajo el día", async () => {
-    await renderList({ slots: ramiroTuesday, branchSlots: branchWeek });
+    await renderList({ slots: ramiroTuesday, branchWeek: { status: "ready", slots: branchWeek } });
 
     expect(times("Martes")).toEqual([
       formatClock("09:00"),
@@ -345,7 +345,10 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   });
 
   it("escribir fuera del horario de la sucursal marca el campo y no guarda", async () => {
-    const { user, onSave } = await renderList({ slots: ramiroTuesday, branchSlots: branchWeek });
+    const { user, onSave } = await renderList({
+      slots: ramiroTuesday,
+      branchWeek: { status: "ready", slots: branchWeek },
+    });
 
     const start = within(day("Martes")).getAllByRole("combobox", { name: "Martes: desde" })[0]!;
     setTime(start, "07:30");
@@ -357,7 +360,10 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   });
 
   it("un día con franjas de una sucursal cerrada dice que la sucursal cierra y se puede apagar", async () => {
-    const { user } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+    const { user } = await renderList({
+      slots: efrainWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
+    });
 
     const saturday = day("Sábado");
     expect(within(saturday).getByText("La sucursal cierra este día")).toBeTruthy();
@@ -375,7 +381,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   it("una franja nueva nace dentro del horario de la sucursal", async () => {
     const { user } = await renderList({
       slots: [scheduleSlot("m1", 1, "08:00", "12:00")],
-      branchSlots: branchWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
     });
 
     await user.click(within(day("Lunes")).getByRole("button", { name: "Agregar franja" }));
@@ -389,7 +395,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   });
 
   it("avisa por franja lo que queda fuera, con su descripción accesible", async () => {
-    await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+    await renderList({ slots: efrainWeek, branchWeek: { status: "ready", slots: branchWeek } });
 
     const monday = day("Lunes");
     expect(
@@ -411,7 +417,10 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   });
 
   it("guardar con horas fuera no envía y pide ajustar el día", async () => {
-    const { user, onSave } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+    const { user, onSave } = await renderList({
+      slots: efrainWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
+    });
 
     await user.click(screen.getByRole("button", { name: "Pie del modal" }));
 
@@ -430,7 +439,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     const onDirtyChange = vi.fn();
     const { user, onSave } = await renderList({
       slots: efrainWeek,
-      branchSlots: branchWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
       onDirtyChange,
     });
 
@@ -465,7 +474,10 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   });
 
   it("«Ajustar» un día sin nada dentro de la sucursal lo deja apagado", async () => {
-    const { user } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+    const { user } = await renderList({
+      slots: efrainWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
+    });
 
     await user.click(
       within(day("Sábado")).getByRole("button", {
@@ -481,7 +493,10 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   });
 
   it("con todo ajustado guarda solo lo que cae dentro y sin el sábado", async () => {
-    const { user, onSave } = await renderList({ slots: efrainWeek, branchSlots: branchWeek });
+    const { user, onSave } = await renderList({
+      slots: efrainWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
+    });
 
     await user.click(
       within(day("Lunes")).getByRole("button", {
@@ -507,7 +522,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   it("una franja que solo cruza el almuerzo avisa pero guarda", async () => {
     const { user, onSave } = await renderList({
       slots: [scheduleSlot("m1", 1, "12:00", "15:00")],
-      branchSlots: branchWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
     });
 
     expect(
@@ -527,7 +542,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   it("con la sucursal ilegible lo dice, no limita las horas y deja guardar", async () => {
     const { user, onSave } = await renderList({
       slots: [scheduleSlot("m1", 1, "07:30", "12:00")],
-      branchSlots: null,
+      branchWeek: { status: "unreadable" },
     });
 
     expect(
@@ -546,7 +561,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   it("un recurso sin franjas propias lo dice y, al vaciar, confirma que seguirá el horario de la sucursal", async () => {
     const { user, onSave } = await renderList({
       slots: [scheduleSlot("r1", 1, "09:00", "13:00")],
-      branchSlots: branchWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
       ownerKind: "resource",
     });
 
@@ -564,7 +579,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
   it("un recurso con franjas se limita igual que un profesional", async () => {
     await renderList({
       slots: [scheduleSlot("r1", 1, "08:00", "12:00")],
-      branchSlots: branchWeek,
+      branchWeek: { status: "ready", slots: branchWeek },
       ownerKind: "resource",
     });
 
