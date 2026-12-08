@@ -216,6 +216,8 @@ Base de [ADR-0043](../adr/0043-rediseno-v2-del-panel.md) para M2.06–M2.08. Rec
   ficha viven en los chunks de sus rutas. Quedan **~6.7 KiB**.
 - **Medición de M2.11 (panel):** 213.6 KiB antes y **213.6 KiB** después (sin cambio): el modal de nueva cita viaja en el
   chunk diferido de la agenda y `build.test.ts` lo comprueba. Quedan **~6.4 KiB**. Booking: 89.2 KiB.
+- **Medición de M2.12 (panel):** 213.6 KiB antes y **213.7 KiB** después (+0.1 KiB): el cálculo compartido, los avisos y
+  los textos viajan en los chunks de sus rutas y del namespace `appointments`. Quedan **~6.3 KiB**. Booking: 89.2 KiB.
 - **E2E** (`frontend/e2e`, Playwright 1.65.0): el servicio `e2e` de `compose.yaml` (perfil `e2e`, imagen `infra/docker/e2e.Dockerfile` con la misma versión de Playwright, comprobado por `check-versions.sh`) comparte la red del proxy (`network_mode: service:proxy`) y entra por `http://localhost:8080`, igual que un navegador. Corre contra los seeds de demo. `make e2e` o `bin/ci e2e`; en GitHub, el job `e2e` solo en `main` (sube el reporte y las capturas como artefacto). Los tests no escriben datos y cada uno inicia su propia sesión. Funciona con cualquier `PROXY_PORT` (Caddy escucha y publica en el mismo puerto; verificado con 38080) y la imagen no lleva etiqueta fija, así que varios entornos pueden convivir. Dependen de los **límites de Rack::Attack de desarrollo** (1000 logins por IP/15 min, `backend/config/middleware/rate_limiting.rb`): una corrida inicia ≈ 10 sesiones. Sin reintentos por defecto (`E2E_RETRIES`; el job de `main` usa 1). Seeds: `ana@multi-org.ceiba.test` está en dos organizaciones (cambio de organización), `luis@` en dos empresas, `rosa@` y `recepcion@barberia-guegu` en una sola.
 
 ## `AgendaView`: calendario detrás de un adaptador
@@ -234,6 +236,8 @@ interface AgendaViewProps {
 
 - La página habla **solo** con `AgendaView`; la librería concreta vive en `AgendaView/adapters/<lib>.tsx`.
 - **Vista del día (M2.09):** `resourceTimeGridDay` con slots de 30 min, `columnWidth: "minmax(176px, 1fr)"` (opción de la librería en 5.19.0: las columnas llenan el ancho mientras caben; si no, scroll horizontal interno) y **64 px por hora en cómoda, 48 px en compacta** (`HOUR_HEIGHT` en `card-tier.ts`; la Semana queda en 64 px en las dos). El eje dice «8 a. m.». El nivel de cada tarjeta se decide por su **altura en píxeles** (`duración × altura por hora − 4`): cliente + servicio + franja desde 52 px, cliente + servicio desde 38 px, cliente desde 22 px, línea mínima debajo; nunca midiendo el DOM. Lo dibujado es `aria-hidden` y la tarjeta lleva una sola frase completa para lectores de pantalla y `title` («María José López, Corte y secado, 8:00 a. m. a 9:00 a. m., No asistió»); el estado se ve solo por color, borde y punto. La tercera línea es la franja corta «9:00 – 10:00» o, en Recursos, «Rosa Martínez · 9:00». Encabezado de columna con avatar, nombre, «5 citas · 6 h» y barra de ocupación (`role="meter"`, reservado ÷ horario del día, tope 100 %, vacía sin horario); esquina superior izquierda vacía. La columna de horas y los encabezados son `sticky` de la librería (no se les pone `position`). La línea de «ahora» es horizontal en `--destructive` y su etiqueta corta va en la columna de horas; la vista abre una hora antes de ahora. Horas cerradas y ausencias son bandas rayadas (`agenda-band`); la ausencia lleva su texto («Ausente desde las 2:00 p. m. · Cita médica», «Fuera de servicio …» en Recursos, `lib/agenda-bands.ts`). La tarjeta del detalle abierto lleva `aria-current="true"` y el anillo del primario; la selección no redibuja eventos (perdería la tarjeta que debe recibir el foco al cerrar). La semana sigue en `timeGridWeek`, un profesional a la vez.
+- **Bandas con motivo y rechazo (M2.12):** cada banda cerrada se parte donde cambia el motivo y lleva su texto, `title` y nombre accesible: «Sucursal cerrada» (prioridad sobre el horario propio), «No atiende» (profesional) o «No disponible» (recurso con franjas propias), y las ausencias conservan su texto; `.agenda-band` muestra `cursor: not-allowed` y el nombre accesible termina en «, no se puede agendar». `dateClick` y `eventDrop` consultan `isBookable` (banda cerrada, ausencia u hora pasada) y rechazan sin petición: el clic no abre «Nueva cita» y el soltar revierte con «No se puede agendar en un horario cerrado.» o «… en el pasado.». La vista Semana usa la misma lente y el mismo adaptador. Los manejadores salen en `agendaHandlers(get)` para probarlos sin geometría.
+- **Reprogramar (M2.12):** `DayAndTimeFields` pasa `min` = hoy en la zona de la sucursal y `useSlotSelection` lleva a hoy un día inicial anterior; si el servidor responde `422` `in_the_past` (la lista quedó vieja), el formulario dice «Esa hora ya pasó. Elija otra.» y vuelve a pedir la disponibilidad.
 - **Densidad fuera del contrato:** es una preferencia de presentación (por usuario, en `localStorage`) y llega al adaptador por `AgendaDensityContext`; `AgendaViewProps` no cambia.
 - **Lista del celular:** `AgendaView` elige `adapters/agenda-list.tsx` cuando coincide `(max-width: 767.98px)`; consume el mismo `AgendaViewProps`, no descarga la librería de calendario y ofrece los huecos libres (`free-slots.ts`) de un profesional como botones que llaman a `onSelectSlot`. Mientras el horario de una fila no se conoce, la página la pasa cerrada (`closeUnknownHours`): la lista nunca ofrece como libre una hora que no sabe abierta.
 - **Chips de estado y búsqueda:** los chips son leyenda y filtro (conmutadores que ocultan, como en M2.06, con conteo); la búsqueda «Buscar cliente o profesional» filtra en el cliente, sin peticiones, sin mayúsculas ni tildes, por nombre del cliente y del profesional, y solo **atenúa** (`dimmed`) lo que no coincide sobre lo que los chips dejan. Selección y atenuación viajan en cada `AgendaViewEvent`: `AgendaViewProps` no cambia.
@@ -270,7 +274,7 @@ interface AgendaViewProps {
   `useLatest` da a los callbacks que la librería guarda los props del último render. El DOM de sus callbacks sale de
   `lib/calendar-dom.ts` (`element`, `icon`).
 
-## Editores de horarios (M2.08, M2.10)
+## Editores de horarios (M2.08, M2.10, M2.12)
 
 Dos presentaciones sobre el **mismo estado** (`useReducer` de `schedule-editor-state.ts` sobre las funciones puras de
 `lib/schedule.ts`), las mismas validaciones (`slotProblem`, `validateSlots`) y el mismo `PUT …/schedule`
@@ -300,6 +304,20 @@ Dos presentaciones sobre el **mismo estado** (`useReducer` de `schedule-editor-s
 - **Resumen (`ScheduleSummary`)**, en los paneles de lectura del catálogo: `summarizeWeek` agrupa días consecutivos con
   las mismas franjas («Lun–Vie: 8:00 a. m. – 12:00 p. m., 1:00 p. m. – 6:00 p. m.», «Dom: Cerrado»); sin franjas, una
   sola línea «Sin horario».
+- **Horario efectivo (M2.12):** `lib/effective-schedule.ts` es la única implementación (`effectiveRanges`, `effectiveWeek`,
+  `branchBounds`, `outsideRanges`, `clipDay`, `closedReasons`, `refusalReason`/`isBookable`); la agenda, el editor y el
+  detalle calculan con ella. La lista pide el horario de la sucursal al abrir el paso o la pestaña (`scheduleQuery`, la
+  misma clave de caché que la agenda y la página de horario) y lo pasa como `branchSlots`: cada campo de hora queda
+  limitado a la apertura y el cierre de ese día (`min`/`max`), la franja fuera de la sucursal muestra su aviso («Fuera del
+  horario de la sucursal (abre …)/(cierra …)/(cerrada de … a …)») y el día ofrece «Ajustar el <día> al horario de la
+  sucursal», que recorta sus franjas con «Deshacer» hasta el siguiente cambio. Guardar se bloquea mientras un día tenga
+  horas antes de la apertura, después del cierre o en un día cerrado; una franja que solo toca el almuerzo de la sucursal
+  se guarda con su aviso. Un día con franjas en una sucursal cerrada dice «La sucursal cierra este día»; un día apagado
+  dice «No atiende» (profesional) o «No disponible» (recurso) con el interruptor deshabilitado. Si el horario de la
+  sucursal no se puede leer, el editor funciona como en M2.10 y lo dice.
+- **Horario efectivo en el resumen:** `ScheduleSummary` pinta la semana efectiva y, si difiere de la declarada, añade la
+  línea «Declarado: …» con el chip «Horas fuera de la sucursal»; un recurso sin franjas propias muestra la semana de la
+  sucursal con «Sigue el horario de la sucursal» en vez de «Sin horario».
 - **Errores:** solapes y franjas inválidas se marcan antes de enviar y bloquean el guardado; un 422 deja el editor en
   edición con sus mensajes.
 

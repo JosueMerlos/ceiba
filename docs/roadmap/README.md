@@ -78,7 +78,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M2.09](../milestones/F2-agenda-interna/M2.09-agenda-con-horas-en-filas.md) | Agenda del día con horas en filas y fidelidad al diseño (panel flotante compacto, detalle de cita, llegadas, encabezado) | 12 | [M2.06](../milestones/F2-agenda-interna/M2.06-agenda-en-filas.md) | ✅ |
 | [M2.10](../milestones/F2-agenda-interna/M2.10-fidelidad-catalogos-horarios-y-ficha.md) | Fidelidad al diseño en catálogos, horarios y ficha | 14 | M2.08, M2.09 | ✅ |
 | [M2.11](../milestones/F2-agenda-interna/M2.11-nueva-cita-en-modal.md) | Nueva cita en modal central sin pasos, con resumen en vivo y versión de celular | 12 | M2.09 (se integra después de M2.10) | ✅ |
-| [M2.12](../milestones/F2-agenda-interna/M2.12-horario-efectivo-visible.md) | Horario efectivo visible: horas del editor dentro de la sucursal, avisos, bandas no clicables y sin fechas pasadas al reprogramar (cierre de F2) | 9 | M2.10, M2.11 | ⬜ |
+| [M2.12](../milestones/F2-agenda-interna/M2.12-horario-efectivo-visible.md) | Horario efectivo visible: horas del editor dentro de la sucursal, avisos, bandas no clicables y sin fechas pasadas al reprogramar (cierre de F2) | 9 | M2.10, M2.11 | ✅ |
 
 ### F3 — Reserva pública y notificaciones
 
