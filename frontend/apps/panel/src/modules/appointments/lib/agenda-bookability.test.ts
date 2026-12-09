@@ -69,6 +69,25 @@ describe("refusalReason", () => {
     ).toBe("closed");
   });
 
+  it("con la duración, una cita que empieza libre y entra en una banda se rechaza; la que termina al empezar la banda, no", () => {
+    expect(
+      refusalReason(
+        [closed],
+        { resourceId: "p1", startsAt: at("11:30") },
+        { now: null, timeZone: MANAGUA },
+        60,
+      ),
+    ).toBe("closed");
+    expect(
+      refusalReason(
+        [closed],
+        { resourceId: "p1", startsAt: at("11:00") },
+        { now: null, timeZone: MANAGUA },
+        60,
+      ),
+    ).toBeNull();
+  });
+
   it("el pasado se mide en el reloj de la sucursal, con el instante exacto permitido", () => {
     const now = `${DAY}T14:00:00`;
     expect(
