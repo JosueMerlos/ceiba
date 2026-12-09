@@ -18,8 +18,8 @@ module Tenancy
   #   company.save!
   #   assets.touch!
   class BrandingAssets
-    WEBP = { format: :webp, saver: { strip: true } }.freeze
-    PNG = { format: :png, saver: { strip: true } }.freeze
+    WEBP = { format: :webp, saver: { keep: :none } }.freeze
+    PNG = { format: :png, saver: { keep: :none } }.freeze
 
     ASSETS = {
       logo: { max_bytes: 2.megabytes, variants: { x1: { resize_to_limit: [ nil, 64 ], **WEBP }, x2: { resize_to_limit: [ nil, 128 ], **WEBP } } },
