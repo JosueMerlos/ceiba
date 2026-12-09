@@ -106,6 +106,18 @@
   cursor: not-allowed;
 }
 
+/* A closed band says why in one quiet line, like an absence: it never outgrows a compact half hour. */
+.agenda-band[data-kind="closed"] {
+  box-sizing: border-box;
+  padding: 0.375rem 0.625rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .agenda-band[data-kind="absence"] {
   box-sizing: border-box;
   margin: 0.125rem 0.25rem;
