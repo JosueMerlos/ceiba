@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useCustomerQuery } from "../../../platform/customers/api";
 import type { AgendaProfessional } from "../api/agenda";
 import { useAgendaBranchSchedule, useFreeSlots } from "../api/agenda-availability";
@@ -157,14 +157,16 @@ export function useNewAppointment({
   }, [serviceIds, canAttend, answer, now, choice, lost, bufferBeforeMinutes, timeZone]);
   // The chosen hour is only as good as the current answer: once it is no longer offered it is let go, and it does not
   // come back by itself if a later answer offers it again. While another query is pending there is no answer yet, so
-  // the hour survives a change of professional that still offers it.
-  useEffect(() => {
-    if (!wanted || !byDay || !availability.isSuccess) return;
-    const offered = [...byDay.values()].some((slots) => findWanted(slots, wanted) !== null);
+  // the hour survives a change of professional that still offers it. Checked once per answer, while rendering.
+  const answered = availability.isSuccess ? byDay : null;
+  const [checkedAnswer, setCheckedAnswer] = useState(answered);
+  if (answered !== checkedAnswer) {
+    setCheckedAnswer(answered);
+    const offered =
+      !answered || [...answered.values()].some((slots) => findWanted(slots, wanted) !== null);
     // Forgetting it (not just hiding it) is what keeps a later answer from selecting it again.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the selection must be reconciled with the server answer
-    if (!offered) setWanted(null);
-  }, [wanted, byDay, availability.isSuccess]);
+    if (wanted && !offered) setWanted(null);
+  }
   const cells = dayCells({ days, today, byDay, schedule: schedule ?? null });
   const day = shownDay(cells, pickedDay);
   const slots = byDay?.get(day) ?? [];
