@@ -64,6 +64,22 @@ RSpec.describe Notifications::Mailer do
       expect(html).to eq(snapshot.read)
     end
 
+    it "una fila de detalle puede llevar un enlace con el color de marca, como «Cómo llegar»", :aggregate_failures do
+      where = [ "Dónde", "Plaza El Sol, Managua", { "label" => "Cómo llegar", "url" => "https://maps.example/sol" } ]
+      mail = send_confirmation(data.merge("details" => [ *data["details"], where ]))
+
+      expect(mail.html_part.body.decoded).to include('<a href="https://maps.example/sol" style="color:#1D6C4E;font-weight:700;font-size:14px">Cómo llegar</a>')
+      expect(mail.text_part.body.decoded).to include("Dónde: Plaza El Sol, Managua\nCómo llegar: https://maps.example/sol")
+    end
+
+    it "descarta los enlaces que no son http(s), en las filas y en el botón", :aggregate_failures do
+      html = send_confirmation(data.merge("details" => [ [ "Dónde", "Plaza", { "label" => "Mapa", "url" => "javascript:alert(1)" } ] ],
+                                          "action" => { "label" => "Ver", "url" => "javascript:alert(1)" })).html_part.body.decoded
+
+      expect(html).not_to include("javascript:")
+      expect(html).to include(">Plaza<").and(satisfy { |body| !body.include?(">Mapa<") && !body.include?(">Ver<") })
+    end
+
     it "escapa el HTML de los datos" do
       html = send_confirmation(data.merge("note" => "<script>alert(1)</script> \"x\"")).html_part.body.decoded
 
