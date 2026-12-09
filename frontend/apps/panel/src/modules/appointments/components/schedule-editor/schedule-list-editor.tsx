@@ -353,6 +353,26 @@ function DayRow({
   const open = slots.length > 0;
   const closedByBranch = branchDay !== undefined && branchDay.length === 0;
   const branchOpen = branchDay !== undefined && branchDay.length > 0;
+  // Shown both with the day open and with it just switched off by «Ajustar»: that is the only way back.
+  const adjustButton =
+    editable && adjustable ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-[30px] rounded-lg px-2.5 text-[0.8125rem] font-semibold"
+        aria-label={
+          canUndo
+            ? t("catalog.schedule.list.undoNamed", { day })
+            : t("catalog.schedule.list.clipNamed", { day })
+        }
+        onClick={canUndo ? onUndo : onAdjust}
+      >
+        {canUndo
+          ? t("catalog.schedule.list.undo", { day })
+          : t("catalog.schedule.list.clip", { day })}
+      </Button>
+    ) : null;
   const messages: string[] = dayProblems(slots, problems).map((problem) =>
     problem.kind === "required"
       ? t("catalog.schedule.list.errors.required")
@@ -422,31 +442,17 @@ function DayRow({
               <Plus className="size-3.5" aria-hidden="true" />
             </button>
           ) : null}
-          {editable && adjustable ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-[30px] rounded-lg px-2.5 text-[0.8125rem] font-semibold"
-              aria-label={
-                canUndo
-                  ? t("catalog.schedule.list.undoNamed", { day })
-                  : t("catalog.schedule.list.clipNamed", { day })
-              }
-              onClick={canUndo ? onUndo : onAdjust}
-            >
-              {canUndo
-                ? t("catalog.schedule.list.undo", { day })
-                : t("catalog.schedule.list.clip", { day })}
-            </Button>
-          ) : null}
+          {adjustButton}
         </div>
       ) : (
-        <span className="flex-1 text-muted-foreground">
-          {ownerKind === "resource"
-            ? t("catalog.schedule.list.offResource")
-            : t("catalog.schedule.list.off")}
-        </span>
+        <>
+          <span className="flex-1 text-muted-foreground">
+            {ownerKind === "resource"
+              ? t("catalog.schedule.list.offResource")
+              : t("catalog.schedule.list.off")}
+          </span>
+          {adjustButton}
+        </>
       )}
       {branchOpen ? (
         <span className="basis-full pl-[96px] text-xs text-muted-foreground">

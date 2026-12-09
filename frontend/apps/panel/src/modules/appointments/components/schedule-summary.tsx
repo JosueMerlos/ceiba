@@ -40,17 +40,10 @@ export function ScheduleSummary({
   const ready = branchWeek?.status === "ready";
   const effective = ready ? effectiveWeek(branchWeek.slots, slots, ownerKind) : null;
   const inherited = ready && ownerKind === "resource" && slots.length === 0;
-  const effectiveRows = effective ? summarizeWeek(effective) : [];
-  // A week that is entirely outside the branch still has declared hours worth showing; only a professional without
-  // hours of their own reads as "Sin horario".
-  const rows = effectiveRows.length > 0 ? effectiveRows : summarizeWeek(declared);
+  // With the branch's week the summary reads the effective one, even when nothing is left: declared hours that all fall
+  // outside the branch are not bookable and must not read as if they were.
+  const rows = summarizeWeek(effective ?? declared);
   const differs = effective !== null && !sameWeek(effective, declared);
-
-  if (rows.length === 0) {
-    return (
-      <p className="text-[0.8125rem] text-muted-foreground">{t("catalog.schedule.noSchedule")}</p>
-    );
-  }
 
   const dayName = (weekday: Weekday) => t(`catalog.schedule.shortDays.${weekday}`);
   const daysLabel = ({ days }: DaySummary) => {
@@ -64,6 +57,23 @@ export function ScheduleSummary({
   const range = (start: string, end: string) =>
     t("catalog.schedule.slotRange", { start: formatClock(start), end: formatClock(end) });
   const closed = t("catalog.schedule.closedDay");
+  const declaredLine = (
+    <p className="text-[0.8125rem] text-muted-foreground">
+      {t("catalog.schedule.declared")}: {rowsText(summarizeWeek(declared), dayRun, range, closed)}
+    </p>
+  );
+
+  if (rows.length === 0) {
+    return (
+      <div className="grid justify-items-start gap-1.5">
+        <p className="text-[0.8125rem] text-muted-foreground">{t("catalog.schedule.noSchedule")}</p>
+        {differs && declared.length > 0 ? declaredLine : null}
+        {differs && declared.length > 0 ? (
+          <Badge variant="override">{t("catalog.schedule.outsideChip")}</Badge>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="grid justify-items-start gap-1.5">
@@ -81,12 +91,7 @@ export function ScheduleSummary({
           </div>
         ))}
       </dl>
-      {differs && declared.length > 0 && effectiveRows.length > 0 ? (
-        <p className="text-[0.8125rem] text-muted-foreground">
-          {t("catalog.schedule.declared")}:{" "}
-          {rowsText(summarizeWeek(declared), dayRun, range, closed)}
-        </p>
-      ) : null}
+      {differs && declared.length > 0 ? declaredLine : null}
       {differs && declared.length > 0 ? (
         <Badge variant="override">{t("catalog.schedule.outsideChip")}</Badge>
       ) : null}
