@@ -14,6 +14,7 @@ module Api
         class AvailabilityController < ::Api::BaseController
           include ::Modules::RequiresModule
           include ::Appointments::AvailabilityQuery
+          include ::Appointments::PublicCompany
 
           MAX_SERVICES = ::Appointments::Availability::MAX_SERVICES
           # The only use case errors that are told apart: they describe the dates asked for, never the company's data.
@@ -24,7 +25,7 @@ module Api
           requires_module :appointments
           before_action { ::Appointments::PublicAvailability::Gate.open_company!(Current.context.company) }
           # Registered after the gate so it runs BEFORE it: the gate reads the company from the context this opens.
-          prepend_around_action :within_public_company
+          public_company
           rescue_from ::Appointments::Availability::InvalidRequest, with: :render_availability_invalid
 
           def show
@@ -45,15 +46,6 @@ module Api
             raise ActionController::BadRequest, "service_ids must not repeat" if ids.uniq.size != ids.size
 
             query
-          end
-
-          # Opens the company's tenant from the slug in the route (the only thing the anonymous caller names). No company is a
-          # 404 before the module gate, so the gate always finds one.
-          def within_public_company(&)
-            found = ::Tenancy::PublicDirectory.company_by_slug(request.path_parameters[:slug])
-            raise ::Appointments::PublicAvailability::Closed unless found
-
-            ::Tenancy.with_context(organization: found[:organization], company: found[:company], read_only: true, &)
           end
 
           def render_availability_invalid(error)
