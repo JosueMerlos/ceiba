@@ -47,9 +47,10 @@ gem "bcrypt", "3.1.22"
 
 # Branding images: variants are re-encoded with libvips (libvips42t64 in the api image). aws-sdk-s3 backs the R2 storage service
 # (loaded only when that service is configured).
-# image_processing 2 no longer depends on ruby-vips: the binding the app uses is declared here.
+# image_processing 2 no longer depends on ruby-vips: the binding the app uses is declared here. It is required only where
+# an image is validated or rendered, so the jobs that boot Rails without libvips (lint, packs, migrations) still start.
 gem "image_processing", "2.3.1"
-gem "ruby-vips", "2.3.0"
+gem "ruby-vips", "2.3.0", require: false
 gem "aws-sdk-s3", "1.244.0", require: false
 
 # Access control: Pundit with one policy per model inside its pack. Pinned version.

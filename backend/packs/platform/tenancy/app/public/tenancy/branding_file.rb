@@ -46,6 +46,7 @@ module Tenancy
     # The header gives the dimensions without decoding; the pixels are then read once, sequentially, so a truncated or corrupt
     # file fails here and not later, while rendering the variants.
     def check_image(file)
+      require "vips"
       image = Vips::Image.new_from_file(file.path, access: :sequential, fail: true)
       raise Rejected, :image_too_large if [ image.width, image.height ].max > MAX_SIDE
 
