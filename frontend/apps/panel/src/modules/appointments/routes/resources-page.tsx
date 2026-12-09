@@ -127,6 +127,7 @@ function BranchResources({ branch }: { branch: Branch }) {
             api={resourceOwnerApi}
             ownerId={selected.id}
             branch={branch}
+            ownerKind="resource"
           />
         </CatalogDetailPanel>
       ) : null}

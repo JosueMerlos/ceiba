@@ -4,7 +4,7 @@ import {
   useOwnerAvailability,
   type AvailabilitySlot,
 } from "../api/agenda-availability";
-import { openForProfessional } from "./agenda-model";
+import { effectiveRanges } from "./effective-schedule";
 import { useAgendaPermissions } from "./agenda-permissions";
 import { weekdayOf, type PlainDate } from "./agenda-time";
 import { dayContext } from "./new-appointment-model";
@@ -48,7 +48,8 @@ export function useProfessionalDay({
     timeZone,
     // After a failed refresh the last answer may be missing a booking.
     appointments: appointments.isSuccess ? appointments.data.data : null,
-    openings: own && schedule ? openForProfessional(schedule, own.slots, weekdayOf(day)) : null,
+    openings:
+      own && schedule ? effectiveRanges(schedule, own.slots, "professional", weekdayOf(day)) : null,
     timeOffs: own?.timeOffs ?? null,
     worksElsewhere: !professional || professional.branch_ids.length > 1,
   });

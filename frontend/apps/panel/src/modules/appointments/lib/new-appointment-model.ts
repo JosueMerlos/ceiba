@@ -1,7 +1,8 @@
 import type { AvailabilitySlot } from "../api/agenda-availability";
 import type { Service, ServiceOverride } from "../api/catalog";
 import type { TimeOff, WeeklyScheduleSlot } from "../api/shared";
-import { visibleAppointments, type AgendaAppointment, type Interval } from "./agenda-model";
+import { visibleAppointments, type AgendaAppointment } from "./agenda-model";
+import type { Interval } from "./effective-schedule";
 import {
   addDays,
   clockOfMinutes,

@@ -106,6 +106,8 @@ interface AgendaBackendOptions {
   customerInvalid?: { field: string; message: string };
   /** Answers the read of one customer with this status instead of the customer. */
   customerReadStatus?: number;
+  /** Holds the answer to a booking, to observe the form while it is in flight. */
+  writeDelayMs?: number | "infinite";
   /** Forces the answer of the writes: booking, moving or changing a status. Status 0 drops the connection. */
   writeFailure?: { status: number; code: string };
   /** Someone else saves these notes first: the next save answers 409 and later reads return them. */
@@ -144,6 +146,7 @@ export function agendaBackend({
   customerReadStatus,
   customerInvalid,
   customerRestored = false,
+  writeDelayMs,
   writeFailure,
   details = {},
   notesSavedByOther,
@@ -188,6 +191,8 @@ export function agendaBackend({
       key: request.headers.get("Idempotency-Key"),
     });
     state.onWrite?.();
+    // A booking that is slow to answer, for the form to be observed while it is still in flight.
+    if (action === "book" && writeDelayMs !== undefined) await delay(writeDelayMs);
     if (state.failure) {
       const { status, code } = state.failure;
       if (status === 0) return HttpResponse.error();

@@ -13,6 +13,7 @@ import {
   useCatalogScope,
   type CatalogScope,
   type WeeklyScheduleInput,
+  type WeeklyScheduleSlot,
 } from "./shared";
 
 type Schemas = components["schemas"];
@@ -375,6 +376,31 @@ export function useBranchScheduleQuery(branchId: string | undefined) {
     ...scheduleQuery(client, scope, branchId ?? ""),
     enabled: !!branchId,
   });
+}
+
+/**
+ * The branch's week as a screen state, for the places that limit or explain an owner's hours: "off" when not asked
+ * for, "loading" while it is on its way, "unreadable" when it failed, "ready" with the slots otherwise.
+ */
+export type BranchWeek =
+  | { status: "off" }
+  | { status: "loading" }
+  | { status: "unreadable" }
+  | { status: "ready"; slots: WeeklyScheduleSlot[] };
+
+export function useBranchWeek(branchId: string, { enabled }: { enabled: boolean }): BranchWeek {
+  const client = useApiClient();
+  const scope = useCatalogScope();
+  const query = useQuery({
+    ...scheduleQuery(client, scope, branchId),
+    enabled,
+    // Here the branch's hours only refine an owner's: failing to read them is a state of the screen, not an error page.
+    throwOnError: false,
+  });
+  if (!enabled) return { status: "off" };
+  // A failed refetch keeps the week it already had: the limits stay rather than disappear mid-edit.
+  if (query.data !== undefined) return { status: "ready", slots: query.data.data };
+  return query.isError ? { status: "unreadable" } : { status: "loading" };
 }
 
 /**

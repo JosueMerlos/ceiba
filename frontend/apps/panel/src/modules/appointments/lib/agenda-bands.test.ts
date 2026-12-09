@@ -1,7 +1,7 @@
 import { createI18n, type TFunction } from "@ceiba/i18n";
 import { beforeAll, describe, expect, it } from "vitest";
 import { bandLabel } from "./agenda-bands";
-import type { AgendaBlock } from "./agenda-model";
+import type { AgendaBlock, ClosedReason } from "./agenda-model";
 
 let t: TFunction<"appointments">;
 beforeAll(async () => {
@@ -10,7 +10,8 @@ beforeAll(async () => {
 });
 
 const DAY = "2026-11-18";
-const absence = (overrides: Partial<AgendaBlock> = {}): AgendaBlock => ({
+type Absence = Extract<AgendaBlock, { kind: "absence" }>;
+const absence = (overrides: Partial<Absence> = {}): Absence => ({
   resourceId: "p1",
   start: `${DAY}T14:00:00`,
   end: `${DAY}T18:00:00`,
@@ -56,10 +57,29 @@ describe("bandLabel", () => {
     );
   });
 
-  it("las horas cerradas y el tiempo ocupado no llevan texto", () => {
+  it("una banda cerrada dice por qué: sucursal cerrada o el dueño no atiende", () => {
+    const closed = (reason: ClosedReason): AgendaBlock => ({
+      resourceId: "p1",
+      start: `${DAY}T12:00:00`,
+      end: `${DAY}T13:00:00`,
+      kind: "closed",
+      reason,
+    });
+    expect(label(closed("branch"), "professional", t)).toBe("Sucursal cerrada");
+    expect(label(closed("owner"), "professional", t)).toBe("No atiende");
+    expect(label(closed("owner"), "resource", t)).toBe("No disponible");
+  });
+
+  it("las horas cerradas sin motivo conocido y el tiempo ocupado no llevan texto", () => {
     expect(
       label(
-        { resourceId: "p1", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00`, kind: "closed" },
+        {
+          resourceId: "p1",
+          start: `${DAY}T12:00:00`,
+          end: `${DAY}T13:00:00`,
+          kind: "closed",
+          reason: "unknown",
+        },
         "professional",
         t,
       ),

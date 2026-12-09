@@ -58,6 +58,7 @@ export function ProfessionalDetail({
           api={professionalOwnerApi}
           ownerId={professional.id}
           branch={workingBranch}
+          ownerKind="professional"
         />
       ) : null}
     </CatalogDetailPanel>

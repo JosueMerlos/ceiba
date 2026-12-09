@@ -1,24 +1,27 @@
 import type { components } from "@ceiba/api-client";
-import { clockOfMinutes, minutesOfClock } from "./agenda-time";
+import { clockAt, isClock, minutesOfClock, WEEK_ORDER, type Weekday } from "./agenda-time";
+import {
+  boundsOf,
+  toWeekRanges,
+  intersect,
+  isBlocking,
+  outsideRanges,
+  rangesOn,
+  type BranchBounds,
+  type Interval,
+  type OutsideRange,
+  type WeekRange,
+} from "./effective-schedule";
 
 type Slot = components["schemas"]["WeeklyScheduleSlot"];
 export type SchedulePayload = components["schemas"]["WeeklyScheduleInput"];
 
 /** One editable slot. `key` identifies the row in the UI only (a server id would change on every replace). */
-export interface SlotDraft {
+export interface SlotDraft extends WeekRange {
   key: string;
-  weekday: number;
-  start: string;
-  end: string;
 }
 
 export type SlotProblem = "required" | "endBeforeStart" | "overlap";
-
-/** The contract numbers Sunday 0 (Date#wday); the editor shows Monday first. */
-export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
-export type Weekday = (typeof WEEK_ORDER)[number];
-
-const HHMM = /^\d{2}:\d{2}$/;
 
 /** The API stores wall times within one day: the last one it takes is 23:59, never "24:00". */
 export const DAY_LAST_MINUTE = 24 * 60 - 1;
@@ -30,13 +33,11 @@ const DEFAULT_WINDOW = { startMinute: 6 * 60, endMinute: 21 * 60 };
 
 type Range = Pick<SlotDraft, "start" | "end">;
 
-/** "HH:MM" of a minute of the day. */
-export const clockAt = (minutes: number) => clockOfMinutes(minutes).slice(0, 5);
 const clampToDay = (minutes: number) => Math.min(Math.max(minutes, 0), DAY_LAST_MINUTE);
 
 /** Why a range cannot be part of the week yet, or null when it can. */
 export function slotProblem({ start, end }: Range): Exclude<SlotProblem, "overlap"> | null {
-  if (!HHMM.test(start) || !HHMM.test(end)) return "required";
+  if (!isClock(start) || !isClock(end)) return "required";
   return end <= start ? "endBeforeStart" : null;
 }
 
@@ -45,17 +46,24 @@ export const isUsableSlot = (range: Range) => slotProblem(range) === null;
 export const slotMinutes = ({ start, end }: Range) => minutesOfClock(end) - minutesOfClock(start);
 
 /**
- * A new slot right after the day's last one, or at 9:00 on a closed day; never past the end of the day. When less than
- * the minimum length is left before midnight there is no room, and the week stays as it was.
+ * A new slot right after the day's last one, or at 9:00 on a closed day; never past the end of the day. With the
+ * branch's bounds the slot is born between its opening and closing. When less than the minimum length is left there is
+ * no room, and the week stays as it was.
  */
-export function addSlotTo(drafts: readonly SlotDraft[], weekday: number, key: string): SlotDraft[] {
+export function addSlotTo(
+  drafts: readonly SlotDraft[],
+  weekday: number,
+  key: string,
+  bounds: BranchBounds | null = null,
+): SlotDraft[] {
   const ends = drafts
-    .filter((slot) => slot.weekday === weekday && HHMM.test(slot.end))
+    .filter((slot) => slot.weekday === weekday && isClock(slot.end))
     .map((slot) => minutesOfClock(slot.end));
-  const start = ends.length > 0 ? Math.max(...ends) : NEW_SLOT_START;
-  if (start + MIN_SLOT_MINUTES > DAY_LAST_MINUTE) return [...drafts];
-  const end = clampToDay(start + NEW_SLOT_MINUTES);
-  return [...drafts, { key, weekday, start: clockAt(start), end: clockAt(end) }];
+  const first = ends.length > 0 || bounds ? Math.max(bounds?.opens ?? 0, ...ends) : NEW_SLOT_START;
+  const window: Interval = bounds ? [bounds.opens, bounds.closes] : [0, DAY_LAST_MINUTE];
+  const [born] = intersect([[first, first + NEW_SLOT_MINUTES]], [window]);
+  if (!born || born[1] - born[0] < MIN_SLOT_MINUTES) return [...drafts];
+  return [...drafts, ...toWeekRanges(weekday, [born]).map((range) => ({ ...range, key }))];
 }
 
 /**
@@ -97,15 +105,26 @@ export function resizeEnd(drafts: readonly SlotDraft[], key: string, end: string
 
 const REOPENED_DAY = { start: "09:00", end: "17:00" };
 
-/** A day switched back on: the slots it had in `entry`, or one 9:00–17:00 slot when it had none. */
+/** A day switched back on: the slots it had in `entry`, or one 9:00–17:00 slot when it had none. With the branch's
+ * bounds the restored slots are clipped to its opening and closing; when nothing is left inside, one slot starts at
+ * the opening. */
 export function reopenedDay(
   entry: readonly SlotDraft[],
   weekday: number,
   newKey: () => string,
+  bounds: BranchBounds | null = null,
 ): SlotDraft[] {
   const before = entry.filter((slot) => slot.weekday === weekday);
-  const ranges = before.length > 0 ? before : [REOPENED_DAY];
-  return ranges.map(({ start, end }) => ({ key: newKey(), weekday, start, end }));
+  const ranges = before.length > 0 ? before : [{ weekday, ...REOPENED_DAY }];
+  if (!bounds) return ranges.map(({ start, end }) => ({ key: newKey(), weekday, start, end }));
+  if (bounds.closes - bounds.opens < MIN_SLOT_MINUTES) return [];
+  const window: Interval[] = [[bounds.opens, bounds.closes]];
+  const clipped = intersect(rangesOn(ranges, weekday), window);
+  const kept =
+    clipped.length > 0
+      ? clipped
+      : intersect([[bounds.opens, bounds.opens + NEW_SLOT_MINUTES]], window);
+  return toWeekRanges(weekday, kept).map((range) => ({ ...range, key: newKey() }));
 }
 
 /** The target days end up with exactly the source day's slots. */
@@ -153,7 +172,7 @@ export interface DaySummary {
  * Monday-to-Sunday order. Equal days that are not next to each other stay apart, so the rows never skip a day. A week
  * without any slot has no rows: there is nothing to summarize.
  */
-export function summarizeWeek(slots: readonly SlotDraft[]): DaySummary[] {
+export function summarizeWeek(slots: readonly WeekRange[]): DaySummary[] {
   if (slots.length === 0) return [];
   const rows: DaySummary[] = [];
   for (const weekday of WEEK_ORDER) {
@@ -182,7 +201,7 @@ export function toDrafts(slots: readonly Slot[]): SlotDraft[] {
 }
 
 /** The full weekly schedule in the order the API stores it (day, then start): the PUT replaces everything. */
-export function toPayload(drafts: readonly SlotDraft[]): SchedulePayload {
+export function toPayload(drafts: readonly WeekRange[]): SchedulePayload {
   const slots = drafts
     .map(({ weekday, start, end }) => ({
       weekday,
@@ -194,7 +213,7 @@ export function toPayload(drafts: readonly SlotDraft[]): SchedulePayload {
 }
 
 /** Whether two weeks hold the same slots, whatever their order or UI keys: what a save would send is the same. */
-export function sameWeek(a: readonly SlotDraft[], b: readonly SlotDraft[]): boolean {
+export function sameWeek(a: readonly WeekRange[], b: readonly WeekRange[]): boolean {
   const left = toPayload(a).slots;
   const right = toPayload(b).slots;
   return (
@@ -206,6 +225,56 @@ export function sameWeek(a: readonly SlotDraft[], b: readonly SlotDraft[]): bool
         slot.ends_at_local === right[index]!.ends_at_local,
     )
   );
+}
+
+/** What the branch's day means for one day of an owner's week, for the editor to draw it. */
+export interface BranchDayView {
+  /** "unknown" while the branch's week cannot be read: no limits, no warnings, nothing blocks. */
+  status: "unknown" | "open" | "closed";
+  /** The branch's open stretches that day, sorted. */
+  hours: Interval[];
+  bounds: BranchBounds | null;
+  /** The stretches of each complete slot that fall outside the branch, by slot key; slots inside are left out. */
+  outsideBySlot: ReadonlyMap<string, OutsideRange[]>;
+  /** A slot before the opening, after the closing or on a closed day: the day cannot be saved until adjusted. One that
+   * only crosses an intermediate closure (the lunch break) is a warning. */
+  blocking: boolean;
+}
+
+export function branchDayView(
+  branch: readonly WeekRange[] | null,
+  drafts: readonly SlotDraft[],
+  weekday: number,
+): BranchDayView {
+  if (!branch) {
+    return {
+      status: "unknown",
+      hours: [],
+      bounds: null,
+      outsideBySlot: new Map(),
+      blocking: false,
+    };
+  }
+  const hours = rangesOn(branch, weekday);
+  const outsideBySlot = new Map(
+    drafts
+      .filter((slot) => slot.weekday === weekday && isUsableSlot(slot))
+      .map(
+        (slot) =>
+          [
+            slot.key,
+            outsideRanges(hours, [minutesOfClock(slot.start), minutesOfClock(slot.end)]),
+          ] as const,
+      )
+      .filter(([, parts]) => parts.length > 0),
+  );
+  return {
+    status: hours.length > 0 ? "open" : "closed",
+    hours,
+    bounds: boundsOf(hours),
+    outsideBySlot,
+    blocking: [...outsideBySlot.values()].some(isBlocking),
+  };
 }
 
 /**

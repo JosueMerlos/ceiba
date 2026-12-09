@@ -57,16 +57,28 @@ function useAgendaWrite<Variables, Result>(
 // The booking modal shows every failure itself, and closes on the answer: waiting for the agenda would let its own hours
 // arrive without the one just booked while it is still open. Offline it fails at once: a paused booking would be sent by
 // itself when the network is back, maybe long after the call.
+const BOOK_TIMEOUT_MS = 15_000;
+
 export const useBookAppointment = (branchId: string) =>
   useAgendaWrite(
     branchId,
-    ({ client, branchPath }, { body, key }: { body: AppointmentInput; key: string }) =>
-      unwrap(
-        client.POST(APPOINTMENTS, {
-          params: { path: branchPath, header: { ...CSRF, "Idempotency-Key": key } },
-          body,
-        }),
-      ),
+    async ({ client, branchPath }, { body, key }: { body: AppointmentInput; key: string }) => {
+      // A server that never answers must not leave the modal sending forever: the abort ends in the uncertain flow,
+      // whose retry repeats the same body and key.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), BOOK_TIMEOUT_MS);
+      try {
+        return await unwrap(
+          client.POST(APPOINTMENTS, {
+            params: { path: branchPath, header: { ...CSRF, "Idempotency-Key": key } },
+            body,
+            signal: controller.signal,
+          }),
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    },
     { silent: true, waitsForAgenda: false, networkMode: "always" },
   );
 

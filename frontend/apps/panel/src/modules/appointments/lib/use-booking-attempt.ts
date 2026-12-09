@@ -5,9 +5,19 @@ import { createIdempotencyKeys } from "./idempotency-keys";
 
 const SLOT_TAKEN = new Set(["appointments.slot_unavailable", "appointments.person_unavailable"]);
 
+/** The hour was offered and is gone by the time it is sent: someone else took it. */
+export const isSlotTaken = (error: unknown) => isApiError(error) && SLOT_TAKEN.has(error.code);
+
+/** The hour was offered and is gone by the time it is sent: it already passed at the branch. */
+export const isStartInPast = (error: unknown) =>
+  isApiError(error) &&
+  error.status === 422 &&
+  error.errors.some((item) => item.field === "starts_at" && item.code === "in_the_past");
+
 /** How the last attempt to book ended, when it did not book. */
 export type BookingOutcome =
-  | { kind: "conflict"; startsAt: string }
+  /** The hour is lost, taken by someone else or already past: another one has to be chosen. */
+  | { kind: "conflict"; startsAt: string; cause: "taken" | "past" }
   /** Nobody knows whether it was saved: only the very same request may be sent again. */
   | { kind: "uncertain"; body: AppointmentInput }
   | { kind: "rejected"; error: unknown };
@@ -18,9 +28,8 @@ const isUncertain = (error: unknown) =>
 
 function outcomeOf(error: unknown, body: AppointmentInput): BookingOutcome {
   if (isUncertain(error)) return { kind: "uncertain", body };
-  if (isApiError(error) && SLOT_TAKEN.has(error.code)) {
-    return { kind: "conflict", startsAt: body.starts_at };
-  }
+  if (isSlotTaken(error)) return { kind: "conflict", startsAt: body.starts_at, cause: "taken" };
+  if (isStartInPast(error)) return { kind: "conflict", startsAt: body.starts_at, cause: "past" };
   return { kind: "rejected", error };
 }
 

@@ -1,3 +1,4 @@
+import type { RefusalReason } from "../../lib/agenda-bookability";
 import type { AgendaBlock, MinuteRange } from "../../lib/agenda-model";
 import type { StatusTone } from "../../lib/agenda-status";
 import type { PlainDate, WallClock } from "../../lib/agenda-time";
@@ -16,8 +17,8 @@ export interface AgendaViewResource {
   occupancy?: { percent: number; label: string };
 }
 
-/** A block as drawn: the band's text, already translated, when it has one (an absence). */
-export type AgendaViewBlock = AgendaBlock & { label?: string };
+/** A block as drawn: the band's text, already translated, when it has one (an absence or a known closure). */
+export type AgendaViewBlock = AgendaBlock & { label?: string; ariaLabel?: string };
 
 export interface AgendaViewEvent {
   id: string;
@@ -54,10 +55,17 @@ export interface AgendaViewProps {
   blocks: readonly AgendaViewBlock[];
   range: MinuteRange;
   stepMinutes: number;
-  /** Where the current-time line goes, when the visible range includes today. */
+  /** Where the current-time line goes, when the visible range includes today. Only drawn: it decides nothing. */
   now: WallClock | null;
+  /**
+   * Why a booking of `minutes` cannot start at that slot (a click asks for its start only), or null when it can. The
+   * page owns the policy; the view only asks before opening a slot or moving an appointment.
+   */
+  refusalOf?(slot: AgendaSlot, minutes?: number): RefusalReason | null;
   onSelectSlot?(slot: AgendaSlot): void;
   onOpenEvent?(id: string): void;
+  /** A drag was refused: the block is closed or the hour already passed. */
+  onRefuseMove?(reason: RefusalReason): void;
   /** Resolves false when the move was refused: the event goes back to where it was. */
   onMoveEvent?(id: string, to: AgendaSlot): Promise<boolean>;
 }

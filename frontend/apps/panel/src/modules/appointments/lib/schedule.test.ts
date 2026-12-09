@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   addSlotTo,
+  branchDayView,
   copyDay,
   isUsableSlot,
   moveSlot,
+  reopenedDay,
   resizeEnd,
   resizeStart,
   sameWeek,
@@ -13,10 +15,10 @@ import {
   toPayload,
   validateSlots,
   weekTotals,
-  WEEK_ORDER,
   windowOf,
   type SlotDraft,
 } from "./schedule";
+import { WEEK_ORDER } from "./agenda-time";
 
 const draft = (key: string, weekday: number, start: string, end: string): SlotDraft => ({
   key,
@@ -284,5 +286,99 @@ describe("sameWeek", () => {
       false,
     );
     expect(sameWeek([], [])).toBe(true);
+  });
+});
+
+describe("horas fuera del horario de la sucursal", () => {
+  const branch = (...slots: Array<[number, string, string]>) =>
+    slots.map(([weekday, start, end]) => ({ weekday, start, end }));
+
+  it("clasifica antes de abrir y el cierre intermedio; solo lo de antes de abrir bloquea", () => {
+    const view = branchDayView(
+      branch([1, "09:00", "13:00"], [1, "14:00", "18:00"]),
+      [draft("a", 1, "08:00", "12:00"), draft("b", 1, "13:00", "17:00")],
+      1,
+    );
+
+    expect(view.status).toBe("open");
+    expect(view.hours).toEqual([
+      [9 * 60, 13 * 60],
+      [14 * 60, 18 * 60],
+    ]);
+    expect(view.bounds).toEqual({ opens: 9 * 60, closes: 18 * 60 });
+    expect(view.outsideBySlot.get("a")).toEqual([
+      { kind: "beforeOpen", start: 8 * 60, end: 9 * 60 },
+    ]);
+    expect(view.outsideBySlot.get("b")).toEqual([{ kind: "gap", start: 13 * 60, end: 14 * 60 }]);
+    expect(view.blocking).toBe(true);
+  });
+
+  it("un día que la sucursal cierra bloquea con su propio motivo", () => {
+    const view = branchDayView(branch([1, "09:00", "13:00"]), [draft("s", 6, "08:00", "12:00")], 6);
+
+    expect(view.status).toBe("closed");
+    expect(view.bounds).toBeNull();
+    expect(view.outsideBySlot.get("s")).toEqual([
+      { kind: "branchClosed", start: 8 * 60, end: 12 * 60 },
+    ]);
+    expect(view.blocking).toBe(true);
+  });
+
+  it("una franja dentro de la sucursal no deja tramos ni bloqueos; solo cuenta su día", () => {
+    const view = branchDayView(
+      branch([1, "09:00", "13:00"], [1, "14:00", "18:00"]),
+      [draft("m", 1, "09:00", "12:00"), draft("t", 2, "07:00", "08:00")],
+      1,
+    );
+
+    expect(view.outsideBySlot.size).toBe(0);
+    expect(view.blocking).toBe(false);
+  });
+
+  it("una franja que solo cruza el almuerzo avisa sin bloquear; una a medio escribir no cuenta", () => {
+    const view = branchDayView(
+      branch([1, "09:00", "13:00"], [1, "14:00", "18:00"]),
+      [draft("l", 1, "12:00", "15:00"), draft("h", 1, "", "08:00")],
+      1,
+    );
+
+    expect([...view.outsideBySlot.keys()]).toEqual(["l"]);
+    expect(view.blocking).toBe(false);
+  });
+
+  it("sin el horario de la sucursal no hay límites, avisos ni bloqueo", () => {
+    expect(branchDayView(null, [draft("a", 1, "05:00", "23:00")], 1)).toEqual({
+      status: "unknown",
+      hours: [],
+      bounds: null,
+      outsideBySlot: new Map(),
+      blocking: false,
+    });
+  });
+});
+
+describe("franjas nuevas con el horario de la sucursal", () => {
+  it("addSlotTo nace y termina dentro de los límites del día", () => {
+    expect(addSlotTo([], 1, "k", { opens: 9 * 60, closes: 13 * 60 })).toEqual([
+      { key: "k", weekday: 1, start: "09:00", end: "13:00" },
+    ]);
+  });
+
+  it("addSlotTo no añade nada si no queda hueco antes del cierre", () => {
+    expect(
+      addSlotTo([draft("a", 1, "12:00", "13:00")], 1, "k", { opens: 9 * 60, closes: 13 * 60 }),
+    ).toEqual([draft("a", 1, "12:00", "13:00")]);
+  });
+
+  it("reopenedDay recorta lo restaurado a los límites y usa la apertura si no queda nada", () => {
+    expect(
+      reopenedDay([draft("a", 1, "08:00", "12:00")], 1, () => "k", {
+        opens: 10 * 60,
+        closes: 11 * 60,
+      }),
+    ).toEqual([{ key: "k", weekday: 1, start: "10:00", end: "11:00" }]);
+    expect(reopenedDay([], 6, () => "k", { opens: 9 * 60, closes: 10 * 60 })).toEqual([
+      { key: "k", weekday: 6, start: "09:00", end: "10:00" },
+    ]);
   });
 });

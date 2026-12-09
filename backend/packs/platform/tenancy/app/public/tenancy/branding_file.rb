@@ -43,9 +43,15 @@ module Tenancy
       Marcel::MimeType.for(file)
     end
 
+    # Loaded outside `decode`: if the binding is missing, its LoadError must surface, not a NameError from that rescue.
+    def check_image(file)
+      require "vips"
+      decode(file)
+    end
+
     # The header gives the dimensions without decoding; the pixels are then read once, sequentially, so a truncated or corrupt
     # file fails here and not later, while rendering the variants.
-    def check_image(file)
+    def decode(file)
       image = Vips::Image.new_from_file(file.path, access: :sequential, fail: true)
       raise Rejected, :image_too_large if [ image.width, image.height ].max > MAX_SIDE
 
@@ -53,6 +59,6 @@ module Tenancy
     rescue Vips::Error
       raise Rejected, :invalid_file_type
     end
-    private_class_method :detect, :check_image
+    private_class_method :detect, :check_image, :decode
   end
 end

@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { servicesBackend } from "../../../test/catalog-backend";
 import { branch, ids, meFixture, professional, scheduleSlot } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
-import { signedInBackend } from "../../../test/server";
+import { server, signedInBackend } from "../../../test/server";
 import { STAFF_MANAGER_PERMISSIONS, staffBackend } from "../../../test/staff-backend";
 
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
@@ -118,6 +119,31 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
     });
   });
 
+  it("al abrir la pestaña lee el horario de la sucursal una sola vez y limita las horas a él", async () => {
+    asCompanyManager();
+    servicesBackend();
+    const backend = staffBackend({
+      professionals: [efrain],
+      schedules: { p1: [scheduleSlot("own", 1, "07:00", "12:00")] },
+      branchSchedules: { [ids.branchA]: BRANCH_WEEK },
+    });
+    const { user } = await openProfessionals();
+
+    const dialog = await openEditSchedule(user);
+    const monday = await within(dialog).findByRole("group", { name: "Lunes" });
+    expect(backend.branchScheduleReads).toEqual([ids.branchA]);
+    expect(
+      within(monday).getByText(/^Fuera del horario de la sucursal \(abre 8:00 a\. m\.\)$/),
+    ).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Usar horario de la sucursal" }));
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "¿Usar el horario de la sucursal?",
+    });
+    await user.click(within(confirm).getByRole("button", { name: "Reemplazar" }));
+    expect(backend.branchScheduleReads).toEqual([ids.branchA]);
+  });
+
   it("sin permiso de editar el horario del profesional no se ofrece copiar ni se lee el de la sucursal", async () => {
     asCompanyManager(
       STAFF_MANAGER_PERMISSIONS.filter((item) => item !== "appointments.schedule.manage"),
@@ -128,14 +154,149 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
       schedules: { p1: [scheduleSlot("own", 1, "09:00", "13:00")] },
       branchSchedules: { [ids.branchA]: BRANCH_WEEK },
     });
-    const { user } = await openProfessionals();
+    const { app, user } = await openProfessionals();
 
-    const dialog = await openEditSchedule(user);
+    // The read-only detail card reads the branch's week to show the effective hours. With that answer marked stale
+    // (the card, already mounted, does not ask again), any use of it by the dialog would be a new read.
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    await within(panel).findByRole("region", { name: "Horario semanal" });
+    await waitFor(() => expect(backend.branchScheduleReads).toEqual([ids.branchA]));
+    await app.queryClient.invalidateQueries({
+      queryKey: ["catalog", "branch-schedule"],
+      refetchType: "none",
+    });
+    backend.branchScheduleReads.length = 0;
+
+    await user.click(within(panel).getByRole("button", { name: "Editar profesional" }));
+    const dialog = await screen.findByRole("dialog", { name: "Don Efraín" });
+    const tabs = within(dialog).getByRole("tablist", { name: "Secciones" });
+    await user.click(within(tabs).getByRole("tab", { name: "Sucursal y horario" }));
+    await within(dialog).findByRole("group", { name: "Lunes" });
 
     expect(
       within(dialog).queryByRole("button", { name: "Usar horario de la sucursal" }),
     ).toBeNull();
     expect(within(dialog).queryByRole("switch")).toBeNull();
     expect(backend.branchScheduleReads).toEqual([]);
+  });
+});
+
+describe("Sucursal y horario: horario efectivo", () => {
+  // The branch opens 9–1 and 2–6 on weekdays; Don Efraín declares 8–12 and 1–5 on Monday and Saturday morning.
+  const branchWeek = [1, 2, 3, 4, 5].flatMap((weekday) => [
+    scheduleSlot(`b${weekday}m`, weekday, "09:00", "13:00"),
+    scheduleSlot(`b${weekday}t`, weekday, "14:00", "18:00"),
+  ]);
+  const efrainWeek = [
+    scheduleSlot("em", 1, "08:00", "12:00"),
+    scheduleSlot("et", 1, "13:00", "17:00"),
+    scheduleSlot("es", 6, "08:00", "12:00"),
+  ];
+  const times = (group: HTMLElement) =>
+    within(group)
+      .queryAllByRole("combobox")
+      .map((field) => (field as HTMLInputElement).value);
+
+  it("«Ajustar el lunes» recorta solo el lunes, no envía nada y marca «Cambios sin guardar»; «Deshacer» lo devuelve", async () => {
+    asCompanyManager();
+    servicesBackend();
+    const backend = staffBackend({
+      professionals: [efrain],
+      schedules: { p1: efrainWeek },
+      branchSchedules: { [ids.branchA]: branchWeek },
+    });
+    const { user } = await openProfessionals();
+    const dialog = await openEditSchedule(user);
+    const monday = () => within(dialog).getByRole("group", { name: "Lunes" });
+    await within(monday()).findAllByText(/^Fuera del horario de la sucursal/);
+    const saturday = times(within(dialog).getByRole("group", { name: "Sábado" }));
+    expect(within(footerOf(dialog)).queryByText("Cambios sin guardar")).toBeNull();
+
+    await user.click(
+      within(monday()).getByRole("button", { name: "Ajustar el lunes al horario de la sucursal" }),
+    );
+
+    expect(times(monday())).toHaveLength(4);
+    expect(within(monday()).queryByText(/^Fuera del horario de la sucursal/)).toBeNull();
+    expect(times(within(dialog).getByRole("group", { name: "Sábado" }))).toEqual(saturday);
+    expect(within(footerOf(dialog)).getByText("Cambios sin guardar")).toBeTruthy();
+    expect(backend.schedulePuts).toEqual([]);
+
+    await user.click(within(monday()).getByRole("button", { name: "Deshacer el lunes" }));
+    expect(within(monday()).getAllByText(/^Fuera del horario de la sucursal/)).not.toHaveLength(0);
+    expect(
+      within(monday())
+        .getAllByRole("combobox", { name: "Lunes: desde" })[0]!
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+  });
+
+  it("si la sucursal responde 500, lo dice, las horas no se limitan y guardar funciona", async () => {
+    asCompanyManager();
+    servicesBackend();
+    const backend = staffBackend({
+      professionals: [efrain],
+      schedules: { p1: [scheduleSlot("own", 1, "07:30", "12:00")] },
+      branchSchedules: { [ids.branchA]: branchWeek },
+    });
+    server.use(
+      http.get("*/branches/:branchId/schedule", () =>
+        HttpResponse.json({ status: 500, title: "Error" }, { status: 500 }),
+      ),
+    );
+    const { user } = await openProfessionals();
+    const dialog = await openEditSchedule(user);
+
+    expect(
+      await within(dialog).findByText(
+        "No se pudo leer el horario de la sucursal; las horas no se limitan.",
+      ),
+    ).toBeTruthy();
+    const start = within(dialog).getAllByRole("combobox", { name: "Lunes: desde" })[0]!;
+    fireEvent.keyDown(start, { key: "ArrowDown" });
+    const options = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(options[0]?.replace(/\s+/g, " ")).toBe("12:00 a. m.");
+    expect(options.at(-1)?.replace(/\s+/g, " ")).toBe("11:45 p. m.");
+    fireEvent.keyDown(start, { key: "Escape" });
+    expect(within(dialog).queryByText(/^Fuera del horario de la sucursal/)).toBeNull();
+
+    await user.click(within(footerOf(dialog)).getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
+  });
+
+  it("si una nueva lectura de la sucursal falla con el modal abierto, conserva los límites que ya tenía", async () => {
+    asCompanyManager();
+    servicesBackend();
+    staffBackend({
+      professionals: [efrain],
+      schedules: { p1: efrainWeek },
+      branchSchedules: { [ids.branchA]: branchWeek },
+    });
+    const { app, user } = await openProfessionals();
+    const dialog = await openEditSchedule(user);
+    const monday = within(dialog).getByRole("group", { name: "Lunes" });
+    await within(monday).findAllByText(/^Fuera del horario de la sucursal/);
+
+    server.use(
+      http.get("*/branches/:branchId/schedule", () =>
+        HttpResponse.json({ status: 500, title: "Error" }, { status: 500 }),
+      ),
+    );
+    await act(() => app.queryClient.refetchQueries({ queryKey: ["catalog", "branch-schedule"] }));
+    await waitFor(() =>
+      expect(
+        app.queryClient.getQueryCache().findAll({ queryKey: ["catalog", "branch-schedule"] })[0]
+          ?.state.status,
+      ).toBe("error"),
+    );
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+
+    expect(
+      within(dialog).queryByText(
+        "No se pudo leer el horario de la sucursal; las horas no se limitan.",
+      ),
+    ).toBeNull();
+    expect(within(monday).getAllByText(/^Fuera del horario de la sucursal/)).not.toHaveLength(0);
   });
 });

@@ -11,12 +11,14 @@ interface SlotSelectionOptions {
   branchId: string;
   serviceIds: readonly string[];
   initial: { professionalId: string; day: PlainDate };
+  /** Today at the branch: the form never opens before it. */
+  today: PlainDate;
 }
 
 /** Who, which day and at what time: changing the person or the day discards the chosen time. */
-export function useSlotSelection({ branchId, serviceIds, initial }: SlotSelectionOptions) {
+export function useSlotSelection({ branchId, serviceIds, initial, today }: SlotSelectionOptions) {
   const [professionalId, setProfessionalId] = useState(initial.professionalId);
-  const [day, setDay] = useState(initial.day);
+  const [day, setDay] = useState(initial.day < today ? today : initial.day);
   const [wanted, setWanted] = useState<string | null>(null);
   const availability = useFreeSlots({
     branchId,
@@ -34,6 +36,7 @@ export function useSlotSelection({ branchId, serviceIds, initial }: SlotSelectio
   return {
     professionalId,
     day,
+    today,
     starts,
     startsAt,
     availability,
@@ -98,6 +101,7 @@ export function DayAndTimeFields({
           value={selection.day}
           onChange={selection.changeDay}
           timeZone={timeZone}
+          min={selection.today}
         />
       </div>
       <SlotPicker

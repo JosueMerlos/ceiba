@@ -15,11 +15,11 @@ import {
   toDrafts,
   toPayload,
   validateSlots,
-  WEEK_ORDER,
   windowOf,
   type SchedulePayload,
   type SlotProblem,
 } from "../../lib/schedule";
+import { WEEK_ORDER } from "../../lib/agenda-time";
 import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import { CopyDayDialog } from "./copy-day-dialog";
 import { ScheduleAlerts } from "./schedule-alerts";
@@ -33,6 +33,7 @@ import type { ScheduleBlock, ScheduleDay } from "./schedule-timeline";
 import { ScheduleHeader } from "./schedule-header";
 import { ScheduleLegend } from "./schedule-legend";
 import { SlotPopover } from "./slot-popover";
+import { UnsavedMark } from "../unsaved-mark";
 
 // The calendar library lives only in this chunk: the catalog pages share the module's chunk and must not download it.
 const ScheduleTimeline = lazy(() => import("./schedule-timeline"));
@@ -200,12 +201,8 @@ export function ScheduleEditor({
       {editable ? (
         <div className="sticky bottom-0 z-10 -mx-7 flex items-center gap-2.5 border-t border-muted bg-card px-7 py-3">
           {dirty ? (
-            <span className="mr-auto flex items-center gap-1.5 text-[0.8125rem] text-override-foreground">
-              <span
-                aria-hidden="true"
-                className="size-[7px] rounded-full bg-(--appointment-pending-dot)"
-              />
-              {t("catalog.schedule.unsaved")}
+            <span className="mr-auto text-[0.8125rem]">
+              <UnsavedMark />
             </span>
           ) : (
             <span className="mr-auto" />

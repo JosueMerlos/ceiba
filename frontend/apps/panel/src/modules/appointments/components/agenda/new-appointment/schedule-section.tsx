@@ -33,7 +33,10 @@ export function ScheduleSection({ booking }: { booking: NewAppointment }) {
       </div>
       <DayStrip cells={booking.cells} value={day} onChange={booking.pickDay} />
       {outcome?.kind === "conflict" ? (
-        <ConflictAlert time={formatTime(outcome.startsAt, timeZone)} />
+        <ConflictAlert
+          time={formatTime(outcome.startsAt, timeZone)}
+          past={outcome.cause === "past"}
+        />
       ) : null}
       <Hours booking={booking} />
     </section>
@@ -41,7 +44,7 @@ export function ScheduleSection({ booking }: { booking: NewAppointment }) {
 }
 
 /** The button that books is always in sight, but this section may be scrolled away: the notice brings itself into view. */
-function ConflictAlert({ time }: { time: string }) {
+function ConflictAlert({ time, past }: { time: string; past: boolean }) {
   const { t } = useTranslation("appointments");
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -55,10 +58,14 @@ function ConflictAlert({ time }: { time: string }) {
       className="flex items-center gap-2.5 rounded-[10px] bg-destructive/10 px-3 py-2.5 text-[0.8125rem] text-destructive"
     >
       <CircleAlert aria-hidden="true" className="hidden size-4 flex-none md:block" />
-      <span>
-        <b>{t("agenda.booking.schedule.conflictTitle", { time })}</b>{" "}
-        {t("agenda.booking.schedule.conflictText")}
-      </span>
+      {past ? (
+        <span>{t("agenda.form.inThePast")}</span>
+      ) : (
+        <span>
+          <b>{t("agenda.booking.schedule.conflictTitle", { time })}</b>{" "}
+          {t("agenda.booking.schedule.conflictText")}
+        </span>
+      )}
     </div>
   );
 }

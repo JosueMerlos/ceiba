@@ -10,6 +10,7 @@ import {
   type AgendaColumn,
   type BlockColumn,
 } from "./agenda-model";
+import { effectiveRanges, slotsOn } from "./effective-schedule";
 import { useAgendaPermissions } from "./agenda-permissions";
 import { weekdayOf, type PlainDate } from "./agenda-time";
 
@@ -76,7 +77,9 @@ export function useAgendaAvailability({
           return {
             id,
             timeOffs: owner.timeOffs,
-            openOn: (weekday: number) => lens.openOn(branchSlots, owner.slots, weekday),
+            openOn: (weekday: number) =>
+              effectiveRanges(branchSlots, owner.slots, lens.ownerKind, weekday),
+            branchOpenOn: (weekday: number) => (branchSlots ? slotsOn(branchSlots, weekday) : null),
           };
         })
       : [];

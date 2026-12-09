@@ -151,6 +151,34 @@ describe("Agenda: recepción", () => {
     await waitFor(() => expect(document.querySelector(".agenda-block")).not.toBeNull());
   });
 
+  it("el sábado con la sucursal cerrada es una sola banda por profesional, sin huecos", async () => {
+    asReception();
+    const saturdayHours = (id: string) => [
+      { id, weekday: 6, starts_at_local: "08:00", ends_at_local: "18:00" },
+    ];
+    agendaBackend({
+      appointments: [],
+      branchSchedule: [],
+      professionalSchedules: { p1: saturdayHours("a"), p2: saturdayHours("b") },
+    });
+    await renderApp({ route: "/agenda?date=2026-11-21" });
+
+    const bands = await waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLElement>(".agenda-band[data-kind=closed]")];
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    for (const band of bands) {
+      expect(band.textContent).toBe("Sucursal cerrada");
+      expect(band.getAttribute("title")).toBe("Sucursal cerrada");
+      expect(band.dataset.reason).toBe("branch");
+      // A named note: a generic div would not carry the name to a screen reader.
+      expect(band.getAttribute("role")).toBe("note");
+      expect(band.getAttribute("aria-label")).toBe("Sucursal cerrada, no se puede agendar");
+    }
+    expect(document.querySelector(".agenda-band[data-reason=owner]")).toBeNull();
+  });
+
   it("cambia de día y pide el rango nuevo", async () => {
     asReception();
     const backend = agendaBackend();

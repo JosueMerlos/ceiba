@@ -1,53 +1,92 @@
-import { formatClock, useTranslation } from "@ceiba/i18n";
+import { useTranslation } from "@ceiba/i18n";
+import { Badge } from "@ceiba/ui";
+import type { BranchWeek } from "../api/catalog";
 import type { WeeklyScheduleSlot } from "../api/shared";
-import { summarizeWeek, toDrafts, type DaySummary, type Weekday } from "../lib/schedule";
+import type { Weekday } from "../lib/agenda-time";
+import { effectiveWeek, sameCoverage, type OwnerKind } from "../lib/effective-schedule";
+import { formatRanges } from "../lib/format-ranges";
+import { summarizeWeek, toDrafts, type DaySummary } from "../lib/schedule";
 
 /**
  * A week of hours in a few lines ("Lun–Vie: 8:00 a. m. – 12:00 p. m., …"), for places too narrow for the hour grid such
- * as a catalog's detail card. Read only.
+ * as a catalog's detail card. Read only. With the branch's hours it shows the effective week and, under it, the declared
+ * week when it differs (with the chip that explains why) or that a resource without hours follows the branch.
  */
-export function ScheduleSummary({ slots }: { slots: readonly WeeklyScheduleSlot[] }) {
+export function ScheduleSummary({
+  slots,
+  branchWeek,
+  ownerKind,
+}: {
+  slots: readonly WeeklyScheduleSlot[];
+  /** The branch's week, with its off, loading and unreadable states. */
+  branchWeek: BranchWeek;
+  ownerKind: OwnerKind;
+}) {
   const { t } = useTranslation("appointments");
-  const rows = summarizeWeek(toDrafts(slots));
-
-  if (rows.length === 0) {
-    return (
-      <p className="text-[0.8125rem] text-muted-foreground">{t("catalog.schedule.noSchedule")}</p>
-    );
-  }
+  const declared = toDrafts(slots);
+  const effective =
+    branchWeek.status === "ready" ? effectiveWeek(branchWeek.slots, slots, ownerKind) : null;
+  // With the branch's week the summary reads the effective one, even when nothing is left: declared hours that all fall
+  // outside the branch are not bookable and must not read as if they were.
+  const rows = summarizeWeek(effective ?? declared);
+  const note =
+    effective === null
+      ? null
+      : ownerKind === "resource" && declared.length === 0
+        ? "followsBranch"
+        : declared.length > 0 && !sameCoverage(effective, declared)
+          ? "declared"
+          : null;
 
   const dayName = (weekday: Weekday) => t(`catalog.schedule.shortDays.${weekday}`);
-  const daysLabel = ({ days }: DaySummary) => {
+  const dayRun = ({ days }: DaySummary) => {
     const first = days[0]!;
     const last = days.at(-1)!;
-    return first === last
-      ? dayName(first)
-      : t("catalog.schedule.dayRun", { from: dayName(first), to: dayName(last) });
+    return t("catalog.schedule.summaryDay", {
+      days:
+        first === last
+          ? dayName(first)
+          : t("catalog.schedule.dayRun", { from: dayName(first), to: dayName(last) }),
+    });
   };
+  const hours = (row: DaySummary) =>
+    row.ranges.length === 0 ? t("catalog.schedule.closedDay") : formatRanges(row.ranges, t);
 
   return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[0.8125rem]">
-      {rows.map((row) => (
-        <div key={row.days.join("-")} className="contents">
-          <dt className="font-semibold">
-            {t("catalog.schedule.summaryDay", { days: daysLabel(row) })}
-          </dt>
-          {row.ranges.length === 0 ? (
-            <dd className="text-muted-foreground">{t("catalog.schedule.closedDay")}</dd>
-          ) : (
-            <dd className="tabular-nums">
-              {row.ranges
-                .map(([start, end]) =>
-                  t("catalog.schedule.slotRange", {
-                    start: formatClock(start),
-                    end: formatClock(end),
-                  }),
+    <div className="grid justify-items-start gap-1.5">
+      {rows.length === 0 ? (
+        <p className="text-[0.8125rem] text-muted-foreground">{t("catalog.schedule.noSchedule")}</p>
+      ) : (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[0.8125rem]">
+          {rows.map((row) => (
+            <div key={row.days.join("-")} className="contents">
+              <dt className="font-semibold">{dayRun(row)}</dt>
+              <dd className={row.ranges.length === 0 ? "text-muted-foreground" : "tabular-nums"}>
+                {hours(row)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {note === "declared" ? (
+        <>
+          <p className="text-[0.8125rem] text-muted-foreground">
+            {t("catalog.schedule.declared", {
+              week: summarizeWeek(declared)
+                .map((row) =>
+                  t("catalog.schedule.summaryLine", { days: dayRun(row), hours: hours(row) }),
                 )
-                .join(", ")}
-            </dd>
-          )}
-        </div>
-      ))}
-    </dl>
+                .join(t("catalog.schedule.summarySeparator")),
+            })}
+          </p>
+          <Badge variant="override">{t("catalog.schedule.outsideChip")}</Badge>
+        </>
+      ) : null}
+      {note === "followsBranch" ? (
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {t("catalog.schedule.followsBranch")}
+        </p>
+      ) : null}
+    </div>
   );
 }

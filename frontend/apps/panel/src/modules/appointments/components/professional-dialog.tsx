@@ -24,6 +24,7 @@ import { ProfessionalForm, type ProfessionalFormValues } from "./professional-fo
 import { ProfessionalScheduleTab } from "./professional-schedule-tab";
 import { ProfessionalTimeOffsTab } from "./professional-time-offs-tab";
 import { ServicePicker } from "./service-picker";
+import { TabNote } from "./unsaved-mark";
 
 type Section = "profile" | "services" | "branches" | "timeOffs";
 
@@ -221,7 +222,7 @@ export function EditProfessionalDialog({
       formId={footer.editable ? formId : undefined}
       saveLabel={tab === "timeOffs" ? t("catalog.timeOffForm.create") : labels.tabs.saveLabel}
       pending={footer.pending}
-      note={t("common:formDialog.tabNote", { tab: label(tab) })}
+      note={<TabNote tab={label(tab)} dirty={dirty} />}
     >
       {tab === "profile" ? (
         <QueryBoundary query={detail}>

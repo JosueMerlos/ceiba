@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SlotDraft } from "../../lib/schedule";
 import {
+  canUndoDay,
   draftsWithPopover,
   editorReducer,
   initialEditorState,
@@ -180,6 +181,116 @@ describe("estado del editor de horarios", () => {
       expect(new Set(replaced.drafts.map((slot) => slot.key)).size).toBe(2);
       expect(replaced.drafts.some((slot) => slot.key === "a")).toBe(false);
       expect(replaced.entry).toEqual([monday]);
+    });
+  });
+});
+
+describe("estado del editor: horario de la sucursal", () => {
+  const tuesday: SlotDraft = { key: "b", weekday: 2, start: "09:00", end: "13:00" };
+
+  it("replaceDay sustituye solo su día y regenera las claves", () => {
+    const state = initialEditorState([monday, tuesday], "edit");
+
+    const next = editorReducer(state, {
+      type: "replaceDay",
+      weekday: 1,
+      slots: [
+        { weekday: 1, start: "09:00", end: "12:00" },
+        { weekday: 1, start: "14:00", end: "17:00" },
+      ],
+    });
+
+    expect(next.drafts.filter((slot) => slot.weekday === 2)).toEqual([tuesday]);
+    expect(next.drafts.filter((slot) => slot.weekday === 1)).toEqual([
+      { key: "new-1", weekday: 1, start: "09:00", end: "12:00" },
+      { key: "new-2", weekday: 1, start: "14:00", end: "17:00" },
+    ]);
+  });
+
+  it("con límites, la franja nueva nace y termina dentro de la sucursal", () => {
+    const state = initialEditorState([], "edit");
+
+    const next = editorReducer(state, {
+      type: "add",
+      weekday: 1,
+      bounds: { opens: 9 * 60, closes: 13 * 60 },
+    });
+
+    expect(next.drafts).toEqual([{ key: "new-1", weekday: 1, start: "09:00", end: "13:00" }]);
+  });
+
+  it("con límites, la franja nueva no deja el día si no cabe", () => {
+    const late: SlotDraft = { key: "a", weekday: 1, start: "12:00", end: "13:00" };
+    const state = initialEditorState([late], "edit");
+
+    const next = editorReducer(state, {
+      type: "add",
+      weekday: 1,
+      bounds: { opens: 9 * 60, closes: 13 * 60 },
+    });
+
+    expect(next.drafts).toEqual([late]);
+  });
+
+  it("con límites, un día que vuelve a encenderse se recorta a la sucursal", () => {
+    const state = initialEditorState([monday], "edit");
+
+    const next = editorReducer(state, {
+      type: "toggleDay",
+      weekday: 1,
+      on: true,
+      bounds: { opens: 10 * 60, closes: 12 * 60 },
+    });
+
+    expect(next.drafts).toEqual([{ key: "new-1", weekday: 1, start: "10:00", end: "12:00" }]);
+  });
+
+  describe("ajustar un día y deshacer", () => {
+    const adjusted = (state: EditorState) =>
+      editorReducer(state, {
+        type: "replaceDay",
+        weekday: 1,
+        slots: [
+          { weekday: 1, start: "09:00", end: "12:00" },
+          { weekday: 1, start: "14:00", end: "17:00" },
+        ],
+      });
+
+    it("«replaceDay» recuerda lo que el día tenía y ofrece deshacer mientras siga ajustado", () => {
+      const state = initialEditorState(
+        [monday, { key: "t", weekday: 2, start: "09:00", end: "13:00" }],
+        "edit",
+      );
+      const next = adjusted(state);
+
+      expect(canUndoDay(next, 1)).toBe(true);
+      expect(canUndoDay(next, 2)).toBe(false);
+    });
+
+    it("editar el día después de ajustarlo retira «Deshacer»", () => {
+      const next = adjusted(initialEditorState([monday], "edit"));
+      const moved = editorReducer(next, { type: "move", key: "new-1", weekday: 1, start: "10:00" });
+
+      expect(canUndoDay(moved, 1)).toBe(false);
+    });
+
+    it("«undoDay» devuelve las franjas anteriores con claves nuevas y sin dejar el ajuste", () => {
+      const next = adjusted(initialEditorState([monday], "edit"));
+      const undone = editorReducer(next, { type: "undoDay", weekday: 1 });
+
+      expect(undone.drafts.map(({ weekday, start, end }) => ({ weekday, start, end }))).toEqual([
+        { weekday: 1, start: "09:00", end: "13:00" },
+      ]);
+      expect(new Set(undone.drafts.map((slot) => slot.key)).size).toBe(1);
+      expect(canUndoDay(undone, 1)).toBe(false);
+    });
+
+    it("«clearAdjusted» deja de ofrecer «Deshacer» tras guardar", () => {
+      const next = adjusted(initialEditorState([monday], "edit"));
+      const cleared = editorReducer(next, { type: "clearAdjusted" });
+
+      expect(canUndoDay(cleared, 1)).toBe(false);
+      expect(cleared.drafts).toEqual(next.drafts);
     });
   });
 });

@@ -5,15 +5,12 @@ import {
   closeUnknownHours,
   closedBlocks,
   mergeProfessionalColumns,
-  openForProfessional,
-  openForResource,
   timeRange,
   upcomingArrivals,
   visibleAppointments,
 } from "./agenda-model";
 
 type Appointment = components["schemas"]["AgendaAppointment"];
-type Slot = components["schemas"]["WeeklyScheduleSlot"];
 type TimeOff = components["schemas"]["TimeOff"];
 
 const MANAGUA = "America/Managua";
@@ -32,9 +29,6 @@ const appointment = (overrides: Partial<Appointment>): Appointment =>
     ends_at: "2026-11-18T15:30:00.000Z",
     ...overrides,
   }) as Appointment;
-
-const slot = (weekday: number, starts: string, ends: string): Slot =>
-  ({ id: `${weekday}${starts}`, weekday, starts_at_local: starts, ends_at_local: ends }) as Slot;
 
 const timeOff = (starts_at: string, ends_at: string, reason: string | null = null): TimeOff =>
   ({ id: "t1", starts_at, ends_at, reason }) as TimeOff;
@@ -82,33 +76,12 @@ describe("columnas de profesionales", () => {
   });
 });
 
-describe("franjas abiertas (la misma regla del motor de disponibilidad)", () => {
-  const branch = [slot(3, "08:00", "18:00")];
-
-  it("un profesional abre en la intersección de la sucursal y su horario", () => {
-    expect(openForProfessional(branch, [slot(3, "07:00", "12:00")], 3)).toEqual([[480, 720]]);
-  });
-
-  it("un profesional sin franjas propias queda cerrado", () => {
-    expect(openForProfessional(branch, [], 3)).toEqual([]);
-  });
-
-  it("sin horario de sucursal disponible (rol profesional) usa solo el propio", () => {
-    expect(openForProfessional(null, [slot(3, "07:00", "12:00")], 3)).toEqual([[420, 720]]);
-  });
-
-  it("un recurso sin franjas hereda la sucursal y con franjas intersecta", () => {
-    expect(openForResource(branch, [], 3)).toEqual([[480, 1080]]);
-    expect(openForResource(branch, [slot(3, "17:00", "20:00")], 3)).toEqual([[1020, 1080]]);
-  });
-});
-
 describe("bloqueos", () => {
   const range = { startMinute: 480, endMinute: 1080 };
 
   it("marca lo cerrado alrededor de las franjas abiertas", () => {
     const blocks = closedBlocks({
-      columns: [{ id: "p1", openOn: () => [[540, 720]], timeOffs: [] }],
+      columns: [{ id: "p1", openOn: () => [[540, 720]], branchOpenOn: () => null, timeOffs: [] }],
       days: [WEDNESDAY],
       timeZone: MANAGUA,
       range,
@@ -119,12 +92,66 @@ describe("bloqueos", () => {
         start: "2026-11-18T08:00:00",
         end: "2026-11-18T09:00:00",
         kind: "closed",
+        reason: "owner",
       },
       {
         resourceId: "p1",
         start: "2026-11-18T12:00:00",
         end: "2026-11-18T18:00:00",
         kind: "closed",
+        reason: "owner",
+      },
+    ]);
+  });
+
+  it("parte el hueco donde cambia el motivo y marca el almuerzo de la sucursal", () => {
+    const blocks = closedBlocks({
+      columns: [
+        {
+          id: "p1",
+          openOn: () => [
+            [540, 720],
+            [840, 1020],
+          ],
+          branchOpenOn: () => [
+            [540, 780],
+            [840, 1080],
+          ],
+          timeOffs: [],
+        },
+      ],
+      days: [WEDNESDAY],
+      timeZone: MANAGUA,
+      range,
+    });
+    expect(blocks).toEqual([
+      {
+        resourceId: "p1",
+        start: "2026-11-18T08:00:00",
+        end: "2026-11-18T09:00:00",
+        kind: "closed",
+        reason: "branch",
+      },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T12:00:00",
+        end: "2026-11-18T13:00:00",
+        kind: "closed",
+        reason: "owner",
+      },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T13:00:00",
+        end: "2026-11-18T14:00:00",
+        kind: "closed",
+        reason: "branch",
+      },
+      {
+        resourceId: "p1",
+        start: "2026-11-18T17:00:00",
+        end: "2026-11-18T18:00:00",
+        kind: "closed",
+        reason: "owner",
       },
     ]);
   });
@@ -135,6 +162,7 @@ describe("bloqueos", () => {
         {
           id: "p1",
           openOn: () => [[480, 1080]],
+          branchOpenOn: () => null,
           timeOffs: [timeOff("2026-11-17T20:00:00Z", "2026-11-18T16:00:00Z")],
         },
       ],
@@ -163,6 +191,7 @@ describe("bloqueos", () => {
             [480, 720],
             [780, 1080],
           ],
+          branchOpenOn: () => null,
           // 2:00 p. m. to 7:00 p. m. in Managua (UTC−6): past the 6:00 p. m. closing.
           timeOffs: [timeOff("2026-11-18T20:00:00Z", "2026-11-19T01:00:00Z", "Cita médica")],
         },
@@ -185,6 +214,7 @@ describe("bloqueos", () => {
       start: "2026-11-18T12:00:00",
       end: "2026-11-18T13:00:00",
       kind: "closed",
+      reason: "owner",
     });
   });
 
@@ -194,6 +224,7 @@ describe("bloqueos", () => {
         {
           id: "p1",
           openOn: () => [[540, 1020]],
+          branchOpenOn: () => null,
           timeOffs: [timeOff("2026-11-17T12:00:00Z", "2026-11-19T12:00:00Z")],
         },
       ],
@@ -210,6 +241,7 @@ describe("bloqueos", () => {
         {
           id: "p1",
           openOn: () => [[480, 1080]],
+          branchOpenOn: () => null,
           timeOffs: [timeOff("2026-11-20T15:00:00Z", "2026-11-20T16:00:00Z")],
         },
       ],
@@ -299,6 +331,7 @@ describe("closeUnknownHours", () => {
         start: `${DAY}T12:00:00`,
         end: `${DAY}T13:00:00`,
         kind: "closed" as const,
+        reason: "owner" as const,
       },
     ];
     expect(
@@ -311,7 +344,13 @@ describe("closeUnknownHours", () => {
       }),
     ).toEqual([
       ...known,
-      { resourceId: "luis", start: `${DAY}T08:00:00`, end: `${DAY}T18:00:00`, kind: "closed" },
+      {
+        resourceId: "luis",
+        start: `${DAY}T08:00:00`,
+        end: `${DAY}T18:00:00`,
+        kind: "closed",
+        reason: "unknown",
+      },
     ]);
   });
 
@@ -322,6 +361,7 @@ describe("closeUnknownHours", () => {
         start: `${DAY}T08:00:00`,
         end: `${DAY}T09:00:00`,
         kind: "closed" as const,
+        reason: "owner" as const,
       },
     ];
     expect(

@@ -5,8 +5,9 @@ import { validationMessage } from "../../../../platform/forms/api-error-messages
 import type { AgendaAppointment, AgendaProfessional } from "../../api/agenda";
 import { useRescheduleAppointment } from "../../api/agenda-mutations";
 import type { Branch } from "../../api/catalog";
-import { dayInZone } from "../../lib/agenda-time";
+import { dayInZone, todayInZone } from "../../lib/agenda-time";
 import { createIdempotencyKeys } from "../../lib/idempotency-keys";
+import { isStartInPast } from "../../lib/use-booking-attempt";
 import { FormAlert } from "../form-alert";
 import { DayAndTimeFields, ProfessionalField, useSlotSelection } from "./slot-fields";
 
@@ -33,6 +34,7 @@ export function RescheduleForm({
     () => appointment.services.map((line) => line.service_id),
     [appointment.services],
   );
+  const today = todayInZone(timeZone);
   const selection = useSlotSelection({
     branchId: branch.id,
     serviceIds,
@@ -40,8 +42,12 @@ export function RescheduleForm({
       professionalId: appointment.professional_id,
       day: dayInZone(appointment.starts_at, timeZone),
     },
+    today,
   });
-  const invalid = validationMessage(move.error, t);
+  // The hour was free when it was offered and passed before it was saved; the write's answer reads the hours again.
+  const invalid = isStartInPast(move.error)
+    ? t("agenda.form.inThePast")
+    : validationMessage(move.error, t);
 
   function submit() {
     if (!selection.startsAt) return;

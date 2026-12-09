@@ -6,7 +6,8 @@ import { Copy, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { element, icon } from "../../lib/calendar-dom";
-import { clockAt, END_OF_DAY, isUsableSlot } from "../../lib/schedule";
+import { clockAt } from "../../lib/agenda-time";
+import { END_OF_DAY, isUsableSlot } from "../../lib/schedule";
 import {
   useCalendarOption,
   useCalendarRange,

@@ -4,9 +4,10 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
 import { apiErrorMessages } from "../../../platform/forms/api-error-messages";
 import { useCan } from "../../../platform/permissions/can";
-import type { Branch } from "../api/catalog";
+import { useBranchWeek, type Branch } from "../api/catalog";
 import type { OwnerApi, SaveSchedule } from "../api/owners";
 import type { TimeOff, TimeOffInput, WeeklyScheduleSlot } from "../api/shared";
+import type { OwnerKind } from "../lib/effective-schedule";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { TimeOffForm } from "./time-off-form";
 import { TimeOffsList } from "./time-offs-list";
@@ -146,14 +147,18 @@ export function OwnerBranchReadSections({
   api,
   ownerId,
   branch,
+  ownerKind,
 }: {
   api: OwnerApi;
   ownerId: string;
   branch: Branch;
+  ownerKind: OwnerKind;
 }) {
   const { t } = useTranslation("appointments");
   const { scheduleRead, timeOffRead } = useOwnerAccess();
   const schedule = api.useSchedule(branch.id, ownerId, { enabled: scheduleRead });
+  // The branch's week, from the same cache the agenda and the editor use: what makes the owner's week effective.
+  const branchWeek = useBranchWeek(branch.id, { enabled: scheduleRead });
   const timeOffs = api.useTimeOffs(branch.id, ownerId, { enabled: timeOffRead });
   return (
     <>
@@ -161,7 +166,9 @@ export function OwnerBranchReadSections({
         <PanelSection title={t("catalog.schedule.title")}>
           {/* The card is too narrow for the hour grid: the week reads as a summary by day. */}
           <QueryBoundary query={schedule}>
-            {({ data: slots }) => <ScheduleSummary slots={slots} />}
+            {({ data: slots }) => (
+              <ScheduleSummary slots={slots} branchWeek={branchWeek} ownerKind={ownerKind} />
+            )}
           </QueryBoundary>
         </PanelSection>
       ) : null}

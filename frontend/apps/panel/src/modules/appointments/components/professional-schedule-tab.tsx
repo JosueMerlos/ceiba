@@ -77,6 +77,7 @@ export function ProfessionalScheduleTab({
           key={active.id}
           slots={branchTab.reads.schedule}
           branch={active}
+          ownerKind="professional"
           writes={branchTab.writes}
           formId={branchTab.editable.schedule ? formId : undefined}
           onDirtyChange={onDirtyChange}

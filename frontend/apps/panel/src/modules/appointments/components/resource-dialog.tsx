@@ -12,6 +12,7 @@ import { createOrUpdate, useCreationSteps } from "../lib/use-creation-steps";
 import { useOwnerAccess } from "./owner-sections";
 import { OwnerScheduleTab, OwnerTimeOffsTab } from "./owner-tabs";
 import { ResourceForm, type ResourceFormValues } from "./resource-form";
+import { TabNote } from "./unsaved-mark";
 
 type Section = "data" | "schedule" | "timeOffs";
 
@@ -93,6 +94,7 @@ export function NewResourceDialog({ branch, onOpenChange }: ResourceDialogProps)
         <OwnerScheduleTab
           slots={reads.schedule}
           branch={branch}
+          ownerKind="resource"
           writes={writes}
           formId={formId}
           onDirtyChange={flow.setDirty}
@@ -154,7 +156,7 @@ export function EditResourceDialog({
       formId={footer.editable ? formId : undefined}
       saveLabel={tab === "timeOffs" ? t("catalog.timeOffForm.create") : labels.tabs.saveLabel}
       pending={footer.pending}
-      note={t("common:formDialog.tabNote", { tab: label(tab) })}
+      note={<TabNote tab={label(tab)} dirty={dirty} />}
     >
       {tab === "data" ? (
         <ResourceForm
@@ -168,6 +170,7 @@ export function EditResourceDialog({
         <OwnerScheduleTab
           slots={reads.schedule}
           branch={branch}
+          ownerKind="resource"
           writes={writes}
           formId={footer.editable ? formId : undefined}
           onDirtyChange={setDirty}

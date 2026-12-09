@@ -28,6 +28,21 @@ RSpec.describe Access::UpdateBranding do
 
   def variant_image(kind, name) = Vips::Image.new_from_buffer(variant(kind, name).download, "")
 
+  def every_variant = [ %i[logo x1], %i[logo x2], %i[banner wide], %i[banner standard], %i[favicon icon32], %i[favicon icon180] ]
+
+  # A real PNG carrying an EXIF block (with an Artist) and an XMP packet, as a phone or an editor would leave them.
+  def metadata_upload
+    exif = "Exif\0\0".b + "II*\0".b + [ 8 ].pack("V") + [ 1 ].pack("v") + [ 0x013b, 2, 6, 26 ].pack("vvVV") + [ 0 ].pack("V") + "Maria\0".b
+    image = Vips::Image.black(300, 300, bands: 3).copy
+    image.set_type(Vips::BLOB_TYPE, "exif-data", exif)
+    image.set_type(Vips::BLOB_TYPE, "xmp-data", %(<x:xmpmeta xmlns:x="adobe:ns:meta/"><dc>Maria</dc></x:xmpmeta>))
+    bytes = image.write_to_buffer(".png")
+    kept = Vips::Image.new_from_buffer(bytes, "").get_fields
+    raise "the fixture lost its metadata" unless kept.include?("exif-data") && kept.include?("xmp-data")
+
+    branding_upload(bytes, filename: "logo.png", type: "image/png")
+  end
+
   describe "textos, colores y fuente" do
     it "guarda los valores normalizados y audita el diff con before y after" do
       call(attributes: { brand_name: "Salón Estilo", primary_color: "#ffff00", font_choice: "lora" })
@@ -102,6 +117,13 @@ RSpec.describe Access::UpdateBranding do
       filenames = [ stored.logo.blob, *stored.logo.blob.variant_records.map { it.image.blob } ].map { it.filename.to_s }
       expect(filenames.first).to eq("logo.png")
       expect(filenames.join).not_to include("maria")
+    end
+
+    it "las variantes de cada tipo salen sin EXIF ni XMP aunque el original los traiga" do
+      call(files: { logo: metadata_upload, banner: metadata_upload, favicon: metadata_upload })
+
+      fields = every_variant.to_h { |kind, name| [ "#{kind}.#{name}", variant_image(kind, name).get_fields.grep(/\A(exif|xmp)/) ] }
+      expect(fields).to eq(every_variant.to_h { |kind, name| [ "#{kind}.#{name}", [] ] })
     end
 
     it "al reemplazar el logo cambia la clave del blob, cambia la variante y purga el blob y los archivos anteriores" do

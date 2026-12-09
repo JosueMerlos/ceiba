@@ -30,7 +30,10 @@ async function expectListEditor(dialog: HTMLElement) {
 describe("Modal de recurso: horario en lista (AC15)", () => {
   it("en el alta, el paso Horario es la lista y guarda con el mismo PUT", async () => {
     asManager();
-    const backend = staffBackend({ resources: [sillon] });
+    const backend = staffBackend({
+      resources: [sillon],
+      branchSchedules: { [ids.branchA]: [scheduleSlot("b2", 2, "09:00", "17:00")] },
+    });
     const { user } = await renderApp({ route: "/resources" });
 
     await user.click(await screen.findByRole("button", { name: "Nuevo recurso" }));
@@ -59,6 +62,7 @@ describe("Modal de recurso: horario en lista (AC15)", () => {
     staffBackend({
       resources: [sillon],
       schedules: { r1: [scheduleSlot("a", 1, "09:00", "13:00")] },
+      branchSchedules: { [ids.branchA]: [scheduleSlot("b1", 1, "09:00", "13:00")] },
     });
     const { user } = await renderApp({ route: "/resources" });
 
@@ -78,11 +82,34 @@ const footerOf = (dialog: HTMLElement) =>
   dialog.querySelector<HTMLElement>('[data-slot="form-dialog-footer"]')!;
 
 describe("Modal de recurso al editar: pie como el del profesional", () => {
+  it("al abrir Horario lee el de la sucursal y un día cerrado dice «No disponible»", async () => {
+    asManager();
+    const backend = staffBackend({
+      resources: [sillon],
+      schedules: { r1: [scheduleSlot("a", 1, "09:00", "13:00")] },
+      branchSchedules: { [ids.branchA]: [scheduleSlot("b1", 1, "09:00", "13:00")] },
+    });
+    const { user } = await renderApp({ route: "/resources" });
+
+    await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
+    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    await user.click(within(panel).getByRole("button", { name: "Editar recurso" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sillón 1" });
+    const tabs = within(dialog).getByRole("tablist", { name: "Secciones" });
+    await user.click(within(tabs).getByRole("tab", { name: "Horario" }));
+
+    const sunday = await within(dialog).findByRole("group", { name: "Domingo" });
+    expect(within(sunday).getByText("No disponible")).toBeTruthy();
+    expect(within(sunday).queryByText("No atiende")).toBeNull();
+    expect(backend.branchScheduleReads).toEqual([ids.branchA]);
+  });
+
   it("cada pestaña avisa qué se guarda y su acción es «Guardar cambios» (Ausencias agrega)", async () => {
     asManager();
     staffBackend({
       resources: [sillon],
       schedules: { r1: [scheduleSlot("a", 1, "09:00", "13:00")] },
+      branchSchedules: { [ids.branchA]: [scheduleSlot("b1", 1, "09:00", "13:00")] },
     });
     const { user } = await renderApp({ route: "/resources" });
 

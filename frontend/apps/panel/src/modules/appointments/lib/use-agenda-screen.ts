@@ -18,6 +18,7 @@ import {
 import type { Branch } from "../api/catalog";
 import { appointmentActions } from "./agenda-actions";
 import { bandLabel } from "./agenda-bands";
+import { refusalReason, type BookableSlot } from "./agenda-bookability";
 import { toCalendarEvents, toCalendarResources } from "./agenda-calendar";
 import { AGENDA_LENSES, type AgendaMode } from "./agenda-lens";
 import {
@@ -209,11 +210,23 @@ export function useAgendaScreen({
   const { range, openMinutes } = availability;
   const blocks = useMemo(
     () =>
-      availability.blocks.map((block) => ({
-        ...block,
-        label: bandLabel(block, lens.ownerKind, t),
-      })),
+      availability.blocks.map((block) => {
+        const label = bandLabel(block, lens.ownerKind, t);
+        return {
+          ...block,
+          label,
+          ariaLabel: label ? t("agenda.band.notBookable", { text: label }) : undefined,
+        };
+      }),
     [availability.blocks, lens.ownerKind, t],
+  );
+
+  // Always the current time at the branch, whatever day is on screen: yesterday is as past as an hour ago.
+  const bookableFrom = toWallClock(now.toISOString(), timeZone);
+  const refusalOf = useCallback(
+    (slot: BookableSlot, minutes?: number) =>
+      refusalReason(blocks, slot, { bookableFrom, timeZone, window: range }, minutes),
+    [blocks, bookableFrom, timeZone, range],
   );
 
   const viewResources = useMemo(
@@ -277,7 +290,9 @@ export function useAgendaScreen({
     /** The time at the branch, only while the day shown is today. */
     nowLabel: days.includes(today) ? formatTime(now.toISOString(), timeZone) : null,
     searchTextOf,
-    nowLine: days.includes(today) ? toWallClock(now.toISOString(), timeZone) : null,
+    /** The current-time line, only drawn while today is on screen. */
+    nowLine: days.includes(today) ? bookableFrom : null,
+    refusalOf,
     arrivals,
     professionalName,
     serviceLabel,
