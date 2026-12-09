@@ -15,12 +15,6 @@ const route = "/agenda?date=2026-11-18";
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
 const CONFLICT = { status: 409, code: "appointments.slot_unavailable" };
 
-// Wednesday 18 November 2026, 10:00 in Managua: the day of the scenario is still ahead.
-beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-17T16:00:00.000Z") }));
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllEnvs();
-});
 const slot = {
   professional_id: "p1",
   resource_id: null,
@@ -168,74 +162,6 @@ describe("Detalle y estados", () => {
     }
   });
 
-  it("mover por formulario llama a reprogramar con su clave", async () => {
-    asReception();
-    const backend = agendaBackend({
-      appointments: [agendaAppointment()],
-      details: { "cita-1": detail() },
-      availability: [slot],
-    });
-    const { user } = await renderApp({ route });
-
-    const panel = await openDetail();
-    await user.click(await within(panel).findByRole("button", { name: "Reprogramar" }));
-    await user.click(await within(panel).findByRole("button", { name: /10:00/ }));
-    await user.click(within(panel).getByRole("button", { name: "Mover cita" }));
-
-    await waitFor(() =>
-      expect(backend.writes[0]).toMatchObject({
-        action: "reschedule",
-        id: "cita-1",
-        body: { starts_at: "2026-11-18T16:00:00.000Z", professional_id: "p1" },
-      }),
-    );
-    expect(backend.writes[0]?.key).toBeTruthy();
-  });
-
-  it("reprogramar solo ofrece los inicios que la disponibilidad da por libres", async () => {
-    asReception();
-    agendaBackend({
-      appointments: [agendaAppointment()],
-      details: { "cita-1": detail() },
-      availability: [slot],
-    });
-    const { user } = await renderApp({ route });
-
-    const panel = await openDetail();
-    await user.click(await within(panel).findByRole("button", { name: "Reprogramar" }));
-    await within(panel).findByRole("button", { name: /10:00/ });
-
-    // The appointment runs 9:00 to 9:45: starts over itself are not free, so they are not offered.
-    const times = within(panel)
-      .getAllByRole("button", { pressed: false })
-      .map((button) => button.textContent)
-      .filter((text) => /\d:\d\d/.test(text ?? ""));
-    expect(times).toEqual(["10:00\u00a0a.\u00a0m."]);
-  });
-
-  it("un conflicto al mover avisa y refresca la agenda", async () => {
-    asReception();
-    const backend = agendaBackend({
-      appointments: [agendaAppointment()],
-      details: { "cita-1": detail() },
-      availability: [slot],
-      writeFailure: CONFLICT,
-    });
-    const { user } = await renderApp({ route });
-
-    const panel = await openDetail();
-    await user.click(await within(panel).findByRole("button", { name: "Reprogramar" }));
-    await user.click(await within(panel).findByRole("button", { name: /10:00/ }));
-    const before = backend.appointmentQueries.length;
-    await user.click(within(panel).getByRole("button", { name: "Mover cita" }));
-
-    // Toasts outlive a test, so an earlier one may still be on screen.
-    expect((await screen.findAllByText(/El horario ya no está disponible/)).length).toBeGreaterThan(
-      0,
-    );
-    await waitFor(() => expect(backend.appointmentQueries.length).toBeGreaterThan(before));
-  });
-
   it("muestra de dónde viene una cita reprogramada", async () => {
     asReception();
     const moved = agendaAppointment({ rescheduled_from_id: "origen" });
@@ -338,7 +264,84 @@ describe("Detalle y estados", () => {
   });
 });
 
-describe("Reprogramar: días pasados y hora que ya pasó", () => {
+describe("Reprogramar", () => {
+  // Tuesday 17 November 2026, 10:00 in Managua: the day of the scenario is still ahead.
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-17T16:00:00.000Z") }),
+  );
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("mover por formulario llama a reprogramar con su clave", async () => {
+    asReception();
+    const backend = agendaBackend({
+      appointments: [agendaAppointment()],
+      details: { "cita-1": detail() },
+      availability: [slot],
+    });
+    const { user } = await renderApp({ route });
+
+    const panel = await openDetail();
+    await user.click(await within(panel).findByRole("button", { name: "Reprogramar" }));
+    await user.click(await within(panel).findByRole("button", { name: /10:00/ }));
+    await user.click(within(panel).getByRole("button", { name: "Mover cita" }));
+
+    await waitFor(() =>
+      expect(backend.writes[0]).toMatchObject({
+        action: "reschedule",
+        id: "cita-1",
+        body: { starts_at: "2026-11-18T16:00:00.000Z", professional_id: "p1" },
+      }),
+    );
+    expect(backend.writes[0]?.key).toBeTruthy();
+  });
+
+  it("reprogramar solo ofrece los inicios que la disponibilidad da por libres", async () => {
+    asReception();
+    agendaBackend({
+      appointments: [agendaAppointment()],
+      details: { "cita-1": detail() },
+      availability: [slot],
+    });
+    const { user } = await renderApp({ route });
+
+    const panel = await openDetail();
+    await user.click(await within(panel).findByRole("button", { name: "Reprogramar" }));
+    await within(panel).findByRole("button", { name: /10:00/ });
+
+    // The appointment runs 9:00 to 9:45: starts over itself are not free, so they are not offered.
+    const times = within(panel)
+      .getAllByRole("button", { pressed: false })
+      .map((button) => button.textContent)
+      .filter((text) => /\d:\d\d/.test(text ?? ""));
+    expect(times).toEqual(["10:00\u00a0a.\u00a0m."]);
+  });
+
+  it("un conflicto al mover avisa y refresca la agenda", async () => {
+    asReception();
+    const backend = agendaBackend({
+      appointments: [agendaAppointment()],
+      details: { "cita-1": detail() },
+      availability: [slot],
+      writeFailure: CONFLICT,
+    });
+    const { user } = await renderApp({ route });
+
+    const panel = await openDetail();
+    await user.click(await within(panel).findByRole("button", { name: "Reprogramar" }));
+    await user.click(await within(panel).findByRole("button", { name: /10:00/ }));
+    const before = backend.appointmentQueries.length;
+    await user.click(within(panel).getByRole("button", { name: "Mover cita" }));
+
+    // Toasts outlive a test, so an earlier one may still be on screen.
+    expect((await screen.findAllByText(/El horario ya no está disponible/)).length).toBeGreaterThan(
+      0,
+    );
+    await waitFor(() => expect(backend.appointmentQueries.length).toBeGreaterThan(before));
+  });
+
   it("con el navegador en Tokio no ofrece días anteriores a hoy en Managua", async () => {
     vi.stubEnv("TZ", "Asia/Tokyo");
     asReception();

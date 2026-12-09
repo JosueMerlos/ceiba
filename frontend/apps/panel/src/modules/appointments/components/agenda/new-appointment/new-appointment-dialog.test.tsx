@@ -1,139 +1,41 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   RECEPTION_PERMISSIONS,
   agendaAppointment,
   agendaBackend,
 } from "../../../../../test/agenda-backend";
-import { branch, ids, meFixture, problem, validationProblem } from "../../../../../test/fixtures";
+import { meFixture, problem, validationProblem } from "../../../../../test/fixtures";
 import { renderApp } from "../../../../../test/render-app";
 import { server, signedInBackend } from "../../../../../test/server";
 
-const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
-// Tuesday 2026-11-17, 10:00 in Managua; the agenda is open on Wednesday.
-const NOW = new Date("2026-11-17T16:00:00.000Z");
-const route = "/agenda?date=2026-11-18";
-const ana = { id: "c1", full_name: "Ana Ruiz", phone_e164: "+50588887777" };
-const CONFLICT = { status: 409, code: "appointments.slot_unavailable" };
+import {
+  centro,
+  route,
+  ana,
+  CONFLICT,
+  free,
+  nine,
+  ten,
+  two,
+  monToSat,
+  backend,
+  openDialog,
+  service,
+  hour,
+  summary,
+  submit,
+  pickCustomer,
+  createCustomer,
+  fill,
+  refreshed,
+  controlClock,
+  withScenarioClock,
+} from "./new-appointment-test-kit";
 
-const corte = { id: "s1", name: "Corte de dama", category: "Cabello", price_minor: 35_000 };
-const tinte = {
-  id: "s2",
-  name: "Tinte completo",
-  category: "Color",
-  duration_minutes: 90,
-  price_minor: 120_000,
-};
-const staff = [
-  {
-    id: "p1",
-    display_name: "Rosa Martínez",
-    branch_ids: [ids.branchA],
-    service_ids: ["s1", "s2"],
-  },
-  { id: "p2", display_name: "Luis Pérez", branch_ids: [ids.branchA], service_ids: ["s1"] },
-];
-
-/** A free start on the given UTC instant; 15:00Z is 9:00 a. m. in Managua. */
-const free = (startsAt: string, professionalId = "p1", resourceId: string | null = null) => ({
-  professional_id: professionalId,
-  resource_id: resourceId,
-  starts_at: startsAt,
-  ends_at: new Date(Date.parse(startsAt) + 45 * 60_000).toISOString(),
-});
-const nine = free("2026-11-18T15:00:00.000Z");
-const ten = free("2026-11-18T16:00:00.000Z");
-const two = free("2026-11-18T20:00:00.000Z");
-
-const open = (weekday: number) => ({
-  id: `w${weekday}`,
-  weekday,
-  starts_at_local: "09:00",
-  ends_at_local: "17:00",
-});
-const monToSat = [1, 2, 3, 4, 5, 6].map(open);
-
-const backend = (options: Parameters<typeof agendaBackend>[0] = {}) => {
-  signedInBackend({
-    me: meFixture({ role: "receptionist", permissions: RECEPTION_PERMISSIONS }),
-    branches: [centro],
-  });
-  return agendaBackend({
-    services: [corte, tinte],
-    professionals: staff,
-    availability: [nine, ten, two],
-    customers: [ana],
-    branchSchedule: monToSat,
-    ...options,
-  });
-};
-
-type User = Awaited<ReturnType<typeof renderApp>>["user"];
-
-async function openDialog(user: User) {
-  await user.click(await screen.findByRole("button", { name: "Nueva cita" }));
-  return screen.findByRole("dialog", { name: "Nueva cita" });
-}
-
-const service = (dialog: HTMLElement, name: RegExp) =>
-  within(dialog).findByRole("checkbox", { name });
-const hour = (dialog: HTMLElement, name: RegExp) => within(dialog).findByRole("radio", { name });
-const summary = (dialog: HTMLElement) =>
-  within(dialog).getByRole("complementary", { name: "Resumen de la cita" });
-const submit = (dialog: HTMLElement, name = "Agendar cita") =>
-  within(dialog).getByRole("button", { name });
-
-async function pickCustomer(dialog: HTMLElement, user: User) {
-  await user.type(within(dialog).getByRole("searchbox"), "Ana");
-  await user.click(await within(dialog).findByRole("button", { name: /Ana Ruiz/ }));
-}
-
-async function createCustomer(dialog: HTMLElement, user: User) {
-  await user.click(within(dialog).getByRole("button", { name: "Crear cliente nuevo" }));
-  await user.type(within(dialog).getByLabelText("Nombre completo"), "Eva Luna");
-  await user.type(within(dialog).getByLabelText("Teléfono"), "88881234");
-  await user.click(within(dialog).getByRole("button", { name: "Crear y usar en la cita" }));
-}
-
-async function fill(user: User) {
-  const dialog = await openDialog(user);
-  await pickCustomer(dialog, user);
-  await user.click(await service(dialog, /Corte de dama/));
-  await user.click(await hour(dialog, /^10:00/));
-  return dialog;
-}
-
-/** Every read has answered and what it brought is on screen. */
-async function refreshed(app: Awaited<ReturnType<typeof renderApp>>["app"]) {
-  await waitFor(() => expect(app.queryClient.isFetching()).toBe(0));
-  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
-}
-
-/** Takes over the minute timers; the returned function moves the clock and fires them. */
-function controlClock() {
-  const ticks: (() => void)[] = [];
-  const real = window.setInterval.bind(window);
-  vi.spyOn(globalThis, "setInterval").mockImplementation(((
-    callback: () => void,
-    delay?: number,
-  ) => {
-    if (delay === 60_000) ticks.push(callback);
-    return real(callback, delay);
-  }) as typeof setInterval);
-  return (instant: string) => {
-    vi.setSystemTime(instant);
-    act(() => ticks.forEach((tick) => tick()));
-  };
-}
-
-beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllEnvs();
-  vi.restoreAllMocks();
-});
+withScenarioClock();
 
 describe("Nueva cita: servicios, profesional y horas", () => {
   it("con el navegador en Madrid lista solo las horas de la respuesta, en hora de Managua", async () => {
@@ -1025,97 +927,5 @@ describe("Nueva cita desde la ficha del cliente", () => {
     await waitFor(() => expect(app.router.state.location.search).toBe("?date=2026-11-18"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(state.customerReads).toEqual([]);
-  });
-});
-
-describe("Nueva cita: pendientes de M2.11", () => {
-  it("un cliente restaurado sigue siendo restaurado al volver a elegirlo desde la búsqueda", async () => {
-    const state = backend({ customerRestored: true, stats: { total: 14 } });
-    const { app, user } = await renderApp({ route });
-    const dialog = await openDialog(user);
-
-    await createCustomer(dialog, user);
-    await within(dialog).findByRole("button", { name: "Cambiar" });
-    state.customers = [{ id: "c-nuevo", full_name: "Eva Luna", phone_e164: "88881234" }];
-
-    await user.click(within(dialog).getByRole("button", { name: "Cambiar" }));
-    await user.type(within(dialog).getByRole("searchbox"), "Eva");
-    await user.click(await within(dialog).findByRole("button", { name: /Eva Luna/ }));
-    await refreshed(app);
-
-    expect(within(summary(dialog)).getByText("Eva Luna")).toBeTruthy();
-    expect(within(dialog).queryByText("Nuevo")).toBeNull();
-    expect(within(dialog).queryByText(/Cliente nuevo|14 citas/)).toBeNull();
-    expect(state.customerStatsReads).toEqual([]);
-  });
-
-  it("al enviar ya no promete cerrar sin guardar y, pasado el límite, el resultado es incierto con la misma clave", async () => {
-    const state = backend({ writeDelayMs: "infinite" });
-    const { user } = await renderApp({ route });
-    const dialog = await fill(user);
-    expect(within(dialog).getByText("Esc o la X cierran sin guardar.")).toBeTruthy();
-
-    // Only the request's timeout runs on the clock: the booking itself stays in flight until it fires.
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout"], now: NOW });
-    fireEvent.click(submit(dialog));
-    // Let the request reach the backend before the clock moves: only the timeout is on it.
-    await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(state.writes).toHaveLength(1);
-    expect(within(dialog).queryByText("Esc o la X cierran sin guardar.")).toBeNull();
-
-    await act(() => vi.advanceTimersByTimeAsync(15_000));
-    expect(
-      within(dialog).getByText(
-        /pudo haberse guardado: revise la agenda antes de agendarla otra vez/,
-      ),
-    ).toBeTruthy();
-
-    // The retry itself is not on the clock: only the timeout above needed it.
-    vi.useRealTimers();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Reintentar" }));
-    await waitFor(() => expect(state.writes).toHaveLength(2));
-    expect(state.writes[1]).toEqual(state.writes[0]);
-  });
-
-  it("la hora que la respuesta deja de ofrecer se suelta y no vuelve a quedar elegida si reaparece", async () => {
-    const state = backend();
-    const { app, user } = await renderApp({ route });
-    const dialog = await fill(user);
-    expect((await hour(dialog, /^10:00/)).getAttribute("aria-checked")).toBe("true");
-
-    state.availability = [nine, two];
-    await act(() => app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }));
-    await waitFor(() => expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull());
-    expect(within(dialog).getByText("Falta: hora.")).toBeTruthy();
-
-    state.availability = [nine, ten, two];
-    await act(() => app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }));
-    expect(await hour(dialog, /^10:00/)).toBeTruthy();
-    expect(
-      within(dialog)
-        .getByRole("radio", { name: /^10:00/ })
-        .getAttribute("aria-checked"),
-    ).toBe("false");
-    expect(within(dialog).getByText("Falta: hora.")).toBeTruthy();
-  });
-
-  it("un profesional que no hace el servicio deja la tira en «Lleno», como el artboard", async () => {
-    backend();
-    const { user } = await renderApp({ route: `${route}&view=week&pro=p2` });
-    const dialog = await openDialog(user);
-    await user.click(await service(dialog, /Tinte completo/));
-
-    const days = within(within(dialog).getByRole("radiogroup", { name: "Día" })).getAllByRole(
-      "radio",
-    );
-    expect(days.map((item) => item.textContent)).toEqual([
-      "mié18Lleno",
-      "jue19Lleno",
-      "vie20Lleno",
-      "sáb21Lleno",
-      "dom22Cerrado",
-      "lun23Lleno",
-      "mar24Lleno",
-    ]);
   });
 });
