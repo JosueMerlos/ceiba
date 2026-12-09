@@ -24,6 +24,12 @@ const times = (name: string) =>
     .queryAllByRole("combobox")
     .map((field) => (field as HTMLInputElement).value);
 
+/** Opens a time field's list (as the arrow key does) and reads its options. */
+const optionsOf = (field: HTMLElement) => {
+  fireEvent.keyDown(field, { key: "ArrowDown" });
+  return screen.getAllByRole("option").map((option) => spaced(option.textContent));
+};
+
 async function renderList(props: Partial<React.ComponentProps<typeof ScheduleListEditor>> = {}) {
   const onSave = vi.fn().mockResolvedValue(undefined);
   const view = await renderWithI18n(
@@ -346,6 +352,18 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     expect(within(sunday).getByText("No atiende")).toBeTruthy();
   });
 
+  it("la lista de horas de inicio va de la apertura al cierre de la sucursal e incluye el almuerzo", async () => {
+    await renderList({ slots: ramiroTuesday, branchWeek: { status: "ready", slots: branchWeek } });
+
+    const start = within(day("Martes")).getAllByRole("combobox", { name: "Martes: desde" })[0]!;
+    const options = optionsOf(start);
+
+    expect(options[0]).toBe("9:00 a. m.");
+    expect(options.at(-1)).toBe("6:00 p. m.");
+    expect(options).toEqual(expect.arrayContaining(["1:00 p. m.", "1:30 p. m.", "2:00 p. m."]));
+    expect(options).not.toContain("8:45 a. m.");
+  });
+
   it("escribir fuera del horario de la sucursal marca el campo y no guarda", async () => {
     const { user, onSave } = await renderList({
       slots: ramiroTuesday,
@@ -463,6 +481,14 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
 
+    // The other days stay as they were: Saturday still has its slot and its warning.
+    expect(times("Sábado")).toEqual([formatClock("08:00"), formatClock("12:00")]);
+    expect(within(day("Sábado")).getByText("La sucursal cierra este día")).toBeTruthy();
+    expect(within(day("Lunes")).queryAllByRole("combobox", { name: /Lunes/ })).not.toHaveLength(0);
+    for (const field of within(day("Lunes")).getAllByRole("combobox")) {
+      expect(field.getAttribute("aria-invalid")).not.toBe("true");
+    }
+
     await user.click(within(day("Lunes")).getByRole("button", { name: "Deshacer el lunes" }));
     expect(times("Lunes")).toEqual([
       formatClock("08:00"),
@@ -473,6 +499,11 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     expect(
       within(day("Lunes")).getByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/),
     ).toBeTruthy();
+    expect(
+      within(day("Lunes"))
+        .getAllByRole("combobox", { name: "Lunes: desde" })[0]!
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
   });
 
   it("«Ajustar» un día sin nada dentro de la sucursal lo deja apagado y «Deshacer» lo devuelve", async () => {
@@ -618,6 +649,13 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
       within(day("Lunes")).queryByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/),
     ).toBeNull();
 
+    const options = optionsOf(
+      within(day("Lunes")).getAllByRole("combobox", { name: "Lunes: desde" })[0]!,
+    );
+    expect(options[0]).toBe("12:00 a. m.");
+    expect(options.at(-1)).toBe("11:45 p. m.");
+    fireEvent.keyDown(within(day("Lunes")).getAllByRole("combobox")[0]!, { key: "Escape" });
+
     await user.click(within(day("Lunes")).getByRole("button", { name: "Agregar franja" }));
     await user.click(screen.getByRole("button", { name: "Pie del modal" }));
 
@@ -642,18 +680,30 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ slots: [] }));
   });
 
-  it("un recurso con franjas se limita igual que un profesional", async () => {
-    await renderList({
-      slots: [scheduleSlot("r1", 1, "08:00", "12:00")],
+  it("un recurso con franjas de lunes a sábado tiene los mismos límites, avisos y bloqueo que un profesional", async () => {
+    const { user, onSave } = await renderList({
+      slots: [1, 2, 3, 4, 5, 6].map((weekday) =>
+        scheduleSlot(`r${weekday}`, weekday, "08:00", "17:00"),
+      ),
       branchWeek: { status: "ready", slots: branchWeek },
       ownerKind: "resource",
     });
 
+    const monday = day("Lunes");
     expect(
-      spaced(
-        within(day("Lunes")).getByText(/^Fuera del horario de la sucursal \(abre 9:00 a\. m\.\)$/)
-          .textContent,
+      within(monday).getByText(
+        /^Fuera del horario de la sucursal \(abre 9:00 a\. m\.; cerrada de 1:00 p\. m\. a 2:00 p\. m\.\)$/,
       ),
-    ).toBe("Fuera del horario de la sucursal (abre 9:00 a. m.)");
+    ).toBeTruthy();
+    expect(within(day("Sábado")).getByText("La sucursal cierra este día")).toBeTruthy();
+    expect(
+      optionsOf(within(monday).getAllByRole("combobox", { name: "Lunes: desde" })[0]!)[0],
+    ).toBe("9:00 a. m.");
+
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(
+      within(day("Sábado")).getByText("Ajuste las franjas al horario de la sucursal para guardar."),
+    ).toBeTruthy();
   });
 });
