@@ -62,6 +62,28 @@ export function intersect(first: readonly Interval[], second: readonly Interval[
   );
 }
 
+/** The same minutes with touching or overlapping stretches joined: 9–1 and 1–6 are 9–6. */
+export function merged(intervals: readonly Interval[]): Interval[] {
+  const joined: [number, number][] = [];
+  for (const [start, end] of [...intervals].sort((a, b) => a[0] - b[0])) {
+    const last = joined.at(-1);
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else joined.push([start, end]);
+  }
+  return joined;
+}
+
+/** Whether two weeks cover the same minutes of each day, however their ranges are split. */
+export const sameCoverage = (a: readonly WeekRange[], b: readonly WeekRange[]) =>
+  WEEK_ORDER.every((weekday) => {
+    const left = merged(rangesOn(a, weekday));
+    const right = merged(rangesOn(b, weekday));
+    return (
+      left.length === right.length &&
+      left.every(([start, end], index) => start === right[index]![0] && end === right[index]![1])
+    );
+  });
+
 /** The parts of `[start, end)` that `covered` leaves open: the complement of `intersect`. */
 export function subtract([start, end]: Interval, covered: readonly Interval[]): Interval[] {
   const parts: Interval[] = [];

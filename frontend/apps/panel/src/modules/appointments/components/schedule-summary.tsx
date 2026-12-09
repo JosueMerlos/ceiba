@@ -3,9 +3,9 @@ import { Badge } from "@ceiba/ui";
 import type { BranchWeek } from "../api/catalog";
 import type { WeeklyScheduleSlot } from "../api/shared";
 import type { Weekday } from "../lib/agenda-time";
-import { effectiveWeek, type OwnerKind } from "../lib/effective-schedule";
+import { effectiveWeek, sameCoverage, type OwnerKind } from "../lib/effective-schedule";
 import { formatRanges } from "../lib/format-ranges";
-import { sameWeek, summarizeWeek, toDrafts, type DaySummary } from "../lib/schedule";
+import { summarizeWeek, toDrafts, type DaySummary } from "../lib/schedule";
 
 /**
  * A week of hours in a few lines ("Lun–Vie: 8:00 a. m. – 12:00 p. m., …"), for places too narrow for the hour grid such
@@ -34,7 +34,7 @@ export function ScheduleSummary({
       ? null
       : ownerKind === "resource" && declared.length === 0
         ? "followsBranch"
-        : declared.length > 0 && !sameWeek(effective, declared)
+        : declared.length > 0 && !sameCoverage(effective, declared)
           ? "declared"
           : null;
 

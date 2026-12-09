@@ -6,7 +6,9 @@ import {
   closedReasons,
   effectiveRanges,
   effectiveWeek,
+  merged,
   outsideRanges,
+  sameCoverage,
   slotsOn,
   subtract,
 } from "./effective-schedule";
@@ -213,5 +215,30 @@ describe("subtract", () => {
   it("un tramo cubierto por completo no deja nada", () => {
     expect(subtract([540, 720], [[540, 720]])).toEqual([]);
     expect(subtract([540, 720], [])).toEqual([[540, 720]]);
+  });
+});
+
+describe("merged y sameCoverage", () => {
+  it("junta los tramos que se tocan o se cruzan y deja aparte los separados", () => {
+    expect(
+      merged([
+        [780, 1080],
+        [540, 780],
+        [1100, 1200],
+        [1150, 1180],
+      ]),
+    ).toEqual([
+      [540, 1080],
+      [1100, 1200],
+    ]);
+  });
+
+  it("dos semanas cubren lo mismo aunque partan sus franjas distinto; una hora menos ya no", () => {
+    const split = [
+      { weekday: MONDAY, start: "09:00", end: "13:00" },
+      { weekday: MONDAY, start: "13:00", end: "18:00" },
+    ];
+    expect(sameCoverage(split, [{ weekday: MONDAY, start: "09:00", end: "18:00" }])).toBe(true);
+    expect(sameCoverage(split, [{ weekday: MONDAY, start: "09:00", end: "17:00" }])).toBe(false);
   });
 });
