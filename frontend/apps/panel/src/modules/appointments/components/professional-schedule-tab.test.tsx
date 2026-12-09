@@ -153,13 +153,19 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
       schedules: { p1: [scheduleSlot("own", 1, "09:00", "13:00")] },
       branchSchedules: { [ids.branchA]: BRANCH_WEEK },
     });
-    const { user } = await openProfessionals();
+    const { app, user } = await openProfessionals();
 
-    // The read-only detail card reads the branch's week to show the effective hours; the dialog must not add a read.
+    // The read-only detail card reads the branch's week to show the effective hours. With that answer marked stale
+    // (the card, already mounted, does not ask again), any use of it by the dialog would be a new read.
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
     const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
     await within(panel).findByRole("region", { name: "Horario semanal" });
-    const reads = backend.branchScheduleReads.length;
+    await waitFor(() => expect(backend.branchScheduleReads).toEqual([ids.branchA]));
+    await app.queryClient.invalidateQueries({
+      queryKey: ["catalog", "branch-schedule"],
+      refetchType: "none",
+    });
+    backend.branchScheduleReads.length = 0;
 
     await user.click(within(panel).getByRole("button", { name: "Editar profesional" }));
     const dialog = await screen.findByRole("dialog", { name: "Don Efraín" });
@@ -171,6 +177,6 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
       within(dialog).queryByRole("button", { name: "Usar horario de la sucursal" }),
     ).toBeNull();
     expect(within(dialog).queryByRole("switch")).toBeNull();
-    expect(backend.branchScheduleReads).toHaveLength(reads);
+    expect(backend.branchScheduleReads).toEqual([]);
   });
 });
