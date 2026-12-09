@@ -184,6 +184,24 @@ describe("Horario de la sucursal", () => {
     expect(await screen.findByRole("heading", { name: "No encontramos esta página" })).toBeTruthy();
   });
 
+  it("un 403 al leer el horario lleva a la pantalla de permiso, no a una página vacía", async () => {
+    asManager();
+    scheduleBackend([]);
+    server.use(
+      http.get(SCHEDULE, () =>
+        HttpResponse.json(
+          { status: 403, code: "access.forbidden", title: "Forbidden" },
+          { status: 403 },
+        ),
+      ),
+    );
+    await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+    expect(
+      await screen.findByRole("heading", { name: "No tiene permiso para ver esto" }),
+    ).toBeTruthy();
+  });
+
   describe("fiel al diseño", () => {
     it("AC4: el gerente ve la miga, el título, la zona, el total de la semana y «Editar horario»", async () => {
       asManager();
