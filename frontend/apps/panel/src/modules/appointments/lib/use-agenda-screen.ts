@@ -225,8 +225,8 @@ export function useAgendaScreen({
   const bookableFrom = toWallClock(now.toISOString(), timeZone);
   const refusalOf = useCallback(
     (slot: BookableSlot, minutes?: number) =>
-      refusalReason(blocks, slot, { bookableFrom, timeZone }, minutes),
-    [blocks, bookableFrom, timeZone],
+      refusalReason(blocks, slot, { bookableFrom, timeZone, window: range }, minutes),
+    [blocks, bookableFrom, timeZone, range],
   );
 
   const viewResources = useMemo(

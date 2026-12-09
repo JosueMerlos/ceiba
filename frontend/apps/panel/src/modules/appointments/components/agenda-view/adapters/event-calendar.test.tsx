@@ -397,7 +397,16 @@ describe("agendaHandlers: bandas y pasado", () => {
     const deps = {
       timeZone: "America/Managua",
       refusalOf: (slot: AgendaSlot, minutes?: number) =>
-        refusalReason(blocks, slot, { bookableFrom: now, timeZone: "America/Managua" }, minutes),
+        refusalReason(
+          blocks,
+          slot,
+          {
+            bookableFrom: now,
+            timeZone: "America/Managua",
+            window: { startMinute: 0, endMinute: 24 * 60 },
+          },
+          minutes,
+        ),
       onSelectSlot: vi.fn(),
       onMoveEvent: vi.fn().mockResolvedValue(true),
       onRefuseMove: vi.fn(),

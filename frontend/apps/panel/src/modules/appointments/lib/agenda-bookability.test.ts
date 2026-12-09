@@ -7,6 +7,8 @@ const MANAGUA = "America/Managua";
 const DAY = "2026-11-18";
 // A moment before the scenario's day: nothing on it has passed yet.
 const EARLIER = "2026-11-17T08:00:00";
+// The visible day, 8:00 to 18:00: no band is drawn outside it.
+const DAY_WINDOW = { startMinute: 8 * 60, endMinute: 18 * 60 };
 const at = (clock: string) => {
   const instant = wallClockToInstant(`${DAY}T${clock}:00`, MANAGUA);
   if (!instant) throw new Error("invalid wall clock");
@@ -35,21 +37,21 @@ describe("refusalReason", () => {
       refusalReason(
         [closed, absence],
         { resourceId: "p1", startsAt: at("12:30") },
-        { bookableFrom: EARLIER, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBe("closed");
     expect(
       refusalReason(
         [closed, absence],
         { resourceId: "p2", startsAt: at("15:30") },
-        { bookableFrom: EARLIER, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBe("closed");
     expect(
       refusalReason(
         [closed, absence],
         { resourceId: "p1", startsAt: at("13:30") },
-        { bookableFrom: EARLIER, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBeNull();
   });
@@ -59,14 +61,14 @@ describe("refusalReason", () => {
       refusalReason(
         [closed],
         { resourceId: "p2", startsAt: at("12:30") },
-        { bookableFrom: EARLIER, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBeNull();
     expect(
       refusalReason(
         [closed],
         { resourceId: null, startsAt: at("12:30") },
-        { bookableFrom: EARLIER, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBe("closed");
   });
@@ -76,7 +78,7 @@ describe("refusalReason", () => {
       refusalReason(
         [closed],
         { resourceId: "p1", startsAt: at("11:30") },
-        { bookableFrom: EARLIER, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW },
         60,
       ),
     ).toBe("closed");
@@ -84,7 +86,7 @@ describe("refusalReason", () => {
       refusalReason(
         [closed],
         { resourceId: "p1", startsAt: at("11:00") },
-        { bookableFrom: EARLIER, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW },
         60,
       ),
     ).toBeNull();
@@ -96,29 +98,35 @@ describe("refusalReason", () => {
       refusalReason(
         [],
         { resourceId: "p1", startsAt: at("13:59") },
-        { bookableFrom: now, timeZone: MANAGUA },
+        { bookableFrom: now, timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBe("past");
     expect(
       refusalReason(
         [],
         { resourceId: "p1", startsAt: at("14:00") },
-        { bookableFrom: now, timeZone: MANAGUA },
+        { bookableFrom: now, timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBeNull();
     expect(
       refusalReason(
         [],
         { resourceId: "p1", startsAt: at("09:00") },
-        { bookableFrom: EARLIER, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBeNull();
     expect(
       refusalReason(
         [],
         { resourceId: "p1", startsAt: at("17:00") },
-        { bookableFrom: "2026-11-19T08:00:00", timeZone: MANAGUA },
+        { bookableFrom: "2026-11-19T08:00:00", timeZone: MANAGUA, window: DAY_WINDOW },
       ),
     ).toBe("past");
+  });
+  it("una cita que sale de la ventana del día no se puede agendar, aunque no haya banda", () => {
+    const opts = { bookableFrom: EARLIER, timeZone: MANAGUA, window: DAY_WINDOW };
+    expect(refusalReason([], { resourceId: "p1", startsAt: at("17:30") }, opts, 60)).toBe("closed");
+    expect(refusalReason([], { resourceId: "p1", startsAt: at("17:00") }, opts, 60)).toBeNull();
+    expect(refusalReason([], { resourceId: "p1", startsAt: at("07:45") }, opts, 30)).toBe("closed");
   });
 });
