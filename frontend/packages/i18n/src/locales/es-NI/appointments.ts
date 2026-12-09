@@ -463,7 +463,9 @@ export const appointments = {
         done: "Listo",
       },
       slotRange: "{{start}} – {{end}}",
-      declared: "Declarado",
+      declared: "Declarado: {{week}}",
+      summaryLine: "{{days}} {{hours}}",
+      summarySeparator: " · ",
       outsideChip: "Horas fuera de la sucursal",
       followsBranch: "Sigue el horario de la sucursal",
       list: {

@@ -12,6 +12,9 @@ const rows = () =>
     .getAllByRole("term")
     .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
 
+// The branch's week not asked for: the declared week is all there is.
+const OFF = { status: "off" } as const;
+
 const workWeek = [1, 2, 3, 4, 5].flatMap((day) => [
   scheduleSlot(`m${day}`, day, "08:00", "12:00"),
   scheduleSlot(`t${day}`, day, "13:00", "18:00"),
@@ -20,7 +23,11 @@ const workWeek = [1, 2, 3, 4, 5].flatMap((day) => [
 describe("ScheduleSummary", () => {
   it("resume la semana por días agrupados: «Lun–Vie:», «Sáb:» y «Dom: Cerrado»", async () => {
     await renderWithI18n(
-      <ScheduleSummary slots={[...workWeek, scheduleSlot("s", 6, "08:00", "13:00")]} />,
+      <ScheduleSummary
+        slots={[...workWeek, scheduleSlot("s", 6, "08:00", "13:00")]}
+        branchWeek={OFF}
+        ownerKind="professional"
+      />,
     );
 
     expect(rows()).toEqual([
@@ -34,7 +41,11 @@ describe("ScheduleSummary", () => {
 
   it("el sábado cerrado y el domingo con franjas quedan cada uno en su fila", async () => {
     await renderWithI18n(
-      <ScheduleSummary slots={[...workWeek, scheduleSlot("d", 0, "09:00", "13:00")]} />,
+      <ScheduleSummary
+        slots={[...workWeek, scheduleSlot("d", 0, "09:00", "13:00")]}
+        branchWeek={OFF}
+        ownerKind="professional"
+      />,
     );
 
     expect(rows().slice(1)).toEqual([
@@ -44,7 +55,7 @@ describe("ScheduleSummary", () => {
   });
 
   it("sin franjas es una sola línea «Sin horario», no siete días cerrados", async () => {
-    await renderWithI18n(<ScheduleSummary slots={[]} />);
+    await renderWithI18n(<ScheduleSummary slots={[]} branchWeek={OFF} ownerKind="professional" />);
 
     expect(screen.getByText("Sin horario")).toBeTruthy();
     expect(screen.queryAllByRole("term")).toHaveLength(0);
@@ -75,14 +86,19 @@ describe("ScheduleSummary: horario efectivo", () => {
       ["Lun–Vie:", `${range("09:00", "12:00")}, ${range("14:00", "17:00")}`],
       ["Sáb–Dom:", "Cerrado"],
     ]);
-    expect(screen.getByText(/^Declarado:/).textContent).toContain(range("08:00", "12:00"));
-    expect(screen.getByText(/^Declarado:/).textContent).toContain(range("13:00", "17:00"));
+    expect(screen.getByText(/^Declarado:/).textContent).toBe(
+      `Declarado: Lun–Vie: ${range("08:00", "12:00")}, ${range("13:00", "17:00")} · Sáb–Dom: Cerrado`,
+    );
     expect(screen.getByText("Horas fuera de la sucursal")).toBeTruthy();
   });
 
   it("sin diferencia muestra solo el resumen", async () => {
     await renderWithI18n(
-      <ScheduleSummary slots={branchWeek} branchWeek={{ status: "ready", slots: branchWeek }} />,
+      <ScheduleSummary
+        slots={branchWeek}
+        branchWeek={{ status: "ready", slots: branchWeek }}
+        ownerKind="professional"
+      />,
     );
 
     expect(rows()).toHaveLength(2);
