@@ -1,0 +1,248 @@
+require "swagger_helper"
+
+# PUBLIC booking: anonymous, by the company's slug, always with an Idempotency-Key. The answer describes the booked appointment
+# and never anything about the customer (neither the registered record nor what the visitor typed): an anonymous caller must
+# not learn whether a phone already belongs to a customer. Every door that is closed, or that would describe the catalog, is
+# the same 404 as an unknown slug.
+# rubocop:disable RSpec/VariableName, RSpec/VariableDefinition, RSpec/MultipleMemoizedHelpers
+RSpec.describe "API pública v1: reservar una cita" do
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:world) { build_access_world }
+  let(:slug) { world.company_a.slug }
+  let(:service) { create_in(world.organization, :service, company: world.company_a, name: "Corte de dama", duration_minutes: 45, price_minor: 35_000) }
+  let(:professional) { create_in(world.organization, :professional, company: world.company_a, display_name: "Rosa Martínez") }
+  # Monday 16 Nov 2026, 10:00 in America/Managua.
+  let(:starts_at) { "2026-11-16T16:00:00Z" }
+  let(:visitor) { { full_name: "Mariela Castro", phone: "88772210", email: "mariela@correo.com" } }
+  let(:attributes) do
+    { branch_id: world.branch_a1.id, service_ids: [ service.id ], professional_id: professional.id, starts_at:, customer: visitor,
+      notes: "Tengo el cabello largo", reminders: { whatsapp: false, email: false } }
+  end
+  let(:key) { SecureRandom.uuid }
+
+  let!(:scenario) do
+    with_tenant(world.organization) { [ world.company_a, world.company_b ].each { |company| Modules::Enable.call(company:, key: "appointments") } }
+    create_in(world.organization, :professional_branch_assignment, professional:, branch: world.branch_a1)
+    create_in(world.organization, :professional_service, professional:, service:)
+    with_tenant(world.organization) { Appointments::WeeklySchedule.where(branch_id: world.branch_a1.id, owner_type: "branch").delete_all }
+    create_in(world.organization, :weekly_schedule, branch: world.branch_a1, weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00")
+    create_in(world.organization, :weekly_schedule, branch: world.branch_a1, professional:, weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00")
+  end
+
+  before { travel_to Time.utc(2026, 11, 11, 12) }
+
+  after { travel_back }
+
+  def reserve(slug: self.slug, key: self.key, **overrides)
+    headers = { "CONTENT_TYPE" => "application/json" }
+    headers["Idempotency-Key"] = key if key
+    post "/api/public/v1/c/#{slug}/appointments", params: attributes.merge(overrides).to_json, headers:
+  end
+
+  def appointments = with_tenant(world.organization) { Appointments::Appointment.where(company_id: world.company_a.id).to_a }
+  def customers = with_tenant(world.organization) { Customers::Customer.where(company_id: world.company_a.id).to_a }
+  def body_without_noise = [ response.status, response.parsed_body.except("request_id", "instance") ]
+
+  describe "una reserva" do
+    it "queda en la agenda con origen public_booking, el profesional del hueco y un actor del sistema", :aggregate_failures do
+      reserve
+
+      expect(response).to have_http_status(:created)
+      expect(appointments.map { it.attributes.slice("source", "professional_id", "branch_id", "created_by_type", "notes") }).to eq(
+        [ { "source" => "public_booking", "professional_id" => professional.id, "branch_id" => world.branch_a1.id, "created_by_type" => "system",
+            "notes" => "Tengo el cabello largo" } ]
+      )
+      expect(customers.map(&:full_name)).to eq([ "Mariela Castro" ])
+    end
+
+    it "no devuelve ningún dato del cliente, ni el escrito ni el registrado", :aggregate_failures do
+      create_in(world.organization, :customer, company: world.company_a, full_name: "Nombre Registrado", phone_e164: "+50588772210", email: "otra@correo.com")
+
+      reserve
+
+      expect(response).to have_http_status(:created)
+      expect(response.body).not_to match(/Registrado|Mariela|Castro|8877|2210|correo\.com/)
+      expect(response.parsed_body["data"].keys).to contain_exactly("id", "starts_at", "ends_at", "branch", "professional", "services", "total")
+    end
+
+    it "responde igual con un teléfono que ya es cliente que con uno nuevo" do
+      reserve
+      new_phone = response.parsed_body["data"].except("id")
+      create_in(world.organization, :customer, company: world.company_a, full_name: "Otra Persona", phone_e164: "+50557001122")
+
+      reserve(key: SecureRandom.uuid, starts_at: "2026-11-16T17:00:00Z", customer: visitor.merge(phone: "57001122"))
+
+      expect(response.parsed_body["data"].except("id")).to eq(new_phone.merge("starts_at" => "2026-11-16T17:00:00Z", "ends_at" => "2026-11-16T17:45:00Z"))
+    end
+
+    it "con datos inválidos responde igual con un teléfono nuevo que con uno que ya es cliente" do
+      reserve(customer: visitor.merge(full_name: "M" * 121, email: "mal@"))
+      new_phone = body_without_noise
+      create_in(world.organization, :customer, company: world.company_a, phone_e164: "+50588772210")
+
+      reserve(key: SecureRandom.uuid, customer: visitor.merge(full_name: "M" * 121, email: "mal@"))
+
+      expect(body_without_noise).to eq(new_phone)
+      expect(new_phone.first).to eq(422)
+    end
+  end
+
+  describe "doble envío" do
+    it "la misma clave con el mismo cuerpo crea una sola cita y repite la respuesta", :aggregate_failures do
+      reserve
+      first = response.parsed_body
+      reserve
+
+      expect(response.parsed_body).to eq(first)
+      expect(appointments.size).to eq(1)
+    end
+
+    it "la misma clave con otro cuerpo es un 409 idempotency.key_reused" do
+      reserve
+      reserve(notes: "otra nota")
+
+      expect([ response.status, response.parsed_body["code"] ]).to eq([ 409, "idempotency.key_reused" ])
+    end
+  end
+
+  describe "una puerta cerrada o un dato del catálogo es siempre el mismo 404" do
+    def unknown_slug_body
+      reserve(slug: "no-existe-nunca", key: SecureRandom.uuid)
+      body_without_noise
+    end
+
+    {
+      "la reserva pública apagada en la empresa" => lambda {
+        with_tenant(world.organization) { Modules::UpdateSettings.call(company: world.company_a, key: "appointments", settings: { "public_booking_enabled" => false }) }
+      },
+      "la reserva pública apagada en la sucursal" => lambda {
+        with_tenant(world.organization) do
+          Modules::UpdateSettings.call(company: world.company_a, key: "appointments", branch: world.branch_a1, settings: { "public_booking_enabled" => false })
+        end
+      },
+      "el módulo apagado" => -> { with_tenant(world.organization) { Modules::Disable.call(company: world.company_a, key: "appointments") } },
+      "el profesional pausado" => -> { with_tenant(world.organization) { professional.update!(active: false) } },
+      "el servicio inactivo" => -> { with_tenant(world.organization) { service.update!(active: false) } },
+      "una sucursal de otra empresa" => -> { attributes[:branch_id] = world.branch_b1.id },
+      "un profesional sin asignación a la sucursal" => lambda {
+        other = create_in(world.organization, :professional, company: world.company_a)
+        create_in(world.organization, :professional_service, professional: other, service:)
+        attributes[:professional_id] = other.id
+      }
+    }.each do |door, close|
+      it "con #{door}" do
+        expected = unknown_slug_body
+        instance_exec(&close)
+
+        reserve
+
+        expect(body_without_noise).to eq(expected)
+        expect(appointments).to be_empty
+      end
+    end
+  end
+
+  describe "lo que sí se dice" do
+    it "`professional_id = any` es un 422 any_not_allowed: la página envía el profesional concreto del hueco" do
+      reserve(professional_id: "any")
+
+      expect(response.parsed_body["errors"]).to contain_exactly(a_hash_including("field" => "professional_id", "code" => "any_not_allowed"))
+    end
+
+    it "una hora pasada es un 422 in_the_past" do
+      reserve(starts_at: "2026-11-10T16:00:00Z")
+
+      expect(response.parsed_body["errors"]).to contain_exactly(a_hash_including("field" => "starts_at", "code" => "in_the_past"))
+    end
+
+    it "una hora que ya se ocupó es un 409 y no deja un cliente nuevo" do
+      reserve
+      reserve(key: SecureRandom.uuid, customer: visitor.merge(phone: "57001122"))
+
+      expect([ response.status, response.parsed_body["code"] ]).to eq([ 409, "appointments.slot_unavailable" ])
+      expect(customers.size).to eq(1)
+    end
+
+    it "`reminders` que no son booleanos es un 400" do
+      reserve(reminders: { whatsapp: "sí" })
+
+      expect(response).to have_http_status(:bad_request)
+    end
+  end
+
+  path "/api/public/v1/c/{slug}/appointments" do
+    parameter name: :slug, in: :path, schema: { type: :string, pattern: "^[a-z0-9-]{3,40}$" }, required: true, description: "Slug público de la empresa"
+
+    post "Reserva una cita desde la página pública" do
+      tags "Reserva pública"
+      description "Anónimo. Busca o crea el cliente por teléfono sin revelar si ya existía ni cambiar su nombre o su correo (solo completa un correo " \
+                  "vacío), y reserva con `source = public_booking` el profesional concreto del hueco elegido. Exige `Idempotency-Key`. " \
+                  "Toda puerta cerrada o dato del catálogo que no aplica responde el mismo 404. Límite: 5 por 10 minutos por IP y empresa."
+      operationId "createPublicAppointment"
+      consumes "application/json"
+      produces "application/json", "application/problem+json"
+      security []
+      parameter name: :"Idempotency-Key", in: :header, schema: { type: :string, format: :uuid }, required: true, description: "UUID creado al entrar al paso de datos"
+      parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/PublicAppointmentInput" }
+
+      let(:"Idempotency-Key") { key }
+      let(:body) { attributes }
+
+      response "201", "cita reservada" do
+        schema type: :object, required: %w[data], additionalProperties: false, properties: { data: { "$ref" => "#/components/schemas/PublicAppointment" } }
+
+        run_test! do |response|
+          expect(response.parsed_body["data"]).to include(
+            "starts_at" => "2026-11-16T16:00:00Z", "ends_at" => "2026-11-16T16:45:00Z",
+            "professional" => { "id" => professional.id, "display_name" => "Rosa Martínez" },
+            "services" => [ { "id" => service.id, "name" => "Corte de dama", "duration_minutes" => 45, "price_minor" => 35_000 } ],
+            "total" => { "amount_minor" => 35_000, "currency" => world.company_a.currency }
+          )
+        end
+      end
+
+      response "400", "sin Idempotency-Key" do
+        let(:"Idempotency-Key") { nil }
+
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! { |response| expect(response.parsed_body).to include("code" => "idempotency.key_required") }
+      end
+
+      response "404", "slug desconocido, puerta cerrada o dato del catálogo que no aplica: siempre el mismo cuerpo" do
+        let(:slug) { "no-existe-nunca" }
+
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! { |response| expect(response.parsed_body).to include("code" => "resource.not_found") }
+      end
+
+      response "409", "la hora acaba de ocuparse" do
+        before do
+          other = create_in(world.organization, :customer, company: world.company_a)
+          create_in(world.organization, :appointment, professional:, branch: world.branch_a1, customer_id: other.id,
+                                                      starts_at: Time.utc(2026, 11, 16, 16), ends_at: Time.utc(2026, 11, 16, 16, 30))
+        end
+
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! { |response| expect(response.parsed_body).to include("code" => "appointments.slot_unavailable") }
+      end
+
+      response "422", "datos del visitante inválidos" do
+        let(:visitor) { { full_name: "M", phone: "8877", email: "mal@" } }
+
+        schema "$ref" => "#/components/schemas/ValidationProblem"
+
+        run_test! do |response|
+          expect(response.parsed_body["errors"].map { it.slice("field", "code") }).to contain_exactly(
+            { "field" => "customer.full_name", "code" => "too_short" }, { "field" => "customer.phone", "code" => "invalid" },
+            { "field" => "customer.email", "code" => "invalid" }
+          )
+        end
+      end
+    end
+  end
+end
+# rubocop:enable RSpec/VariableName, RSpec/VariableDefinition, RSpec/MultipleMemoizedHelpers
