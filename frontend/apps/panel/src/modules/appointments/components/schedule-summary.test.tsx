@@ -119,4 +119,20 @@ describe("ScheduleSummary: horario efectivo", () => {
     expect(screen.getByText("Sin horario")).toBeTruthy();
     expect(screen.queryAllByRole("term")).toHaveLength(0);
   });
+
+  it("si todo el horario declarado queda fuera, no lo pinta como efectivo", async () => {
+    const outside = [scheduleSlot("o1", 1, "06:00", "08:00")];
+    await renderWithI18n(
+      <ScheduleSummary
+        slots={outside}
+        branchWeek={{ status: "ready", slots: branchWeek }}
+        ownerKind="professional"
+      />,
+    );
+
+    expect(screen.getByText("Sin horario")).toBeTruthy();
+    expect(screen.queryAllByRole("term")).toHaveLength(0);
+    expect(screen.getByText(/^Declarado:/).textContent).toContain(range("06:00", "08:00"));
+    expect(screen.getByText("Horas fuera de la sucursal")).toBeTruthy();
+  });
 });

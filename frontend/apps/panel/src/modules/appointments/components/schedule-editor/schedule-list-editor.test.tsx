@@ -473,7 +473,7 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     ).toBeTruthy();
   });
 
-  it("«Ajustar» un día sin nada dentro de la sucursal lo deja apagado", async () => {
+  it("«Ajustar» un día sin nada dentro de la sucursal lo deja apagado y «Deshacer» lo devuelve", async () => {
     const { user } = await renderList({
       slots: efrainWeek,
       branchWeek: { status: "ready", slots: branchWeek },
@@ -490,6 +490,15 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
       "disabled",
       true,
     );
+
+    // The day is off, but the adjustment can still be undone without discarding the whole edit.
+    await user.click(within(day("Sábado")).getByRole("button", { name: "Deshacer el sábado" }));
+
+    expect(times("Sábado")).toEqual([formatClock("08:00"), formatClock("12:00")]);
+    expect(within(day("Sábado")).getByText("La sucursal cierra este día")).toBeTruthy();
+    expect(
+      within(day("Sábado")).getByRole("switch", { name: "Atiende el sábado" }),
+    ).not.toHaveProperty("disabled", true);
   });
 
   it("con todo ajustado guarda solo lo que cae dentro y sin el sábado", async () => {

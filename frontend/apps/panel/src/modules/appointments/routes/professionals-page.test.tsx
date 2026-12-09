@@ -1070,7 +1070,11 @@ describe("Profesionales: detalle compacto", () => {
   it("la recepción ve la tarjeta flotante con el horario resumido en tres líneas, sin grilla ni scroll", async () => {
     asReception();
     servicesBackend({ services: [corte] });
-    staffBackend({ professionals: [efrain], schedules: { p1: week } });
+    staffBackend({
+      professionals: [efrain],
+      schedules: { p1: week },
+      branchSchedules: { [ids.branchA]: week },
+    });
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
