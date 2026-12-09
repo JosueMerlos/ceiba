@@ -48,6 +48,10 @@ export const rangesOn = (ranges: readonly WeekRange[], weekday: number): Interva
 export const slotsOn = (slots: readonly WeeklyScheduleSlot[], weekday: number): Interval[] =>
   rangesOn(toRanges(slots), weekday);
 
+/** Stretches of one day back to editable ranges of that weekday. */
+export const toWeekRanges = (weekday: number, intervals: readonly Interval[]): WeekRange[] =>
+  intervals.map(([start, end]) => ({ weekday, start: clockAt(start), end: clockAt(end) }));
+
 export function intersect(first: readonly Interval[], second: readonly Interval[]): Interval[] {
   return first.flatMap(([startA, endA]) =>
     second.flatMap(([startB, endB]): Interval[] => {
@@ -108,11 +112,7 @@ export function effectiveWeek(
   ownerKind: OwnerKind,
 ): WeekRange[] {
   return WEEK_ORDER.flatMap((weekday) =>
-    effectiveRanges(branch, own, ownerKind, weekday).map(([start, end]) => ({
-      weekday,
-      start: clockAt(start),
-      end: clockAt(end),
-    })),
+    toWeekRanges(weekday, effectiveRanges(branch, own, ownerKind, weekday)),
   );
 }
 
@@ -124,10 +124,6 @@ export function boundsOf(intervals: readonly Interval[]): BranchBounds | null {
     closes: Math.max(...intervals.map(([, end]) => end)),
   };
 }
-
-/** The first opening and last closing of the branch's day, or null when it closes. */
-export const branchBounds = (branch: readonly WeeklyScheduleSlot[], weekday: number) =>
-  boundsOf(slotsOn(branch, weekday));
 
 /**
  * Which stretches of an owner's range fall outside the branch's open hours, and how: before the first opening, after
@@ -157,14 +153,10 @@ export const isBlocking = (parts: readonly OutsideRange[]) =>
  */
 export function clipDay(
   drafts: readonly WeekRange[],
-  branch: readonly WeeklyScheduleSlot[],
+  branchDay: readonly Interval[],
   weekday: number,
 ): WeekRange[] {
-  return intersect(slotsOn(branch, weekday), rangesOn(drafts, weekday)).map(([start, end]) => ({
-    weekday,
-    start: clockAt(start),
-    end: clockAt(end),
-  }));
+  return toWeekRanges(weekday, intersect(branchDay, rangesOn(drafts, weekday)));
 }
 
 /**

@@ -48,12 +48,12 @@ interface AdjustedDay {
 export type EditorAction =
   | { type: "edit" }
   | { type: "reset"; drafts: SlotDraft[]; mode: EditorMode }
-  | { type: "add"; weekday: number; bounds?: BranchBounds }
+  | { type: "add"; weekday: number; bounds?: BranchBounds | null }
   | { type: "create"; weekday: number; start: string; end: string }
   | { type: "move"; key: string; weekday: number; start: string }
   | { type: "resizeStart"; key: string; start: string }
   | { type: "resizeEnd"; key: string; end: string }
-  | { type: "toggleDay"; weekday: number; on: boolean; bounds?: BranchBounds }
+  | { type: "toggleDay"; weekday: number; on: boolean; bounds?: BranchBounds | null }
   /** The day becomes exactly these ranges (clipped to the branch): what «Ajustar» applies. */
   | { type: "replaceDay"; weekday: number; slots: readonly Omit<SlotDraft, "key">[] }
   /** Brings back the ranges the day had before «Ajustar», while it still shows the adjusted result. */
@@ -120,6 +120,17 @@ export function draftsWithPopover(drafts: SlotDraft[], popover: PopoverDraft | n
   );
 }
 
+/** The drafts with one weekday's slots replaced by fresh-keyed ones. */
+function withDay(
+  state: EditorState,
+  weekday: number,
+  ranges: (newKey: () => string) => SlotDraft[],
+): Pick<EditorState, "drafts" | "lastKey"> {
+  let lastKey = state.lastKey;
+  const others = state.drafts.filter((slot) => slot.weekday !== weekday);
+  return { drafts: [...others, ...ranges(() => `new-${++lastKey}`)], lastKey };
+}
+
 function withNewKey(state: EditorState, build: (key: string) => SlotDraft[]): EditorState {
   const lastKey = state.lastKey + 1;
   return { ...state, lastKey, drafts: build(`new-${lastKey}`) };
@@ -146,28 +157,26 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "resizeEnd":
       return { ...state, drafts: resizeEnd(state.drafts, action.key, action.end) };
     case "toggleDay": {
-      const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
-      if (!action.on) return { ...state, drafts: others, popover: null };
-      let lastKey = state.lastKey;
-      const restored = reopenedDay(
-        state.entry,
-        action.weekday,
-        () => `new-${++lastKey}`,
-        action.bounds,
-      );
-      return { ...state, drafts: [...others, ...restored], lastKey };
+      if (!action.on) {
+        const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
+        return { ...state, drafts: others, popover: null };
+      }
+      return {
+        ...state,
+        ...withDay(state, action.weekday, (newKey) =>
+          reopenedDay(state.entry, action.weekday, newKey, action.bounds),
+        ),
+      };
     }
     case "replaceDay": {
-      let lastKey = state.lastKey;
       const before = state.drafts
         .filter((slot) => slot.weekday === action.weekday)
         .map(({ weekday, start, end }) => ({ weekday, start, end }));
-      const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
-      const replaced = action.slots.map((slot) => ({ ...slot, key: `new-${++lastKey}` }));
       return {
         ...state,
-        drafts: [...others, ...replaced],
-        lastKey,
+        ...withDay(state, action.weekday, (newKey) =>
+          action.slots.map((slot) => ({ ...slot, key: newKey() })),
+        ),
         popover: null,
         adjusted: {
           ...state.adjusted,
@@ -178,15 +187,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "undoDay": {
       const adjusted = state.adjusted[action.weekday];
       if (!adjusted) return state;
-      let lastKey = state.lastKey;
-      const others = state.drafts.filter((slot) => slot.weekday !== action.weekday);
-      const restored = adjusted.before.map((slot) => ({ ...slot, key: `new-${++lastKey}` }));
       const remaining = { ...state.adjusted };
       delete remaining[action.weekday];
       return {
         ...state,
-        drafts: [...others, ...restored],
-        lastKey,
+        ...withDay(state, action.weekday, (newKey) =>
+          adjusted.before.map((slot) => ({ ...slot, key: newKey() })),
+        ),
         popover: null,
         adjusted: remaining,
       };

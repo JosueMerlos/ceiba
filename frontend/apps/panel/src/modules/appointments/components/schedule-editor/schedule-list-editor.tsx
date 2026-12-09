@@ -21,6 +21,7 @@ import {
   toDrafts,
   toPayload,
   validateSlots,
+  type BranchDayView,
   type SchedulePayload,
   type SlotDraft,
   type SlotProblem,
@@ -166,9 +167,8 @@ export function ScheduleListEditor({
     }
   }
 
-  function adjustDay(weekday: number) {
-    if (!branchSlots) return;
-    dispatch({ type: "replaceDay", weekday, slots: clipDay(drafts, branchSlots, weekday) });
+  function adjustDay(weekday: number, branchDay: BranchDayView) {
+    dispatch({ type: "replaceDay", weekday, slots: clipDay(drafts, branchDay.hours, weekday) });
   }
 
   const content = (
@@ -233,7 +233,7 @@ export function ScheduleListEditor({
                 available: branch.outsideBySlot.size > 0 || canUndo,
                 canUndo,
                 mustClip: attempted && branch.blocking,
-                onAdjust: () => adjustDay(weekday),
+                onAdjust: () => adjustDay(weekday, branch),
                 onUndo: () => dispatch({ type: "undoDay", weekday }),
               }}
             />

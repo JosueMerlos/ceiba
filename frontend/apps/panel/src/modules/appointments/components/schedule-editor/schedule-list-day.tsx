@@ -82,7 +82,8 @@ export function DayRow({
   const errorId = useId();
   const day = name.toLocaleLowerCase("es");
   const open = slots.length > 0;
-  const bounds = branch.bounds ?? undefined;
+  const { bounds } = branch;
+  const outsideOf = (slot: SlotDraft) => branch.outsideBySlot.get(slot.key) ?? [];
   // Shown both with the day open and with it just switched off by «Ajustar»: that is the only way back.
   const adjustButton =
     editable && adjust.available ? (
@@ -141,11 +142,9 @@ export function DayRow({
                 key={slot.key}
                 slot={slot}
                 day={name}
-                invalid={
-                  problems.has(slot.key) || isBlocking(branch.outsideBySlot.get(slot.key) ?? [])
-                }
+                invalid={problems.has(slot.key) || isBlocking(outsideOf(slot))}
                 errorId={messages.length > 0 ? errorId : undefined}
-                outside={(branch.outsideBySlot.get(slot.key) ?? []).filter(isOpenDayPart)}
+                outside={outsideOf(slot).filter(isOpenDayPart)}
                 bounds={bounds}
                 dispatch={dispatch}
               />
@@ -233,7 +232,7 @@ function SlotPill({
   errorId: string | undefined;
   /** Only on a day the branch opens: a closed day says so once, not per slot. */
   outside: readonly OpenDayPart[];
-  bounds: BranchBounds | undefined;
+  bounds: BranchBounds | null;
   dispatch(action: EditorAction): void;
 }) {
   const { t } = useTranslation("appointments");

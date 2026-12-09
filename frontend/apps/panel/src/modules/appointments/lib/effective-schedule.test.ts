@@ -1,7 +1,7 @@
 import type { components } from "@ceiba/api-client";
 import { describe, expect, it } from "vitest";
 import {
-  branchBounds,
+  boundsOf,
   clipDay,
   closedReasons,
   effectiveRanges,
@@ -85,7 +85,7 @@ describe("horario efectivo del escenario", () => {
       [540, 720],
       [840, 1020],
     ]);
-    expect(branchBounds(branchWeek, MONDAY)).toEqual({ opens: 540, closes: 1080 });
+    expect(boundsOf(slotsOn(branchWeek, MONDAY))).toEqual({ opens: 540, closes: 1080 });
   });
 
   it("el martes de Ramiro no tiene nada fuera y el recurso sin franjas sigue la sucursal", () => {
@@ -102,7 +102,7 @@ describe("horario efectivo del escenario", () => {
   });
 
   it("el sábado la sucursal cierra: no hay apertura, el día queda cerrado y el efectivo vacío", () => {
-    expect(branchBounds(branchWeek, SATURDAY)).toBeNull();
+    expect(boundsOf(slotsOn(branchWeek, SATURDAY))).toBeNull();
     expect(outsideRanges(branchDay(SATURDAY), [480, 720])).toEqual([
       { kind: "branchClosed", start: 480, end: 720 },
     ]);
@@ -155,7 +155,7 @@ describe("clipDay", () => {
   ];
 
   it("recorta cada franja y parte la que cruza el almuerzo", () => {
-    expect(clipDay(drafts, branchWeek, MONDAY)).toEqual([
+    expect(clipDay(drafts, slotsOn(branchWeek, MONDAY), MONDAY)).toEqual([
       { weekday: MONDAY, start: "09:00", end: "12:00" },
       { weekday: MONDAY, start: "12:00", end: "13:00" },
       { weekday: MONDAY, start: "14:00", end: "15:00" },
@@ -169,7 +169,7 @@ describe("clipDay", () => {
           { weekday: MONDAY, start: "", end: "12:00" },
           { weekday: MONDAY, start: "14:00", end: "16:00" },
         ],
-        branchWeek,
+        slotsOn(branchWeek, MONDAY),
         MONDAY,
       ),
     ).toEqual([{ weekday: MONDAY, start: "14:00", end: "16:00" }]);
@@ -177,7 +177,11 @@ describe("clipDay", () => {
 
   it("un día cerrado no deja franjas", () => {
     expect(
-      clipDay([{ weekday: SATURDAY, start: "08:00", end: "12:00" }], branchWeek, SATURDAY),
+      clipDay(
+        [{ weekday: SATURDAY, start: "08:00", end: "12:00" }],
+        slotsOn(branchWeek, SATURDAY),
+        SATURDAY,
+      ),
     ).toEqual([]);
   });
 });

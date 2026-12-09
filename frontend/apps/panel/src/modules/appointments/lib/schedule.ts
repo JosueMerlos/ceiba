@@ -2,6 +2,7 @@ import type { components } from "@ceiba/api-client";
 import { clockAt, isClock, minutesOfClock, WEEK_ORDER, type Weekday } from "./agenda-time";
 import {
   boundsOf,
+  toWeekRanges,
   intersect,
   isBlocking,
   outsideRanges,
@@ -53,7 +54,7 @@ export function addSlotTo(
   drafts: readonly SlotDraft[],
   weekday: number,
   key: string,
-  bounds?: BranchBounds,
+  bounds: BranchBounds | null = null,
 ): SlotDraft[] {
   const ends = drafts
     .filter((slot) => slot.weekday === weekday && isClock(slot.end))
@@ -62,7 +63,7 @@ export function addSlotTo(
   const window: Interval = bounds ? [bounds.opens, bounds.closes] : [0, DAY_LAST_MINUTE];
   const [born] = intersect([[first, first + NEW_SLOT_MINUTES]], [window]);
   if (!born || born[1] - born[0] < MIN_SLOT_MINUTES) return [...drafts];
-  return [...drafts, { key, weekday, start: clockAt(born[0]), end: clockAt(born[1]) }];
+  return [...drafts, ...toWeekRanges(weekday, [born]).map((range) => ({ ...range, key }))];
 }
 
 /**
@@ -111,7 +112,7 @@ export function reopenedDay(
   entry: readonly SlotDraft[],
   weekday: number,
   newKey: () => string,
-  bounds?: BranchBounds,
+  bounds: BranchBounds | null = null,
 ): SlotDraft[] {
   const before = entry.filter((slot) => slot.weekday === weekday);
   const ranges = before.length > 0 ? before : [{ weekday, ...REOPENED_DAY }];
@@ -123,12 +124,7 @@ export function reopenedDay(
     clipped.length > 0
       ? clipped
       : intersect([[bounds.opens, bounds.opens + NEW_SLOT_MINUTES]], window);
-  return kept.map(([start, end]) => ({
-    key: newKey(),
-    weekday,
-    start: clockAt(start),
-    end: clockAt(end),
-  }));
+  return toWeekRanges(weekday, kept).map((range) => ({ ...range, key: newKey() }));
 }
 
 /** The target days end up with exactly the source day's slots. */
