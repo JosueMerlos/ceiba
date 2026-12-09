@@ -23,15 +23,38 @@ RSpec.describe Customers::FindOrCreate do
     end
   end
 
-  it "devuelve el existente sin duplicarlo ni modificarlo, aunque el teléfono llegue con otro formato", :aggregate_failures do
+  it "devuelve el existente sin duplicarlo ni cambiar su nombre ni su correo, aunque el teléfono llegue con otro formato", :aggregate_failures do
     with_tenant(organization) do
-      existing = call
+      existing = call(email: "ana@example.com")
       again = call(full_name: "Otro Nombre", phone: "+505 8888 7777", email: "otro@example.com")
 
       expect(again.id).to eq(existing.id)
       expect(Customers::Customer.count).to eq(1)
-      expect(again.reload.attributes.slice("full_name", "email")).to eq("full_name" => "Ana López", "email" => nil)
+      expect(again.reload.attributes.slice("full_name", "email")).to eq("full_name" => "Ana López", "email" => "ana@example.com")
       expect(events("customer.created", "customer.updated").size).to eq(1)
+    end
+  end
+
+  describe "el correo de un cliente existente que no tenía" do
+    it "se completa con el que llega, sin tocar el nombre, y queda auditado sin el dato", :aggregate_failures do
+      with_tenant(organization) do
+        existing = call
+        call(full_name: "Otro Nombre", email: "Otro@Example.com")
+
+        expect(existing.reload.attributes.slice("full_name", "email")).to eq("full_name" => "Ana López", "email" => "otro@example.com")
+        updated = events("customer.updated")
+        expect(updated.map(&:metadata)).to eq([ { "changed" => %w[email] } ])
+        expect(updated.to_json).not_to match(/otro|example/i)
+      end
+    end
+
+    it "sin correo en la llamada no cambia nada" do
+      with_tenant(organization) do
+        existing = call
+        call(email: nil)
+
+        expect([ existing.reload.email, events("customer.updated").size ]).to eq([ nil, 0 ])
+      end
     end
   end
 
