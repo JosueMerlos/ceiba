@@ -11,8 +11,8 @@ import { brandSession, shot, signIn } from "../tests/helpers";
 
 // UI QA smoke for the effective schedule: the list editor limits the hours to the branch and warns about the ones
 // already outside, the detail shows the effective week next to the declared one, the agenda labels each closed band and
-// refuses clicks and drops on it, and "Reprogramar" never offers past days. It builds the scenario of the milestone
-// through the API with the barbershop's manager and restores what it found in `afterAll`. The Tuesday and Saturday it
+// refuses clicks and drops on it, and "Reprogramar" never offers past days. It builds its scenario (below) through the
+// API with the barbershop's manager and restores what it found in `afterAll`. The Tuesday and Saturday it
 // opens are next week's, so the smoke does not depend on the hour it runs at.
 const MANAGER = "empresa@barberia-guegu.ceiba.test";
 const BRANCH_NAME = "Sucursal Centro";
@@ -33,7 +33,7 @@ const shifts = (weekday: number, ranges: ReadonlyArray<readonly [string, string]
   ranges.map(([starts_at_local, ends_at_local]) => ({ weekday, starts_at_local, ends_at_local }));
 
 const EVERY_WEEKDAY = [1, 2, 3, 4, 5];
-// The milestone's scenario: the branch opens 9–1 and 2–6; Don Efraín declares 8–12 and 1–5 and works Saturday morning;
+// The scenario: the branch opens 9–1 and 2–6; Don Efraín declares 8–12 and 1–5 and works Saturday morning;
 // Ramiro works Tuesday to Saturday inside the branch's hours.
 const SCENARIO = {
   branch: EVERY_WEEKDAY.flatMap((weekday) =>
