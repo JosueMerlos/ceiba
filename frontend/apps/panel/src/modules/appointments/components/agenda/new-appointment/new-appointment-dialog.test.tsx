@@ -7,13 +7,7 @@ import {
   agendaAppointment,
   agendaBackend,
 } from "../../../../../test/agenda-backend";
-import {
-  branch,
-  ids,
-  meFixture,
-  problem,
-  validationProblem,
-} from "../../../../../test/fixtures";
+import { branch, ids, meFixture, problem, validationProblem } from "../../../../../test/fixtures";
 import { renderApp } from "../../../../../test/render-app";
 import { server, signedInBackend } from "../../../../../test/server";
 
