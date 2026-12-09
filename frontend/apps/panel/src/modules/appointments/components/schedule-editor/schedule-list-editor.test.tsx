@@ -1,8 +1,10 @@
 import { formatClock } from "@ceiba/i18n";
 import { Toaster } from "@ceiba/ui";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { scheduleSlot } from "../../../../test/fixtures";
+import type { BranchWeek } from "../../api/catalog";
 import { renderWithI18n } from "../../../../test/render-with-i18n";
 import { ScheduleListEditor } from "./schedule-list-editor";
 
@@ -546,6 +548,61 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
         slots: [{ weekday: 1, starts_at_local: "12:00", ends_at_local: "15:00" }],
       }),
     );
+  });
+
+  /** The branch's week on its way: a button of the test brings it, as the request answering. */
+  async function renderWaiting(slots: ReturnType<typeof scheduleSlot>[]) {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    function Waiting() {
+      const [week, setWeek] = useState<BranchWeek>({ status: "loading" });
+      return (
+        <>
+          <ScheduleListEditor
+            slots={slots}
+            onSave={onSave}
+            formId="schedule"
+            branchName="Sucursal Centro"
+            timeZone="America/Managua"
+            branchWeek={week}
+          />
+          <button type="submit" form="schedule">
+            Pie del modal
+          </button>
+          <button type="button" onClick={() => setWeek({ status: "ready", slots: branchWeek })}>
+            Llega la sucursal
+          </button>
+        </>
+      );
+    }
+    const view = await renderWithI18n(<Waiting />);
+    return { onSave, ...view };
+  }
+
+  it("mientras llega el horario de la sucursal no guarda y lo dice; al llegar aplica sus límites", async () => {
+    const { user, onSave } = await renderWaiting(efrainWeek);
+
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("status").textContent,
+    ).toBe("Esperando el horario de la sucursal para guardar.");
+
+    await user.click(screen.getByRole("button", { name: "Llega la sucursal" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(
+      within(day("Lunes")).getByText("Ajuste las franjas al horario de la sucursal para guardar."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Esperando el horario de la sucursal para guardar.")).toBeNull();
+  });
+
+  it("si lo que esperaba cabe en la sucursal, al llegar el horario guarda sin otro clic", async () => {
+    const { user, onSave } = await renderWaiting(ramiroTuesday);
+
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Llega la sucursal" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
   });
 
   it("con la sucursal ilegible lo dice, no limita las horas y deja guardar", async () => {
