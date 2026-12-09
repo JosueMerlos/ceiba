@@ -46,6 +46,7 @@ consents
 
 - **Append-only lógico:** revocar crea `revoked_at`; volver a otorgar crea una fila nueva. El historial es la evidencia.
 - `Notifications.deliver` **consulta el consentimiento vigente** para (cliente, finalidad, canal) antes de enviar. Sin consentimiento → no se envía y se registra el motivo en el delivery log.
+- La confirmación de una reserva es la finalidad transaccional `appointment_confirmation`: se envía siempre, sin consultar el consentimiento, porque es parte del servicio que el cliente pidió ([ADR-0044](../adr/0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md)); queda en el delivery log como todo envío. Base legal **a verificar con el abogado** (excepción del art. 6 para la ejecución del servicio).
 - Los recordatorios de cita son la finalidad `appointment_reminders`. El marketing, si llega a existir, es una finalidad **separada** que nunca se infiere de la otra.
 - Cuando el staff registra a un cliente, indica cómo obtuvo el consentimiento (`staff_entry`), y queda auditado.
 - En la importación CSV, los clientes importados **no** tienen consentimiento salvo que se marque explícitamente con la fuente; por defecto no reciben recordatorios.

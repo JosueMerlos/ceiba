@@ -18,13 +18,13 @@
 | **F0 — Cimientos** | Plataforma multi-tenant y modular sin funcionalidad de negocio | 13 | ~143 | 12–14 | _Walking skeleton_: login, contexto org/empresa/sucursal, módulos activables, eventos, auditoría, API tipada y panel vacío pero real |
 | **F1 — Citas: dominio** | Modelo de citas y motor de disponibilidad, solo backend | 6 | ~77 | 7 | Se puede reservar, reprogramar y cancelar vía API sin dobles reservas |
 | **F2 — Agenda interna** | El staff opera su agenda desde el panel | 12 | ~154 | 12–13 | Piloto interno con datos de prueba; panel rediseñado tras probarlo con datos reales ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)) |
-| **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios | 4 | ~54 | 5 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
+| **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios; se paga la deuda de F2 | 5 | ~68 | 6 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
 | **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787 | 6 | ~74 | 6–7 | Producción y staging listos para 2–3 negocios reales |
 | F5 — Pilotos | 2–3 negocios en Nicaragua, 3 meses | — | operativo | 12 | Uso diario medido, feedback priorizado |
 | F6 — Producto vendible | Planes, entitlements y cobro | — | por definir | — | Primer cliente pagando |
 | F7 — Segundo módulo | Validar el playbook de módulos de punta a punta | — | por definir | — | Un módulo nuevo sin tocar `platform/` (o con cambios justificados) |
 
-**Total F0–F4: ~502 h, unos 9–10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
+**Total F0–F4: ~516 h, unos 9–10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
 
 > F5–F7 se detallan en hitos **cuando F4 cierre**. Planificarlos hoy sería planificar sobre suposiciones que los pilotos van a corregir.
 
@@ -88,6 +88,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M3.02](../milestones/F3-reserva-publica/M3.02-reserva-publica.md) | Reserva pública `/c/:slug` (`apps/booking`) | 15 | M1.05, M2.04, M0.13 | ⬜ |
 | [M3.03](../milestones/F3-reserva-publica/M3.03-recordatorios-correo-y-whatsapp.md) | Recordatorios por correo y WhatsApp | 15 | M3.01, M1.06 | ⬜ |
 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | Autogestión del cliente (cancelar/reprogramar con enlace firmado) | 10 | M3.02, M3.03 | ⬜ |
+| [M3.05](../milestones/F3-reserva-publica/M3.05-deuda-de-f2.md) | Deuda de F2: horario validado en el servidor, agenda del profesional y pendientes de la nueva cita | 14 | M2.11, M2.12 | ⬜ |
 
 ### F4 — Preparación de pilotos
 
@@ -159,6 +160,7 @@ flowchart LR
     M301[M3.01 Notificaciones] --> M303[M3.03 Recordatorios]
     M302[M3.02 Booking /c/:slug] --> M304[M3.04 Autogestión]
     M303 --> M304
+    M305[M3.05 Deuda de F2]
   end
   M010 --> M301
   M101 --> M301
@@ -168,6 +170,7 @@ flowchart LR
   M106 --> M303
   M212 -. fase .-> M301
   M212 -. fase .-> M302
+  M212 --> M305
 
   subgraph F4[F4 Pre-piloto]
     M401[M4.01 Back-office]
