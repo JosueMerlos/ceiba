@@ -474,6 +474,7 @@ export const appointments = {
         branchHours: "Sucursal: {{ranges}}",
         branchClosedDay: "La sucursal cierra este día",
         branchUnknown: "No se pudo leer el horario de la sucursal; las horas no se limitan.",
+        branchWaiting: "Esperando el horario de la sucursal para guardar.",
         followsBranchNote: "Sin horario propio: sigue el horario de la sucursal.",
         outside: {
           text: "Fuera del horario de la sucursal ({{reasons}})",

@@ -11,6 +11,7 @@ import { Button, ConfirmDialog, Switch, toast } from "@ceiba/ui";
 import { CircleAlert, Copy, Plus, TriangleAlert, X } from "lucide-react";
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useMemo,
   useReducer,
@@ -167,9 +168,21 @@ export function ScheduleListEditor({
     }
   }
 
+  // A save asked for while the branch's week is on its way waits for it: its limits decide whether the week can go.
+  const branchLoading = branchWeek?.status === "loading";
+  const [askedWhileLoading, setAskedWhileLoading] = useState(false);
+  const resumeOnArrival = useRef(false);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!onSave || validateSlots(drafts).size > 0) return;
+    resumeOnArrival.current = branchLoading;
+    setAskedWhileLoading(branchLoading);
+    if (!branchLoading) await submitWithinBranch();
+  }
+
+  async function submitWithinBranch() {
+    if (validateSlots(drafts).size > 0) return;
     if (blocking) {
       dispatch({ type: "attempt" });
       return;
@@ -178,6 +191,13 @@ export function ScheduleListEditor({
     if (drafts.length === 0 && saved.length > 0) setConfirmEmpty(true);
     else await save();
   }
+
+  const resumeSubmit = useEffectEvent(() => void submitWithinBranch());
+  useEffect(() => {
+    if (branchLoading || !resumeOnArrival.current) return;
+    resumeOnArrival.current = false;
+    resumeSubmit();
+  }, [branchLoading, askedWhileLoading]);
 
   async function save() {
     if (!onSave) return;
@@ -219,6 +239,12 @@ export function ScheduleListEditor({
           </Button>
         ) : null}
       </div>
+
+      {askedWhileLoading && branchLoading ? (
+        <p role="status" className="text-[0.8125rem] text-muted-foreground">
+          {t("catalog.schedule.list.branchWaiting")}
+        </p>
+      ) : null}
 
       {branchWeek?.status === "unreadable" ? (
         <p className="text-[0.8125rem] text-muted-foreground">

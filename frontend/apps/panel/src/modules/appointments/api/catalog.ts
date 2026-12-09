@@ -369,34 +369,35 @@ export function scheduleQuery(
   };
 }
 
-export function useBranchScheduleQuery(
-  branchId: string | undefined,
-  options: { enabled?: boolean } = {},
-) {
+export function useBranchScheduleQuery(branchId: string | undefined) {
   const client = useApiClient();
   const scope = useCatalogScope();
   return useQuery({
     ...scheduleQuery(client, scope, branchId ?? ""),
-    enabled: !!branchId && (options.enabled ?? true),
-    // A branch whose hours cannot be read is a state of the screen, not an error that unmounts it.
-    throwOnError: false,
+    enabled: !!branchId,
   });
 }
 
 /**
- * The branch's week as a screen state, for the places that limit or explain an owner's hours: "loading" while it is on
- * its way (or not asked for), "unreadable" when it failed, "ready" with the slots otherwise.
+ * The branch's week as a screen state, for the places that limit or explain an owner's hours: "off" when not asked
+ * for, "loading" while it is on its way, "unreadable" when it failed, "ready" with the slots otherwise.
  */
 export type BranchWeek =
+  | { status: "off" }
   | { status: "loading" }
   | { status: "unreadable" }
   | { status: "ready"; slots: WeeklyScheduleSlot[] };
 
-export function useBranchWeek(
-  branchId: string | undefined,
-  options: { enabled?: boolean } = {},
-): BranchWeek {
-  const query = useBranchScheduleQuery(branchId, options);
+export function useBranchWeek(branchId: string, { enabled }: { enabled: boolean }): BranchWeek {
+  const client = useApiClient();
+  const scope = useCatalogScope();
+  const query = useQuery({
+    ...scheduleQuery(client, scope, branchId),
+    enabled,
+    // Here the branch's hours only refine an owner's: failing to read them is a state of the screen, not an error page.
+    throwOnError: false,
+  });
+  if (!enabled) return { status: "off" };
   if (query.isError) return { status: "unreadable" };
   if (query.data === undefined) return { status: "loading" };
   return { status: "ready", slots: query.data.data };

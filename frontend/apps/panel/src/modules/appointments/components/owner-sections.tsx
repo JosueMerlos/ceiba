@@ -158,7 +158,7 @@ export function OwnerBranchReadSections({
   const { scheduleRead, timeOffRead } = useOwnerAccess();
   const schedule = api.useSchedule(branch.id, ownerId, { enabled: scheduleRead });
   // The branch's week, from the same cache the agenda and the editor use: what makes the owner's week effective.
-  const branchWeek = useBranchWeek(scheduleRead ? branch.id : undefined);
+  const branchWeek = useBranchWeek(branch.id, { enabled: scheduleRead });
   const timeOffs = api.useTimeOffs(branch.id, ownerId, { enabled: timeOffRead });
   return (
     <>

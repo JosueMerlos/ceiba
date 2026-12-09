@@ -583,9 +583,9 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
 
     await user.click(screen.getByRole("button", { name: "Pie del modal" }));
     expect(onSave).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("status").textContent,
-    ).toBe("Esperando el horario de la sucursal para guardar.");
+    expect(screen.getByRole("status").textContent).toBe(
+      "Esperando el horario de la sucursal para guardar.",
+    );
 
     await user.click(screen.getByRole("button", { name: "Llega la sucursal" }));
     expect(onSave).not.toHaveBeenCalled();
