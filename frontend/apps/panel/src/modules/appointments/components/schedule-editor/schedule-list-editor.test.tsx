@@ -636,6 +636,18 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
   });
 
+  it("si se edita mientras espera, al llegar el horario no guarda lo que no se pidió guardar", async () => {
+    const { user, onSave } = await renderWaiting(ramiroTuesday);
+
+    await user.click(screen.getByRole("button", { name: "Pie del modal" }));
+    await user.click(within(day("Martes")).getAllByRole("button", { name: "Quitar franja" })[1]!);
+    await user.click(screen.getByRole("button", { name: "Llega la sucursal" }));
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByText("Esperando el horario de la sucursal para guardar.")).toBeNull();
+  });
+
   it("con la sucursal ilegible lo dice, no limita las horas y deja guardar", async () => {
     const { user, onSave } = await renderList({
       slots: [scheduleSlot("m1", 1, "07:30", "12:00")],
