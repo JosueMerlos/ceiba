@@ -18,7 +18,7 @@ module Notifications
       variables = data.merge("company_name" => Branding.visible_name(company))
       texts = TEXT_FIELDS.to_h { |field| [ field.to_sym, interpolate(content_for(company, key, channel).fetch(field, ""), variables) ] }
       Message.new(**texts, details: details(data["details"]), action: action(data["action"]), note: data["note"].presence,
-                  unsubscribe_url: data["unsubscribe_url"].presence, contact_line: data["contact_line"].presence)
+                  unsubscribe_url: (data["unsubscribe_url"] if web_url?(data["unsubscribe_url"])), contact_line: data["contact_line"].presence)
     end
 
     # [[key, channel, content]] of every platform default, for seeding a company's own copies.
@@ -37,9 +37,29 @@ module Notifications
       text.gsub(PLACEHOLDER) { variables.key?(Regexp.last_match(1)) ? variables[Regexp.last_match(1)].to_s : raise(TemplateDataMissing, Regexp.last_match(1)) }
     end
 
-    def details(rows) = Array(rows).filter_map { |row| row.is_a?(Array) && row.size == 2 ? row.map(&:to_s) : nil }
+    # [label, value] or [label, value, { "label", "url" }]; a malformed row is dropped rather than half-rendered.
+    def details(rows)
+      Array(rows).filter_map do |row|
+        next unless row.is_a?(Array) && row.size.between?(2, 3)
 
-    def action(value) = value.is_a?(Hash) && value["label"].present? && value["url"].present? ? value.slice("label", "url") : nil
-    private_class_method :content_for, :default_content, :interpolate, :details, :action
+        [ row[0].to_s, row[1].to_s, link(row[2]) ]
+      end
+    end
+
+    def action(value) = link(value)
+
+    # Caller data ends up in an href: only absolute http(s) URLs, so a javascript: or data: URL never reaches a mail client.
+    def link(value)
+      return unless value.is_a?(Hash) && value["label"].present? && web_url?(value["url"])
+
+      value.slice("label", "url")
+    end
+
+    def web_url?(url)
+      url.is_a?(String) && URI.parse(url).then { |uri| uri.is_a?(URI::HTTP) && uri.host.present? }
+    rescue URI::InvalidURIError
+      false
+    end
+    private_class_method :content_for, :default_content, :interpolate, :details, :action, :link, :web_url?
   end
 end

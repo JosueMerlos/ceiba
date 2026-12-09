@@ -1,8 +1,11 @@
 <%= @message.title %>
 
 <%= @message.intro %>
-<%- @message.details.each do |label, value| -%>
+<%- @message.details.each do |label, value, link| -%>
 <%= label %>: <%= value %>
+<%- if link -%>
+<%= link["label"] %>: <%= link["url"] %>
+<%- end -%>
 <%- end -%>
 <%- if @message.action -%>
 

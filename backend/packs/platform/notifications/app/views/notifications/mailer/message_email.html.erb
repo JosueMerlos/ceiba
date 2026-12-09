@@ -27,10 +27,10 @@
 <p style="margin:0 0 16px;line-height:1.5;color:#2A332D"><%= @message.intro %></p>
 <%- if @message.details.any? -%>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;border:1px solid #ECEEE8;border-radius:12px">
-<%- @message.details.each_with_index do |(label, value), index| -%>
+<%- @message.details.each_with_index do |(label, value, link), index| -%>
 <tr>
 <td width="90" valign="top" style="padding:12px 0 12px 18px;font-size:13px;color:#5B665E<%= ";border-top:1px solid #ECEEE8" if index.positive? %>"><%= label %></td>
-<td valign="top" style="padding:12px 18px 12px 16px;<%= "font-weight:700;" if index.zero? %>color:#17211C<%= ";border-top:1px solid #ECEEE8" if index.positive? %>"><%= value %></td>
+<td valign="top" style="padding:12px 18px 12px 16px;<%= "font-weight:700;" if index.zero? %>color:#17211C<%= ";border-top:1px solid #ECEEE8" if index.positive? %>"><%= value %><%- if link -%><br><a href="<%= link["url"] %>" style="color:<%= brand %>;font-weight:700;font-size:14px"><%= link["label"] %></a><%- end -%></td>
 </tr>
 <%- end -%>
 </table>

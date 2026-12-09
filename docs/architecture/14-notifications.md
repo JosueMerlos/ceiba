@@ -36,8 +36,9 @@ end
   repetirla con otro cliente, plantilla o finalidad lanza `Notifications::IdempotencyKeyReused`.
 - **Datos (`data`)**, con claves string:
   - las `{{variables}}` de la plantilla;
-  - los bloques opcionales `details` (filas `[etiqueta, valor]`), `action` (`{ "label", "url" }`), `note`,
-    `unsubscribe_url` y `contact_line`;
+  - los bloques opcionales `details` (filas `[etiqueta, valor]` o `[etiqueta, valor, { "label", "url" }]`, p. ej.
+    «Cómo llegar»), `action` (`{ "label", "url" }`), `note`, `unsubscribe_url` y `contact_line`. Solo se aceptan URLs
+    absolutas `http(s)`: un enlace con otro esquema se descarta;
   - la plataforma añade `company_name` y `customer_first_name`.
 
   Si falta una variable, la entrega queda `failed` (`template_data_missing`). Los datos se guardan cifrados solo mientras
