@@ -1,27 +1,35 @@
 import type { AgendaBlock } from "./agenda-model";
-import { toWallClock, type WallClock } from "./agenda-time";
+import { addWallMinutes, toWallClock, type WallClock } from "./agenda-time";
 
 /** Why a start cannot be booked: the branch or the owner is closed, or the hour already passed. */
 export type RefusalReason = "closed" | "past";
 
+/** A start in a column of the agenda; `resourceId` null looks at every column (one person's week). */
+export interface BookableSlot {
+  resourceId: string | null;
+  startsAt: string;
+}
+
 /**
- * Why a start cannot be booked, or null when it can. The branch wall clock decides, never the browser's zone: the past
- * only applies while `now` is known (today is on screen) and the band check only looks at closed or absent time.
+ * Why `minutes` from a start cannot be booked, or null when they can: any of them over a closed band or an absence of
+ * that column, or a start before `bookableFrom`. A click asks only for its first minute. The branch wall clock decides,
+ * never the browser's zone.
  */
 export function refusalReason(
   blocks: readonly AgendaBlock[],
-  slot: { resourceId: string | null; startsAt: string },
-  { now, timeZone }: { now: WallClock | null; timeZone: string },
+  slot: BookableSlot,
+  { bookableFrom, timeZone }: { bookableFrom: WallClock; timeZone: string },
+  minutes = 1,
 ): RefusalReason | null {
-  const wall = toWallClock(slot.startsAt, timeZone);
+  const start = toWallClock(slot.startsAt, timeZone);
+  const end = addWallMinutes(start, Math.max(minutes, 1));
   const blocked = blocks.some(
     (block) =>
       (block.kind === "closed" || block.kind === "absence") &&
       (slot.resourceId === null || block.resourceId === slot.resourceId) &&
-      block.start <= wall &&
-      wall < block.end,
+      block.start < end &&
+      start < block.end,
   );
   if (blocked) return "closed";
-  if (now !== null && wall < now) return "past";
-  return null;
+  return start < bookableFrom ? "past" : null;
 }

@@ -196,6 +196,7 @@ function BranchAgenda({ branch }: { branch: Branch }) {
                 range={screen.range}
                 stepMinutes={screen.stepMinutes}
                 now={screen.nowLine}
+                refusalOf={screen.refusalOf}
                 onSelectSlot={booksFromSlot ? openBooking : undefined}
                 onOpenEvent={(appointmentId) => setPanel({ kind: "detail", appointmentId })}
                 onMoveEvent={moveEvent}

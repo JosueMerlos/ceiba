@@ -8,7 +8,10 @@ import {
 import { branch, ids, meFixture } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
 import { signedInBackend } from "../../../test/server";
-import { agendaHandlers, type AgendaDropInfo } from "../components/agenda-view/adapters/event-calendar";
+import {
+  agendaHandlers,
+  type AgendaDropInfo,
+} from "../components/agenda-view/adapters/event-calendar";
 import type { AgendaViewProps } from "../components/agenda-view/types";
 
 // The calendar needs layout that jsdom does not have: this stub keeps what the page hands it, and the tests drive the
@@ -55,8 +58,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 /** The library hands the handlers Dates whose local fields are the branch's wall clock. */
-const local = (day: number, hours: number, minutes = 0) =>
-  new Date(2026, 10, day, hours, minutes);
+const local = (day: number, hours: number, minutes = 0) => new Date(2026, 10, day, hours, minutes);
 
 /** The props once the hours have arrived and the bands are drawn. */
 async function drawnAgenda() {
@@ -160,7 +162,9 @@ describe("Agenda: soltar mira la cita entera", () => {
     expect(backend.writes).toEqual([]);
 
     dragAndDrop(dropOf(local(18, 12), 60));
-    await waitFor(() => expect(backend.writes.map((write) => write.action)).toEqual(["reschedule"]));
+    await waitFor(() =>
+      expect(backend.writes.map((write) => write.action)).toEqual(["reschedule"]),
+    );
   });
 });
 
@@ -188,7 +192,9 @@ describe("Agenda: Semana de un profesional", () => {
 
     dragAndDrop(dropOf(local(19, 13, 15), 45, vi.fn(), null));
     dragAndDrop(dropOf(local(21, 10), 45, vi.fn(), null));
-    expect(await screen.findAllByText("No se puede agendar en un horario cerrado.")).not.toHaveLength(0);
+    expect(
+      await screen.findAllByText("No se puede agendar en un horario cerrado."),
+    ).not.toHaveLength(0);
     expect(backend.writes).toEqual([]);
 
     click(local(19, 15), null);

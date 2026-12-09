@@ -5,6 +5,8 @@ import { wallClockToInstant } from "./agenda-time";
 
 const MANAGUA = "America/Managua";
 const DAY = "2026-11-18";
+// A moment before the scenario's day: nothing on it has passed yet.
+const EARLIER = "2026-11-17T08:00:00";
 const at = (clock: string) => {
   const instant = wallClockToInstant(`${DAY}T${clock}:00`, MANAGUA);
   if (!instant) throw new Error("invalid wall clock");
@@ -33,21 +35,21 @@ describe("refusalReason", () => {
       refusalReason(
         [closed, absence],
         { resourceId: "p1", startsAt: at("12:30") },
-        { now: null, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA },
       ),
     ).toBe("closed");
     expect(
       refusalReason(
         [closed, absence],
         { resourceId: "p2", startsAt: at("15:30") },
-        { now: null, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA },
       ),
     ).toBe("closed");
     expect(
       refusalReason(
         [closed, absence],
         { resourceId: "p1", startsAt: at("13:30") },
-        { now: null, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA },
       ),
     ).toBeNull();
   });
@@ -57,14 +59,14 @@ describe("refusalReason", () => {
       refusalReason(
         [closed],
         { resourceId: "p2", startsAt: at("12:30") },
-        { now: null, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA },
       ),
     ).toBeNull();
     expect(
       refusalReason(
         [closed],
         { resourceId: null, startsAt: at("12:30") },
-        { now: null, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA },
       ),
     ).toBe("closed");
   });
@@ -74,7 +76,7 @@ describe("refusalReason", () => {
       refusalReason(
         [closed],
         { resourceId: "p1", startsAt: at("11:30") },
-        { now: null, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA },
         60,
       ),
     ).toBe("closed");
@@ -82,7 +84,7 @@ describe("refusalReason", () => {
       refusalReason(
         [closed],
         { resourceId: "p1", startsAt: at("11:00") },
-        { now: null, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA },
         60,
       ),
     ).toBeNull();
@@ -91,17 +93,32 @@ describe("refusalReason", () => {
   it("el pasado se mide en el reloj de la sucursal, con el instante exacto permitido", () => {
     const now = `${DAY}T14:00:00`;
     expect(
-      refusalReason([], { resourceId: "p1", startsAt: at("13:59") }, { now, timeZone: MANAGUA }),
+      refusalReason(
+        [],
+        { resourceId: "p1", startsAt: at("13:59") },
+        { bookableFrom: now, timeZone: MANAGUA },
+      ),
     ).toBe("past");
     expect(
-      refusalReason([], { resourceId: "p1", startsAt: at("14:00") }, { now, timeZone: MANAGUA }),
+      refusalReason(
+        [],
+        { resourceId: "p1", startsAt: at("14:00") },
+        { bookableFrom: now, timeZone: MANAGUA },
+      ),
     ).toBeNull();
     expect(
       refusalReason(
         [],
         { resourceId: "p1", startsAt: at("09:00") },
-        { now: null, timeZone: MANAGUA },
+        { bookableFrom: EARLIER, timeZone: MANAGUA },
       ),
     ).toBeNull();
+    expect(
+      refusalReason(
+        [],
+        { resourceId: "p1", startsAt: at("17:00") },
+        { bookableFrom: "2026-11-19T08:00:00", timeZone: MANAGUA },
+      ),
+    ).toBe("past");
   });
 });

@@ -2,7 +2,14 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { HOUR_HEIGHT } from "../card-tier";
 import { AgendaDensityContext } from "../density";
-import type { AgendaDensity, AgendaViewBlock, AgendaViewEvent, AgendaViewProps } from "../types";
+import type {
+  AgendaDensity,
+  AgendaSlot,
+  AgendaViewBlock,
+  AgendaViewEvent,
+  AgendaViewProps,
+} from "../types";
+import { refusalReason } from "../../../lib/agenda-bookability";
 import { wallClockToInstant } from "../../../lib/agenda-time";
 import EventCalendarAdapter, { agendaHandlers, type AgendaHandlersDeps } from "./event-calendar";
 
@@ -384,21 +391,21 @@ describe("agendaHandlers: bandas y pasado", () => {
   const local = (hours: number, minutes = 0) => new Date(2026, 10, 18, hours, minutes);
   const instant = (clock: string) => wallClockToInstant(`${DAY}T${clock}:00`, "America/Managua");
 
-  const setup = (overrides: Partial<AgendaHandlersDeps> = {}) => {
-    const deps: AgendaHandlersDeps = {
-      blocks,
-      now: null,
+  // The page's policy, with the current time at the branch: the day before the scenario unless a test says otherwise.
+  const setup = ({ now = "2026-11-17T08:00:00" }: { now?: string } = {}) => {
+    const deps = {
       timeZone: "America/Managua",
+      refusalOf: (slot: AgendaSlot, minutes?: number) =>
+        refusalReason(blocks, slot, { bookableFrom: now, timeZone: "America/Managua" }, minutes),
       onSelectSlot: vi.fn(),
       onMoveEvent: vi.fn().mockResolvedValue(true),
       onRefuseMove: vi.fn(),
-      ...overrides,
-    };
+    } satisfies AgendaHandlersDeps;
     return { deps, handlers: agendaHandlers(() => deps) };
   };
 
   const drop = (clock: [number, number], revert = vi.fn()) => ({
-    event: { id: "a", start: local(...clock) },
+    event: { id: "a", start: local(...clock), end: local(clock[0], clock[1] + 30) },
     newResource: { id: "luis" },
     oldEvent: { resourceIds: ["luis"] },
     revert,

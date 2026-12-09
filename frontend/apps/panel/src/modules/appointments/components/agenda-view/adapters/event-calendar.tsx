@@ -11,7 +11,6 @@ import {
   minutesOfWall,
   nextMinute,
   timeOfWall,
-  type WallClock,
 } from "../../../lib/agenda-time";
 import { element } from "../../../lib/calendar-dom";
 import {
@@ -23,7 +22,7 @@ import {
 import { cardTier, HOUR_HEIGHT, type CardTier } from "../card-tier";
 import { useAgendaViewDensity } from "../density";
 import "../agenda-view.css";
-import { refusalReason, type RefusalReason } from "../../../lib/agenda-bookability";
+import type { RefusalReason } from "../../../lib/agenda-bookability";
 import type {
   AgendaDensity,
   AgendaSlot,
@@ -165,29 +164,28 @@ function nowOffset(now: string, range: MinuteRange, density: AgendaDensity) {
   return ((minutes - range.startMinute) * HOUR_HEIGHT[density]) / 60;
 }
 
-/** What a drop or a click needs to decide whether that hour can be booked; the adapter reads it fresh on every call. */
-export interface AgendaHandlersDeps {
-  blocks: readonly AgendaViewBlock[];
-  now: WallClock | null;
-  timeZone: string;
-  onSelectSlot?(slot: AgendaSlot): void;
-  onMoveEvent?(id: string, to: AgendaSlot): Promise<boolean>;
-  onRefuseMove?(reason: RefusalReason): void;
-}
+/** What the handlers read from the page, fresh on every call: the policy is the page's, the adapter only asks it. */
+export type AgendaHandlersDeps = Pick<
+  AgendaViewProps,
+  "timeZone" | "refusalOf" | "onSelectSlot" | "onMoveEvent" | "onRefuseMove"
+>;
 
 /** The part of the library's drop info the handlers read, kept small so the tests need no calendar. */
 export interface AgendaDropInfo {
-  event: { id: unknown; start: Date };
+  event: { id: unknown; start: Date; end: Date };
   oldEvent: { resourceIds?: readonly unknown[] };
   newResource?: { id: unknown } | null;
   revert(): void;
 }
 
+const MINUTE_MS = 60_000;
+
 /**
- * The four handlers of the library, separated from the calendar so they can be tested without geometry. A click or a
- * drop over a closed band, or over an hour that already passed, is refused: the click only tells, the drop also reverts
- * and never reaches `onMoveEvent`. `dragConstraint` runs while dragging, `eventDragStop` always ends the drag, so the
- * refusal is kept there and read once when the drag stops.
+ * The four handlers of the library, separated from the calendar so they can be tested without geometry. A click on a
+ * slot the page refuses does nothing; a drag over one is denied while it happens (the cursor says so) and, if it ends
+ * there, the appointment stays and the page is told. The library reports that ending only through `eventDragStop`,
+ * which carries no position, so the last verdict of `dragConstraint` is kept for it; `eventDrop` asks once more, as the
+ * last guard before a request.
  */
 export function agendaHandlers(get: () => AgendaHandlersDeps) {
   let refused: RefusalReason | null = null;
@@ -198,28 +196,26 @@ export function agendaHandlers(get: () => AgendaHandlersDeps) {
   };
 
   // A drag inside the same column may come without `newResource`: the event keeps its own.
-  const dropResource = (info: AgendaDropInfo): { id: unknown } | null => {
-    if (info.newResource) return info.newResource;
+  const dropSlot = (info: AgendaDropInfo) => {
     const own = info.oldEvent.resourceIds?.[0];
-    return own === undefined ? null : { id: own };
+    const resource = info.newResource ?? (own === undefined ? null : { id: own });
+    return toSlot(info.event.start, resource);
   };
 
-  const reasonOf = (start: Date, resource?: { id: unknown } | null) => {
-    const deps = get();
-    const slot = toSlot(start, resource);
-    return slot ? refusalReason(deps.blocks, slot, deps) : null;
-  };
+  const refusalOf = (slot: AgendaSlot, minutes?: number) =>
+    get().refusalOf?.(slot, minutes) ?? null;
+  const minutesOf = ({ event }: AgendaDropInfo) =>
+    Math.round((event.end.getTime() - event.start.getTime()) / MINUTE_MS);
 
   return {
     dateClick: ({ date, resource }: { date: Date; resource?: { id: unknown } | null }) => {
-      const deps = get();
       const slot = toSlot(date, resource);
-      if (!slot || refusalReason(deps.blocks, slot, deps) !== null) return;
-      deps.onSelectSlot?.(slot);
+      if (slot && refusalOf(slot) === null) get().onSelectSlot?.(slot);
     },
     dragConstraint: (info: AgendaDropInfo) => {
+      const slot = dropSlot(info);
       // Written on every call, so a drag that ends on a free hour does not report the previous refusal.
-      refused = reasonOf(info.event.start, dropResource(info));
+      refused = slot ? refusalOf(slot, minutesOf(info)) : null;
       return refused === null;
     },
     eventDragStop: () => {
@@ -228,11 +224,9 @@ export function agendaHandlers(get: () => AgendaHandlersDeps) {
       if (reason) get().onRefuseMove?.(reason);
     },
     eventDrop: (info: AgendaDropInfo) => {
-      const resource = dropResource(info);
-      if (reasonOf(info.event.start, resource) !== null) return info.revert();
-      const slot = toSlot(info.event.start, resource);
+      const slot = dropSlot(info);
       const move = get().onMoveEvent;
-      if (!slot || !move) return info.revert();
+      if (!slot || !move || refusalOf(slot, minutesOf(info)) !== null) return info.revert();
       void move(String(info.event.id), slot).then((moved) => {
         if (!moved) info.revert();
       });
