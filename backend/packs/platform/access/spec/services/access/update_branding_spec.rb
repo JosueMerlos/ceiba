@@ -37,7 +37,8 @@ RSpec.describe Access::UpdateBranding do
     image.set_type(Vips::BLOB_TYPE, "exif-data", exif)
     image.set_type(Vips::BLOB_TYPE, "xmp-data", %(<x:xmpmeta xmlns:x="adobe:ns:meta/"><dc>Maria</dc></x:xmpmeta>))
     bytes = image.write_to_buffer(".png")
-    raise "the fixture lost its metadata" unless Vips::Image.new_from_buffer(bytes, "").get_fields.include?("xmp-data")
+    kept = Vips::Image.new_from_buffer(bytes, "").get_fields
+    raise "the fixture lost its metadata" unless kept.include?("exif-data") && kept.include?("xmp-data")
 
     branding_upload(bytes, filename: "logo.png", type: "image/png")
   end
