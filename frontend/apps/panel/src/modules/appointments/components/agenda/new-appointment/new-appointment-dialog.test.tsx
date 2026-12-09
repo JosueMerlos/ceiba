@@ -7,7 +7,13 @@ import {
   agendaAppointment,
   agendaBackend,
 } from "../../../../../test/agenda-backend";
-import { branch, ids, meFixture, problem } from "../../../../../test/fixtures";
+import {
+  branch,
+  ids,
+  meFixture,
+  problem,
+  validationProblem,
+} from "../../../../../test/fixtures";
 import { renderApp } from "../../../../../test/render-app";
 import { server, signedInBackend } from "../../../../../test/server";
 
@@ -665,6 +671,29 @@ describe("Nueva cita: agendar", () => {
       expect(state.writes[1]?.key).not.toBe(state.writes[0]?.key);
     },
   );
+
+  it("un 422 de hora ya pasada la quita, lo dice y conserva el resto", async () => {
+    const state = backend();
+    server.use(
+      http.post("*/appointments", () =>
+        HttpResponse.json(validationProblem("starts_at", "in_the_past", "La hora ya pasó."), {
+          status: 422,
+        }),
+      ),
+    );
+    const { user } = await renderApp({ route });
+    const dialog = await fill(user);
+
+    await user.click(submit(dialog));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "Esa hora ya pasó. Elija otra.",
+    );
+    await waitFor(() => expect(state.availabilityQueries.length).toBeGreaterThan(1));
+    expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull();
+    expect(within(dialog).getByText("Falta: hora.")).toBeTruthy();
+    expect(within(summary(dialog)).getByText("Ana Ruiz")).toBeTruthy();
+  });
 
   it("el aviso del 409 se trae a la vista, sin animación", async () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");

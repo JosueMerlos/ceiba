@@ -405,7 +405,7 @@ describe("Reprogramar: días pasados y hora que ya pasó", () => {
     await user.click(await within(panel).findByRole("button", { name: "Reprogramar" }));
     await user.click(await within(panel).findByRole("button", { name: /10:00/ }));
     const before = backend.availabilityQueries.length;
-    // Someone else took the hour in the meantime: the next answer no longer offers it.
+    // The hour passed in the meantime: the next answer no longer offers it. Any write's answer reads the hours again.
     backend.availability = [];
     await user.click(within(panel).getByRole("button", { name: "Mover cita" }));
 
