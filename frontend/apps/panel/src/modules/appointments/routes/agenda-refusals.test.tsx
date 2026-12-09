@@ -166,6 +166,28 @@ describe("Agenda: soltar mira la cita entera", () => {
       expect(backend.writes.map((write) => write.action)).toEqual(["reschedule"]),
     );
   });
+
+  it("una cita de 60 min soltada a las 5:30 p. m. termina después del cierre de las 6:00 y vuelve sin petición", async () => {
+    asReception();
+    const backend = agendaBackend({
+      branchSchedule: branchWeek,
+      professionalSchedules: { p1: fullDays("p"), p2: fullDays("q") },
+      appointments: [
+        agendaAppointment({
+          starts_at: "2026-11-18T16:00:00.000Z",
+          ends_at: "2026-11-18T17:00:00.000Z",
+        }),
+      ],
+    });
+    await renderApp({ route: "/agenda?date=2026-11-18" });
+    await drawnAgenda();
+
+    const revert = vi.fn();
+    dragAndDrop(dropOf(local(18, 17, 30), 60, revert));
+
+    expect(await screen.findByText("No se puede agendar en un horario cerrado.")).toBeTruthy();
+    expect(backend.writes).toEqual([]);
+  });
 });
 
 describe("Agenda: Semana de un profesional", () => {
