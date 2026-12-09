@@ -151,4 +151,21 @@ describe("ScheduleSummary: horario efectivo", () => {
     expect(screen.getByText(/^Declarado:/).textContent).toContain(range("06:00", "08:00"));
     expect(screen.getByText("Horas fuera de la sucursal")).toBeTruthy();
   });
+
+  it("una sucursal con franjas que se tocan no inventa horas fuera de un horario que las cubre", async () => {
+    const touching = [1, 2, 3, 4, 5].flatMap((day) => [
+      scheduleSlot(`c${day}m`, day, "09:00", "13:00"),
+      scheduleSlot(`c${day}t`, day, "13:00", "18:00"),
+    ]);
+    await renderWithI18n(
+      <ScheduleSummary
+        slots={[1, 2, 3, 4, 5].map((day) => scheduleSlot(`w${day}`, day, "09:00", "18:00"))}
+        branchWeek={{ status: "ready", slots: touching }}
+        ownerKind="professional"
+      />,
+    );
+
+    expect(screen.queryByText(/^Declarado:/)).toBeNull();
+    expect(screen.queryByText("Horas fuera de la sucursal")).toBeNull();
+  });
 });
