@@ -65,11 +65,11 @@ const MINUTE_MS = 60_000;
 export const minutesBetweenWalls = (start: WallClock, end: WallClock) =>
   (Date.parse(`${end}Z`) - Date.parse(`${start}Z`)) / MINUTE_MS;
 
-/** The wall-clock time one minute later. */
 /** The wall clock `minutes` later, as floating time: no zone, so no DST jump in between. */
 export const addWallMinutes = (wall: WallClock, minutes: number): WallClock =>
   new Date(Date.parse(`${wall}Z`) + minutes * MINUTE_MS).toISOString().slice(0, 19);
 
+/** The wall-clock time one minute later. */
 export const nextMinute = (wall: WallClock): WallClock => addWallMinutes(wall, 1);
 
 /** "09:30" for a branch wall-clock time "2026-11-18T09:30:00". */

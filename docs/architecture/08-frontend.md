@@ -305,7 +305,7 @@ Dos presentaciones sobre el **mismo estado** (`useReducer` de `schedule-editor-s
   las mismas franjas («Lun–Vie: 8:00 a. m. – 12:00 p. m., 1:00 p. m. – 6:00 p. m.», «Dom: Cerrado»); sin franjas, una
   sola línea «Sin horario».
 - **Horario efectivo (M2.12):** `lib/effective-schedule.ts` es la única implementación (`effectiveRanges`, `effectiveWeek`,
-  `branchBounds`, `outsideRanges`, `clipDay`, `closedReasons`; `refusalReason` vive en `lib/agenda-bookability.ts`); `effectiveRanges(branch, own, ownerKind, weekday)` es la única entrada pública por día y la agenda, el editor y el
+  `boundsOf`, `outsideRanges`, `clipDay`, `closedReasons`, `sameCoverage`; `refusalReason` vive en `lib/agenda-bookability.ts`); `effectiveRanges(branch, own, ownerKind, weekday)` es la única entrada pública por día y la agenda, el editor y el
   detalle calculan con ella. La lista pide el horario de la sucursal al abrir el paso o la pestaña (`scheduleQuery`, la
   misma clave de caché que la agenda y la página de horario) y lo pasa como `branchSlots`: cada campo de hora queda
   limitado a la apertura y el cierre de ese día (`min`/`max`), la franja fuera de la sucursal muestra su aviso («Fuera del
