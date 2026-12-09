@@ -56,6 +56,15 @@ RSpec.describe Tenancy::BrandingFile do
     expect(rejection_code(upload)).to eq(:invalid_file_type)
   end
 
+  it "sin libvips falla con el LoadError de la carga, no con un NameError al rescatar" do
+    upload = branding_upload(png_bytes, filename: "logo.png", type: "image/png")
+    hide_const("Vips")
+    allow(described_class).to receive(:require).and_call_original
+    allow(described_class).to receive(:require).with("vips").and_raise(LoadError, "cannot load such file -- vips")
+
+    expect { check(upload) }.to raise_error(LoadError, /vips/)
+  end
+
   describe "tamaño" do
     it "acepta un logo de exactamente 2 MB (borde)" do
       upload = branding_upload(png_bytes(pad_to: 2.megabytes), filename: "logo.png", type: "image/png")
