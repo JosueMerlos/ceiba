@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addSlotTo,
+  branchDayView,
   copyDay,
   isUsableSlot,
   moveSlot,
-  outsideBranchProblems,
   reopenedDay,
   resizeEnd,
   resizeStart,
@@ -293,35 +293,67 @@ describe("horas fuera del horario de la sucursal", () => {
   const branch = (...slots: Array<[number, string, string]>) =>
     slots.map(([weekday, start, end]) => ({ weekday, start, end }));
 
-  it("clasifica antes de abrir, en el cierre y los días cerrados; el cierre intermedio no bloquea", () => {
-    const { parts, blockingDays } = outsideBranchProblems(
-      [draft("a", 1, "08:00", "12:00"), draft("b", 1, "13:00", "17:00")],
+  it("clasifica antes de abrir y el cierre intermedio; solo lo de antes de abrir bloquea", () => {
+    const view = branchDayView(
       branch([1, "09:00", "13:00"], [1, "14:00", "18:00"]),
+      [draft("a", 1, "08:00", "12:00"), draft("b", 1, "13:00", "17:00")],
+      1,
     );
 
-    expect(parts.get("a")).toEqual([{ kind: "beforeOpen", start: 8 * 60, end: 9 * 60 }]);
-    expect(parts.get("b")).toEqual([{ kind: "gap", start: 13 * 60, end: 14 * 60 }]);
-    expect([...blockingDays]).toEqual([1]);
+    expect(view.status).toBe("open");
+    expect(view.hours).toEqual([
+      [9 * 60, 13 * 60],
+      [14 * 60, 18 * 60],
+    ]);
+    expect(view.bounds).toEqual({ opens: 9 * 60, closes: 18 * 60 });
+    expect(view.outsideBySlot.get("a")).toEqual([
+      { kind: "beforeOpen", start: 8 * 60, end: 9 * 60 },
+    ]);
+    expect(view.outsideBySlot.get("b")).toEqual([{ kind: "gap", start: 13 * 60, end: 14 * 60 }]);
+    expect(view.blocking).toBe(true);
   });
 
   it("un día que la sucursal cierra bloquea con su propio motivo", () => {
-    const { parts, blockingDays } = outsideBranchProblems(
-      [draft("s", 6, "08:00", "12:00")],
-      branch([1, "09:00", "13:00"]),
-    );
+    const view = branchDayView(branch([1, "09:00", "13:00"]), [draft("s", 6, "08:00", "12:00")], 6);
 
-    expect(parts.get("s")).toEqual([{ kind: "branchClosed", start: 8 * 60, end: 12 * 60 }]);
-    expect([...blockingDays]).toEqual([6]);
+    expect(view.status).toBe("closed");
+    expect(view.bounds).toBeNull();
+    expect(view.outsideBySlot.get("s")).toEqual([
+      { kind: "branchClosed", start: 8 * 60, end: 12 * 60 },
+    ]);
+    expect(view.blocking).toBe(true);
   });
 
-  it("una franja dentro de la sucursal no deja tramos ni bloqueos", () => {
-    const { parts, blockingDays } = outsideBranchProblems(
-      [draft("m", 1, "09:00", "12:00")],
+  it("una franja dentro de la sucursal no deja tramos ni bloqueos; solo cuenta su día", () => {
+    const view = branchDayView(
       branch([1, "09:00", "13:00"], [1, "14:00", "18:00"]),
+      [draft("m", 1, "09:00", "12:00"), draft("t", 2, "07:00", "08:00")],
+      1,
     );
 
-    expect(parts.size).toBe(0);
-    expect(blockingDays.size).toBe(0);
+    expect(view.outsideBySlot.size).toBe(0);
+    expect(view.blocking).toBe(false);
+  });
+
+  it("una franja que solo cruza el almuerzo avisa sin bloquear; una a medio escribir no cuenta", () => {
+    const view = branchDayView(
+      branch([1, "09:00", "13:00"], [1, "14:00", "18:00"]),
+      [draft("l", 1, "12:00", "15:00"), draft("h", 1, "", "08:00")],
+      1,
+    );
+
+    expect([...view.outsideBySlot.keys()]).toEqual(["l"]);
+    expect(view.blocking).toBe(false);
+  });
+
+  it("sin el horario de la sucursal no hay límites, avisos ni bloqueo", () => {
+    expect(branchDayView(null, [draft("a", 1, "05:00", "23:00")], 1)).toEqual({
+      status: "unknown",
+      hours: [],
+      bounds: null,
+      outsideBySlot: new Map(),
+      blocking: false,
+    });
   });
 });
 

@@ -1,6 +1,7 @@
 import type { components } from "@ceiba/api-client";
 import { clockAt, isClock, minutesOfClock, WEEK_ORDER, type Weekday } from "./agenda-time";
 import {
+  boundsOf,
   intersect,
   isBlocking,
   outsideRanges,
@@ -230,33 +231,54 @@ export function sameWeek(a: readonly WeekRange[], b: readonly WeekRange[]): bool
   );
 }
 
-/**
- * The stretches of each slot that fall outside the branch's hours, with the days whose save must wait for an
- * adjustment: a slot before the opening, after the closing or on a day the branch closes blocks; one that only crosses
- * an intermediate closure (the lunch break) is a warning.
- */
-export interface OutsideProblems {
-  parts: Map<string, OutsideRange[]>;
-  blockingDays: Set<number>;
+/** What the branch's day means for one day of an owner's week, for the editor to draw it. */
+export interface BranchDayView {
+  /** "unknown" while the branch's week cannot be read: no limits, no warnings, nothing blocks. */
+  status: "unknown" | "open" | "closed";
+  /** The branch's open stretches that day, sorted. */
+  hours: Interval[];
+  bounds: BranchBounds | null;
+  /** The stretches of each complete slot that fall outside the branch, by slot key; slots inside are left out. */
+  outsideBySlot: ReadonlyMap<string, OutsideRange[]>;
+  /** A slot before the opening, after the closing or on a closed day: the day cannot be saved until adjusted. One that
+   * only crosses an intermediate closure (the lunch break) is a warning. */
+  blocking: boolean;
 }
 
-export function outsideBranchProblems(
+export function branchDayView(
+  branch: readonly WeekRange[] | null,
   drafts: readonly SlotDraft[],
-  branch: readonly WeekRange[],
-): OutsideProblems {
-  const parts = new Map<string, OutsideRange[]>();
-  const blockingDays = new Set<number>();
-  for (const slot of drafts) {
-    if (!isUsableSlot(slot)) continue;
-    const found = outsideRanges(rangesOn(branch, slot.weekday), [
-      minutesOfClock(slot.start),
-      minutesOfClock(slot.end),
-    ]);
-    if (found.length === 0) continue;
-    parts.set(slot.key, found);
-    if (isBlocking(found)) blockingDays.add(slot.weekday);
+  weekday: number,
+): BranchDayView {
+  if (!branch) {
+    return {
+      status: "unknown",
+      hours: [],
+      bounds: null,
+      outsideBySlot: new Map(),
+      blocking: false,
+    };
   }
-  return { parts, blockingDays };
+  const hours = rangesOn(branch, weekday);
+  const outsideBySlot = new Map(
+    drafts
+      .filter((slot) => slot.weekday === weekday && isUsableSlot(slot))
+      .map(
+        (slot) =>
+          [
+            slot.key,
+            outsideRanges(hours, [minutesOfClock(slot.start), minutesOfClock(slot.end)]),
+          ] as const,
+      )
+      .filter(([, parts]) => parts.length > 0),
+  );
+  return {
+    status: hours.length > 0 ? "open" : "closed",
+    hours,
+    bounds: boundsOf(hours),
+    outsideBySlot,
+    blocking: [...outsideBySlot.values()].some(isBlocking),
+  };
 }
 
 /**

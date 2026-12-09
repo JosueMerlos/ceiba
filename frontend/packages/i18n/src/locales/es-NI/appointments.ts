@@ -481,7 +481,6 @@ export const appointments = {
           opens: "abre {{time}}",
           closes: "cierra {{time}}",
           gap: "cerrada de {{start}} a {{end}}",
-          branchClosedDay: "día cerrado de la sucursal",
         },
         clip: "Ajustar",
         clipNamed: "Ajustar el {{day}} al horario de la sucursal",
