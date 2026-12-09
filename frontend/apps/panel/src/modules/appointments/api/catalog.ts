@@ -398,9 +398,9 @@ export function useBranchWeek(branchId: string, { enabled }: { enabled: boolean 
     throwOnError: false,
   });
   if (!enabled) return { status: "off" };
-  if (query.isError) return { status: "unreadable" };
-  if (query.data === undefined) return { status: "loading" };
-  return { status: "ready", slots: query.data.data };
+  // A failed refetch keeps the week it already had: the limits stay rather than disappear mid-edit.
+  if (query.data !== undefined) return { status: "ready", slots: query.data.data };
+  return query.isError ? { status: "unreadable" } : { status: "loading" };
 }
 
 /**

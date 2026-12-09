@@ -284,10 +284,13 @@ describe("Sucursal y horario: horario efectivo", () => {
       ),
     );
     await act(() => app.queryClient.refetchQueries({ queryKey: ["catalog", "branch-schedule"] }));
-    expect(
-      app.queryClient.getQueryCache().findAll({ queryKey: ["catalog", "branch-schedule"] })[0]
-        ?.state.status,
-    ).toBe("error");
+    await waitFor(() =>
+      expect(
+        app.queryClient.getQueryCache().findAll({ queryKey: ["catalog", "branch-schedule"] })[0]
+          ?.state.status,
+      ).toBe("error"),
+    );
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
 
     expect(
       within(dialog).queryByText(
