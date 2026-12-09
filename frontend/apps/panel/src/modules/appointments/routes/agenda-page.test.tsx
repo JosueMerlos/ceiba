@@ -172,6 +172,9 @@ describe("Agenda: recepción", () => {
       expect(band.textContent).toBe("Sucursal cerrada");
       expect(band.getAttribute("title")).toBe("Sucursal cerrada");
       expect(band.dataset.reason).toBe("branch");
+      // A named note: a generic div would not carry the name to a screen reader.
+      expect(band.getAttribute("role")).toBe("note");
+      expect(band.getAttribute("aria-label")).toBe("Sucursal cerrada, no se puede agendar");
     }
     expect(document.querySelector(".agenda-band[data-reason=owner]")).toBeNull();
   });

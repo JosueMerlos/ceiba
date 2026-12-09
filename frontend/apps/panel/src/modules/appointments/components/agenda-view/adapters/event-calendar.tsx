@@ -115,7 +115,11 @@ function band(block: AgendaViewBlock) {
   if (block.kind === "closed" && block.reason) node.dataset.reason = block.reason;
   if (block.label) {
     node.title = block.label;
-    if (block.ariaLabel) node.setAttribute("aria-label", block.ariaLabel);
+    // A generic div cannot carry a name: as a note, screen readers announce why it cannot be booked.
+    if (block.ariaLabel) {
+      node.setAttribute("role", "note");
+      node.setAttribute("aria-label", block.ariaLabel);
+    }
   }
   return node;
 }
