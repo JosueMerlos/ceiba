@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Estado | aceptada (el ítem 4 lo enmienda [ADR-0043](0043-rediseno-v2-del-panel.md)) |
+| Estado | aceptada (el ítem 4 lo enmienda [ADR-0043](0043-rediseno-v2-del-panel.md); el ítem 6 lo desarrolla [ADR-0044](0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md)) |
 | Fecha | 2026-11-10 |
 | Origen | Revisión de diseño previa a F2: tres direcciones comparadas en maquetas (agenda del día y reserva en móvil) y extendidas al catálogo de servicios, la ficha de cliente y el inicio de sesión |
 
