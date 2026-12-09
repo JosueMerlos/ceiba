@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { servicesBackend } from "../../../test/catalog-backend";
@@ -263,5 +263,37 @@ describe("Sucursal y horario: horario efectivo", () => {
 
     await user.click(within(footerOf(dialog)).getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
+  });
+
+  it("si una nueva lectura de la sucursal falla con el modal abierto, conserva los límites que ya tenía", async () => {
+    asCompanyManager();
+    servicesBackend();
+    staffBackend({
+      professionals: [efrain],
+      schedules: { p1: efrainWeek },
+      branchSchedules: { [ids.branchA]: branchWeek },
+    });
+    const { app, user } = await openProfessionals();
+    const dialog = await openEditSchedule(user);
+    const monday = within(dialog).getByRole("group", { name: "Lunes" });
+    await within(monday).findAllByText(/^Fuera del horario de la sucursal/);
+
+    server.use(
+      http.get("*/branches/:branchId/schedule", () =>
+        HttpResponse.json({ status: 500, title: "Error" }, { status: 500 }),
+      ),
+    );
+    await act(() => app.queryClient.refetchQueries({ queryKey: ["catalog", "branch-schedule"] }));
+    expect(
+      app.queryClient.getQueryCache().findAll({ queryKey: ["catalog", "branch-schedule"] })[0]
+        ?.state.status,
+    ).toBe("error");
+
+    expect(
+      within(dialog).queryByText(
+        "No se pudo leer el horario de la sucursal; las horas no se limitan.",
+      ),
+    ).toBeNull();
+    expect(within(monday).getAllByText(/^Fuera del horario de la sucursal/)).not.toHaveLength(0);
   });
 });
