@@ -287,25 +287,65 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
+  // Every step is attempted and reported at the end: a single failed PUT must not skip the rest and leave the demo with
+  // the smoke's scenario, which the next run would then read as the original.
+  const failures: string[] = [];
+  const mustPass = async (what: string, response: Promise<APIResponse>) => {
+    try {
+      const settled = await response;
+      if (!settled.ok()) failures.push(`${what} → ${settled.status()}`);
+    } catch (error) {
+      failures.push(`${what} → ${String(error)}`);
+    }
+  };
   try {
     if (appointmentId) {
-      await page.request.post(`${branchApi()}/appointments/${appointmentId}/cancel`, {
-        headers: { "X-CSRF-Token": session.csrf, "Idempotency-Key": crypto.randomUUID() },
-        data: { reason: "business_decision" },
-      });
+      await mustPass(
+        "cancelar la cita",
+        page.request.post(`${branchApi()}/appointments/${appointmentId}/cancel`, {
+          headers: { "X-CSRF-Token": session.csrf, "Idempotency-Key": crypto.randomUUID() },
+          data: { reason: "business_decision" },
+        }),
+      );
     }
     if (customerId) {
-      await page.request.delete(`${api()}/branches/${branchId}/customers/${customerId}`, {
-        headers: { "X-CSRF-Token": session.csrf },
-      });
+      await mustPass(
+        "borrar el cliente",
+        page.request.delete(`${api()}/branches/${branchId}/customers/${customerId}`, {
+          headers: { "X-CSRF-Token": session.csrf },
+        }),
+      );
     }
     if (originals) {
-      await putSchedule(undefined, originals.branch);
-      await putSchedule(efrainId, originals.efrain);
-      if (ramiroId) await putSchedule(ramiroId, originals.ramiro);
+      await mustPass(
+        "restaurar la sucursal",
+        page.request.put(schedulePath(undefined), {
+          headers: { "X-CSRF-Token": session.csrf },
+          data: { slots: originals.branch },
+        }),
+      );
+      await mustPass(
+        "restaurar a Don Efraín",
+        page.request.put(schedulePath(efrainId), {
+          headers: { "X-CSRF-Token": session.csrf },
+          data: { slots: originals.efrain },
+        }),
+      );
+      if (ramiroId) {
+        await mustPass(
+          "restaurar a Ramiro",
+          page.request.put(schedulePath(ramiroId), {
+            headers: { "X-CSRF-Token": session.csrf },
+            data: { slots: originals.ramiro },
+          }),
+        );
+      }
     }
   } finally {
     await context?.close();
+  }
+  if (failures.length > 0) {
+    throw new Error(`el smoke dejó el entorno a medias: ${failures.join(", ")}`);
   }
 });
 
