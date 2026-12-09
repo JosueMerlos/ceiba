@@ -108,9 +108,9 @@ RSpec.describe "Clientes: peticiones" do
       create_customer({ full_name: "Ana Secreta", phone_e164: "999", email: "secreto@example.com" })
 
       expect(response).to have_http_status(:unprocessable_content)
-      # The generated instance URL is a UUID as well, and its hex may contain the phone's digits: leave that one field
-      # out and the rest of the body still must not echo anything sent.
-      expect(response.parsed_body.except("instance").to_json).not_to match(/Secreta|999|secreto/)
+      # `instance` is the request path (with the organization and company UUIDs) and `request_id` a random UUID: their hex
+      # may contain the phone's digits. Leave those two out; the rest of the body still must not echo anything sent.
+      expect(response.parsed_body.except("instance", "request_id").to_json).not_to match(/Secreta|999|secreto/)
     end
   end
 end
