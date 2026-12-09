@@ -153,6 +153,19 @@ describe("clipDay", () => {
     ]);
   });
 
+  it("una franja a medio escribir no inventa horas: solo se recortan las completas", () => {
+    expect(
+      clipDay(
+        [
+          { weekday: MONDAY, start: "", end: "12:00" },
+          { weekday: MONDAY, start: "14:00", end: "16:00" },
+        ],
+        MONDAY,
+        branchWeek,
+      ),
+    ).toEqual([{ weekday: MONDAY, start: "14:00", end: "16:00" }]);
+  });
+
   it("un día cerrado no deja franjas", () => {
     expect(
       clipDay([{ weekday: SATURDAY, start: "08:00", end: "12:00" }], SATURDAY, branchWeek),
