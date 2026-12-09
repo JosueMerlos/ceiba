@@ -28,7 +28,7 @@ RSpec.describe Access::UpdateBranding do
 
   def variant_image(kind, name) = Vips::Image.new_from_buffer(variant(kind, name).download, "")
 
-  BRANDING_VARIANTS = [ %i[logo x1], %i[logo x2], %i[banner wide], %i[banner standard], %i[favicon icon32], %i[favicon icon180] ].freeze
+  def every_variant = [ %i[logo x1], %i[logo x2], %i[banner wide], %i[banner standard], %i[favicon icon32], %i[favicon icon180] ]
 
   # A real PNG carrying an EXIF block (with an Artist) and an XMP packet, as a phone or an editor would leave them.
   def metadata_upload
@@ -121,8 +121,8 @@ RSpec.describe Access::UpdateBranding do
     it "las variantes de cada tipo salen sin EXIF ni XMP aunque el original los traiga" do
       call(files: { logo: metadata_upload, banner: metadata_upload, favicon: metadata_upload })
 
-      fields = BRANDING_VARIANTS.to_h { |kind, name| [ "#{kind}.#{name}", variant_image(kind, name).get_fields.grep(/\A(exif|xmp)/) ] }
-      expect(fields).to eq(BRANDING_VARIANTS.to_h { |kind, name| [ "#{kind}.#{name}", [] ] })
+      fields = every_variant.to_h { |kind, name| [ "#{kind}.#{name}", variant_image(kind, name).get_fields.grep(/\A(exif|xmp)/) ] }
+      expect(fields).to eq(every_variant.to_h { |kind, name| [ "#{kind}.#{name}", [] ] })
     end
 
     it "al reemplazar el logo cambia la clave del blob, cambia la variante y purga el blob y los archivos anteriores" do
