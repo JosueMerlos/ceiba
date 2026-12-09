@@ -1,0 +1,20 @@
+# Pack platform/notifications (namespace Notifications).
+layer: platform
+enforce_dependencies: true
+enforce_privacy: true
+enforce_layers: true
+
+# Declare ONLY what the pack uses here. "." is the root pack (ApplicationRecord, ApplicationController...).
+# A platform pack depends on no module.
+dependencies:
+  - "."
+  # The company of a delivery (Tenancy::Directory), its branding (Tenancy::BrandingSerializer) and the provisioning hook.
+  - "packs/platform/tenancy"
+  # The consent endpoints' policy extends Access::BasePolicy.
+  - "packs/platform/access"
+  # Granting and revoking a consent is audited by id (Audit.record).
+  - "packs/platform/audit"
+  # Consent changes and send requests go through the outbox (Events.publish / Events.subscribe).
+  - "packs/platform/events"
+  # The customer's contact data, only to reach them (Customers::Contact). customers never depends on this pack.
+  - "packs/platform/customers"

@@ -88,7 +88,7 @@ RSpec.describe "API v1: consentimientos del cliente" do
       response "422", "un canal desconocido" do
         let!(:signed_in) { sign_in(receptionist) }
         let(:body) { { purpose: "appointment_reminders", channel: "sms" } }
-        schema "$ref" => "#/components/schemas/Problem"
+        schema "$ref" => "#/components/schemas/ValidationProblem"
 
         run_test! { |response| expect(response.parsed_body["code"]).to eq("validation.failed") }
       end

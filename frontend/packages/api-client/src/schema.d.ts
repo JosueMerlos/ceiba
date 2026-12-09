@@ -4921,6 +4921,200 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{customer_id}/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+                branch_id: string;
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Historial de consentimientos del cliente
+         * @description Exige `platform.customer.read` en la sucursal. Del más nuevo al más antiguo; los vigentes tienen `revoked_at` null.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                    customer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description el historial */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Consent"][];
+                        };
+                    };
+                };
+                /** @description sin `platform.customer.read` */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description un cliente de otra empresa */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Registra que el cliente aceptó recibir recordatorios por un canal
+         * @description Exige `platform.customer.update` en la sucursal. Queda con `source = staff_entry` y el usuario como evidencia. Si ya está vigente responde 200 con el mismo registro. El canal `email` exige que el cliente tenga correo.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                    customer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConsentInput"];
+                };
+            };
+            responses: {
+                /** @description ya estaba vigente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Consent"];
+                        };
+                    };
+                };
+                /** @description registrado */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Consent"];
+                        };
+                    };
+                };
+                /** @description sin `platform.customer.update` */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description un canal desconocido */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{customer_id}/consents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+                branch_id: string;
+                customer_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retira un consentimiento vigente
+         * @description Exige `platform.customer.update` en la sucursal. Queda revocado con `revoke_source = staff_entry`; uno ya revocado no cambia.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                    customer_id: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description retirado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description un consentimiento de otra empresa */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{id}": {
         parameters: {
             query?: never;
@@ -6358,6 +6552,41 @@ export interface components {
              * @description UTC
              */
             updated_at: string;
+        };
+        /** @description Consentimiento de un cliente para una finalidad y un canal (Ley 787). Revocar llena `revoked_at`; volver a otorgar crea otro registro, así que la lista es el historial. La evidencia (actor, IP) no sale por la API. */
+        Consent: {
+            /** @enum {string} */
+            channel: "email" | "whatsapp";
+            /**
+             * Format: date-time
+             * @description UTC
+             */
+            granted_at: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Versión del aviso de privacidad aceptado
+             * @example draft-1
+             */
+            notice_version: string;
+            /** @enum {string} */
+            purpose: "appointment_reminders";
+            /** @enum {string|null} */
+            revoke_source: "public_booking" | "staff_entry" | "import" | "whatsapp_reply" | "self_service" | null;
+            /**
+             * Format: date-time
+             * @description UTC; null si está vigente
+             */
+            revoked_at: string | null;
+            /** @enum {string} */
+            source: "public_booking" | "staff_entry" | "import" | "whatsapp_reply";
+        };
+        /** @description Registro, desde el panel, de un consentimiento que el cliente dio al negocio */
+        ConsentInput: {
+            /** @enum {string} */
+            channel: "email" | "whatsapp";
+            /** @enum {string} */
+            purpose: "appointment_reminders";
         };
         /** @description Cliente de una empresa. El teléfono, el correo y las notas solo salen por los endpoints de clientes (`platform.customer.read`). */
         Customer: {

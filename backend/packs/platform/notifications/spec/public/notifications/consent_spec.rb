@@ -1,6 +1,10 @@
 require "rails_helper"
 
+RSpec::Matchers.define_negated_matcher :not_change, :change
+
 RSpec.describe Notifications::Consent do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:organization) { create(:organization) }
   let(:company) { create_in(organization, :company) }
   let(:customer) { create_in(organization, :customer, company:) }

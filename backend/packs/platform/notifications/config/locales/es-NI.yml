@@ -1,0 +1,27 @@
+es-NI:
+  notifications:
+    email:
+      unsubscribe: "Dejar de recibir recordatorios"
+      sent_by: "Enviado con Ceiba en nombre de %{company}."
+    # Platform defaults; each company gets an editable copy when it is provisioned. {{company_name}} and
+    # {{customer_first_name}} come from the platform, the rest from the caller's data.
+    templates:
+      appointment_confirmation:
+        email:
+          subject: "Su cita quedó reservada: {{when_short}}"
+          title: "Su cita quedó reservada"
+          intro: "Hola, {{customer_first_name}}. Gracias por reservar con nosotros. Estos son los datos de su cita:"
+          footer_reason: "Recibe este correo porque reservó una cita en {{company_name}}. La confirmación se envía siempre; los recordatorios, solo si los pidió."
+      appointment_reminder:
+        email:
+          subject: "Recordatorio: {{when_short}} en {{company_name}}"
+          title: "Le esperamos {{day_label}}"
+          intro: "Hola, {{customer_first_name}}. Le recordamos su cita de {{day_label}} en {{company_name}}:"
+          footer_reason: "Recibe este correo porque pidió recordatorios de sus citas en {{company_name}}."
+  activerecord:
+    errors:
+      models:
+        notifications/customer_consent:
+          attributes:
+            channel:
+              unreachable: "no tiene una dirección para este canal"

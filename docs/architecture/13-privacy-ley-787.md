@@ -33,23 +33,44 @@ Consecuencia: el **acuerdo de tratamiento de datos** con cada organización es u
 
 ### Consentimientos (M3.01)
 
+> Implementado en M3.01 ([ADR-0045](../adr/0045-pack-de-notificaciones-y-consentimientos.md), detalle técnico en [14](14-notifications.md)).
+
 ```
-consents
+consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id) → el cliente es de esa empresa)
   id, organization_id, company_id, customer_id,
-  purpose        -- 'appointment_reminders' | 'marketing' (futuro) | …
-  channel        -- 'whatsapp' | 'email' | NULL (todas)
-  granted_at, revoked_at NULL,
-  source         -- 'public_booking' | 'staff_entry' | 'import' | 'whatsapp_reply'
-  notice_version -- versión del aviso de privacidad aceptado
-  evidence JSONB -- ip, user_agent, actor_id (si lo registró el staff)
+  purpose         -- 'appointment_reminders' (marketing u otras, si llegan, son finalidades separadas)
+  channel         -- 'whatsapp' | 'email' (obligatorio: el consentimiento es por canal; "todos" = una fila por canal)
+  granted_at, source           -- 'public_booking' | 'staff_entry' | 'import' | 'whatsapp_reply'
+  notice_version  -- versión del aviso de privacidad aceptado ("draft-1" hasta M4.05)
+  evidence JSONB  -- solo actor_id, ip, user_agent, import_batch_id, declared_source, message_id
+  revoked_at NULL, revoke_source NULL (las fuentes de arriba + 'self_service'), revoke_evidence JSONB NULL
+  UNIQUE (organization_id, customer_id, purpose, channel) WHERE revoked_at IS NULL
 ```
 
-- **Append-only lógico:** revocar crea `revoked_at`; volver a otorgar crea una fila nueva. El historial es la evidencia.
-- `Notifications.deliver` **consulta el consentimiento vigente** para (cliente, finalidad, canal) antes de enviar. Sin consentimiento → no se envía y se registra el motivo en el delivery log.
-- La confirmación de una reserva es la finalidad transaccional `appointment_confirmation`: se envía siempre, sin consultar el consentimiento, porque es parte del servicio que el cliente pidió ([ADR-0044](../adr/0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md)); queda en el delivery log como todo envío. Base legal **a verificar con el abogado** (excepción del art. 6 para la ejecución del servicio).
-- Los recordatorios de cita son la finalidad `appointment_reminders`. El marketing, si llega a existir, es una finalidad **separada** que nunca se infiere de la otra.
-- Cuando el staff registra a un cliente, indica cómo obtuvo el consentimiento (`staff_entry`), y queda auditado.
-- En la importación CSV, los clientes importados **no** tienen consentimiento salvo que se marque explícitamente con la fuente; por defecto no reciben recordatorios.
+- **Append-only lógico:** revocar llena `revoked_at`, `revoke_source` y `revoke_evidence` una sola vez (el Reglamento,
+  art. 12, pide poder demostrar también la revocación); volver a otorgar crea una fila nueva. El historial es la evidencia.
+  La evidencia nunca sale por la API, y la auditoría y el evento `platform.customer_consent_changed.v1` van solo por id.
+- `Notifications.deliver` **consulta el consentimiento vigente** para (cliente, finalidad, canal) al pedir el envío y
+  **otra vez** al enviarlo. Sin consentimiento, no se envía y la entrega queda `skipped_no_consent`.
+- La confirmación de una reserva es la finalidad transaccional `appointment_confirmation`: se envía siempre, sin consultar
+  el consentimiento, porque es parte del servicio que el cliente pidió
+  ([ADR-0044](../adr/0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md)). Queda en el registro de entregas
+  como todo envío.
+  - **Base legal propuesta:** la excepción del art. 6 de la Ley 787 para el tratamiento necesario para ejecutar el servicio
+    que el titular solicitó.
+  - **Estado: pendiente de verificación legal.** Lo cierra el desarrollador con el abogado. Si el abogado concluye que hace
+    falta consentimiento, se revisa ADR-0044.
+- Los recordatorios de cita son la finalidad `appointment_reminders`. El marketing, si llega a existir, es una finalidad
+  **separada** que nunca se infiere de la otra.
+- Cuando el staff registra en el panel que el cliente aceptó, la fila queda con `source = staff_entry` y el usuario en la
+  evidencia (`actor_id`), y se audita.
+- En la importación CSV, los clientes importados **no** tienen consentimiento salvo que el negocio declare tener la
+  evidencia al confirmar el lote; entonces queda `source = import` (ver «Importación CSV» abajo).
+- **Registro de entregas (`deliveries`):**
+  - Guarda ids, plantilla, canal, finalidad, estado, proveedor y el código de error. Nunca guarda la dirección.
+  - Los datos del mensaje (`payload`) van cifrados y solo viven mientras la entrega está `pending`: se borran al
+    enviarla o al fallar (lo exige un CHECK), y una entrega omitida nunca los tuvo.
+  - **Pendiente (M4.x):** política de retención del registro de entregas.
 
 ### Aviso de privacidad (M4.05)
 
@@ -94,7 +115,8 @@ Cada solicitud queda registrada (`data_subject_requests`) con la fecha de recepc
 
 - [ ] Revisión legal del aviso de privacidad y del acuerdo de tratamiento de datos.
 - [ ] Confirmar si se requiere inscripción o registro de archivos ante la autoridad competente.
-- [ ] Consentimiento por finalidad funcionando y bloqueando envíos (M3.01).
+- [x] Consentimiento por finalidad funcionando y bloqueando envíos (M3.01).
+- [ ] Verificar con el abogado la base legal de `appointment_confirmation` (ejecución del servicio pedido), marcada como pendiente arriba.
 - [ ] Revocación con 1 clic y por "STOP" (M3.03).
 - [ ] Exportación y anonimización de cliente (M4.05).
 - [ ] Inventario de datos personales y finalidades publicado en `docs/`.

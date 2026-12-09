@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "Correo de notificaciones con la marca de la empresa" do
+RSpec.describe Notifications::Mailer do
   include BrandingImages
 
   let(:organization) { create(:organization) }
@@ -14,13 +14,14 @@ RSpec.describe "Correo de notificaciones con la marca de la empresa" do
     }
   end
 
-  around { |example| with_tenant(organization) { example.run } }
   before { ActionMailer::Base.deliveries.clear }
 
   def send_confirmation(payload = data)
-    Notifications.deliver(template: "appointment_confirmation", company:, customer: customer.id, data: payload, purpose: "appointment_confirmation",
-                          idempotency_key: SecureRandom.uuid)
-    Events::OutboxEvent.where(name: "platform.notification_requested.v1").find_each { |event| Events::DeliverJob.new.perform(event.id, "notifications.send") }
+    with_tenant(organization) do
+      Notifications.deliver(template: "appointment_confirmation", company:, customer: customer.id, data: payload, purpose: "appointment_confirmation",
+                            idempotency_key: SecureRandom.uuid)
+      Events::OutboxEvent.where(name: "platform.notification_requested.v1").find_each { |event| Events::DeliverJob.new.perform(event.id, "notifications.send") }
+    end
     ActionMailer::Base.deliveries.sole
   end
 
@@ -34,7 +35,7 @@ RSpec.describe "Correo de notificaciones con la marca de la empresa" do
       html = mail.html_part.body.decoded
 
       expect(mail[:from].display_names).to eq([ "Estética Rosa" ])
-      expect(mail.from).to eq([ Rails.configuration.x.notifications.from_address ])
+      expect(mail.from).to eq([ Notifications::Settings.from_address ])
       expect(html).to match(%r{<img[^>]+src="http://example\.com/api/storage/representations/proxy/[^"]+/logo\.webp"[^>]*alt="Estética Rosa"})
       expect(html).to include("background-color:#8A3A6B")
       expect(html).to include("Enviado con Ceiba en nombre de Estética Rosa.")
@@ -56,8 +57,11 @@ RSpec.describe "Correo de notificaciones con la marca de la empresa" do
 
     it "la confirmación por defecto coincide con la instantánea del tablero" do
       html = send_confirmation.html_part.body.decoded
+      snapshot = Rails.root.join("packs/platform/notifications/spec/fixtures/notifications/confirmation.html")
+      # A deliberate change to the email regenerates it with UPDATE_SNAPSHOTS=1; the diff is then reviewed like code.
+      snapshot.write(html) if ENV["UPDATE_SNAPSHOTS"]
 
-      expect(html).to eq(Rails.root.join("packs/platform/notifications/spec/fixtures/notifications/confirmation.html").read)
+      expect(html).to eq(snapshot.read)
     end
 
     it "escapa el HTML de los datos" do
@@ -75,7 +79,7 @@ RSpec.describe "Correo de notificaciones con la marca de la empresa" do
 
       expect(mail[:from].display_names).to eq([ "Rosa \"La\" <Bella> Bcc: otro@x.com" ])
       expect(mail.bcc).to be_nil
-      expect(mail.from).to eq([ Rails.configuration.x.notifications.from_address ])
+      expect(mail.from).to eq([ Notifications::Settings.from_address ])
     end
   end
 end

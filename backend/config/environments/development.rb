@@ -38,7 +38,10 @@ Rails.application.configure do
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.smtp_settings = {
     address: ENV.fetch("SMTP_HOST", "localhost"),
-    port: ENV.fetch("SMTP_PORT", 1025).to_i
+    port: ENV.fetch("SMTP_PORT", 1025).to_i,
+    # A message is sent inside the delivery's transaction: a hung server must not hold it.
+    open_timeout: 5,
+    read_timeout: 5
   }
 
   # Make template changes take effect immediately.

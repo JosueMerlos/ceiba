@@ -333,6 +333,36 @@ CREATE TABLE public.company_modules (
 
 
 --
+-- Name: consents; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.consents (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    purpose character varying NOT NULL,
+    channel character varying NOT NULL,
+    source character varying NOT NULL,
+    notice_version character varying NOT NULL,
+    evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
+    granted_at timestamp(6) without time zone NOT NULL,
+    revoked_at timestamp(6) without time zone,
+    revoke_source character varying,
+    revoke_evidence jsonb,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_consents_channel CHECK ((((channel)::text = 'email'::text) OR ((channel)::text = 'whatsapp'::text))),
+    CONSTRAINT chk_consents_notice_version_present CHECK ((length(btrim((notice_version)::text)) > 0)),
+    CONSTRAINT chk_consents_purpose CHECK (((purpose)::text = 'appointment_reminders'::text)),
+    CONSTRAINT chk_consents_revoke_source CHECK (((revoke_source IS NULL) OR ((revoke_source)::text = 'public_booking'::text) OR ((revoke_source)::text = 'staff_entry'::text) OR ((revoke_source)::text = 'import'::text) OR ((revoke_source)::text = 'whatsapp_reply'::text) OR ((revoke_source)::text = 'self_service'::text))),
+    CONSTRAINT chk_consents_revoked_after_granted CHECK (((revoked_at IS NULL) OR (revoked_at >= granted_at))),
+    CONSTRAINT chk_consents_revoked_with_source CHECK (((revoked_at IS NULL) = (revoke_source IS NULL))),
+    CONSTRAINT chk_consents_source CHECK ((((source)::text = 'public_booking'::text) OR ((source)::text = 'staff_entry'::text) OR ((source)::text = 'import'::text) OR ((source)::text = 'whatsapp_reply'::text)))
+);
+
+
+--
 -- Name: customers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -348,6 +378,35 @@ CREATE TABLE public.customers (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT chk_customers_full_name_present CHECK ((length(btrim((full_name)::text)) > 0))
+);
+
+
+--
+-- Name: deliveries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.deliveries (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    template_key character varying NOT NULL,
+    channel character varying NOT NULL,
+    purpose character varying NOT NULL,
+    status character varying NOT NULL,
+    provider character varying,
+    provider_message_id character varying,
+    error_code character varying,
+    idempotency_key character varying NOT NULL,
+    payload text,
+    sent_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_deliveries_channel CHECK ((((channel)::text = 'email'::text) OR ((channel)::text = 'whatsapp'::text))),
+    CONSTRAINT chk_deliveries_idempotency_key_length CHECK (((length((idempotency_key)::text) >= 1) AND (length((idempotency_key)::text) <= 200))),
+    CONSTRAINT chk_deliveries_payload_only_pending CHECK ((((status)::text = 'pending'::text) OR (payload IS NULL))),
+    CONSTRAINT chk_deliveries_purpose CHECK ((((purpose)::text = 'appointment_reminders'::text) OR ((purpose)::text = 'appointment_confirmation'::text))),
+    CONSTRAINT chk_deliveries_status CHECK ((((status)::text = 'pending'::text) OR ((status)::text = 'sent'::text) OR ((status)::text = 'failed'::text) OR ((status)::text = 'skipped_no_consent'::text) OR ((status)::text = 'skipped_no_address'::text)))
 );
 
 
@@ -466,6 +525,24 @@ CREATE TABLE public.memberships (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT chk_memberships_scope CHECK (((((scope_level)::text = 'organization'::text) AND (company_id IS NULL) AND (branch_id IS NULL)) OR (((scope_level)::text = 'company'::text) AND (company_id IS NOT NULL) AND (branch_id IS NULL)) OR (((scope_level)::text = 'branch'::text) AND (company_id IS NOT NULL) AND (branch_id IS NOT NULL))))
+);
+
+
+--
+-- Name: notification_templates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notification_templates (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    key character varying NOT NULL,
+    channel character varying NOT NULL,
+    content jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_notification_templates_channel CHECK ((((channel)::text = 'email'::text) OR ((channel)::text = 'whatsapp'::text))),
+    CONSTRAINT chk_notification_templates_key_present CHECK ((length(btrim((key)::text)) > 0))
 );
 
 
@@ -872,11 +949,27 @@ ALTER TABLE ONLY public.company_modules
 
 
 --
+-- Name: consents consents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consents
+    ADD CONSTRAINT consents_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: customers customers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.customers
     ADD CONSTRAINT customers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: deliveries deliveries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deliveries
+    ADD CONSTRAINT deliveries_pkey PRIMARY KEY (id);
 
 
 --
@@ -965,6 +1058,14 @@ ALTER TABLE ONLY public.appointments
 
 ALTER TABLE ONLY public.appointments
     ADD CONSTRAINT no_overlap_resource EXCLUDE USING gist (resource_id WITH =, tsrange(blocks_from, blocks_to, '[)'::text) WITH &&) WHERE (((resource_id IS NOT NULL) AND ((status)::text <> 'cancelled'::text) AND ((status)::text <> 'rescheduled'::text)));
+
+
+--
+-- Name: notification_templates notification_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_templates
+    ADD CONSTRAINT notification_templates_pkey PRIMARY KEY (id);
 
 
 --
@@ -1176,11 +1277,27 @@ ALTER TABLE ONLY public.company_modules
 
 
 --
+-- Name: consents uq_consents_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consents
+    ADD CONSTRAINT uq_consents_organization_id_id UNIQUE (organization_id, id);
+
+
+--
 -- Name: customers uq_customers_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.customers
     ADD CONSTRAINT uq_customers_organization_id_id UNIQUE (organization_id, id);
+
+
+--
+-- Name: deliveries uq_deliveries_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deliveries
+    ADD CONSTRAINT uq_deliveries_organization_id_id UNIQUE (organization_id, id);
 
 
 --
@@ -1213,6 +1330,14 @@ ALTER TABLE ONLY public.import_rows
 
 ALTER TABLE ONLY public.memberships
     ADD CONSTRAINT uq_memberships_organization_id_id UNIQUE (organization_id, id);
+
+
+--
+-- Name: notification_templates uq_notification_templates_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_templates
+    ADD CONSTRAINT uq_notification_templates_organization_id_id UNIQUE (organization_id, id);
 
 
 --
@@ -1424,6 +1549,13 @@ CREATE INDEX idx_company_modules_active ON public.company_modules USING btree (o
 
 
 --
+-- Name: idx_consents_customer_history; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_consents_customer_history ON public.consents USING btree (organization_id, company_id, customer_id, granted_at);
+
+
+--
 -- Name: idx_customers_company_active_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1435,6 +1567,13 @@ CREATE INDEX idx_customers_company_active_id ON public.customers USING btree (or
 --
 
 CREATE INDEX idx_customers_company_name_prefix ON public.customers USING btree (organization_id, company_id, lower((full_name)::text) text_pattern_ops);
+
+
+--
+-- Name: idx_deliveries_customer; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_deliveries_customer ON public.deliveries USING btree (organization_id, company_id, customer_id, created_at);
 
 
 --
@@ -1711,6 +1850,13 @@ CREATE UNIQUE INDEX uq_companies_slug ON public.companies USING btree (slug);
 
 
 --
+-- Name: uq_consents_current; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_consents_current ON public.consents USING btree (organization_id, customer_id, purpose, channel) WHERE (revoked_at IS NULL);
+
+
+--
 -- Name: uq_customers_company_phone; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1722,6 +1868,13 @@ CREATE UNIQUE INDEX uq_customers_company_phone ON public.customers USING btree (
 --
 
 CREATE UNIQUE INDEX uq_customers_org_company_id ON public.customers USING btree (organization_id, company_id, id);
+
+
+--
+-- Name: uq_deliveries_idempotency; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_deliveries_idempotency ON public.deliveries USING btree (organization_id, company_id, idempotency_key, channel);
 
 
 --
@@ -1750,6 +1903,13 @@ CREATE UNIQUE INDEX uq_import_rows_batch_row ON public.import_rows USING btree (
 --
 
 CREATE UNIQUE INDEX uq_memberships_user_role_scope ON public.memberships USING btree (organization_id, user_id, role_id, company_id, branch_id) NULLS NOT DISTINCT;
+
+
+--
+-- Name: uq_notification_templates_company_key_channel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_notification_templates_company_key_channel ON public.notification_templates USING btree (organization_id, company_id, key, channel);
 
 
 --
@@ -2065,6 +2225,30 @@ ALTER TABLE ONLY public.company_modules
 
 
 --
+-- Name: consents fk_consents_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consents
+    ADD CONSTRAINT fk_consents_company FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: consents fk_consents_customer; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consents
+    ADD CONSTRAINT fk_consents_customer FOREIGN KEY (organization_id, company_id, customer_id) REFERENCES public.customers(organization_id, company_id, id);
+
+
+--
+-- Name: consents fk_consents_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consents
+    ADD CONSTRAINT fk_consents_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: customers fk_customers_company; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2078,6 +2262,30 @@ ALTER TABLE ONLY public.customers
 
 ALTER TABLE ONLY public.customers
     ADD CONSTRAINT fk_customers_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: deliveries fk_deliveries_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deliveries
+    ADD CONSTRAINT fk_deliveries_company FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: deliveries fk_deliveries_customer; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deliveries
+    ADD CONSTRAINT fk_deliveries_customer FOREIGN KEY (organization_id, company_id, customer_id) REFERENCES public.customers(organization_id, company_id, id);
+
+
+--
+-- Name: deliveries fk_deliveries_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deliveries
+    ADD CONSTRAINT fk_deliveries_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
 
 
 --
@@ -2166,6 +2374,22 @@ ALTER TABLE ONLY public.memberships
 
 ALTER TABLE ONLY public.memberships
     ADD CONSTRAINT fk_memberships_user FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: notification_templates fk_notification_templates_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_templates
+    ADD CONSTRAINT fk_notification_templates_company FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: notification_templates fk_notification_templates_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_templates
+    ADD CONSTRAINT fk_notification_templates_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
 
 
 --
@@ -2505,10 +2729,24 @@ CREATE POLICY tenant_isolation ON public.company_modules USING ((organization_id
 
 
 --
+-- Name: consents tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.consents USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: customers tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.customers USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: deliveries tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.deliveries USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
 
 
 --
@@ -2537,6 +2775,13 @@ CREATE POLICY tenant_isolation ON public.import_rows USING ((organization_id = (
 --
 
 CREATE POLICY tenant_isolation ON public.memberships USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: notification_templates tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.notification_templates USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
 
 
 --
@@ -2616,6 +2861,9 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261209195412'),
+('20261209195411'),
+('20261209195410'),
 ('20261124202438'),
 ('20261124202437'),
 ('20261124202436'),

@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "Plantillas por defecto en la provisión" do
+RSpec.describe Notifications::ProvisioningHook do
   let(:attributes) do
     {
       organization: { name: "Grupo Prueba" },
@@ -18,14 +18,14 @@ RSpec.describe "Plantillas por defecto en la provisión" do
   end
 
   it "registrarlo otra vez no duplica el hook" do
-    2.times { Notifications::ProvisioningHook.register }
+    2.times { described_class.register }
 
-    expect(Tenancy::ProvisionOrganization.hooks.count { |hook| hook == Notifications::ProvisioningHook }).to eq(1)
+    expect(Tenancy::ProvisionOrganization.hooks.count { |hook| hook == described_class }).to eq(1)
   end
 
   it "correr el hook dos veces no duplica las plantillas" do
     result = Tenancy::ProvisionOrganization.call(**attributes)
-    with_tenant(result.organization) { Notifications::ProvisioningHook.call(result) }
+    with_tenant(result.organization) { described_class.call(result) }
 
     expect(templates_of(result).size).to eq(2)
   end
@@ -35,7 +35,7 @@ RSpec.describe "Plantillas por defecto en la provisión" do
     company = create_in(organization, :company)
     create_in(organization, :notification_template, company:, content: { "subject" => "Propio {{when_short}}", "title" => "T", "intro" => "I", "footer_reason" => "F" })
 
-    message = with_tenant(organization) { Notifications::Templates.render(company:, key: "appointment_confirmation", channel: "email", data: { "when_short" => "hoy" }) }
+    message = with_tenant(organization) { Notifications::Templates.render(company:, key: "appointment_confirmation", channel: "email", data: { "when_short" => "hoy", "customer_first_name" => "Ana" }) }
 
     expect(message.subject).to eq("Propio hoy")
   end
@@ -44,7 +44,7 @@ RSpec.describe "Plantillas por defecto en la provisión" do
     organization = create(:organization)
     company = create_in(organization, :company, name: "Barbería")
 
-    message = with_tenant(organization) { Notifications::Templates.render(company:, key: "appointment_confirmation", channel: "email", data: { "when_short" => "hoy" }) }
+    message = with_tenant(organization) { Notifications::Templates.render(company:, key: "appointment_confirmation", channel: "email", data: { "when_short" => "hoy", "customer_first_name" => "Ana" }) }
 
     expect(message.subject).to eq("Su cita quedó reservada: hoy")
   end

@@ -48,3 +48,4 @@ Cada decisión relevante tiene su ADR ([plantilla](../templates/adr.md)). Un ADR
 | [0042](0042-importacion-csv.md) | Importación de clientes, servicios y profesionales desde CSV: previsualizar, confirmar y borrar el contenido | aceptada |
 | [0043](0043-rediseno-v2-del-panel.md) | Rediseño v2 del panel: agenda en filas, catálogos en modal, paneles flotantes y componentes propios de fecha y hora | aceptada (enmendada el 2026-11-30: horas en filas en la vista del día; ampliada el 2026-12-01: nueva cita en modal; enmendada el 2026-12-01: horario efectivo visible) |
 | [0044](0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md) | Reserva pública en tres pasos, confirmación que siempre se envía y autogestión desde el enlace | aceptada |
+| [0045](0045-pack-de-notificaciones-y-consentimientos.md) | Pack de notificaciones: consentimiento por canal, entregas idempotentes y envío por el outbox | aceptada |

@@ -4,7 +4,7 @@ RSpec.describe Notifications, ".deliver" do
   let(:organization) { create(:organization) }
   let(:company) { create_in(organization, :company, name: "Estética Rosa") }
   let(:customer) { create_in(organization, :customer, company:, full_name: "Mariela Pérez", email: "mariela@correo.com") }
-  let(:data) { { "when_short" => "jueves 10 de diciembre, 10:15 a. m." } }
+  let(:data) { { "when_short" => "jueves 10 de diciembre, 10:15 a. m.", "day_label" => "mañana" } }
 
   around { |example| with_tenant(organization) { example.run } }
   before { ActionMailer::Base.deliveries.clear }

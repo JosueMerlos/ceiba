@@ -46,22 +46,21 @@ RSpec.describe "Consentimientos del cliente: peticiones" do
     expect(rows).to be_empty
   end
 
-  context "con un consentimiento de otra empresa de la misma organización" do
-    let(:foreign_customer) { create_in(world.organization, :customer, company: world.company_b) }
-    let(:foreign_consent) { create_in(world.organization, :customer_consent, customer: foreign_customer) }
+  it "un consentimiento de otra empresa de la misma organización no se revoca desde esta ruta (404) y sigue vigente", :aggregate_failures do
+    foreign = create_in(world.organization, :customer, company: world.company_b)
+    consent = create_in(world.organization, :customer_consent, customer: foreign)
 
-    it "no se puede revocar desde esta ruta (404) y sigue vigente", :aggregate_failures do
-      delete "#{base}/#{foreign_consent.id}", headers: signed_in.csrf_headers
+    delete "#{base}/#{consent.id}", headers: signed_in.csrf_headers
 
-      expect(response).to have_http_status(:not_found)
-      expect(rows(foreign_customer.id).sole.revoked_at).to be_nil
-    end
+    expect(response).to have_http_status(:not_found)
+    expect(rows(foreign.id).sole.revoked_at).to be_nil
+  end
 
-    it "el cliente de otra empresa es 404" do
-      get base.sub(customer.id, foreign_customer.id)
+  it "el cliente de otra empresa es 404" do
+    foreign = create_in(world.organization, :customer, company: world.company_b)
+    get base.sub(customer.id, foreign.id)
 
-      expect(response).to have_http_status(:not_found)
-    end
+    expect(response).to have_http_status(:not_found)
   end
 
   it "el consentimiento de otro cliente de la misma empresa no se revoca por la ruta de este (404)" do

@@ -1,0 +1,58 @@
+<%- brand = @branding.color -%>
+<%- body_font = "font-family:'Figtree',Arial,Helvetica,sans-serif" -%>
+<%- display_font = "font-family:'Bricolage Grotesque','Figtree',Arial,Helvetica,sans-serif" -%>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= @message.subject %></title>
+</head>
+<body style="margin:0;padding:0;background-color:#F2F4EF;color:#17211C;<%= body_font %>;font-size:15px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F2F4EF">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background-color:#FFFFFF;border:1px solid #E4E8E0;border-radius:14px">
+<tr><td style="padding:20px 28px;border-bottom:1px solid #ECEEE8">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<%- if @branding.logo_url -%>
+<td style="padding-right:12px"><img src="<%= @branding.logo_url %>" height="40" alt="<%= @branding.name %>" style="display:block;height:40px;width:auto;border:0;border-radius:12px"></td>
+<%- else -%>
+<td style="padding-right:12px"><div aria-hidden="true" style="width:40px;height:40px;line-height:40px;border-radius:12px;background-color:<%= brand %>;color:#FFFFFF;<%= display_font %>;font-weight:700;font-size:14px;text-align:center"><%= @branding.initials %></div></td>
+<%- end -%>
+<td style="<%= display_font %>;font-weight:700;font-size:18px;color:#17211C"><%= @branding.name %></td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:24px 28px 28px">
+<h1 style="margin:0 0 16px;<%= display_font %>;font-weight:600;font-size:26px;line-height:1.2;color:#17211C"><%= @message.title %></h1>
+<p style="margin:0 0 16px;line-height:1.5;color:#2A332D"><%= @message.intro %></p>
+<%- if @message.details.any? -%>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;border:1px solid #ECEEE8;border-radius:12px">
+<%- @message.details.each_with_index do |(label, value), index| -%>
+<tr>
+<td width="90" valign="top" style="padding:12px 0 12px 18px;font-size:13px;color:#5B665E<%= ";border-top:1px solid #ECEEE8" if index.positive? %>"><%= label %></td>
+<td valign="top" style="padding:12px 18px 12px 16px;<%= "font-weight:700;" if index.zero? %>color:#17211C<%= ";border-top:1px solid #ECEEE8" if index.positive? %>"><%= value %></td>
+</tr>
+<%- end -%>
+</table>
+<%- end -%>
+<%- if @message.action -%>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr>
+<td style="border-radius:12px;background-color:<%= brand %>"><a href="<%= @message.action["url"] %>" style="display:inline-block;padding:14px 24px;color:#FFFFFF;font-weight:700;text-decoration:none;border-radius:12px"><%= @message.action["label"] %></a></td>
+</tr></table>
+<%- end -%>
+<%- if @message.note -%>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#5B665E"><%= @message.note %></p>
+<%- end -%>
+</td></tr>
+<tr><td style="padding:18px 28px;background-color:#F7F8F4;border-top:1px solid #ECEEE8;border-radius:0 0 14px 14px;font-size:12px;line-height:1.5;color:#46514A">
+<p style="margin:0 0 6px"><%= @message.footer_reason %><%- if @message.unsubscribe_url -%> <a href="<%= @message.unsubscribe_url %>" style="color:#46514A;font-weight:700"><%= t("notifications.email.unsubscribe") %></a><%- end -%></p>
+<%- if @message.contact_line -%>
+<p style="margin:0 0 6px"><%= @message.contact_line %></p>
+<%- end -%>
+<p style="margin:0"><%= t("notifications.email.sent_by", company: @branding.name) %></p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
