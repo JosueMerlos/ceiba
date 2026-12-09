@@ -127,15 +127,17 @@ export function ScheduleListEditor({
   }
 
   // A save asked for while the branch's week is on its way waits for it: its limits decide whether the week can go.
+  // It waits for the week it was asked for: editing meanwhile cancels it, since that week was never asked to be saved.
   const branchLoading = branchWeek?.status === "loading";
-  const [askedWhileLoading, setAskedWhileLoading] = useState(false);
-  const resumeOnArrival = useRef(false);
+  const [askedFor, setAskedFor] = useState<readonly SlotDraft[] | null>(null);
+  const resumeFor = useRef<readonly SlotDraft[] | null>(null);
+  const waiting = branchLoading && askedFor === drafts;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!onSave || validateSlots(drafts).size > 0) return;
-    resumeOnArrival.current = branchLoading;
-    setAskedWhileLoading(branchLoading);
+    resumeFor.current = branchLoading ? drafts : null;
+    setAskedFor(branchLoading ? drafts : null);
     if (!branchLoading) await submitWithinBranch();
   }
 
@@ -150,12 +152,15 @@ export function ScheduleListEditor({
     else await save();
   }
 
-  const resumeSubmit = useEffectEvent(() => void submitWithinBranch());
+  const resumeSubmit = useEffectEvent((asked: readonly SlotDraft[]) => {
+    if (asked === drafts) void submitWithinBranch();
+  });
   useEffect(() => {
-    if (branchLoading || !resumeOnArrival.current) return;
-    resumeOnArrival.current = false;
-    resumeSubmit();
-  }, [branchLoading, askedWhileLoading]);
+    const asked = resumeFor.current;
+    if (branchLoading || !asked) return;
+    resumeFor.current = null;
+    resumeSubmit(asked);
+  }, [branchLoading, askedFor]);
 
   async function save() {
     if (!onSave) return;
@@ -197,7 +202,7 @@ export function ScheduleListEditor({
         ) : null}
       </div>
 
-      {askedWhileLoading && branchLoading ? (
+      {waiting ? (
         <p role="status" className="text-[0.8125rem] text-muted-foreground">
           {t("catalog.schedule.list.branchWaiting")}
         </p>
