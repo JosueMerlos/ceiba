@@ -487,15 +487,24 @@ test("AC15-AC17: las bandas del martes tienen su motivo, no abren ni aceptan una
   await expect(owner).toHaveCount(2);
   await expect(branch).toHaveCount(2);
   await expect(owner.first()).toHaveText("No atiende");
-  await expect(owner.first()).toHaveAttribute("aria-label", "No atiende, no se puede agendar");
+  await expect(owner.first()).toHaveAccessibleName("No atiende, no se puede agendar");
   await expect(branch.first()).toHaveText("Sucursal cerrada");
-  await expect(branch.first()).toHaveAttribute(
-    "aria-label",
-    "Sucursal cerrada, no se puede agendar",
+  await expect(branch.first()).toHaveAccessibleName("Sucursal cerrada, no se puede agendar");
+  // What the pointer really lands on over the band, not just the band's own style.
+  await branch.first().scrollIntoViewIfNeeded();
+  const center = await branch.first().boundingBox();
+  if (!center) throw new Error("the branch band has no box");
+  const underPointer = await page.evaluate(
+    ([x, y]) => {
+      const node = document.elementFromPoint(x!, y!);
+      return {
+        inBand: node?.closest(".agenda-band") !== null,
+        cursor: node ? getComputedStyle(node).cursor : "",
+      };
+    },
+    [center.x + center.width / 2, center.y + center.height / 2],
   );
-  expect(await branch.first().evaluate((node) => getComputedStyle(node).cursor)).toBe(
-    "not-allowed",
-  );
+  expect(underPointer).toEqual({ inBand: true, cursor: "not-allowed" });
 
   // A click on a closed band opens nothing; the same click on a free gap opens the booking modal.
   await clickColumnAt(page, RAMIRO, "13:30");
