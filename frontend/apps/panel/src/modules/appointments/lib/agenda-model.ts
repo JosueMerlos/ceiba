@@ -1,5 +1,5 @@
 import type { components } from "@ceiba/api-client";
-import { closedReasons, type Interval } from "./effective-schedule";
+import { boundsOf, closedReasons, subtract, type Interval } from "./effective-schedule";
 import { ACTIVE_STATUSES } from "./agenda-status";
 import {
   clockOfMinutes,
@@ -19,12 +19,15 @@ export interface MinuteRange {
   endMinute: number;
 }
 
+/** What closes a stretch: the branch itself, the owner inside the branch's hours, or hours not known yet. */
+export type ClosedReason = "branch" | "owner" | "unknown";
+
 /**
  * Time that cannot be booked: closed hours, busy time (appointments the chips hide) or an absence, which carries its
  * reason and how it sits in the day's open hours (that decides how its band reads).
  */
 export type AgendaBlock = { resourceId: string; start: WallClock; end: WallClock } & (
-  | { kind: "closed"; reason?: "branch" | "owner" }
+  | { kind: "closed"; reason: ClosedReason }
   | { kind: "busy" }
   | { kind: "absence"; reason: string | null; span: "allDay" | "from" | "between" }
 );
@@ -68,31 +71,19 @@ export function mergeProfessionalColumns({
   return [...ids].map((id) => ({ id, title: nameOf(id) }));
 }
 
-function closedWithin(open: readonly Interval[], { startMinute, endMinute }: MinuteRange) {
-  const closed: Interval[] = [];
-  let cursor = startMinute;
-  for (const [start, end] of open) {
-    if (start > cursor) closed.push([cursor, Math.min(start, endMinute)]);
-    cursor = Math.max(cursor, end);
-  }
-  if (cursor < endMinute) closed.push([cursor, endMinute]);
-  return closed.filter(([start, end]) => start < end);
-}
-
 /** Whether an absence covers the day's open hours, runs until they end, or ends before. */
 function absenceSpan(open: readonly Interval[], start: number, end: number) {
-  const opens = open[0]?.[0];
-  const closes = open.at(-1)?.[1];
-  if (opens === undefined || closes === undefined) return "allDay" as const;
-  if (end < closes) return "between" as const;
-  return start <= opens ? ("allDay" as const) : ("from" as const);
+  const bounds = boundsOf(open);
+  if (!bounds) return "allDay" as const;
+  if (end < bounds.closes) return "between" as const;
+  return start <= bounds.opens ? ("allDay" as const) : ("from" as const);
 }
 
 export interface BlockColumn {
   id: string;
   openOn(weekday: number): readonly Interval[];
-  /** The branch's own hours that day, when the panel can read them: separates "closed" from "not attending". */
-  branchOpenOn?(weekday: number): readonly Interval[] | null;
+  /** The branch's own hours that day, or null when the panel cannot read them: separates "closed" from "not attending". */
+  branchOpenOn(weekday: number): readonly Interval[] | null;
   timeOffs: readonly TimeOff[];
 }
 
@@ -115,8 +106,8 @@ export function closedBlocks({
       const dayEnd = at(range.endMinute);
       const weekday = weekdayOf(day);
       const open = column.openOn(weekday);
-      const branchOpen = column.branchOpenOn?.(weekday) ?? null;
-      const closed = closedWithin(open, range).flatMap((gap) =>
+      const branchOpen = column.branchOpenOn(weekday);
+      const closed = subtract([range.startMinute, range.endMinute], open).flatMap((gap) =>
         closedReasons(gap, branchOpen).map((part): AgendaBlock => ({
           resourceId: column.id,
           start: at(part.start),
@@ -220,6 +211,7 @@ export function closeUnknownHours({
         start: `${day}T${start}`,
         end: `${day}T${end}`,
         kind: "closed",
+        reason: "unknown",
       })),
     ),
   ];

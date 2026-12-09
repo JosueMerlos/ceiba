@@ -12,14 +12,14 @@ import {
   agendaHandlers,
   type AgendaDropInfo,
 } from "../components/agenda-view/adapters/event-calendar";
+import type * as EventCalendarModule from "../components/agenda-view/adapters/event-calendar";
 import type { AgendaViewProps } from "../components/agenda-view/types";
 
 // The calendar needs layout that jsdom does not have: this stub keeps what the page hands it, and the tests drive the
 // adapter's real handlers with those props, the way the library calls them.
 const drawn = vi.hoisted(() => ({ props: null as AgendaViewProps | null }));
 vi.mock("../components/agenda-view/adapters/event-calendar", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("../components/agenda-view/adapters/event-calendar")>();
+  const actual = await importOriginal<typeof EventCalendarModule>();
   return {
     ...actual,
     default: (props: AgendaViewProps) => {

@@ -3,6 +3,7 @@ import type { AgendaLens } from "./agenda-lens";
 import type { AgendaAppointment, AgendaColumn } from "./agenda-model";
 import { STATUS_TONE } from "./agenda-status";
 import { minutesBetweenWalls, toWallClock } from "./agenda-time";
+import type { OwnerKind } from "./effective-schedule";
 
 export interface AppointmentLabels {
   title: string;
@@ -59,7 +60,7 @@ export function toCalendarResources({
   events: readonly AgendaViewEvent[];
   /** The column's open hours that day, in minutes (0 when closed all day); null while unknown. */
   openMinutesOf(id: string): number | null;
-  kind: "professional" | "resource";
+  kind: OwnerKind;
   labels: ColumnLabels;
 }): AgendaViewResource[] {
   const booked = new Map<string, { count: number; minutes: number }>();

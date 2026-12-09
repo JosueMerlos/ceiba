@@ -2,6 +2,7 @@ import { unwrap, useApiClient, type components } from "@ceiba/api-client";
 import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { PlainDate } from "../lib/agenda-time";
+import type { OwnerKind } from "../lib/effective-schedule";
 import { agendaKeys } from "./agenda";
 import { scheduleQuery } from "./catalog";
 import { everyProfessionalTimeOffQuery, professionalScheduleQuery } from "./professionals";
@@ -17,8 +18,6 @@ export interface OwnerAvailability {
   slots: readonly WeeklySlot[];
   timeOffs: readonly TimeOff[];
 }
-
-type OwnerKind = "professional" | "resource";
 
 const QUERIES = {
   professional: {

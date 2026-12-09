@@ -15,11 +15,11 @@ import {
   toDrafts,
   toPayload,
   validateSlots,
-  WEEK_ORDER,
   windowOf,
   type SchedulePayload,
   type SlotProblem,
 } from "../../lib/schedule";
+import { WEEK_ORDER } from "../../lib/agenda-time";
 import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import { CopyDayDialog } from "./copy-day-dialog";
 import { ScheduleAlerts } from "./schedule-alerts";

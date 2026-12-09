@@ -1,7 +1,7 @@
 import { createI18n, type TFunction } from "@ceiba/i18n";
 import { beforeAll, describe, expect, it } from "vitest";
 import { bandLabel } from "./agenda-bands";
-import type { AgendaBlock } from "./agenda-model";
+import type { AgendaBlock, ClosedReason } from "./agenda-model";
 
 let t: TFunction<"appointments">;
 beforeAll(async () => {
@@ -58,12 +58,12 @@ describe("bandLabel", () => {
   });
 
   it("una banda cerrada dice por qué: sucursal cerrada o el dueño no atiende", () => {
-    const closed = (reason?: "branch" | "owner"): AgendaBlock => ({
+    const closed = (reason: ClosedReason): AgendaBlock => ({
       resourceId: "p1",
       start: `${DAY}T12:00:00`,
       end: `${DAY}T13:00:00`,
       kind: "closed",
-      ...(reason ? { reason } : {}),
+      reason,
     });
     expect(label(closed("branch"), "professional", t)).toBe("Sucursal cerrada");
     expect(label(closed("owner"), "professional", t)).toBe("No atiende");
@@ -73,7 +73,13 @@ describe("bandLabel", () => {
   it("las horas cerradas sin motivo conocido y el tiempo ocupado no llevan texto", () => {
     expect(
       label(
-        { resourceId: "p1", start: `${DAY}T12:00:00`, end: `${DAY}T13:00:00`, kind: "closed" },
+        {
+          resourceId: "p1",
+          start: `${DAY}T12:00:00`,
+          end: `${DAY}T13:00:00`,
+          kind: "closed",
+          reason: "unknown",
+        },
         "professional",
         t,
       ),

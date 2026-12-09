@@ -1,26 +1,22 @@
 import type { components } from "@ceiba/api-client";
 import { clockAt, isClock, minutesOfClock, WEEK_ORDER, type Weekday } from "./agenda-time";
 import {
+  intersect,
   isBlocking,
   outsideRanges,
   rangesOn,
   type BranchBounds,
+  type Interval,
   type OutsideRange,
   type WeekRange,
 } from "./effective-schedule";
-
-export { WEEK_ORDER, clockAt };
-export type { BranchBounds, Weekday };
 
 type Slot = components["schemas"]["WeeklyScheduleSlot"];
 export type SchedulePayload = components["schemas"]["WeeklyScheduleInput"];
 
 /** One editable slot. `key` identifies the row in the UI only (a server id would change on every replace). */
-export interface SlotDraft {
+export interface SlotDraft extends WeekRange {
   key: string;
-  weekday: number;
-  start: string;
-  end: string;
 }
 
 export type SlotProblem = "required" | "endBeforeStart" | "overlap";
@@ -61,15 +57,11 @@ export function addSlotTo(
   const ends = drafts
     .filter((slot) => slot.weekday === weekday && isClock(slot.end))
     .map((slot) => minutesOfClock(slot.end));
-  const first = bounds
-    ? Math.max(bounds.opens, ...ends)
-    : ends.length > 0
-      ? Math.max(...ends)
-      : NEW_SLOT_START;
-  const limit = bounds ? bounds.closes : DAY_LAST_MINUTE;
-  if (first + MIN_SLOT_MINUTES > limit) return [...drafts];
-  const end = Math.min(clampToDay(first + NEW_SLOT_MINUTES), limit);
-  return [...drafts, { key, weekday, start: clockAt(first), end: clockAt(end) }];
+  const first = ends.length > 0 || bounds ? Math.max(bounds?.opens ?? 0, ...ends) : NEW_SLOT_START;
+  const window: Interval = bounds ? [bounds.opens, bounds.closes] : [0, DAY_LAST_MINUTE];
+  const [born] = intersect([[first, first + NEW_SLOT_MINUTES]], [window]);
+  if (!born || born[1] - born[0] < MIN_SLOT_MINUTES) return [...drafts];
+  return [...drafts, { key, weekday, start: clockAt(born[0]), end: clockAt(born[1]) }];
 }
 
 /**
@@ -112,8 +104,8 @@ export function resizeEnd(drafts: readonly SlotDraft[], key: string, end: string
 const REOPENED_DAY = { start: "09:00", end: "17:00" };
 
 /** A day switched back on: the slots it had in `entry`, or one 9:00–17:00 slot when it had none. With the branch's
- * bounds the restored slots are clipped to its opening and closing; when nothing is left inside, one short slot starts
- * at the opening. */
+ * bounds the restored slots are clipped to its opening and closing; when nothing is left inside, one slot starts at
+ * the opening. */
 export function reopenedDay(
   entry: readonly SlotDraft[],
   weekday: number,
@@ -121,27 +113,21 @@ export function reopenedDay(
   bounds?: BranchBounds,
 ): SlotDraft[] {
   const before = entry.filter((slot) => slot.weekday === weekday);
-  if (bounds) {
-    if (bounds.closes - bounds.opens < MIN_SLOT_MINUTES) return [];
-    const clipped = (before.length > 0 ? before : [REOPENED_DAY]).flatMap(({ start, end }) => {
-      if (!isClock(start) || !isClock(end)) return [];
-      const from = Math.max(minutesOfClock(start), bounds.opens);
-      const to = Math.min(minutesOfClock(end), bounds.closes);
-      return from < to ? [{ start: clockAt(from), end: clockAt(to) }] : [];
-    });
-    const ranges =
-      clipped.length > 0
-        ? clipped
-        : [
-            {
-              start: clockAt(bounds.opens),
-              end: clockAt(Math.min(bounds.opens + NEW_SLOT_MINUTES, bounds.closes)),
-            },
-          ];
-    return ranges.map(({ start, end }) => ({ key: newKey(), weekday, start, end }));
-  }
-  const ranges = before.length > 0 ? before : [REOPENED_DAY];
-  return ranges.map(({ start, end }) => ({ key: newKey(), weekday, start, end }));
+  const ranges = before.length > 0 ? before : [{ weekday, ...REOPENED_DAY }];
+  if (!bounds) return ranges.map(({ start, end }) => ({ key: newKey(), weekday, start, end }));
+  if (bounds.closes - bounds.opens < MIN_SLOT_MINUTES) return [];
+  const window: Interval[] = [[bounds.opens, bounds.closes]];
+  const clipped = intersect(rangesOn(ranges, weekday), window);
+  const kept =
+    clipped.length > 0
+      ? clipped
+      : intersect([[bounds.opens, bounds.opens + NEW_SLOT_MINUTES]], window);
+  return kept.map(([start, end]) => ({
+    key: newKey(),
+    weekday,
+    start: clockAt(start),
+    end: clockAt(end),
+  }));
 }
 
 /** The target days end up with exactly the source day's slots. */

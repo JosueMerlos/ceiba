@@ -15,10 +15,10 @@ import {
   toPayload,
   validateSlots,
   weekTotals,
-  WEEK_ORDER,
   windowOf,
   type SlotDraft,
 } from "./schedule";
+import { WEEK_ORDER } from "./agenda-time";
 
 const draft = (key: string, weekday: number, start: string, end: string): SlotDraft => ({
   key,

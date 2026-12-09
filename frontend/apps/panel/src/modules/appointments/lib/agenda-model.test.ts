@@ -81,7 +81,7 @@ describe("bloqueos", () => {
 
   it("marca lo cerrado alrededor de las franjas abiertas", () => {
     const blocks = closedBlocks({
-      columns: [{ id: "p1", openOn: () => [[540, 720]], timeOffs: [] }],
+      columns: [{ id: "p1", openOn: () => [[540, 720]], branchOpenOn: () => null, timeOffs: [] }],
       days: [WEDNESDAY],
       timeZone: MANAGUA,
       range,
@@ -162,6 +162,7 @@ describe("bloqueos", () => {
         {
           id: "p1",
           openOn: () => [[480, 1080]],
+          branchOpenOn: () => null,
           timeOffs: [timeOff("2026-11-17T20:00:00Z", "2026-11-18T16:00:00Z")],
         },
       ],
@@ -190,6 +191,7 @@ describe("bloqueos", () => {
             [480, 720],
             [780, 1080],
           ],
+          branchOpenOn: () => null,
           // 2:00 p. m. to 7:00 p. m. in Managua (UTC−6): past the 6:00 p. m. closing.
           timeOffs: [timeOff("2026-11-18T20:00:00Z", "2026-11-19T01:00:00Z", "Cita médica")],
         },
@@ -222,6 +224,7 @@ describe("bloqueos", () => {
         {
           id: "p1",
           openOn: () => [[540, 1020]],
+          branchOpenOn: () => null,
           timeOffs: [timeOff("2026-11-17T12:00:00Z", "2026-11-19T12:00:00Z")],
         },
       ],
@@ -238,6 +241,7 @@ describe("bloqueos", () => {
         {
           id: "p1",
           openOn: () => [[480, 1080]],
+          branchOpenOn: () => null,
           timeOffs: [timeOff("2026-11-20T15:00:00Z", "2026-11-20T16:00:00Z")],
         },
       ],
@@ -327,6 +331,7 @@ describe("closeUnknownHours", () => {
         start: `${DAY}T12:00:00`,
         end: `${DAY}T13:00:00`,
         kind: "closed" as const,
+        reason: "owner" as const,
       },
     ];
     expect(
@@ -339,7 +344,13 @@ describe("closeUnknownHours", () => {
       }),
     ).toEqual([
       ...known,
-      { resourceId: "luis", start: `${DAY}T08:00:00`, end: `${DAY}T18:00:00`, kind: "closed" },
+      {
+        resourceId: "luis",
+        start: `${DAY}T08:00:00`,
+        end: `${DAY}T18:00:00`,
+        kind: "closed",
+        reason: "unknown",
+      },
     ]);
   });
 
@@ -350,6 +361,7 @@ describe("closeUnknownHours", () => {
         start: `${DAY}T08:00:00`,
         end: `${DAY}T09:00:00`,
         kind: "closed" as const,
+        reason: "owner" as const,
       },
     ];
     expect(

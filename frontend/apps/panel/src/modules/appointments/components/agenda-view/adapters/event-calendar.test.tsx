@@ -279,6 +279,7 @@ describe("EventCalendarAdapter: día con horas en filas", () => {
               start: `${DAY}T12:00:00`,
               end: `${DAY}T13:00:00`,
               kind: "closed",
+              reason: "unknown",
             },
             {
               resourceId: "luis",

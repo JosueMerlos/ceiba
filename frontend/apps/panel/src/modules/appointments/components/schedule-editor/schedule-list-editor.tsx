@@ -26,21 +26,21 @@ import {
   clipDay,
   isBlocking,
   toRanges,
+  type OwnerKind,
   type BranchBounds,
   type OutsideRange,
 } from "../../lib/effective-schedule";
 import {
-  clockAt,
   outsideBranchProblems,
   sameWeek,
   toDrafts,
   toPayload,
   validateSlots,
-  WEEK_ORDER,
   type SchedulePayload,
   type SlotDraft,
   type SlotProblem,
 } from "../../lib/schedule";
+import { clockAt, WEEK_ORDER } from "../../lib/agenda-time";
 import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import { FormAlert } from "../form-alert";
 import {
@@ -51,7 +51,6 @@ import {
 } from "./schedule-editor-state";
 
 type WeeklyScheduleSlot = components["schemas"]["WeeklyScheduleSlot"];
-type OwnerKind = "professional" | "resource";
 
 export interface ScheduleListEditorProps {
   slots: readonly WeeklyScheduleSlot[];
@@ -192,7 +191,7 @@ export function ScheduleListEditor({
 
   function adjustDay(weekday: number) {
     if (!branchSlots) return;
-    dispatch({ type: "replaceDay", weekday, slots: clipDay(drafts, weekday, branchSlots) });
+    dispatch({ type: "replaceDay", weekday, slots: clipDay(drafts, branchSlots, weekday) });
   }
 
   const content = (

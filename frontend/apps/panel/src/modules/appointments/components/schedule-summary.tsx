@@ -2,8 +2,9 @@ import { formatClock, useTranslation } from "@ceiba/i18n";
 import { Badge } from "@ceiba/ui";
 import type { BranchWeek } from "../api/catalog";
 import type { WeeklyScheduleSlot } from "../api/shared";
-import { effectiveWeek } from "../lib/effective-schedule";
-import { sameWeek, summarizeWeek, toDrafts, type DaySummary, type Weekday } from "../lib/schedule";
+import { effectiveWeek, type OwnerKind } from "../lib/effective-schedule";
+import type { Weekday } from "../lib/agenda-time";
+import { sameWeek, summarizeWeek, toDrafts, type DaySummary } from "../lib/schedule";
 
 /** The week's rows as one line: "Lun–Vie: 8:00 a. m. – 12:00 p. m., …". */
 const rowsText = (
@@ -33,7 +34,7 @@ export function ScheduleSummary({
   slots: readonly WeeklyScheduleSlot[];
   /** The branch's week, with its loading and unreadable states. */
   branchWeek?: BranchWeek;
-  ownerKind?: "professional" | "resource";
+  ownerKind?: OwnerKind;
 }) {
   const { t } = useTranslation("appointments");
   const declared = toDrafts(slots);

@@ -2,7 +2,8 @@ import type { components } from "@ceiba/api-client";
 import { clockAt, isClock, minutesOfClock, WEEK_ORDER } from "./agenda-time";
 
 type WeeklyScheduleSlot = components["schemas"]["WeeklyScheduleSlot"];
-type OwnerKind = "professional" | "resource";
+/** Who an hour belongs to: a person or a place. */
+export type OwnerKind = "professional" | "resource";
 
 /** Minutes since local midnight: [start, end). */
 export type Interval = readonly [number, number];
@@ -73,34 +74,31 @@ export function subtract([start, end]: Interval, covered: readonly Interval[]): 
 }
 
 /** A professional works inside the branch's hours; without hours of their own they are closed. */
-export function openForProfessional(
-  branch: readonly WeeklyScheduleSlot[] | null,
-  own: readonly WeeklyScheduleSlot[],
-  weekday: number,
-): Interval[] {
-  const mine = slotsOn(own, weekday);
-  return branch ? intersect(slotsOn(branch, weekday), mine) : mine;
+function openForProfessional(branch: Interval[] | null, own: Interval[]): Interval[] {
+  return branch ? intersect(branch, own) : own;
 }
 
-/** A resource without hours of its own follows the branch. */
-export function openForResource(
-  branch: readonly WeeklyScheduleSlot[],
-  own: readonly WeeklyScheduleSlot[],
-  weekday: number,
-): Interval[] {
-  const opening = slotsOn(branch, weekday);
-  return own.length === 0 ? opening : intersect(opening, slotsOn(own, weekday));
+/** A resource without hours of its own follows the branch; unknown branch hours leave it closed. */
+function openForResource(branch: Interval[] | null, own: Interval[], hasOwnWeek: boolean) {
+  if (!branch) return [];
+  return hasOwnWeek ? intersect(branch, own) : branch;
 }
 
-/** The hours that can actually be booked for an owner on one day of the branch's week. */
+/**
+ * The hours that can actually be booked for an owner on one day of the week: the only entry to the rule of the
+ * availability engine (branch ∩ owner). `branch` is null when the panel cannot read the branch's week.
+ */
 export function effectiveRanges(
-  weekday: number,
   branch: readonly WeeklyScheduleSlot[] | null,
   own: readonly WeeklyScheduleSlot[],
   ownerKind: OwnerKind,
+  weekday: number,
 ): Interval[] {
-  if (ownerKind === "resource") return branch ? openForResource(branch, own, weekday) : [];
-  return openForProfessional(branch, own, weekday);
+  const branchDay = branch ? slotsOn(branch, weekday) : null;
+  const ownDay = slotsOn(own, weekday);
+  return ownerKind === "resource"
+    ? openForResource(branchDay, ownDay, own.length > 0)
+    : openForProfessional(branchDay, ownDay);
 }
 
 /** The effective week as editable ranges, Monday first: what the detail and the summary read. */
@@ -110,7 +108,7 @@ export function effectiveWeek(
   ownerKind: OwnerKind,
 ): WeekRange[] {
   return WEEK_ORDER.flatMap((weekday) =>
-    effectiveRanges(weekday, branch, own, ownerKind).map(([start, end]) => ({
+    effectiveRanges(branch, own, ownerKind, weekday).map(([start, end]) => ({
       weekday,
       start: clockAt(start),
       end: clockAt(end),
@@ -118,18 +116,18 @@ export function effectiveWeek(
   );
 }
 
-/** The first opening and last closing of the branch's day, or null when it closes. */
-export function branchBounds(
-  branch: readonly WeeklyScheduleSlot[] | null,
-  weekday: number,
-): BranchBounds | null {
-  const day = slotsOn(branch ?? [], weekday);
-  if (day.length === 0) return null;
+/** The first opening and the last closing of a set of stretches, or null when there are none. */
+export function boundsOf(intervals: readonly Interval[]): BranchBounds | null {
+  if (intervals.length === 0) return null;
   return {
-    opens: Math.min(...day.map(([start]) => start)),
-    closes: Math.max(...day.map(([, end]) => end)),
+    opens: Math.min(...intervals.map(([start]) => start)),
+    closes: Math.max(...intervals.map(([, end]) => end)),
   };
 }
+
+/** The first opening and last closing of the branch's day, or null when it closes. */
+export const branchBounds = (branch: readonly WeeklyScheduleSlot[], weekday: number) =>
+  boundsOf(slotsOn(branch, weekday));
 
 /**
  * Which stretches of an owner's range fall outside the branch's open hours, and how: before the first opening, after
@@ -139,9 +137,9 @@ export function outsideRanges(
   branchDay: readonly Interval[],
   [start, end]: Interval,
 ): OutsideRange[] {
-  if (branchDay.length === 0) return [{ kind: "branchClosed", start, end }];
-  const opens = Math.min(...branchDay.map(([open]) => open));
-  const closes = Math.max(...branchDay.map(([, close]) => close));
+  const bounds = boundsOf(branchDay);
+  if (!bounds) return [{ kind: "branchClosed", start, end }];
+  const { opens, closes } = bounds;
   return subtract([start, end], branchDay).map(([from, to]) => ({
     kind: to <= opens ? "beforeOpen" : from >= closes ? "afterClose" : "gap",
     start: from,
@@ -154,22 +152,19 @@ export const isBlocking = (parts: readonly OutsideRange[]) =>
   parts.some((part) => part.kind !== "gap");
 
 /**
- * The owner's ranges of one day clipped to the branch: a range that crosses the lunch break comes out in two. Empty
- * stretches are dropped, so a closed branch day leaves nothing.
+ * The owner's complete ranges of one day clipped to the branch: a range that crosses the lunch break comes out in two.
+ * A half-typed range has no hours yet, so it leaves nothing; neither does a closed branch day.
  */
 export function clipDay(
-  drafts: readonly { weekday: number; start: string; end: string }[],
-  weekday: number,
+  drafts: readonly WeekRange[],
   branch: readonly WeeklyScheduleSlot[],
-): Array<{ weekday: number; start: string; end: string }> {
-  const open = slotsOn(branch, weekday);
-  return drafts
-    .filter((draft) => draft.weekday === weekday)
-    .flatMap((draft) =>
-      intersect(open, [[minutesOfClock(draft.start), minutesOfClock(draft.end)]]).map(
-        ([start, end]) => ({ weekday, start: clockAt(start), end: clockAt(end) }),
-      ),
-    );
+  weekday: number,
+): WeekRange[] {
+  return intersect(slotsOn(branch, weekday), rangesOn(drafts, weekday)).map(([start, end]) => ({
+    weekday,
+    start: clockAt(start),
+    end: clockAt(end),
+  }));
 }
 
 /**

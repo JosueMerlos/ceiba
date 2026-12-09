@@ -6,9 +6,9 @@ import {
   resizeEnd,
   resizeStart,
   slotProblem,
-  type BranchBounds,
   type SlotDraft,
 } from "../../lib/schedule";
+import type { BranchBounds } from "../../lib/effective-schedule";
 
 export type EditorMode = "read" | "edit";
 

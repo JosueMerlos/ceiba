@@ -1,6 +1,7 @@
 import type { TFunction } from "@ceiba/i18n";
-import type { AgendaBlock } from "./agenda-model";
+import type { AgendaBlock, ClosedReason } from "./agenda-model";
 import { clockOfWall } from "./agenda-time";
+import type { OwnerKind } from "./effective-schedule";
 
 const SPAN_KEY = {
   professional: { allDay: "absentAllDay", from: "absentFrom", between: "absentBetween" },
@@ -9,26 +10,33 @@ const SPAN_KEY = {
     from: "outOfServiceFrom",
     between: "outOfServiceBetween",
   },
-} as const;
+} as const satisfies Record<OwnerKind, Record<string, string>>;
 
-/** The text of a band: an absence with its reason, or why the hours are closed; unknown hours have none. */
+const CLOSED_KEY = {
+  professional: { branch: "branchClosed", owner: "ownerOff", unknown: null },
+  resource: { branch: "branchClosed", owner: "resourceOff", unknown: null },
+} as const satisfies Record<OwnerKind, Record<ClosedReason, string | null>>;
+
+/** The text of a band: an absence with its reason, or why the hours are closed; busy time and unknown hours have none. */
 export function bandLabel(
   block: AgendaBlock,
-  ownerKind: "professional" | "resource",
+  ownerKind: OwnerKind,
   t: TFunction<"appointments">,
 ): string | undefined {
-  if (block.kind === "closed") {
-    if (block.reason === "branch") return t("agenda.band.branchClosed");
-    if (block.reason === "owner") {
-      return t(ownerKind === "professional" ? "agenda.band.ownerOff" : "agenda.band.resourceOff");
+  switch (block.kind) {
+    case "busy":
+      return undefined;
+    case "closed": {
+      const key = CLOSED_KEY[ownerKind][block.reason];
+      return key ? t(`agenda.band.${key}`) : undefined;
     }
-    return undefined;
+    case "absence": {
+      const text = t(`agenda.band.${SPAN_KEY[ownerKind][block.span]}`, {
+        start: clockOfWall(block.start),
+        end: clockOfWall(block.end),
+      });
+      const reason = block.reason?.trim();
+      return reason ? t("agenda.band.withReason", { text, reason }) : text;
+    }
   }
-  if (block.kind !== "absence") return undefined;
-  const text = t(`agenda.band.${SPAN_KEY[ownerKind][block.span]}`, {
-    start: clockOfWall(block.start),
-    end: clockOfWall(block.end),
-  });
-  const reason = block.reason?.trim();
-  return reason ? t("agenda.band.withReason", { text, reason }) : text;
 }

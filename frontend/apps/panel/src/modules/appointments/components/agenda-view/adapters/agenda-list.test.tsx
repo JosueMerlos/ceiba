@@ -47,7 +47,9 @@ function props(overrides: Partial<AgendaViewProps> = {}): AgendaViewProps {
         end: at("10:45"),
       }),
     ],
-    blocks: [{ resourceId: "luis", start: at("12:00"), end: at("13:00"), kind: "closed" }],
+    blocks: [
+      { resourceId: "luis", start: at("12:00"), end: at("13:00"), kind: "closed", reason: "owner" },
+    ],
     range: { startMinute: 8 * 60, endMinute: 14 * 60 },
     stepMinutes: 15,
     now: null,

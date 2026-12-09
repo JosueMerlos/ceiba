@@ -7,8 +7,6 @@ import {
   effectiveRanges,
   effectiveWeek,
   outsideRanges,
-  openForProfessional,
-  openForResource,
   slotsOn,
   subtract,
 } from "./effective-schedule";
@@ -50,29 +48,40 @@ const branchDay = (weekday: number) => slotsOn(branchWeek, weekday);
 
 describe("franjas abiertas (la misma regla del motor de disponibilidad)", () => {
   it("un profesional abre en la intersección de la sucursal y su horario", () => {
-    expect(openForProfessional(branchWeek, [slot(3, "07:00", "12:00")], 3)).toEqual([[540, 720]]);
+    expect(effectiveRanges(branchWeek, [slot(3, "07:00", "12:00")], "professional", 3)).toEqual([
+      [540, 720],
+    ]);
   });
 
   it("un profesional sin franjas propias queda cerrado", () => {
-    expect(openForProfessional(branchWeek, [], 3)).toEqual([]);
+    expect(effectiveRanges(branchWeek, [], "professional", 3)).toEqual([]);
   });
 
   it("sin horario de sucursal disponible (rol profesional) usa solo el propio", () => {
-    expect(openForProfessional(null, [slot(3, "07:00", "12:00")], 3)).toEqual([[420, 720]]);
+    expect(effectiveRanges(null, [slot(3, "07:00", "12:00")], "professional", 3)).toEqual([
+      [420, 720],
+    ]);
   });
 
   it("un recurso sin franjas hereda la sucursal y con franjas intersecta", () => {
-    expect(openForResource(branchWeek, [], 3)).toEqual([
+    expect(effectiveRanges(branchWeek, [], "resource", 3)).toEqual([
       [540, 780],
       [840, 1080],
     ]);
-    expect(openForResource(branchWeek, [slot(3, "17:00", "20:00")], 3)).toEqual([[1020, 1080]]);
+    expect(effectiveRanges(branchWeek, [slot(3, "17:00", "20:00")], "resource", 3)).toEqual([
+      [1020, 1080],
+    ]);
+  });
+
+  it("un recurso con franjas en otro día queda cerrado el día que no tiene; sin la sucursal, cerrado", () => {
+    expect(effectiveRanges(branchWeek, [slot(1, "09:00", "12:00")], "resource", 3)).toEqual([]);
+    expect(effectiveRanges(null, [], "resource", 3)).toEqual([]);
   });
 });
 
 describe("horario efectivo del escenario", () => {
   it("el lunes de Don Efraín queda dentro de la sucursal, con su apertura y su cierre", () => {
-    expect(effectiveRanges(MONDAY, branchWeek, efrainWeek, "professional")).toEqual([
+    expect(effectiveRanges(branchWeek, efrainWeek, "professional", MONDAY)).toEqual([
       [540, 720],
       [840, 1020],
     ]);
@@ -80,13 +89,13 @@ describe("horario efectivo del escenario", () => {
   });
 
   it("el martes de Ramiro no tiene nada fuera y el recurso sin franjas sigue la sucursal", () => {
-    expect(effectiveRanges(TUESDAY, branchWeek, ramiroWeek, "professional")).toEqual([
+    expect(effectiveRanges(branchWeek, ramiroWeek, "professional", TUESDAY)).toEqual([
       [540, 780],
       [840, 1080],
     ]);
     expect(outsideRanges(branchDay(TUESDAY), [540, 780])).toEqual([]);
     expect(outsideRanges(branchDay(TUESDAY), [840, 1080])).toEqual([]);
-    expect(effectiveRanges(MONDAY, branchWeek, [], "resource")).toEqual([
+    expect(effectiveRanges(branchWeek, [], "resource", MONDAY)).toEqual([
       [540, 780],
       [840, 1080],
     ]);
@@ -97,7 +106,7 @@ describe("horario efectivo del escenario", () => {
     expect(outsideRanges(branchDay(SATURDAY), [480, 720])).toEqual([
       { kind: "branchClosed", start: 480, end: 720 },
     ]);
-    expect(effectiveRanges(SATURDAY, branchWeek, efrainWeek, "professional")).toEqual([]);
+    expect(effectiveRanges(branchWeek, efrainWeek, "professional", SATURDAY)).toEqual([]);
   });
 
   it("la semana efectiva trae solo las franjas que quedan abiertas, en orden de lunes a domingo", () => {
@@ -135,7 +144,7 @@ describe("tramos fuera de la sucursal", () => {
   });
 
   it("una franja de longitud cero no es efectiva", () => {
-    expect(openForProfessional(branchWeek, [slot(1, "09:00", "09:00")], 1)).toEqual([]);
+    expect(effectiveRanges(branchWeek, [slot(1, "09:00", "09:00")], "professional", 1)).toEqual([]);
   });
 });
 
@@ -146,7 +155,7 @@ describe("clipDay", () => {
   ];
 
   it("recorta cada franja y parte la que cruza el almuerzo", () => {
-    expect(clipDay(drafts, MONDAY, branchWeek)).toEqual([
+    expect(clipDay(drafts, branchWeek, MONDAY)).toEqual([
       { weekday: MONDAY, start: "09:00", end: "12:00" },
       { weekday: MONDAY, start: "12:00", end: "13:00" },
       { weekday: MONDAY, start: "14:00", end: "15:00" },
@@ -160,15 +169,15 @@ describe("clipDay", () => {
           { weekday: MONDAY, start: "", end: "12:00" },
           { weekday: MONDAY, start: "14:00", end: "16:00" },
         ],
-        MONDAY,
         branchWeek,
+        MONDAY,
       ),
     ).toEqual([{ weekday: MONDAY, start: "14:00", end: "16:00" }]);
   });
 
   it("un día cerrado no deja franjas", () => {
     expect(
-      clipDay([{ weekday: SATURDAY, start: "08:00", end: "12:00" }], SATURDAY, branchWeek),
+      clipDay([{ weekday: SATURDAY, start: "08:00", end: "12:00" }], branchWeek, SATURDAY),
     ).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@ import { useCan } from "../../../platform/permissions/can";
 import { useBranchWeek, type Branch } from "../api/catalog";
 import type { OwnerApi, SaveSchedule } from "../api/owners";
 import type { TimeOff, TimeOffInput, WeeklyScheduleSlot } from "../api/shared";
+import type { OwnerKind } from "../lib/effective-schedule";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { TimeOffForm } from "./time-off-form";
 import { TimeOffsList } from "./time-offs-list";
@@ -151,7 +152,7 @@ export function OwnerBranchReadSections({
   api: OwnerApi;
   ownerId: string;
   branch: Branch;
-  ownerKind: "professional" | "resource";
+  ownerKind: OwnerKind;
 }) {
   const { t } = useTranslation("appointments");
   const { scheduleRead, timeOffRead } = useOwnerAccess();

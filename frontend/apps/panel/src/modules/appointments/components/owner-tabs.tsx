@@ -5,6 +5,7 @@ import { apiErrorMessages } from "../../../platform/forms/api-error-messages";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { useBranchWeek, useFetchBranchSchedule, type Branch } from "../api/catalog";
 import type { OwnerReads, OwnerWrites } from "../api/owners";
+import type { OwnerKind } from "../lib/effective-schedule";
 import { TimeOffsSection } from "./owner-sections";
 import { ScheduleListEditor } from "./schedule-editor/schedule-list-editor";
 
@@ -30,7 +31,7 @@ export function OwnerScheduleTab({
 }: OwnerTabProps & {
   slots: OwnerReads["schedule"];
   branch: Branch;
-  ownerKind: "professional" | "resource";
+  ownerKind: OwnerKind;
   /** Next to the title: which of the owner's branches is on screen. */
   switcher?: ReactNode;
   formId?: string;
