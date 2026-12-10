@@ -54,7 +54,10 @@ RSpec.describe Notifications::ImportConsent do
   end
 
   context "con un cliente que ya existía" do
-    let!(:luis) { create_in(organization, :customer, company:, full_name: "Luis Ruiz", phone_e164: "+50588000002") }
+    # Same data as the file's row: without the consent, the row changes nothing.
+    def luis = @luis ||= create_in(organization, :customer, company:, full_name: "Luis Ruiz", phone_e164: "+50588000002")
+
+    before { luis }
 
     def grant_and_withdraw(source)
       with_tenant(organization) do
@@ -72,7 +75,7 @@ RSpec.describe Notifications::ImportConsent do
 
       expect(consents.select { it.customer_id == luis.id }.map { [ it.source, it.revoke_source ] }).to eq([ [ "staff_entry", "staff_entry" ] ])
       expect(luis_row(batch).slice(:status, :error_codes))
-        .to eq("status" => "updated", "error_codes" => { "consentimiento_recordatorios" => "previously_withdrawn" })
+        .to eq("status" => "skipped", "error_codes" => { "consentimiento_recordatorios" => "previously_withdrawn" })
     end
 
     it "un retiro por archivar no lo impide: el archivo restaura al cliente y registra lo declarado", :aggregate_failures do

@@ -6,10 +6,17 @@ RSpec.describe Customers::Importer, "#apply" do
   let(:declaration) { Imports::ConsentDeclaration.new(import_batch_id: SecureRandom.uuid_v7, declared_by_id: SecureRandom.uuid_v7) }
   let(:calls) { [] }
 
-  # The recorder another pack registers by name; this one answers whether the consent became newly in force.
-  def register_recorder(granted: true)
+  # The recorder another pack registers by name; this one answers which channels became newly in force and which it
+  # refused because the customer had withdrawn them.
+  def register_recorder(granted: true, refused: [])
     probe_calls = calls
-    stub_const("ImportConsentProbe", Class.new { define_singleton_method(:call) { |**arguments| probe_calls.push(arguments) && granted } })
+    result = Data.define(:granted, :refused)
+    stub_const("ImportConsentProbe", Class.new do
+      define_singleton_method(:call) do |**arguments|
+        probe_calls.push(arguments)
+        result.new(granted: granted ? arguments[:channels] - refused : [], refused:)
+      end
+    end)
     allow(Rails.configuration.x.customers).to receive(:import_consent_recorder).and_return("ImportConsentProbe")
   end
 
@@ -66,6 +73,14 @@ RSpec.describe Customers::Importer, "#apply" do
     existing
 
     expect(apply(mode: "update")).to eq(:skipped)
+  end
+
+  it "un canal que el cliente retiró se avisa en la fila, que igual se escribe" do
+    register_recorder(granted: false, refused: [ "whatsapp" ])
+    existing
+
+    expect(apply(mode: "update"))
+      .to eq(Imports::AppliedRow.new(status: :skipped, notices: { "consentimiento_recordatorios" => "previously_withdrawn" }))
   end
 
   it "el archivo restaura al archivado antes de registrar su consentimiento" do

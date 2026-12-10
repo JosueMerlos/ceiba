@@ -71,6 +71,7 @@ export const imports = {
     consentimiento_recordatorios: {
       invalid: "debe ser whatsapp, correo o ambos",
       email_missing: "pide recordatorios por correo y la fila no trae correo",
+      previously_withdrawn: "el cliente retiró ese consentimiento: no se vuelve a registrar",
     },
     moneda: { mismatch: "no es la moneda de la empresa" },
   },

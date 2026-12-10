@@ -9,6 +9,8 @@ module Customers
   # at preview, so a malformed one is a row error before anyone confirms, but it is recorded only when the confirmer
   # declared holding its evidence (`consent`). It goes through the recorder another pack registers by name, as this pack
   # cannot depend on the one that keeps consents. A skipped row records nothing: the existing customer stays untouched.
+  # A channel the customer withdrew is not granted again by a file: the row is written with a `previously_withdrawn`
+  # notice instead.
   class Importer < Imports::Importer
     COLUMNS = {
       "nombre" => :full_name, "telefono" => :phone_e164, "correo" => :email, "notas" => :notes,
@@ -38,9 +40,13 @@ module Customers
 
     def apply(attributes, mode:)
       outcome, customer = write(attributes.except(:consent), mode:)
-      return outcome unless customer && grant_consent(customer, attributes[:consent])
+      result = customer && grant_consent(customer, attributes[:consent])
+      return outcome unless result
 
-      outcome == :skipped ? :updated : outcome
+      outcome = :updated if outcome == :skipped && result.granted.any?
+      return outcome if result.refused.empty?
+
+      Imports::AppliedRow.new(status: outcome, notices: { "consentimiento_recordatorios" => "previously_withdrawn" })
     end
 
     private
@@ -108,10 +114,10 @@ module Customers
       [ :restored, customer ]
     end
 
-    # Whether the row's consent became newly in force. Only with the confirmer's declaration, and after the customer exists
-    # and is active: the recorder refuses an archived one.
+    # The recorder's result (`granted` and `refused` channels), or nil without consent to record. Only with the
+    # confirmer's declaration, and after the customer exists and is active: the recorder refuses an archived one.
     def grant_consent(customer, consent)
-      return false unless consent && self.consent
+      return unless consent && self.consent
 
       recorder.call(company_id:, customer_id: customer.id, channels: consent[:channels],
                     evidence: { import_batch_id: self.consent.import_batch_id, actor_id: self.consent.declared_by_id,

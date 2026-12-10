@@ -37,7 +37,8 @@ module Imports
 
       ApplicationRecord.transaction(requires_new: true) do
         outcome = importer.apply(attributes, mode:)
-        row.update!(status: outcome.to_s, payload: nil)
+        outcome = AppliedRow.new(status: outcome, notices: {}) if outcome.is_a?(Symbol)
+        row.update!(status: outcome.status.to_s, payload: nil, error_codes: outcome.notices)
       end
     rescue ActiveRecord::RecordInvalid => error
       mark_failed(row, importer.error_codes_for(error.record))
