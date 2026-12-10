@@ -94,7 +94,7 @@ RSpec.describe Appointments::PublicBooking do
   end
 
   describe "consentimiento de recordatorios por canal" do
-    let(:evidence) { { ip: "190.212.10.4", user_agent: "Mozilla/5.0" } }
+    def evidence = { ip: "190.212.10.4", user_agent: "Mozilla/5.0" }
 
     def consent(appointment, channel)
       Notifications::Consent.current(company:, customer: appointment.customer_id, purpose: "appointment_reminders", channel:)
@@ -112,7 +112,7 @@ RSpec.describe Appointments::PublicBooking do
 
       expect(channels(appointment)).to eq(%w[email])
       expect(record.source).to eq("public_booking")
-      expect(record.evidence).to eq("ip" => "190.212.10.4", "user_agent" => "Mozilla/5.0")
+      expect(Notifications::CustomerConsent.find(record.id).evidence).to eq("ip" => "190.212.10.4", "user_agent" => "Mozilla/5.0")
     end
 
     it "con solo WhatsApp lo registra por WhatsApp" do

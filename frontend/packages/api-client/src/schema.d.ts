@@ -7114,7 +7114,7 @@ export interface components {
             starts_at: string;
             total: components["schemas"]["AvailabilityPrice"];
         };
-        /** @description Reserva desde la página pública. `professional_id` es el profesional concreto del hueco elegido (también con «Cualquiera»). `customer.phone` es el número nacional (8 dígitos en Nicaragua). `reminders` es el consentimiento para recordatorios por canal: nunca marcado por defecto; `email` solo con un correo escrito. */
+        /** @description Reserva desde la página pública. `professional_id` es el profesional concreto del hueco elegido (también con «Cualquiera»). `customer.phone` es el número nacional (8 dígitos en Nicaragua). `reminders` es el consentimiento para recordatorios por canal: nunca marcado por defecto; `email` solo con un correo escrito (si no, 422 `reminders.email` `email_required`). Cada canal marcado queda como consentimiento con origen `public_booking`, la IP y el navegador; el de correo, solo si el cliente no tenía otro correo. */
         PublicAppointmentInput: {
             /** Format: uuid */
             branch_id: string;

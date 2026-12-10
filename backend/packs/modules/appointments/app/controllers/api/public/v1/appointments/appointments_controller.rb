@@ -23,7 +23,7 @@ module Api
           idempotent :create, required: true
           public_visible_errors %i[customer.full_name blank], %i[customer.full_name too_short], %i[customer.full_name too_long],
                                 %i[customer.phone blank], %i[customer.phone invalid], %i[customer.email invalid], %i[customer.email too_long],
-                                %i[notes too_long], %i[starts_at in_the_past], %i[starts_at not_on_minute], %i[professional_id any_not_allowed],
+                                %i[reminders.email email_required], %i[notes too_long], %i[starts_at in_the_past], %i[starts_at not_on_minute], %i[professional_id any_not_allowed],
                                 on: [ ::Appointments::Availability::InvalidRequest, ::Appointments::InvalidBooking ]
           # The panel may say the person is busy in another company of the group; an anonymous visitor only learns the slot is gone.
           rescue_from(::Appointments::PersonUnavailable) { render_problem(::Appointments::SlotUnavailable.new) }
@@ -34,7 +34,8 @@ module Api
             opening = ::Appointments::PublicAvailability::Gate.open!(company:, branch_id: values[:branch_id], service_ids: values[:service_ids],
                                                                     professional_id: values[:professional_id])
             appointment = ::Appointments::PublicBooking.call(company:, **opening.to_h, starts_at: values[:starts_at], customer: values[:customer],
-                                                             notes: values[:notes])
+                                                             notes: values[:notes], reminders: values[:reminders],
+                                                             evidence: { ip: request.remote_ip, user_agent: request.user_agent }.compact)
             render json: { data: serialize(appointment, opening) }, status: :created
           end
 
@@ -43,9 +44,8 @@ module Api
           def booking_params
             values = typed_params(branch_id: String, professional_id: String, starts_at: String, notes: String)
             %i[branch_id professional_id starts_at].each { |name| raise ActionController::ParameterMissing, name if values[name].blank? }
-            validate_reminders!
             { branch_id: uuid(values[:branch_id], :branch_id), professional_id: professional_param(values[:professional_id]),
-              starts_at: instant(values[:starts_at], :starts_at), notes: values[:notes], service_ids:, customer: }
+              starts_at: instant(values[:starts_at], :starts_at), notes: values[:notes], service_ids:, customer:, reminders: }
           end
 
           def service_ids
@@ -63,8 +63,7 @@ module Api
             strict_object(raw, %w[full_name phone email], name: :customer) { |value| value.nil? || value.is_a?(String) }
           end
 
-          # Recorded with the consent, once that exists; until then only its shape is checked.
-          def validate_reminders!
+          def reminders
             raw = request.request_parameters.fetch("reminders", {})
             raise ActionController::BadRequest, "reminders must be an object" unless raw.is_a?(Hash)
 

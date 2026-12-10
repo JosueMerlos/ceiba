@@ -35,7 +35,7 @@ RSpec.describe "API pública v1: reservar una cita" do
   after { travel_back }
 
   def reserve(slug: self.slug, key: self.key, **overrides)
-    headers = { "CONTENT_TYPE" => "application/json" }
+    headers = { "CONTENT_TYPE" => "application/json", "HTTP_USER_AGENT" => "Mozilla/5.0 (Android)" }
     headers["Idempotency-Key"] = key if key
     post "/api/public/v1/c/#{slug}/appointments", params: attributes.merge(overrides).to_json, headers:
   end

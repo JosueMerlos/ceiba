@@ -30,3 +30,5 @@ dependencies:
   - "packs/platform/customers"
   # The catalog (services, professionals) is imported from CSV through the imports pack (Imports::Importer, Imports::Registry).
   - "packs/platform/imports"
+  # The reminder channels the visitor ticks on the public page are their consent (Notifications::Consent.grant).
+  - "packs/platform/notifications"
