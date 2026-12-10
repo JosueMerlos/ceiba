@@ -94,10 +94,13 @@ export function ScheduleSummary({
   );
 }
 
+// Three lines of decreasing width, like a week summarized in a few runs of days.
+const SKELETON_LINES = ["w-4/5", "w-3/5", "w-2/5"] as const;
+
 function SummarySkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-label={label} className="grid w-full max-w-64 gap-1.5">
-      {["w-4/5", "w-3/5", "w-2/5"].map((width) => (
+      {SKELETON_LINES.map((width) => (
         <div
           key={width}
           aria-hidden="true"
