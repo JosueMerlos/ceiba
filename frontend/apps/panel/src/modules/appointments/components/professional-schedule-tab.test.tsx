@@ -265,6 +265,58 @@ describe("Sucursal y horario: horario efectivo", () => {
     await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
   });
 
+  it("un 422 del servidor por una franja fuera de la sucursal se muestra en el día de esa franja", async () => {
+    asCompanyManager();
+    servicesBackend();
+    staffBackend({
+      professionals: [efrain],
+      schedules: {
+        p1: [scheduleSlot("mon", 1, "09:00", "12:00"), scheduleSlot("tue", 2, "07:30", "12:00")],
+      },
+      branchSchedules: { [ids.branchA]: branchWeek },
+    });
+    server.use(
+      http.get("*/branches/:branchId/schedule", () =>
+        HttpResponse.json({ status: 500, title: "Error" }, { status: 500 }),
+      ),
+      http.put("*/branches/:branchId/professionals/:id/schedule", async ({ request }) => {
+        const { slots } = (await request.json()) as { slots: { weekday: number }[] };
+        const index = slots.findIndex((slot) => slot.weekday === 2);
+        return HttpResponse.json(
+          {
+            type: "urn:ceiba:error:appointments.schedule_outside_branch_hours",
+            title: "El horario no cabe en el de la sucursal",
+            status: 422,
+            code: "appointments.schedule_outside_branch_hours",
+            errors: [
+              {
+                field: `slots[${index}]`,
+                code: "outside_branch_hours",
+                message: "el martes de 07:30 a 12:00 queda fuera del horario de la sucursal",
+              },
+            ],
+          },
+          { status: 422, headers: { "Content-Type": "application/problem+json" } },
+        );
+      }),
+    );
+    const { user } = await openProfessionals();
+    const dialog = await openEditSchedule(user);
+
+    await user.click(within(footerOf(dialog)).getByRole("button", { name: "Guardar cambios" }));
+
+    const tuesday = within(dialog).getByRole("group", { name: "Martes" });
+    expect(
+      await within(tuesday).findByText(
+        /el martes de 07:30 a 12:00 queda fuera del horario de la sucursal/,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(within(dialog).getByRole("group", { name: "Lunes" })).queryByText(/queda fuera/),
+    ).toBeNull();
+    expect(within(dialog).getAllByText(/queda fuera del horario de la sucursal/)).toHaveLength(1);
+  });
+
   it("si una nueva lectura de la sucursal falla con el modal abierto, conserva los límites que ya tenía", async () => {
     asCompanyManager();
     servicesBackend();

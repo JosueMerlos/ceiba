@@ -1,5 +1,6 @@
 import { focusManager } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   PROFESSIONAL_PERMISSIONS,
@@ -7,10 +8,11 @@ import {
   agendaAppointment,
   agendaBackend,
 } from "../../../test/agenda-backend";
-import { branch, ids, meFixture } from "../../../test/fixtures";
+import { page } from "../../../test/catalog-backend";
+import { branch, ids, meFixture, problem, timeOff } from "../../../test/fixtures";
 import { pickDate } from "../../../test/date-time-fields";
 import { renderApp } from "../../../test/render-app";
-import { signedInBackend } from "../../../test/server";
+import { server, signedInBackend } from "../../../test/server";
 import { todayInZone } from "../lib/agenda-time";
 
 const DAY = "2026-11-18";
@@ -179,6 +181,40 @@ describe("Agenda: recepción", () => {
     expect(document.querySelector(".agenda-band[data-reason=owner]")).toBeNull();
   });
 
+  it("sin el horario de la sucursal dibuja igual las ausencias, aunque no sepa qué está cerrado", async () => {
+    asReception();
+    agendaBackend({
+      appointments: [agendaAppointment()],
+      professionalSchedules: {
+        p1: [{ id: "a", weekday: 3, starts_at_local: "08:00", ends_at_local: "18:00" }],
+      },
+    });
+    server.use(
+      http.get("*/branches/:branchId/schedule", () =>
+        HttpResponse.json(problem(500, "internal.error"), { status: 500 }),
+      ),
+      http.get("*/professionals/p1/time_offs", () =>
+        HttpResponse.json(
+          page([
+            timeOff(
+              "t1",
+              { professionalId: "p1" },
+              // Inside the hours drawn, which without any opening are only the appointment's.
+              "2026-11-18T15:30:00.000Z",
+              "2026-11-18T16:00:00.000Z",
+              "Cita médica",
+            ),
+          ]),
+        ),
+      ),
+    );
+    await renderApp({ route });
+
+    await waitFor(() =>
+      expect(document.querySelector(".agenda-band[data-kind=absence]")).not.toBeNull(),
+    );
+  });
+
   it("cambia de día y pide el rango nuevo", async () => {
     asReception();
     const backend = agendaBackend();
@@ -322,6 +358,51 @@ describe("Agenda: profesional", () => {
 
     expect(await column("Rosa Martínez")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Sin recurso" })).toBeNull();
+  });
+
+  it("ve los cierres de la sucursal en sus propias horas como «Sucursal cerrada», sin leer el horario de la sucursal", async () => {
+    asProfessional();
+    const backend = agendaBackend({
+      appointments: [agendaAppointment()],
+      professionalsForbidden: true,
+      profiles: { p1: "Rosa Martínez" },
+      professionalSchedules: {
+        p1: [{ id: "s", weekday: 3, starts_at_local: "10:00", ends_at_local: "12:00" }],
+      },
+      professionalMeta: {
+        p1: {
+          effective: [{ weekday: 3, starts_at_local: "11:00", ends_at_local: "12:00" }],
+          branch_closed: [{ weekday: 3, starts_at_local: "10:00", ends_at_local: "11:00" }],
+        },
+      },
+    });
+    await renderApp({ route });
+
+    const band = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(".agenda-band[data-reason=branch]");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(band.textContent).toBe("Sucursal cerrada");
+    expect(backend.branchScheduleCalls).toBe(0);
+  });
+
+  it("sin el horario efectivo del servidor sigue rotulando sus cierres como «No atiende»", async () => {
+    asProfessional();
+    agendaBackend({
+      appointments: [agendaAppointment()],
+      professionalsForbidden: true,
+      profiles: { p1: "Rosa Martínez" },
+      professionalSchedules: {
+        p1: [{ id: "s", weekday: 3, starts_at_local: "10:00", ends_at_local: "12:00" }],
+      },
+    });
+    await renderApp({ route });
+
+    await waitFor(() =>
+      expect(document.querySelector(".agenda-band[data-reason=owner]")).not.toBeNull(),
+    );
+    expect(document.querySelector(".agenda-band[data-reason=branch]")).toBeNull();
   });
 
   it("sin citas ese día ve un aviso y no una pantalla de error", async () => {

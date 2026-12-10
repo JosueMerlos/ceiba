@@ -1,4 +1,4 @@
-import { formatCurrency, formatDuration, useTranslation } from "@ceiba/i18n";
+import { formatMinor, formatDuration, useTranslation } from "@ceiba/i18n";
 import { Button, Checkbox, cn, Input } from "@ceiba/ui";
 import { ChevronRight, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
@@ -283,7 +283,7 @@ function ServiceOption({
         </span>
         <span className="truncate text-xs text-muted-foreground tabular-nums">
           {formatDuration(service.duration_minutes)} ·{" "}
-          {formatCurrency(service.price_minor / 100, service.currency)}
+          {formatMinor(service.price_minor, service.currency)}
         </span>
       </label>
     </li>

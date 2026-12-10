@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { shot, signIn } from "../tests/helpers";
+import { shot, signIn, watch } from "../tests/helpers";
 
 // UI QA smoke for the catalogs in modals, one pass per role in Barbería Güegüence. It CREATES a professional and a
 // service and archives both at the end, even when an assertion fails.
@@ -66,27 +66,6 @@ async function archiveIfPresent(page: Page, section: string, name: string) {
   await expect(page.getByRole("button", { name: `Ver ${name}` })).toHaveCount(0);
 }
 
-/** Console errors and failed requests of the whole test; asserted at the end. */
-function watch(page: Page) {
-  const problems: string[] = [];
-  let anonymousProbes = 0;
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
-    problems.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
-      anonymousProbes += 1;
-      return;
-    }
-    if (response.status() >= 400)
-      problems.push(`http ${response.status()}: ${response.request().method()} ${response.url()}`);
-  });
-  return problems;
-}
-
 /** The modal's save actions: exactly one per tab (the footer's). */
 const saveButtons = (dialog: Locator) =>
   dialog.getByRole("button", { name: /^(Guardar|Agregar ausencia|Crear)/ });
@@ -97,7 +76,7 @@ const nativeDateTimeInputs = (scope: Locator) =>
 test("AC1-AC4 company_manager: crea el profesional en pasos, omite el resto y edita con un solo guardar por pestaña", async ({
   page,
 }, testInfo) => {
-  const problems = watch(page);
+  const problems = watch(page, { requestFailures: false });
   await signIn(page, COMPANY_MANAGER);
   await nav(page).getByRole("link", { name: "Profesionales" }).click();
   await page.getByRole("button", { name: "Nuevo profesional" }).click();
@@ -165,7 +144,7 @@ test("AC1-AC4 company_manager: crea el profesional en pasos, omite el resto y ed
 test("AC6 company_manager: la categoría «  Uñas  » se ve recortada en la tabla de servicios", async ({
   page,
 }, testInfo) => {
-  const problems = watch(page);
+  const problems = watch(page, { requestFailures: false });
   await signIn(page, COMPANY_MANAGER);
   await nav(page).getByRole("link", { name: "Servicios" }).click();
   await page.getByRole("button", { name: "Nuevo servicio" }).click();
@@ -190,7 +169,7 @@ test("AC6 company_manager: la categoría «  Uñas  » se ve recortada en la tab
 test("AC10 company_manager: el formulario de ausencias no usa inputs nativos de fecha u hora", async ({
   page,
 }, testInfo) => {
-  const problems = watch(page);
+  const problems = watch(page, { requestFailures: false });
   await signIn(page, COMPANY_MANAGER);
   await nav(page).getByRole("link", { name: "Profesionales" }).click();
   await page.getByRole("button", { name: `Ver ${DON_EFRAIN}` }).click();
@@ -211,7 +190,7 @@ test("AC10 company_manager: el formulario de ausencias no usa inputs nativos de 
 test("AC2 branch_manager: edita al profesional sin ver su teléfono ni su correo", async ({
   page,
 }, testInfo) => {
-  const problems = watch(page);
+  const problems = watch(page, { requestFailures: false });
   await signIn(page, BRANCH_MANAGER);
   await nav(page).getByRole("link", { name: "Profesionales" }).click();
   await expect(page.getByRole("button", { name: "Nuevo profesional" })).toHaveCount(0);
@@ -243,7 +222,7 @@ for (const section of [
   test(`AC8 receptionist: ${section.name} en solo lectura con detalle flotante`, async ({
     page,
   }, testInfo) => {
-    const problems = watch(page);
+    const problems = watch(page, { requestFailures: false });
     await signIn(page, RECEPTION);
     await nav(page).getByRole("link", { name: section.name }).click();
     await expect(page.getByRole("heading", { level: 1, name: section.name })).toBeVisible();

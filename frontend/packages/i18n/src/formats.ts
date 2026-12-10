@@ -20,6 +20,11 @@ export function formatCurrency(amount: number, currency: "NIO" | "USD"): string 
   return parts.map((part) => (part.type === "currency" && symbol ? symbol : part.value)).join("");
 }
 
+/** An amount stored in minor units (cents), as the API sends prices. */
+export function formatMinor(amountMinor: number, currency: "NIO" | "USD"): string {
+  return formatCurrency(amountMinor / 100, currency);
+}
+
 // ICU separates "9:00 a. m." with U+0020, U+00A0 or U+202F depending on the engine: one non-breaking space everywhere
 // keeps the text identical in Node and every browser, and never wraps a time or a date.
 const NBSP = "\u00a0";

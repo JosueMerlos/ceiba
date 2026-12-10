@@ -62,6 +62,7 @@ export function DayRow({
   name,
   slots,
   problems,
+  serverMessages = [],
   editable,
   dispatch,
   branch,
@@ -72,6 +73,8 @@ export function DayRow({
   name: string;
   slots: SlotDraft[];
   problems: ReadonlyMap<string, SlotProblem>;
+  /** Already user-facing: what the server refused of this day's slots. */
+  serverMessages?: readonly string[];
   editable: boolean;
   dispatch(action: EditorAction): void;
   branch: BranchDayView;
@@ -112,6 +115,9 @@ export function DayRow({
         : t("catalog.schedule.list.errors.overlap", { ranges: problem.ranges }),
   );
   if (adjust.mustClip) messages.push(t("catalog.schedule.list.mustClip"));
+  messages.push(
+    ...serverMessages.map((message) => t("catalog.schedule.errors.server", { message })),
+  );
 
   return (
     <div

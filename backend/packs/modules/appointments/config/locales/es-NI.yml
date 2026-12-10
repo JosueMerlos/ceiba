@@ -52,7 +52,13 @@ es-NI:
         invalid_transition: "La cita no admite ese cambio de estado"
         cancellation_invalid: "No se puede cancelar la cita con esos datos"
         agenda_invalid: "No se puede listar la agenda con esos datos"
+        schedule_outside_branch_hours: "El horario no cabe en el de la sucursal"
+        schedule_branch_without_hours: "La sucursal todavía no tiene horario: defínalo antes que el de su personal"
   appointments:
+    schedule:
+      weekdays: [ "domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado" ]
+      errors:
+        outside_branch_hours: "el %{day} de %{from} a %{to} queda fuera del horario de la sucursal"
     availability:
       errors:
         branch_id:

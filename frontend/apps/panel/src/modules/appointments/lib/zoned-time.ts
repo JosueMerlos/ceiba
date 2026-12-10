@@ -3,16 +3,25 @@
 
 const LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
+// Building a formatter is far costlier than using one, and the agenda converts every appointment it draws.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Throws, like the constructor, for a zone that is not valid; only valid ones are kept. */
 function zoneFormatter(timeZone: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    formatters.set(timeZone, formatter);
+  }
+  return formatter;
 }
 
 /** Wall-clock parts of an instant in a zone, as the minutes since the epoch of the same wall-clock read as UTC. */

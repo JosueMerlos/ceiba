@@ -168,4 +168,17 @@ describe("ScheduleSummary: horario efectivo", () => {
     expect(screen.queryByText(/^Declarado:/)).toBeNull();
     expect(screen.queryByText("Horas fuera de la sucursal")).toBeNull();
   });
+
+  it("mientras carga la semana de la sucursal muestra un esqueleto, no lo declarado como si fuera efectivo", async () => {
+    await renderWithI18n(
+      <ScheduleSummary
+        slots={workWeek}
+        branchWeek={{ status: "loading" }}
+        ownerKind="professional"
+      />,
+    );
+
+    expect(screen.queryAllByRole("term")).toEqual([]);
+    expect(screen.getByRole("status", { name: "Cargando horario" })).toBeTruthy();
+  });
 });

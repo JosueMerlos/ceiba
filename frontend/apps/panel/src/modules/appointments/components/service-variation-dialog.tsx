@@ -1,4 +1,4 @@
-import { formatCurrency, useTranslation } from "@ceiba/i18n";
+import { formatMinor, useTranslation } from "@ceiba/i18n";
 import {
   Badge,
   Button,
@@ -42,7 +42,7 @@ export function ServiceVariationDialog({
   if (!service) return null;
 
   const duration = (minutes: number) => t("catalog.services.minutes", { count: minutes });
-  const price = (minor: number) => formatCurrency(minor / 100, service.currency);
+  const price = (minor: number) => formatMinor(minor, service.currency);
 
   return (
     <Dialog open onOpenChange={onOpenChange}>

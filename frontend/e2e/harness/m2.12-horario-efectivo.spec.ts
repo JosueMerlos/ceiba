@@ -7,7 +7,7 @@ import {
   sidePanel,
   uniquePhone,
 } from "../tests/agenda-helpers";
-import { brandSession, shot, signIn } from "../tests/helpers";
+import { brandSession, shot, signIn, watch } from "../tests/helpers";
 
 // UI QA smoke for the effective schedule: the list editor limits the hours to the branch and warns about the ones
 // already outside, the detail shows the effective week next to the declared one, the agenda labels each closed band and
@@ -33,6 +33,9 @@ const shifts = (weekday: number, ranges: ReadonlyArray<readonly [string, string]
   ranges.map(([starts_at_local, ends_at_local]) => ({ weekday, starts_at_local, ends_at_local }));
 
 const EVERY_WEEKDAY = [1, 2, 3, 4, 5];
+// A professional's hours must fall inside the branch's when written: the branch opens every day, all day, while the
+// professionals are written (or restored), and only then gets the hours under test.
+const WIDE_OPEN = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) => shifts(weekday, [["00:00", "23:59"]]));
 // The scenario: the branch opens 9–1 and 2–6; Don Efraín declares 8–12 and 1–5 and works Saturday morning;
 // Ramiro works Tuesday to Saturday inside the branch's hours.
 const SCENARIO = {
@@ -162,33 +165,6 @@ async function bookScenario(cutId: string) {
   appointmentId = appointment.data.id;
 }
 
-/** Console errors and failed requests of one test; asserted at the end. */
-function watch(page: Page) {
-  const problems: string[] = [];
-  // The anonymous session probe before login answers 401 by design (and Chrome logs it as a console error).
-  let anonymousProbes = 0;
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
-    problems.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  page.on("requestfailed", (request) => {
-    const reason = request.failure()?.errorText ?? "";
-    if (reason !== "net::ERR_ABORTED")
-      problems.push(`requestfailed: ${request.method()} ${request.url()} (${reason})`);
-  });
-  page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
-      anonymousProbes += 1;
-      return;
-    }
-    if (response.status() >= 400)
-      problems.push(`http ${response.status()}: ${response.request().method()} ${response.url()}`);
-  });
-  return problems;
-}
-
 /** The horizontal middle of one professional's column, read from its header (it never moves with the vertical scroll). */
 async function columnCenter(page: Page, name: string) {
   const box = (await page.getByRole("group", { name, exact: true }).boundingBox())!;
@@ -278,9 +254,10 @@ test.beforeAll(async ({ browser }) => {
   };
 
   await cleanLeftovers();
-  await putSchedule(undefined, SCENARIO.branch);
+  await putSchedule(undefined, WIDE_OPEN);
   await putSchedule(efrain.id, SCENARIO.efrain);
   await putSchedule(ramiro.id, SCENARIO.ramiro);
+  await putSchedule(undefined, SCENARIO.branch);
   // The barber in `bookScenario` is Ramiro; keep the services check with the schedule we just wrote.
   expect(ramiro.service_ids).toContain(cut.id);
   await bookScenario(cut.id);
@@ -318,10 +295,10 @@ test.afterAll(async () => {
     }
     if (originals) {
       await mustPass(
-        "restaurar la sucursal",
+        "abrir la sucursal para restaurar a los profesionales",
         page.request.put(schedulePath(undefined), {
           headers: { "X-CSRF-Token": session.csrf },
-          data: { slots: originals.branch },
+          data: { slots: WIDE_OPEN },
         }),
       );
       await mustPass(
@@ -340,6 +317,13 @@ test.afterAll(async () => {
           }),
         );
       }
+      await mustPass(
+        "restaurar la sucursal",
+        page.request.put(schedulePath(undefined), {
+          headers: { "X-CSRF-Token": session.csrf },
+          data: { slots: originals.branch },
+        }),
+      );
     }
   } finally {
     await context?.close();

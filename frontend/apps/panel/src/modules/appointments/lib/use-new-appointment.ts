@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useCustomerQuery } from "../../../platform/customers/api";
 import type { AgendaProfessional } from "../api/agenda";
 import { useAgendaBranchSchedule, useFreeSlots } from "../api/agenda-availability";
@@ -9,7 +9,7 @@ import {
   type Branch,
 } from "../api/catalog";
 import { useAgendaPermissions } from "./agenda-permissions";
-import { todayInZone, type PlainDate } from "./agenda-time";
+import { dayInZone, todayInZone, type PlainDate } from "./agenda-time";
 import {
   ANYONE,
   dayCells,
@@ -37,18 +37,17 @@ export interface PickedCustomer {
   name: string;
   phone: string;
   /**
-   * "created" here has no history to ask for; "restored" (its phone was an archived customer's) has one that may be someone
-   * else's.
+   * "created" here has no history to ask for; "restored" (its phone was an archived customer's) starts again from now, and
+   * the server only counts what was booked since, wherever it is picked again.
    */
   origin: "known" | "created" | "restored";
 }
 
+type Listed = ReturnType<typeof effectiveServices>[number];
+
 /** The customer of the booking: the one picked here or, until someone touches it, the one whose file opened the modal. */
 function useBookingCustomer(branchId: string, customerId: string | null) {
   const [picked, setPicked] = useState<PickedCustomer | null | undefined>(undefined);
-  // The search list knows nothing of the archived record behind a phone: an id restored here must stay restored when
-  // the same customer is picked again from the search, or its history would be shown and its figures asked for.
-  const restored = useRef(new Set<string>());
   const fromFile = useCustomerQuery(branchId, customerId ?? "", {
     enabled: customerId !== null,
     throwOnError: false,
@@ -63,18 +62,10 @@ function useBookingCustomer(branchId: string, customerId: string | null) {
           origin: "known" as const,
         }
       : null;
-  const pick = (customer: PickedCustomer | null) => {
-    if (customer?.origin === "restored") restored.current.add(customer.id);
-    setPicked(
-      customer && customer.origin === "known" && restored.current.has(customer.id)
-        ? { ...customer, origin: "restored" }
-        : customer,
-    );
-  };
   return {
     customer: picked === undefined ? initial : picked,
     customerLoading: picked === undefined && fromFile.isLoading,
-    pick,
+    pick: setPicked,
   };
 }
 
@@ -106,7 +97,9 @@ export function useNewAppointment({
     seedFromAgenda({ date, startsAt, professionalId, now: new Date(), timeZone }),
   );
   const { customer, customerLoading, pick } = useBookingCustomer(branch.id, customerId);
-  const [serviceIds, setServiceIds] = useState<readonly string[]>([]);
+  // In the order they are done, as they were listed when chosen.
+  const [picks, setPicks] = useState<readonly Listed[]>([]);
+  const serviceIds = useMemo(() => picks.map((item) => item.id), [picks]);
   const [choice, setChoice] = useState<ProfessionalChoice>(seed.choice);
   const [start, setStart] = useState(seed.day);
   const [pickedDay, setPickedDay] = useState(seed.wanted ? seed.day : null);
@@ -117,13 +110,21 @@ export function useNewAppointment({
 
   const catalog = useEveryActiveServiceQuery({ throwOnError: false });
   const overrides = useEveryServiceOverrideQuery(branch.id);
+  // A failed read that is tried again goes back to pending without data: once it has failed, the branch's values stay
+  // unknown until it succeeds, instead of emptying the list on every retry or reconnection.
+  const branchValuesUnknown = overrides.data === undefined && overrides.errorUpdateCount > 0;
   // The base price and duration are not the branch's: nothing is listed until both are known.
-  const servicesLoading = catalog.isPending || (!catalog.isLoadingError && overrides.isPending);
-  const services = useMemo(
+  const servicesLoading =
+    catalog.isPending || (!catalog.isLoadingError && overrides.isPending && !branchValuesUnknown);
+  const active = useMemo(
     () => (servicesLoading ? [] : effectiveServices(catalog.data ?? [], overrides.data ?? [])),
     [servicesLoading, catalog.data, overrides.data],
   );
-  const branchValuesUnknown = overrides.isLoadingError;
+  // A chosen service archived meanwhile leaves the catalog but not the selection: it stays listed, to be unmarked.
+  const services = useMemo(() => {
+    const gone = picks.filter((pick) => !active.some((item) => item.id === pick.id));
+    return gone.length > 0 ? [...active, ...gone] : active;
+  }, [active, picks]);
   const chosenServices = serviceIds.flatMap((id) => services.find((item) => item.id === id) ?? []);
 
   const professional = professionals.find((person) => person.id === choice) ?? null;
@@ -155,15 +156,19 @@ export function useNewAppointment({
         )
       : null;
   }, [serviceIds, canAttend, answer, now, choice, lost, bufferBeforeMinutes, timeZone]);
-  // The chosen hour is only as good as the current answer: once it is no longer offered it is let go, and it does not
-  // come back by itself if a later answer offers it again. While another query is pending there is no answer yet, so
-  // the hour survives a change of professional that still offers it. Checked once per answer, while rendering.
+  // The chosen hour is only as good as an answer that covers its day: once such an answer no longer offers it, it is let
+  // go, and it does not come back by itself if a later answer offers it again. An answer for another week says nothing
+  // about it, so moving the strip away and back keeps it. While another query is pending there is no answer yet, so the
+  // hour survives a change of professional that still offers it. Checked once per answer, while rendering.
   const answered = availability.isSuccess ? byDay : null;
   const [checkedAnswer, setCheckedAnswer] = useState(answered);
   if (answered !== checkedAnswer) {
     setCheckedAnswer(answered);
+    const covered = !!wanted && days.includes(dayInZone(wanted.startsAt, timeZone));
     const offered =
-      !answered || [...answered.values()].some((slots) => findWanted(slots, wanted) !== null);
+      !answered ||
+      !covered ||
+      [...answered.values()].some((slots) => findWanted(slots, wanted) !== null);
     // Forgetting it (not just hiding it) is what keeps a later answer from selecting it again.
     if (wanted && !offered) setWanted(null);
   }
@@ -176,7 +181,8 @@ export function useNewAppointment({
   const meta = hasServices && canAttend ? availability.data?.meta : undefined;
   const sum = (field: "duration_minutes" | "price_minor") =>
     branchValuesUnknown ? null : chosenServices.reduce((total, item) => total + item[field], 0);
-  const currency = chosenServices[0]?.currency;
+  // The answer prices the services as they are now; the catalog's currency is only a fallback.
+  const currency = meta?.price.currency ?? chosenServices[0]?.currency;
   const total =
     hasServices && currency
       ? {
@@ -241,10 +247,10 @@ export function useNewAppointment({
     };
   }
 
+  // The hour stays asked for: another day only hides it, and coming back to its day shows it chosen if still free.
   const pickDay = changing((next: PlainDate) => {
     if (!days.includes(next)) setStart(next);
     setPickedDay(next);
-    setWanted(null);
   });
 
   return {
@@ -256,6 +262,8 @@ export function useNewAppointment({
     servicesFailed: catalog.isLoadingError,
     retryServices: () => void catalog.refetch(),
     branchValuesUnknown,
+    retryBranchValues: () => void overrides.refetch(),
+    retryingBranchValues: overrides.isFetching,
     customerLoading,
     serviceIds,
     choice,
@@ -267,15 +275,16 @@ export function useNewAppointment({
     isBooking,
     submit,
     pickCustomer: changing(pick),
-    toggleService: changing((id: string) =>
-      setServiceIds((current) =>
-        current.includes(id)
-          ? current.filter((item) => item !== id)
-          : current.length < MAX_SERVICES
-            ? [...current, id]
+    toggleService: changing((id: string) => {
+      const listed = services.find((item) => item.id === id);
+      setPicks((current) =>
+        current.some((item) => item.id === id)
+          ? current.filter((item) => item.id !== id)
+          : listed && current.length < MAX_SERVICES
+            ? [...current, listed]
             : current,
-      ),
-    ),
+      );
+    }),
     pickProfessional: changing((next: ProfessionalChoice) => {
       // The hour stays asked for: it survives if the new person has it free too.
       setWanted((current) =>

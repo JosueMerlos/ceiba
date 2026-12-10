@@ -5,6 +5,7 @@ import {
   type PlainDate,
   type WallClock,
 } from "../../lib/agenda-time";
+import { subtract, type Interval } from "../../lib/effective-schedule";
 
 const DAY_MINUTES = 24 * 60;
 
@@ -49,20 +50,9 @@ export function freeSlots({
 }): FreeSlot[] {
   const taken = busy
     .filter((item) => item.resourceId === resourceId)
-    .map((item) => [minutesFrom(date, item.start), minutesFrom(date, item.end)] as const)
-    .filter(([start, end]) => end > range.startMinute && start < range.endMinute)
-    .sort((a, b) => a[0] - b[0]);
-  const slots: FreeSlot[] = [];
-  let cursor = Math.max(range.startMinute, Math.ceil(notBefore / minMinutes) * minMinutes);
-  const keep = (until: number) => {
-    if (until - cursor >= minMinutes) {
-      slots.push({ start: `${date}T${clockOfMinutes(cursor)}`, minutes: until - cursor });
-    }
-  };
-  for (const [start, end] of taken) {
-    if (start > cursor) keep(Math.min(start, range.endMinute));
-    cursor = Math.max(cursor, end);
-  }
-  if (cursor < range.endMinute) keep(range.endMinute);
-  return slots;
+    .map((item): Interval => [minutesFrom(date, item.start), minutesFrom(date, item.end)]);
+  const from = Math.max(range.startMinute, Math.ceil(notBefore / minMinutes) * minMinutes);
+  return subtract([from, range.endMinute], taken)
+    .filter(([start, end]) => end - start >= minMinutes)
+    .map(([start, end]) => ({ start: `${date}T${clockOfMinutes(start)}`, minutes: end - start }));
 }

@@ -123,10 +123,13 @@ interface AgendaBackendOptions {
   /** Opening hours; left out, the branch and everyone have none, so the whole day is closed. */
   branchSchedule?: WeeklySlot[];
   professionalSchedules?: Record<string, WeeklySlot[]>;
+  /** What the server says the branch covers and closes of a professional's hours; left out, a response without `meta`. */
+  professionalMeta?: Record<string, { effective: ScheduleSpan[]; branch_closed: ScheduleSpan[] }>;
   resourceSchedules?: Record<string, WeeklySlot[]>;
 }
 
 type WeeklySlot = { id: string; weekday: number; starts_at_local: string; ends_at_local: string };
+type ScheduleSpan = Omit<WeeklySlot, "id">;
 
 export function agendaBackend({
   appointments = [],
@@ -156,11 +159,13 @@ export function agendaBackend({
   branchId = ids.branchA,
   branchSchedule = [],
   professionalSchedules = {},
+  professionalMeta = {},
   resourceSchedules = {},
 }: AgendaBackendOptions = {}) {
   const state = {
     appointmentQueries: [] as URLSearchParams[],
     professionalListCalls: 0,
+    branchScheduleCalls: 0,
     availabilityQueries: [] as URLSearchParams[],
     customerQueries: [] as URLSearchParams[],
     /** Ids of every customer read one by one (the detail's phone). */
@@ -344,12 +349,17 @@ export function agendaBackend({
       return HttpResponse.json(page(archived ? archivedServices : catalog));
     }),
     http.get(`${BRANCH(branchId)}/resources`, () => HttpResponse.json(page(resources))),
-    http.get(`${BRANCH(branchId)}/schedule`, () =>
-      secondaryForbidden ? forbidden() : HttpResponse.json({ data: branchSchedule }),
-    ),
+    http.get(`${BRANCH(branchId)}/schedule`, () => {
+      state.branchScheduleCalls += 1;
+      return secondaryForbidden ? forbidden() : HttpResponse.json({ data: branchSchedule });
+    }),
     http.get(`${BRANCH(branchId)}/professionals/:id/schedule`, ({ params }) => {
       state.scheduleOwners.push(String(params.id));
-      return HttpResponse.json({ data: professionalSchedules[String(params.id)] ?? [] });
+      const meta = professionalMeta[String(params.id)];
+      return HttpResponse.json({
+        data: professionalSchedules[String(params.id)] ?? [],
+        ...(meta ? { meta } : {}),
+      });
     }),
     http.get(`${BRANCH(branchId)}/resources/:id/schedule`, ({ params }) =>
       HttpResponse.json({ data: resourceSchedules[String(params.id)] ?? [] }),

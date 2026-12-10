@@ -5,7 +5,7 @@ module Customers
   # phone_e164 and email are deterministic ciphertext (searchable, and what the unique index compares); notes is
   # randomized. full_name stays in the clear to allow prefix search.
   class Customer < ApplicationRecord
-    # What staff may write; the audit trail records these plus `archived_at`.
+    # What staff may write; the audit trail records these plus `archived_at` and `restored_at`.
     EDITABLE = %w[full_name phone_e164 email notes].freeze
 
     acts_as_tenant :organization, class_name: "Tenancy::Organization"

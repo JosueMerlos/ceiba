@@ -26,8 +26,18 @@ export type BookingOutcome =
 const isUncertain = (error: unknown) =>
   !isApiError(error) || error.status >= 500 || error.code === "idempotency.request_in_progress";
 
-function outcomeOf(error: unknown, body: AppointmentInput): BookingOutcome {
-  if (isUncertain(error)) return { kind: "uncertain", body };
+// Turned away before the booking was looked at (session, CSRF, rate limit): says nothing about an earlier attempt.
+const NOT_PROCESSED = new Set([401, 403, 408, 429]);
+const leftUnprocessed = (error: unknown) => isApiError(error) && NOT_PROCESSED.has(error.status);
+
+function outcomeOf(
+  error: unknown,
+  body: AppointmentInput,
+  previous: BookingOutcome | null,
+): BookingOutcome {
+  // A retry turned away unprocessed leaves the first attempt as uncertain as it was.
+  if (isUncertain(error) || (previous?.kind === "uncertain" && leftUnprocessed(error)))
+    return { kind: "uncertain", body };
   if (isSlotTaken(error)) return { kind: "conflict", startsAt: body.starts_at, cause: "taken" };
   if (isStartInPast(error)) return { kind: "conflict", startsAt: body.starts_at, cause: "past" };
   return { kind: "rejected", error };
@@ -45,7 +55,7 @@ export function useBookingAttempt(branchId: string) {
       await book.mutateAsync({ body, key: keys.keyFor(body) });
       return null;
     } catch (error) {
-      const failure = outcomeOf(error, body);
+      const failure = outcomeOf(error, body, outcome);
       if (failure.kind !== "uncertain") keys.settle();
       setOutcome(failure);
       return failure;
