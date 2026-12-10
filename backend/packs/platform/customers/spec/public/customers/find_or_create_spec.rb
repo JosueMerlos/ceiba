@@ -114,7 +114,7 @@ RSpec.describe Customers::FindOrCreate do
         expect(Customers::Customer.count).to eq(1)
         restored = events("customer.restored")
         expect(restored.size).to eq(1)
-        expect(restored.first.metadata).to eq("changed" => %w[full_name email archived_at])
+        expect(restored.first.metadata).to eq("changed" => %w[full_name email archived_at restored_at])
         expect(restored.first.attributes.slice("before", "after", "metadata").to_json).not_to match(/Ana|López|viejo|nuevo|8888|example/i)
       end
     end
@@ -144,7 +144,7 @@ RSpec.describe Customers::FindOrCreate do
 
         expect(customer.id).to eq(archived.id)
         expect(customer.reload.attributes.slice("email", "notes", "archived_at")).to eq("email" => nil, "notes" => nil, "archived_at" => nil)
-        expect(events("customer.restored").first.metadata).to eq("changed" => %w[full_name email notes archived_at])
+        expect(events("customer.restored").first.metadata).to eq("changed" => %w[full_name email notes archived_at restored_at])
       end
     end
   end
