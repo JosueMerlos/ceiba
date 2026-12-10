@@ -24,6 +24,7 @@ RSpec.describe "API v1: horarios semanales" do
   let(:overlapping) { [ nine_to_one, { weekday: 1, starts_at_local: "12:00", ends_at_local: "15:00" } ] }
 
   list_schema = { type: :object, required: %w[data], additionalProperties: false, properties: { data: { type: :array, items: { "$ref" => "#/components/schemas/WeeklyScheduleSlot" } } } }
+  professional_schema = { "$ref" => "#/components/schemas/ProfessionalSchedule" }
 
   def professional_in(company, **attributes) = create_in(world.organization, :professional, company:, **attributes)
   def assign(professional, branch) = create_in(world.organization, :professional_branch_assignment, professional:, branch:)
@@ -50,7 +51,8 @@ RSpec.describe "API v1: horarios semanales" do
     get "Horario semanal de un profesional en la sucursal" do
       tags "Horarios"
       description "Exige `appointments.schedule.read` en la sucursal, o `appointments.schedule.read_own` si el registro es del propio usuario y está " \
-                  "asignado a la sucursal. Devuelve solo las franjas de ESA sucursal. El profesional debe estar asignado a la sucursal de la ruta (si no, 404)."
+                  "asignado a la sucursal. Devuelve solo las franjas de ESA sucursal. El profesional debe estar asignado a la sucursal de la ruta (si no, 404). " \
+                  "`meta.effective` es lo que la sucursal cubre de esas franjas y `meta.branch_closed`, lo que la sucursal mantiene cerrado."
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
 
@@ -59,7 +61,7 @@ RSpec.describe "API v1: horarios semanales" do
 
       response "200", "las franjas de la sucursal de la ruta, no las de otra sucursal" do
         let!(:signed_in) { sign_in(manager) }
-        schema list_schema
+        schema professional_schema
 
         run_test! do |response|
           expect(response.parsed_body["data"]).to eq([ { "id" => monday.id, "weekday" => 1, "starts_at_local" => "09:00", "ends_at_local" => "13:00" } ])
@@ -68,7 +70,7 @@ RSpec.describe "API v1: horarios semanales" do
 
       response "200", "el receptionist lee los horarios" do
         let!(:signed_in) { sign_in(receptionist) }
-        schema list_schema
+        schema professional_schema
 
         run_test! { |response| expect(response.parsed_body["data"].size).to eq(1) }
       end
@@ -76,9 +78,32 @@ RSpec.describe "API v1: horarios semanales" do
       response "200", "el profesional lee su PROPIO horario con schedule.read_own" do
         let(:own_user) { person }
         let!(:signed_in) { sign_in(person) }
-        schema list_schema
+        schema professional_schema
 
         run_test! { |response| expect(response.parsed_body["data"].pluck("id")).to eq([ monday.id ]) }
+      end
+
+      response "200", "el profesional ve su horario efectivo y lo que la sucursal le cierra; lo guardado fuera de ella se lee igual" do
+        let(:own_user) { person }
+        let!(:signed_in) { sign_in(person) }
+        # Saved before the branch rule existed: Sunday, when the branch is closed, and Wednesday from 7, before it opens.
+        let!(:legacy) do
+          with_tenant(world.organization) do
+            Appointments::WeeklySchedule.insert_all!([ 0, 3 ].map { |weekday|
+              { organization_id: world.organization.id, company_id: world.company_a.id, branch_id: world.branch_a1.id, owner_type: "professional",
+                professional_id: professional.id, weekday:, starts_at_local: weekday.zero? ? "10:00" : "07:00", ends_at_local: "12:00" }
+            })
+          end
+        end
+        schema professional_schema
+
+        run_test! do |response|
+          body = response.parsed_body
+          span = ->(weekday, from, to) { { "weekday" => weekday, "starts_at_local" => from, "ends_at_local" => to } }
+          expect(body["data"].map { it.except("id") }).to eq([ span[0, "10:00", "12:00"], span[1, "09:00", "13:00"], span[3, "07:00", "12:00"] ])
+          expect(body["meta"]).to eq("effective" => [ span[1, "09:00", "13:00"], span[3, "08:00", "12:00"] ],
+                                     "branch_closed" => [ span[0, "10:00", "12:00"], span[3, "07:00", "08:00"] ])
+        end
       end
 
       response "401", "sin sesión válida" do
@@ -132,7 +157,9 @@ RSpec.describe "API v1: horarios semanales" do
       tags "Horarios"
       description "Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas del profesional en esa sucursal en una transacción: lo que no " \
                   "viene se quita y una lista vacía quita todo. Las horas son locales de la sucursal (`HH:MM`, minutos enteros, sin cruzar la medianoche); " \
-                  "`weekday` va de 0 (domingo) a 6. Franjas que se solapan (también con las del profesional en otras sucursales) dan 422 con `slots: overlap`."
+                  "`weekday` va de 0 (domingo) a 6. Franjas que se solapan (también con las del profesional en otras sucursales) dan 422 con `slots: overlap`. " \
+                  "Una franja que el horario de la sucursal no cubre entera da 422 `appointments.schedule_outside_branch_hours`, con un error " \
+                  "`outside_branch_hours` por franja (`field: slots[i]`, el índice en el cuerpo). Lo ya guardado no se revisa."
       consumes "application/json"
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
@@ -229,6 +256,20 @@ RSpec.describe "API v1: horarios semanales" do
         run_test! do |response|
           expect(response.parsed_body["errors"]).to include(a_hash_including("field" => "slots", "code" => "overlap"))
           expect(slots_of(professional_id: professional.id)).to eq([ [ world.branch_a2.id, 1, "12:00", "15:00" ] ])
+        end
+      end
+
+      response "422", "una franja el domingo, cuando la sucursal cierra: `appointments.schedule_outside_branch_hours` con la franja culpable" do
+        let!(:signed_in) { sign_in(manager) }
+        let!(:old) { slot_in(world.branch_a1, professional:, weekday: 5) }
+        let(:body) { { slots: [ nine_to_one, { weekday: 0, starts_at_local: "09:00", ends_at_local: "12:00" } ] } }
+        schema "$ref" => "#/components/schemas/ValidationProblem"
+
+        run_test! do |response|
+          expect(response.parsed_body["code"]).to eq("appointments.schedule_outside_branch_hours")
+          expect(response.parsed_body["errors"]).to eq([ { "field" => "slots[1]", "code" => "outside_branch_hours",
+                                                           "message" => "el domingo de 09:00 a 12:00 queda fuera del horario de la sucursal" } ])
+          expect(slots_of(professional_id: professional.id)).to eq([ [ world.branch_a1.id, 5, "09:00", "13:00" ] ])
         end
       end
 
@@ -346,7 +387,8 @@ RSpec.describe "API v1: horarios semanales" do
 
     put "Reemplaza el horario semanal de la sucursal" do
       tags "Horarios"
-      description "Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas de la sucursal; mismas reglas que el horario de un profesional."
+      description "Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas de la sucursal; mismas reglas que el horario de un profesional, " \
+                  "salvo la de caber en la sucursal (no se compara consigo)."
       consumes "application/json"
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
@@ -441,6 +483,25 @@ RSpec.describe "API v1: horarios semanales" do
         schema list_schema
 
         run_test! { expect(slots_of(resource_id: resource.id)).to eq([ [ world.branch_a1.id, 1, "09:00", "13:00" ] ]) }
+      end
+
+      response "422", "de 7:00 a 17:00 empieza antes de que abra la sucursal (8:00)" do
+        let!(:signed_in) { sign_in(branch_manager) }
+        let(:body) { { slots: [ { weekday: 3, starts_at_local: "07:00", ends_at_local: "17:00" } ] } }
+        schema "$ref" => "#/components/schemas/ValidationProblem"
+
+        run_test! do |response|
+          expect(response.parsed_body["errors"].pluck("field", "code")).to eq([ [ "slots[0]", "outside_branch_hours" ] ])
+          expect(slots_of(resource_id: resource.id)).to be_empty
+        end
+      end
+
+      response "200", "de 8:00 a 17:00 cabe en la sucursal" do
+        let!(:signed_in) { sign_in(branch_manager) }
+        let(:body) { { slots: [ { weekday: 3, starts_at_local: "08:00", ends_at_local: "17:00" } ] } }
+        schema list_schema
+
+        run_test! { expect(slots_of(resource_id: resource.id)).to eq([ [ world.branch_a1.id, 3, "08:00", "17:00" ] ]) }
       end
 
       response "403", "el receptionist no escribe" do

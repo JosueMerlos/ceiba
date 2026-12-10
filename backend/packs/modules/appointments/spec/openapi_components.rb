@@ -220,6 +220,36 @@ OpenapiComponents.register(
     required: %i[id weekday starts_at_local ends_at_local],
     additionalProperties: false
   },
+  ScheduleSpan: {
+    type: :object,
+    description: "Un tramo semanal calculado (no es una fila guardada) en hora LOCAL de la sucursal.",
+    properties: {
+      weekday: { type: :integer, minimum: 0, maximum: 6, description: "0 = domingo, como `Date#wday`" },
+      starts_at_local: { type: :string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", example: "09:00" },
+      ends_at_local: { type: :string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", example: "13:00" }
+    },
+    required: %i[weekday starts_at_local ends_at_local],
+    additionalProperties: false
+  },
+  ProfessionalSchedule: {
+    type: :object,
+    description: "El horario declarado del profesional en la sucursal (`data`) y, en `meta`, cómo lo recorta la sucursal: `effective` es lo que " \
+                 "la sucursal cubre y `branch_closed`, lo que la sucursal mantiene cerrado. No expone el resto del horario de la sucursal.",
+    properties: {
+      data: { type: :array, items: { "$ref" => "#/components/schemas/WeeklyScheduleSlot" } },
+      meta: {
+        type: :object,
+        properties: {
+          effective: { type: :array, items: { "$ref" => "#/components/schemas/ScheduleSpan" } },
+          branch_closed: { type: :array, items: { "$ref" => "#/components/schemas/ScheduleSpan" } }
+        },
+        required: %i[effective branch_closed],
+        additionalProperties: false
+      }
+    },
+    required: %i[data meta],
+    additionalProperties: false
+  },
   WeeklyScheduleInput: {
     type: :object,
     description: "El horario completo del dueño en la sucursal: reemplaza todas sus franjas. Horas `HH:MM` (minutos enteros), inicio antes que fin, sin cruzar la medianoche.",

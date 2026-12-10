@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Customers::FindOrCreate do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:organization) { create(:organization) }
   let(:company) { create_in(organization, :company) }
   let(:other_company) { create_in(organization, :company) }
@@ -115,6 +117,23 @@ RSpec.describe Customers::FindOrCreate do
         expect(restored.first.metadata).to eq("changed" => %w[full_name email archived_at])
         expect(restored.first.attributes.slice("before", "after", "metadata").to_json).not_to match(/Ana|López|viejo|nuevo|8888|example/i)
       end
+    end
+
+    it "marca la restauración con la hora y una nueva restauración la mueve", :aggregate_failures do
+      with_tenant(organization) do
+        archived = create(:customer, company:, phone_e164: "8888-7777", archived_at: 3.days.ago)
+
+        travel_to(Time.zone.parse("2026-12-01 10:00")) { call }
+        expect(archived.reload.restored_at).to eq(Time.zone.parse("2026-12-01 10:00"))
+
+        archived.update!(archived_at: Time.current)
+        travel_to(Time.zone.parse("2026-12-05 16:30")) { call }
+        expect(archived.reload.restored_at).to eq(Time.zone.parse("2026-12-05 16:30"))
+      end
+    end
+
+    it "un cliente que nunca se restauró no tiene marca" do
+      with_tenant(organization) { expect(call.reload.restored_at).to be_nil }
     end
 
     it "limpia el correo y las notas que la llamada no envía (el número pudo pasar a otra persona)", :aggregate_failures do

@@ -33,7 +33,8 @@ RSpec.describe "API v1: cifras de citas de un cliente" do
       description "Cuenta las citas del cliente EN LA SUCURSAL de la ruta: `total` (todas menos las reprogramadas), `attended` " \
                   "(`completed` + `checked_in`), `no_show`, `last_visit_at` (la más reciente de las asistidas, o `null`), `upcoming` " \
                   "(programadas o confirmadas posteriores a este instante) y `past` (el resto sin las reprogramadas; `upcoming + past = total`). Exige " \
-                  "`appointments.appointment.read` en la sucursal, igual que el historial. Un cliente archivado conserva sus cifras."
+                  "`appointments.appointment.read` en la sucursal, igual que el historial. Un cliente archivado conserva sus cifras; uno restaurado solo " \
+                  "cuenta las citas creadas desde su restauración."
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
 
@@ -84,6 +85,21 @@ RSpec.describe "API v1: cifras de citas de un cliente" do
         run_test! do |response|
           expect(response.parsed_body.dig("data", "attended")).to eq(1)
           expect(response.parsed_body.dig("data", "last_visit_at")).to eq(archived_visit.starts_at.iso8601(3))
+        end
+      end
+
+      response "200", "un cliente restaurado solo cuenta las citas creadas desde su restauración" do
+        schema stats_schema
+        # The previous holder of the number booked these two, one of them still ahead; the new holder booked the last one.
+        let!(:before_restore) do
+          [ visit(Time.utc(2026, 11, 2, 15), "completed"), visit(Time.current + 3.days, "scheduled") ]
+            .each { |visited| with_tenant(world.organization) { visited.update_columns(created_at: Time.utc(2026, 11, 1, 12)) } }
+        end
+        let!(:restored) { with_tenant(world.organization) { customer.update_columns(restored_at: Time.utc(2026, 11, 25, 12)) } }
+        let!(:after_restore) { visit(Time.current + 5.days, "scheduled") }
+
+        run_test! do |response|
+          expect(response.parsed_body["data"]).to eq("total" => 1, "attended" => 0, "no_show" => 0, "last_visit_at" => nil, "upcoming" => 1, "past" => 0)
         end
       end
 
