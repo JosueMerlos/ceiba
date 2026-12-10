@@ -85,6 +85,15 @@ RSpec.describe "API v1: consentimientos del cliente" do
         run_test! { |response| expect(response.parsed_body["code"]).to eq("access.forbidden") }
       end
 
+      response "422", "un cliente archivado" do
+        let!(:signed_in) { sign_in(receptionist) }
+        before { Customers::Archive.call(customer:) }
+
+        schema "$ref" => "#/components/schemas/ValidationProblem"
+
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("validation.failed") }
+      end
+
       response "422", "un canal desconocido" do
         let!(:signed_in) { sign_in(receptionist) }
         let(:body) { { purpose: "appointment_reminders", channel: "sms" } }

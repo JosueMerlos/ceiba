@@ -65,13 +65,18 @@ RSpec.describe Notifications::Consent do
       expect { grant(source: "rumor") }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
-    it "rechaza un cliente de otra empresa de la misma organización o archivado", :aggregate_failures do
+    it "rechaza un cliente de otra empresa de la misma organización" do
       other = create(:customer, company: create(:company))
+
+      expect { grant(customer: other.id) }.to raise_error(Notifications::UnknownCustomer)
+    end
+
+    it "un cliente archivado no admite consentimientos nuevos: es un error de validación, como editarlo" do
       archived = create(:customer, company:)
       Customers::Archive.call(customer: archived)
 
-      expect { grant(customer: other.id) }.to raise_error(Notifications::UnknownCustomer)
-      expect { grant(customer: archived.id) }.to raise_error(Notifications::UnknownCustomer)
+      expect { grant(customer: archived.id) }
+        .to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors.of_kind?(:base, :archived)).to be(true) }
     end
 
     it "rechaza un cliente de otra organización" do
