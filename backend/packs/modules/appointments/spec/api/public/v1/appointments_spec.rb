@@ -170,6 +170,20 @@ RSpec.describe "API pública v1: reservar una cita" do
       expect(customers.size).to eq(1)
     end
 
+    it "la misma persona ocupada en otra empresa del grupo es el mismo 409 de una hora ocupada, sin delatar la otra agenda" do
+      person = create(:user)
+      user_with_role("receptionist", world.organization, branch: world.branch_a1, user: person)
+      with_tenant(world.organization) { professional.update!(user_id: person.id) }
+      elsewhere = create_in(world.organization, :professional, company: world.company_b, user_id: person.id)
+      their_customer = create_in(world.organization, :customer, company: world.company_b)
+      create_in(world.organization, :appointment, professional: elsewhere, branch: world.branch_b1, customer: their_customer,
+                                                  starts_at: Time.zone.parse(starts_at), ends_at: Time.zone.parse(starts_at) + 1.hour)
+
+      reserve
+
+      expect([ response.status, response.parsed_body["code"] ]).to eq([ 409, "appointments.slot_unavailable" ])
+    end
+
     it "`reminders` que no son booleanos es un 400" do
       reserve(reminders: { whatsapp: "sí" })
 
