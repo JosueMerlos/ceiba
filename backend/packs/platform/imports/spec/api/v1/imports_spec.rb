@@ -185,6 +185,33 @@ RSpec.describe "API v1: importaciones" do
         end
       end
 
+      context "con consentimiento en el archivo" do
+        let(:consent_csv) { "nombre;telefono;correo;consentimiento_recordatorios;fuente_consentimiento\r\nAna;8800 0001;;whatsapp;Formulario" }
+        let(:body) { { duplicate_mode: "skip", consent_declared: true } }
+
+        response "202", "declarado por quien puede editar clientes" do
+          let!(:signed_in) { sign_in(manager) }
+          let(:import_id) { upload(manager, consent_csv).id }
+          schema single_schema
+
+          run_test! { |response| expect(response.parsed_body["data"]["consent_declared_at"]).to be_present }
+        end
+
+        response "403", "declarar la evidencia exige también `platform.customer.update`" do
+          let(:importer) do
+            user_with_custom_role(world, scope_level: "branch", branch: world.branch_a1, permissions: %w[platform.customer.import platform.customer.read])
+          end
+          let!(:signed_in) { sign_in(importer) }
+          let(:import_id) { upload(importer, consent_csv).id }
+          schema "$ref" => "#/components/schemas/Problem"
+
+          run_test! do |response|
+            expect(response.parsed_body["code"]).to eq("access.forbidden")
+            expect(with_tenant(world.organization) { Imports::Batch.find(import_id).status }).to eq("previewed")
+          end
+        end
+      end
+
       response "409", "ya confirmado" do
         let!(:signed_in) { sign_in(manager) }
         let(:import_id) { upload(manager).tap { |batch| with_tenant(world.organization) { Imports::ConfirmBatch.call(batch:, duplicate_mode: "skip", confirmed_by_id: manager.id) } }.id }

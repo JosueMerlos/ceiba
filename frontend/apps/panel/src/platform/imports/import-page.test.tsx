@@ -166,7 +166,7 @@ describe("importación desde CSV", () => {
     [true, "marcando la declaración"],
     [false, "sin marcarla"],
   ])("con consentimiento en el archivo, confirma %s y lo envía (%s)", async (declared) => {
-    manager();
+    manager([...IMPORT_PERMISSIONS, "platform.customer.update"]);
     let confirmed: unknown;
     server.use(
       http.post(IMPORTS, () =>
@@ -195,6 +195,34 @@ describe("importación desde CSV", () => {
     await waitFor(() =>
       expect(confirmed).toEqual({ duplicate_mode: "skip", consent_declared: declared }),
     );
+  });
+
+  it("sin permiso de editar clientes no ofrece la declaración ni la envía", async () => {
+    signedInBackend({
+      me: meFixture({ role: "company_manager", permissions: IMPORT_PERMISSIONS }),
+    });
+    let confirmed: unknown;
+    server.use(
+      http.post(IMPORTS, () =>
+        HttpResponse.json(batch({ warnings: ["consent_not_recorded"] }), { status: 201 }),
+      ),
+      http.get(`${IMPORTS}/${batchId}/rows`, () => HttpResponse.json(rejectedRows)),
+      http.post(`${IMPORTS}/${batchId}/confirm`, async ({ request }) => {
+        confirmed = await request.json();
+        return HttpResponse.json(batch({ status: "queued", duplicate_mode: "skip" }), {
+          status: 202,
+        });
+      }),
+      http.get(`${IMPORTS}/${batchId}`, () =>
+        HttpResponse.json(batch({ status: "queued", duplicate_mode: "skip" })),
+      ),
+    );
+    const { user } = await uploadCustomers();
+
+    await user.click(await screen.findByRole("button", { name: "Importar 97 filas" }));
+
+    await waitFor(() => expect(confirmed).toEqual({ duplicate_mode: "skip" }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("sin consentimiento en el archivo no ofrece la declaración", async () => {
