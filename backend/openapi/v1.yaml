@@ -1066,6 +1066,11 @@ components:
           format: date-time
           nullable: true
           type: string
+        consent_declared_at:
+          description: UTC; cuando quien confirmó declaró tener la evidencia del consentimiento
+          format: date-time
+          nullable: true
+          type: string
         created_at:
           format: date-time
           type: string
@@ -1135,6 +1140,7 @@ components:
         updated_count:
           type: integer
         warnings:
+          description: "`consent_not_recorded`: el archivo trae consentimiento, que solo se registra si se declara la evidencia al confirmar"
           items:
             enum:
             - consent_not_recorded
@@ -1159,6 +1165,7 @@ components:
       - failed_count
       - expires_at
       - confirmed_at
+      - consent_declared_at
       - finished_at
       - created_at
       - preview
@@ -1166,6 +1173,9 @@ components:
     ImportConfirmation:
       additionalProperties: false
       properties:
+        consent_declared:
+          description: Quien confirma declara tener la evidencia del consentimiento de los clientes del archivo (sin él, `false`). Solo aplica si el lote avisa `consent_not_recorded`; si no, se ignora
+          type: boolean
         duplicate_mode:
           description: "`update` solo para clientes"
           enum:
@@ -1233,6 +1243,8 @@ components:
         - telefono
         - correo
         - notas
+        - consentimiento_recordatorios
+        - fuente_consentimiento
         professionals:
         - nombre
         - activo

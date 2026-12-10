@@ -1,6 +1,6 @@
 import { isApiError } from "@ceiba/api-client";
 import { formatDateTime, translator, useTranslation } from "@ceiba/i18n";
-import { Button, Label, PageHeader, buttonVariants, cn } from "@ceiba/ui";
+import { Button, Checkbox, Label, PageHeader, buttonVariants, cn } from "@ceiba/ui";
 import { ChevronLeft, Download, FileUp, TriangleAlert } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -237,7 +237,9 @@ function Preview({
   const { t } = useTranslation(["imports", "errors"]);
   // The server lists the modes the kind accepts, the safest one first.
   const [mode, setMode] = useState<DuplicateMode>(batch.duplicate_modes[0]!);
+  const [consentDeclared, setConsentDeclared] = useState(false);
   const confirm = useConfirmImport(branchId);
+  const bringsConsent = batch.warnings.includes("consent_not_recorded");
 
   return (
     <div className="grid gap-6">
@@ -277,6 +279,23 @@ function Preview({
           {batch.duplicate_modes.length > 1 ? (
             <ModeChooser modes={batch.duplicate_modes} value={mode} onChange={setMode} />
           ) : null}
+          {bringsConsent ? (
+            <div className="flex items-start gap-2.5">
+              <Checkbox
+                id="import-consent-declaration"
+                className="mt-0.5"
+                checked={consentDeclared}
+                aria-describedby="import-consent-declaration-hint"
+                onCheckedChange={(checked) => setConsentDeclared(checked === true)}
+              />
+              <div className="grid gap-0.5">
+                <Label htmlFor="import-consent-declaration">{t("consentDeclaration")}</Label>
+                <p id="import-consent-declaration-hint" className="text-sm text-muted-foreground">
+                  {t("consentDeclarationHint")}
+                </p>
+              </div>
+            </div>
+          ) : null}
           {confirm.isError ? <Alert>{describeError(confirm.error, t)}</Alert> : null}
           <Button
             type="button"
@@ -284,7 +303,11 @@ function Preview({
             disabled={confirm.isPending}
             onClick={() =>
               confirm.mutate(
-                { id: batch.id, mode },
+                {
+                  id: batch.id,
+                  mode,
+                  ...(bringsConsent ? { consentDeclared } : {}),
+                },
                 { onSuccess: (result) => onConfirmed(result.data) },
               )
             }

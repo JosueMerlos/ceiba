@@ -45,7 +45,7 @@ Cada decisión relevante tiene su ADR ([plantilla](../templates/adr.md)). Un ADR
 | [0039](0039-archivos-de-branding-y-rutas-de-activestorage.md) | Archivos de branding: subida por el PATCH autenticado y solo el proxy GET de variantes bajo `/api/storage` | aceptada |
 | [0040](0040-excepciones-de-pnpm-audit-con-fecha-de-revision.md) | Excepciones de `pnpm audit` por aviso, con motivo y fecha de revisión obligatorios | aceptada |
 | [0041](0041-nombre-del-cliente-en-la-agenda.md) | El listado de la agenda incluye el nombre del cliente | aceptada |
-| [0042](0042-importacion-csv.md) | Importación de clientes, servicios y profesionales desde CSV: previsualizar, confirmar y borrar el contenido | aceptada |
+| [0042](0042-importacion-csv.md) | Importación de clientes, servicios y profesionales desde CSV: previsualizar, confirmar y borrar el contenido | aceptada (enmendada el 2026-12-09: consentimiento declarado al confirmar) |
 | [0043](0043-rediseno-v2-del-panel.md) | Rediseño v2 del panel: agenda en filas, catálogos en modal, paneles flotantes y componentes propios de fecha y hora | aceptada (enmendada el 2026-11-30: horas en filas en la vista del día; ampliada el 2026-12-01: nueva cita en modal; enmendada el 2026-12-01: horario efectivo visible) |
 | [0044](0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md) | Reserva pública en tres pasos, confirmación que siempre se envía y autogestión desde el enlace | aceptada |
 | [0045](0045-pack-de-notificaciones-y-consentimientos.md) | Pack de notificaciones: consentimiento por canal, entregas idempotentes y envío por el outbox | aceptada |

@@ -35,8 +35,9 @@ module Api
 
         def confirm
           authorize_batch(:create?)
-          ::Imports::ConfirmBatch.call(batch:, duplicate_mode: typed_params(duplicate_mode: String)[:duplicate_mode],
-                                       confirmed_by_id: Current.context.principal.id)
+          values = typed_params(duplicate_mode: String, consent_declared: :boolean)
+          ::Imports::ConfirmBatch.call(batch:, duplicate_mode: values[:duplicate_mode], confirmed_by_id: Current.context.principal.id,
+                                       consent_declared: values[:consent_declared] == true)
           render_batch(batch, status: :accepted)
         end
 

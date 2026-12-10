@@ -6711,6 +6711,11 @@ export interface components {
             columns: string[];
             /** Format: date-time */
             confirmed_at: string | null;
+            /**
+             * Format: date-time
+             * @description UTC; cuando quien confirmó declaró tener la evidencia del consentimiento
+             */
+            consent_declared_at: string | null;
             /** Format: date-time */
             created_at: string;
             created_count: number;
@@ -6741,9 +6746,12 @@ export interface components {
             status: "previewed" | "queued" | "processing" | "completed" | "failed" | "expired";
             total_count: number;
             updated_count: number;
+            /** @description `consent_not_recorded`: el archivo trae consentimiento, que solo se registra si se declara la evidencia al confirmar */
             warnings: "consent_not_recorded"[];
         };
         ImportConfirmation: {
+            /** @description Quien confirma declara tener la evidencia del consentimiento de los clientes del archivo (sin él, `false`). Solo aplica si el lote avisa `consent_not_recorded`; si no, se ignora */
+            consent_declared?: boolean;
             /**
              * @description `update` solo para clientes
              * @enum {string}

@@ -65,7 +65,8 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
 - Cuando el staff registra en el panel que el cliente aceptó, la fila queda con `source = staff_entry` y el usuario en la
   evidencia (`actor_id`), y se audita.
 - En la importación CSV, los clientes importados **no** tienen consentimiento salvo que el negocio declare tener la
-  evidencia al confirmar el lote; entonces queda `source = import` (ver «Importación CSV» abajo).
+  evidencia al confirmar el lote. En ese caso queda `source = import`, y la evidencia lleva `import_batch_id`, `actor_id` y
+  `declared_source` (ver «Importación CSV» abajo).
 - **Registro de entregas (`deliveries`):**
   - Guarda ids, plantilla, canal, finalidad, estado, proveedor y el código de error. Nunca guarda la dirección.
   - Los datos del mensaje (`payload`) van cifrados y solo viven mientras la entrega está `pending`: se borran al
@@ -109,7 +110,9 @@ Cada solicitud queda registrada (`data_subject_requests`) con la fecha de recepc
 - El derecho de supresión (anonimización del cliente) **no reescribe** la auditoría: por eso nunca debe contener el dato personal en claro.
 - `auth_audit_events` guarda IP y user agent (datos personales) y un seudónimo HMAC del correo en login fallido. **Pendiente (M4.x):** política de retención (propuesta de 12 meses) y su procedimiento privilegiado de purga; ver [11](11-security.md#auditoría-append-only-m011).
 - `idempotency_keys.response_body` es una respuesta de negocio: va cifrada. La clave **vence a las 24 h** y la purga diaria (03:37 UTC) la elimina, así que una fila puede conservarse hasta **~48 h** (24 h de vigencia más hasta 24 h hasta la siguiente purga).
-- **Importación CSV** ([ADR-0042](../adr/0042-importacion-csv.md)): las celdas de cada fila (`import_rows.payload`) van cifradas y se borran al aplicar la fila y al terminar el lote. Un lote sin confirmar vence a las **24 h** y la purga horaria (minuto 23) lo marca `expired` y borra sus filas, así que una previsualización vive como mucho **~25 h**. El reporte conserva solo número de fila y códigos de error. Los clientes importados entran **sin consentimiento**: una columna de consentimiento en el archivo se avisa y no se registra (M3.01).
+- **Importación CSV** ([ADR-0042](../adr/0042-importacion-csv.md)): las celdas de cada fila (`import_rows.payload`) van cifradas y se borran al aplicar la fila y al terminar el lote. Un lote sin confirmar vence a las **24 h** y la purga horaria (minuto 23) lo marca `expired` y borra sus filas, así que una previsualización vive como mucho **~25 h**. El reporte conserva solo número de fila y códigos de error. Los clientes importados entran **sin consentimiento**, salvo que quien confirma el lote declare tener la evidencia: entonces
+  el consentimiento de cada fila queda con `source = import` y en la evidencia el lote, quien lo declaró y la fuente que
+  dice el archivo (M3.01, enmienda de ADR-0042).
 
 ## Checklist antes de los pilotos
 

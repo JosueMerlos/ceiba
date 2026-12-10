@@ -28,7 +28,7 @@ export const imports = {
   },
   warnings: {
     consent_not_recorded:
-      "El archivo trae una columna de consentimiento para recordatorios: no se registra el consentimiento al importar. Los clientes entrarán sin él.",
+      "El archivo trae el consentimiento para recordatorios. Solo se registra si declara que tiene su evidencia; si no, los clientes entran sin él.",
   },
   preview: {
     title: "Primeras filas",
@@ -46,6 +46,8 @@ export const imports = {
     telefono: "Teléfono",
     correo: "Correo",
     notas: "Notas",
+    consentimiento_recordatorios: "Consentimiento para recordatorios",
+    fuente_consentimiento: "Fuente del consentimiento",
     duracion_minutos: "Duración (min)",
     precio: "Precio",
     moneda: "Moneda",
@@ -66,6 +68,10 @@ export const imports = {
   reasonsByColumn: {
     telefono: { invalid: "no es un número válido" },
     correo: { invalid: "no es un correo válido" },
+    consentimiento_recordatorios: {
+      invalid: "debe ser whatsapp, correo o ambos",
+      email_missing: "pide recordatorios por correo y la fila no trae correo",
+    },
     moneda: { mismatch: "no es la moneda de la empresa" },
   },
   duplicates: {
@@ -75,6 +81,9 @@ export const imports = {
     update: "Actualizar los que ya existen",
     updateHint: "Escribe las celdas no vacías del archivo y restaura a los archivados.",
   },
+  consentDeclaration: "Declaro que tengo la evidencia del consentimiento de estos clientes",
+  consentDeclarationHint:
+    "Por ejemplo, el formulario firmado o el mensaje en que aceptaron. Queda registrado quién lo declaró y cuándo.",
   confirm_one: "Importar {{count}} fila",
   confirm_other: "Importar {{count}} filas",
   nothingToImport: "Ninguna fila está lista: corrija el archivo y vuelva a subirlo.",

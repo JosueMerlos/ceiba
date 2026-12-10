@@ -47,15 +47,15 @@ RSpec.describe Imports::ProcessChunk do
       expect(chunk_events(batch)).to eq(1)
       expect(with_tenant(organization) { Audit::Event.where(action: "import.confirmed", auditable_id: batch.id).pluck(:metadata) })
         .to eq([ { "kind" => "customers", "duplicate_mode" => "skip", "ready_count" => 3, "consent_declared" => false } ])
-      expect(batch.consent_declared_at).to be_nil
     end
 
     it "con columnas de consentimiento guarda la declaración de quien confirma y la audita" do
       batch = upload("nombre;telefono;consentimiento_recordatorios;fuente_consentimiento\nAna;8800 0001;whatsapp;Formulario")
 
-      freeze_time { confirm(batch, consent_declared: true) }
+      declared_at = Time.utc(2026, 12, 9, 15, 30)
+      travel_to(declared_at) { confirm(batch, consent_declared: true) }
 
-      expect(batch.reload.consent_declared_at).to eq(Time.current)
+      expect(batch.reload.consent_declared_at).to eq(declared_at)
       expect(with_tenant(organization) { Audit::Event.find_by(action: "import.confirmed", auditable_id: batch.id).metadata["consent_declared"] }).to be(true)
     end
 
@@ -64,7 +64,7 @@ RSpec.describe Imports::ProcessChunk do
 
       confirm(batch, consent_declared: true)
 
-      expect(batch.reload.consent_declared_at).to be_nil
+      expect([ batch.reload.consent_declared_at, batch.importer.consent ]).to eq([ nil, nil ])
     end
 
     it "no se confirma dos veces" do

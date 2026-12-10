@@ -32,11 +32,23 @@ export function useConfirmImport(branchId: string) {
   const client = useApiClient();
   const { path } = useBranchScope(branchId);
   return useMutation({
-    mutationFn: ({ id, mode }: { id: string; mode: DuplicateMode }) =>
+    // `consentDeclared` is sent only for a file that brings consent: on any other it means nothing.
+    mutationFn: ({
+      id,
+      mode,
+      consentDeclared,
+    }: {
+      id: string;
+      mode: DuplicateMode;
+      consentDeclared?: boolean;
+    }) =>
       unwrap(
         client.POST(`${IMPORT}/confirm`, {
           params: { path: { ...path, import_id: id }, header: CSRF },
-          body: { duplicate_mode: mode },
+          body: {
+            duplicate_mode: mode,
+            ...(consentDeclared === undefined ? {} : { consent_declared: consentDeclared }),
+          },
         }),
       ),
   });

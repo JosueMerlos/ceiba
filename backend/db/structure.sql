@@ -484,6 +484,7 @@ CREATE TABLE public.import_batches (
     finished_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    consent_declared_at timestamp(6) without time zone,
     CONSTRAINT chk_import_batches_confirmed_by CHECK (((confirmed_at IS NULL) = (confirmed_by_id IS NULL))),
     CONSTRAINT chk_import_batches_duplicate_mode CHECK (((duplicate_mode IS NULL) OR ((duplicate_mode)::text = 'skip'::text) OR ((duplicate_mode)::text = 'update'::text))),
     CONSTRAINT chk_import_batches_kind CHECK ((((kind)::text = 'customers'::text) OR ((kind)::text = 'services'::text) OR ((kind)::text = 'professionals'::text))),
@@ -2861,6 +2862,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261210010231'),
 ('20261209195412'),
 ('20261209195411'),
 ('20261209195410'),

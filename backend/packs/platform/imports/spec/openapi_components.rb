@@ -16,9 +16,9 @@ OpenapiComponents.register(
     type: :object,
     properties: {
       duplicate_mode: { type: :string, enum: %w[skip update], description: "`update` solo para clientes" },
-      consent_declared: { type: :boolean, default: false,
-                          description: "Quien confirma declara tener la evidencia del consentimiento de los clientes del archivo. Solo aplica " \
-                                       "si el lote avisa `consent_not_recorded`; si no, se ignora" }
+      consent_declared: { type: :boolean,
+                          description: "Quien confirma declara tener la evidencia del consentimiento de los clientes del archivo (sin él, " \
+                                       "`false`). Solo aplica si el lote avisa `consent_not_recorded`; si no, se ignora" }
     },
     required: %i[duplicate_mode],
     additionalProperties: false

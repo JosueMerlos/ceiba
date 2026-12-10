@@ -9,6 +9,7 @@ module Imports
     attribute(:duplicate_modes) { |batch| batch.importer.duplicate_modes }
     attribute(:expires_at) { |batch| batch.expires_at.utc.iso8601 }
     attribute(:confirmed_at) { |batch| batch.confirmed_at&.utc&.iso8601 }
+    attribute(:consent_declared_at) { |batch| batch.consent_declared_at&.utc&.iso8601 }
     attribute(:finished_at) { |batch| batch.finished_at&.utc&.iso8601 }
     attribute(:created_at) { |batch| batch.created_at.utc.iso8601 }
   end

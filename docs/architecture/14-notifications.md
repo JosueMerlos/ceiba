@@ -58,6 +58,8 @@ Notifications::Consent.history(company:, customer:)                             
 
 - `ConsentRecord` lleva `id`, `purpose`, `channel`, `source`, `notice_version`, `granted_at`, `revoked_at`, `revoke_source` y
   `current?`. La evidencia nunca sale del pack.
+- **Importación CSV:** el importador de clientes registra con `Notifications::ImportConsent` (fuente `import`), solo si
+  quien confirmó el lote declaró tener la evidencia ([ADR-0042](../adr/0042-importacion-csv.md), enmienda).
 - **Fuentes:**
   - `grant`: `public_booking`, `staff_entry`, `import`, `whatsapp_reply`;
   - `revoke`: las mismas, más `self_service` («Dejar de recibirlos» en «Mi cita»).

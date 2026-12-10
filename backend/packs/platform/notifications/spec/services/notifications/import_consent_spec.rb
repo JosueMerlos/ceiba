@@ -4,7 +4,6 @@ RSpec.describe Notifications::ImportConsent do
   let(:organization) { create(:organization) }
   let(:company) { create_in(organization, :company) }
   let(:branch) { create_in(organization, :branch, company:) }
-  let(:uploader_id) { SecureRandom.uuid_v7 }
   let(:confirmer_id) { SecureRandom.uuid_v7 }
   let(:file) do
     <<~CSV
@@ -17,7 +16,7 @@ RSpec.describe Notifications::ImportConsent do
 
   def import(consent_declared:)
     with_tenant(organization) do
-      batch = Imports::CreateBatch.call(kind: "customers", bytes: file, company_id: company.id, branch_id: branch.id, created_by_id: uploader_id)
+      batch = Imports::CreateBatch.call(kind: "customers", bytes: file, company_id: company.id, branch_id: branch.id, created_by_id: SecureRandom.uuid_v7)
       Imports::ConfirmBatch.call(batch:, duplicate_mode: "skip", confirmed_by_id: confirmer_id, consent_declared:)
       3.times { Imports::ProcessChunk.call(batch_id: batch.id) }
       batch.reload
