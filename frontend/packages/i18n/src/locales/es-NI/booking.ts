@@ -80,7 +80,7 @@ export const booking = {
     remindWhatsappHint: "Un día antes y 2 horas antes. Responda BAJA para no recibir más.",
     remindEmail: "Recordarme por correo",
     remindEmailHint: "Los mismos avisos, a {{email}}.",
-    privacy: "Al confirmar acepta el <link>aviso de privacidad</link> de {{name}}.",
+    privacy: "Al confirmar acepta el <notice>aviso de privacidad</notice> de {{name}}.",
     limitedStrong: "Recibimos varias reservas seguidas desde este teléfono.",
     limitedText:
       "Por seguridad, espere unos 10 minutos e inténtelo de nuevo, o escríbanos y le agendamos.",

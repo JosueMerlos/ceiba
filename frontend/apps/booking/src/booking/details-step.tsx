@@ -185,7 +185,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
           i18nKey="details.privacy"
           values={{ name: companyName }}
           components={{
-            link: (
+            notice: (
               <button
                 type="button"
                 onClick={() => set({ sheet: "notice" })}

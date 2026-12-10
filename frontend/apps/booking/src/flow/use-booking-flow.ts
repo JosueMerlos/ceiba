@@ -156,7 +156,13 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
     const onPop = (event: PopStateEvent) => {
       const step = (event.state as { bookingStep?: Step } | null)?.bookingStep ?? 1;
       if (isBooked) set(fresh(firstBranch.id, today));
-      else set({ step: Math.min(step, 3) as Step, sheet: null });
+      // Leaving the form lifts the wait notice: the next attempt is the server's to judge.
+      else
+        set({
+          step: Math.min(step, 3) as Step,
+          sheet: null,
+          ...(step < 3 ? { limited: false, error: null } : {}),
+        });
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);

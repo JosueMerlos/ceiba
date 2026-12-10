@@ -14,3 +14,11 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+/* The page under an open sheet does not scroll; a static rule, so nothing writes styles at runtime. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.booking-sheet::backdrop {
+  background: color-mix(in oklab, var(--foreground) 45%, transparent);
+}

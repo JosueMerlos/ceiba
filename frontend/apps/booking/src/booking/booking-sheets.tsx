@@ -23,7 +23,6 @@ export function BookingSheets({ flow }: { flow: BookingFlow }) {
     <BottomSheet
       open={state.sheet !== null}
       title={state.sheet ? titles[state.sheet] : ""}
-      closeLabel={t("sheet.close")}
       onClose={close}
     >
       {state.sheet === "branches" && (

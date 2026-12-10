@@ -1,32 +1,49 @@
-import { Dialog, DialogContent, DialogTitle } from "@ceiba/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 
-/** A dialog anchored to the bottom edge, the way a phone shows a short choice. */
+/**
+ * A native modal dialog anchored to the bottom edge, the way a phone shows a short choice. Native on purpose: the browser
+ * traps focus, closes on Escape and makes the page inert without injecting a <style> element, which the page's
+ * Content-Security-Policy would block.
+ */
 export function BottomSheet({
   open,
   title,
-  closeLabel,
   onClose,
   children,
 }: {
   open: boolean;
   title: string;
-  closeLabel: string;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) element.showModal();
+    if (!open && element.open) element.close();
+  }, [open]);
+
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        closeLabel={closeLabel}
-        aria-describedby={undefined}
-        className="top-auto bottom-0 left-0 max-h-[82dvh] max-w-none translate-x-0 translate-y-0 gap-3 rounded-t-[20px] rounded-b-none border-0 px-4 pt-2 pb-5 sm:left-1/2 sm:max-w-md sm:-translate-x-1/2"
-        closeClassName="hidden"
-      >
-        <span aria-hidden="true" className="h-1 w-10 justify-self-center rounded-full bg-border" />
-        <DialogTitle className="mt-1 text-lg font-bold">{title}</DialogTitle>
-        {children}
-      </DialogContent>
-    </Dialog>
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      // A tap on the backdrop lands on the <dialog> itself; taps on the sheet land on its content.
+      onClick={(event) => event.target === event.currentTarget && onClose()}
+      className="booking-sheet m-0 mt-auto max-h-[82dvh] w-full max-w-none bg-transparent p-0 text-foreground sm:mx-auto sm:max-w-md"
+    >
+      {open && (
+        <div className="flex flex-col gap-3 rounded-t-[20px] bg-background px-4 pt-2 pb-5">
+          <span aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-border" />
+          <h2 id={titleId} className="m-0 mt-1 text-lg font-bold">
+            {title}
+          </h2>
+          {children}
+        </div>
+      )}
+    </dialog>
   );
 }
