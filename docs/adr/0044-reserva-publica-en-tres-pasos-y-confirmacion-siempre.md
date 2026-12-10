@@ -46,8 +46,12 @@ distinto» y «Después de reservar»), con estas reglas:
    anteriores (el número puede ser ya de otra persona).
 5. **Recordatorios opcionales, por canal.** Hay una casilla «Recordarme por WhatsApp» y, solo si se escribió un correo,
    otra «Recordarme por correo». Las dos empiezan **sin marcar**, y cada una registra el consentimiento de
-   `appointment_reminders` para su canal con `source = public_booking`. Bajo las casillas, el enlace al aviso de privacidad
-   abre un resumen en una hoja inferior.
+   `appointment_reminders` para su canal con `source = public_booking`, con la IP y el navegador como evidencia. Bajo las
+   casillas, el enlace al aviso de privacidad abre un resumen en una hoja inferior. **Una casilla no vuelve a otorgar un
+   canal que el cliente o el staff retiraron** (decisión del desarrollador, M3.02): basta conocer un teléfono para
+   reservar con él, así que un tercero no puede deshacer un retiro. Es la misma regla de la importación: un retiro por
+   archivar al cliente no cuenta, y el cliente vuelve a activar el canal desde su enlace o en el mostrador. La respuesta
+   es la misma en todos los casos.
 6. **La confirmación de la reserva se envía siempre** (decisión del desarrollador). Es parte del servicio que el cliente
    acaba de pedir, no un recordatorio: lleva la finalidad `appointment_confirmation`, que no exige consentimiento, y queda
    en el registro de entregas como cualquier envío. Va por WhatsApp al teléfono y, si dejó correo, también al correo.

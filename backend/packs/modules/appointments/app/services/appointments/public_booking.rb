@@ -59,15 +59,21 @@ module Appointments
       raise PublicAvailability::Closed
     end
 
-    # The email channel only for the address the visitor wrote: a customer who already had another one keeps it, and a
-    # stranger who knows the phone must not consent on that person's mailbox. The answer is the same either way.
+    # Whoever knows a phone can book with it, so a ticked box never overturns what the customer or the staff withdrew, and
+    # the email channel only covers the address the visitor wrote (a customer with another one keeps it). The answer is the
+    # same either way. The stored email is only downcased on save, hence the case-insensitive comparison.
     def grant_reminders(customer)
-      @reminders.each do |channel|
-        next if channel == :email && customer.email != @email.downcase
+      latest = Notifications::Consent.latest(company: @company, customer: customer.id, purpose: REMINDERS_PURPOSE).index_by(&:channel)
+      @reminders.map(&:to_s).each do |channel|
+        next if latest[channel]&.withdrawn_by_choice?
+        next if channel == "email" && !customer.email.to_s.casecmp?(@email)
 
-        Notifications::Consent.grant(company: @company, customer: customer.id, purpose: REMINDERS_PURPOSE, channel: channel.to_s,
+        Notifications::Consent.grant(company: @company, customer: customer.id, purpose: REMINDERS_PURPOSE, channel:,
                                      source: "public_booking", evidence: @evidence)
       end
+    rescue ActiveRecord::RecordInvalid, Notifications::UnknownCustomer
+      # Only some customers could make it fail: answer as a closed door, like the customer lookup.
+      raise PublicAvailability::Closed
     end
 
     def reminders_error

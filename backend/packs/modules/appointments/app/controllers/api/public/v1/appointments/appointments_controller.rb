@@ -16,6 +16,9 @@ module Api
           include ::Appointments::RequestParams
           include ::Appointments::PublicCompany
 
+          # Enough to tell the browser apart; an anonymous caller must not inflate an evidence table kept for years.
+          EVIDENCE_USER_AGENT_LENGTH = 512
+
           skip_authentication!
           skip_authorization!(reason: "endpoint anónimo: no hay principal; reserva una cita de una empresa con la reserva pública activa y no devuelve datos del cliente", only: :create)
           requires_module :appointments
@@ -35,7 +38,7 @@ module Api
                                                                     professional_id: values[:professional_id])
             appointment = ::Appointments::PublicBooking.call(company:, **opening.to_h, starts_at: values[:starts_at], customer: values[:customer],
                                                              notes: values[:notes], reminders: values[:reminders],
-                                                             evidence: { ip: request.remote_ip, user_agent: request.user_agent }.compact)
+                                                             evidence: { ip: request.remote_ip, user_agent: request.user_agent&.first(EVIDENCE_USER_AGENT_LENGTH) }.compact)
             render json: { data: serialize(appointment, opening) }, status: :created
           end
 
