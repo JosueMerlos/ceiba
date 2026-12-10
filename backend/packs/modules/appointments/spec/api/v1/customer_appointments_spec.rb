@@ -74,6 +74,15 @@ RSpec.describe "API v1: historial de citas de un cliente" do
         end
         let!(:restored) { with_tenant(world.organization) { customer.update_columns(restored_at: Time.utc(2026, 11, 25, 12)) } }
         let!(:after_restore) { visit(Time.current + 5.days, "scheduled", service:, professional:) }
+        # The previous holder's appointment moved twice after the restore: each move is a new row, created after it.
+        let!(:moved) do
+          first = visit(Time.current + 6.days, "rescheduled", service:, professional:)
+          last = visit(Time.current + 7.days, "scheduled", service:, professional:)
+          with_tenant(world.organization) do
+            first.update_columns(rescheduled_from_id: before_restore.last.id)
+            last.update_columns(rescheduled_from_id: first.id)
+          end
+        end
 
         run_test! { |response| expect(response.parsed_body["data"].pluck("id")).to eq([ after_restore.id ]) }
       end
