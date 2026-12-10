@@ -269,7 +269,9 @@ describe("estados", () => {
     serve({ bookingPage: { ...page, services: [], professionals: [] } });
     await renderBooking();
 
-    expect(await screen.findByRole("heading", { name: "Las reservas en línea no están disponibles" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Las reservas en línea no están disponibles" }),
+    ).toBeTruthy();
   });
 
   test("dos servicios que nadie hace juntos: lo dice y ofrece cambiar los servicios", async () => {
@@ -342,6 +344,15 @@ describe("hojas inferiores", () => {
     expect(
       screen.getByRole("button", { name: "Sucursal: Sucursal Altamira. Cambiar sucursal" }),
     ).toBeTruthy();
+  });
+
+  test("con una sola sucursal la muestra sin ofrecer cambiarla", async () => {
+    serve({ bookingPage: { ...page, branches: [page.branches[0]!] } });
+    await renderBooking();
+
+    expect(await screen.findByText("Sucursal Centro")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Cambiar sucursal/ })).toBeNull();
+    expect(screen.queryByText("Cambiar")).toBeNull();
   });
 
   test("aviso de privacidad: se abre desde el paso 3 y «Entendido» lo cierra", async () => {
