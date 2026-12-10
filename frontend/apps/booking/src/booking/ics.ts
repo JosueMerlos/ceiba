@@ -38,6 +38,10 @@ export function downloadCalendar(event: CalendarEvent) {
   const link = document.createElement("a");
   link.href = url;
   link.download = "cita.ics";
+  // Attached and released a moment later: some mobile browsers start the download after the click returns, and a URL
+  // revoked in the same tick leaves them with nothing.
+  document.body.append(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
