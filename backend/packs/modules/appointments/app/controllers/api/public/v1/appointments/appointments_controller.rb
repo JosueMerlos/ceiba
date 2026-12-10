@@ -30,6 +30,8 @@ module Api
           public_company writable: true
           idempotent :create, required: true
           rescue_from ::Appointments::Availability::InvalidRequest, ::Appointments::InvalidBooking, with: :render_booking_invalid
+          # The panel may say the person is busy in another company of the group; an anonymous visitor only learns the slot is gone.
+          rescue_from(::Appointments::PersonUnavailable) { render_problem(::Appointments::SlotUnavailable.new) }
 
           def create
             values = booking_params
