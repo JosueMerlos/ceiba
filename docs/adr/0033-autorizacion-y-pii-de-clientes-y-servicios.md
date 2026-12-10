@@ -25,7 +25,10 @@
    lo mueve) y el historial y las cifras del cliente, en todas las pantallas (ficha y nueva cita), solo cuentan las citas
    **creadas** desde entonces (`created_at >= restored_at`): ni las pasadas ni las futuras que reservó el titular anterior del
    número. Lo hace el servidor, en el scope único que comparten historial y cifras. Los restaurados antes de M3.05 quedan con
-   `restored_at` nulo (sin relleno). Las citas futuras del titular anterior siguen en la agenda: no notificarlas es de M3.03.
+   `restored_at` nulo (sin relleno). Una cita del titular anterior que se reprograma después cuenta desde su reserva de
+   origen (se sigue `rescheduled_from` hasta la primera), no desde la fila nueva (decisión del desarrollador, 2026-12-10).
+   Las citas del titular anterior, pasadas y futuras, siguen en la agenda y en el detalle con el nombre del cliente actual:
+   no notificarlas y cómo mostrarlas es de M3.03.
 5. **Los overrides se autorizan por cambio efectivo y el `PUT` es un merge.** Poner, cambiar o quitar un precio exige `appointments.service.override_price`; lo mismo con la duración y `appointments.service.override_duration`. Un cambio mixto no autorizado responde `403` para toda la petición y no se aplica nada. El `PUT` cambia solo los atributos presentes; un `null` explícito borra ese valor. La autorización corre contra la fila actual, bloqueada para la escritura.
 
 ## Alternativas consideradas

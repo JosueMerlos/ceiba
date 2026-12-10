@@ -66,7 +66,9 @@ Todas son tablas tenant (`create_tenant_table`) con FKs compuestas hacia sus pad
   contiguas de la sucursal cuentan como una; su almuerzo no): un error `outside_branch_hours` por franja, con `field: slots[i]`
   (índice en el cuerpo) y un mensaje con el día y las horas. Se mide después de validar las franjas y no se guarda nada. Lo
   guardado antes no se revisa ni se toca (se lee igual), las ausencias no entran en la regla y el horario de la sucursal no se
-  compara consigo. Reducir el de la sucursal no ajusta el de sus dueños: el panel lo avisa.
+  compara consigo. Reducir el de la sucursal no ajusta el de sus dueños: el panel lo avisa. Si la sucursal aún no tiene
+  horario, el `PUT` con franjas responde un solo `422 appointments.schedule_branch_without_hours` (vaciar el horario sí se
+  permite).
 - **El `GET` del horario de un profesional añade `meta.effective` y `meta.branch_closed`** (M3.05): lo que la sucursal cubre de
   sus franjas y lo que les cierra. Así el rol `professional`, que solo tiene `schedule.read_own`, ve los cierres de la sucursal
   en su agenda sin leer el horario completo de la sucursal (la matriz de `04-access-control` no cambia).
