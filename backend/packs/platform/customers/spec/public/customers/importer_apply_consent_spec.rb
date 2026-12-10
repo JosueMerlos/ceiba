@@ -78,7 +78,7 @@ RSpec.describe Customers::Importer, "#apply" do
 
   it "un cliente que queda sin correo no recibe el canal de correo: se registra el resto y se avisa", :aggregate_failures do
     expect(apply(mode: "skip", consentimiento_recordatorios: "ambos"))
-      .to eq(Imports::AppliedRow.new(status: :created, notices: { "consentimiento_recordatorios" => "email_missing" }))
+      .to eq(Imports::AppliedRow.new(status: :created, notices: { "correo" => "email_missing" }))
     expect(calls.map { it[:channels] }).to eq([ %w[whatsapp] ])
   end
 
@@ -101,6 +101,14 @@ RSpec.describe Customers::Importer, "#apply" do
 
     expect(apply(mode: "update"))
       .to eq(Imports::AppliedRow.new(status: :skipped, notices: { "consentimiento_recordatorios" => "previously_withdrawn" }))
+  end
+
+  it "sin correo y con WhatsApp retirado, la fila avisa las dos cosas" do
+    register_recorder(granted: false, refused: [ "whatsapp" ])
+    existing
+
+    expect(apply(mode: "update", consentimiento_recordatorios: "ambos"))
+      .to eq(Imports::AppliedRow.new(status: :skipped, notices: { "correo" => "email_missing", "consentimiento_recordatorios" => "previously_withdrawn" }))
   end
 
   it "el archivo restaura al archivado antes de registrar su consentimiento" do
