@@ -102,7 +102,8 @@ test("AC3: un logo reemplazado se ve tras recargar sin limpiar la caché", async
 
   const booking = await context.newPage();
   await booking.goto("/c/salon-estilo");
-  const logo = booking.getByRole("img", { name: /^Logo de/ });
+  // The logo is decorative (the company name is written next to it), so it is found by place, not by name.
+  const logo = booking.locator("header img");
   await expect(logo).toBeVisible();
   const before = await logo.getAttribute("src");
   await shot(booking, testInfo, "ac3-1-logo-a");
@@ -128,7 +129,8 @@ test("AC3: un logo reemplazado se ve tras recargar sin limpiar la caché", async
 
 test("AC4: una empresa sin marca usa la paleta de la plataforma", async ({ page }, testInfo) => {
   await page.goto("/c/clinica-sonrisa");
-  await expect(page.locator("main svg")).toBeVisible();
+  // The booking page is up once its first step shows; the palette is read from :root after that.
+  await expect(page.getByRole("heading", { name: "¿Qué se quiere hacer?" })).toBeVisible();
   const result = await page.evaluate(() => {
     const root = document.documentElement;
     const computed = getComputedStyle(root);
