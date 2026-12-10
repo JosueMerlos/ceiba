@@ -38,14 +38,8 @@ module Api
         # of the branch's week (a professional may read this without permission to read the branch's hours).
         def effective_hours(slots)
           fit = ::Appointments::Staff::BranchFit
-          branch = ::Appointments::WeeklySchedule.where(branch_id:, owner_type: "branch").map { fit.of(it) }
-          split = fit.split(slots.map { fit.of(it) }, branch)
-          { effective: spans(split.effective), branch_closed: spans(split.branch_closed) }
+          fit.split(slots.map { fit.of(it) }, fit.branch_hours(branch_id)).to_h.transform_values { |spans| spans.map { fit.clocks(it) } }
         end
-
-        def spans(list) = list.map { { weekday: it.weekday, starts_at_local: clock(it.starts_minute), ends_at_local: clock(it.ends_minute) } }
-
-        def clock(minute) = format("%02d:%02d", *minute.divmod(60))
 
         # Required, and every slot an object of exactly the three fields with the right types: typed_params only checks the container.
         def slots_param

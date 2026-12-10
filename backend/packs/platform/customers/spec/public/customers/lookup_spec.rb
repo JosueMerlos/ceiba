@@ -40,18 +40,28 @@ RSpec.describe Customers::Lookup do
     end
   end
 
-  describe ".exists_id?" do
-    it "true para un cliente de la empresa, también archivado: su historial sigue existiendo" do
+  describe ".history_start!" do
+    it "nil para un cliente de la empresa nunca restaurado, también archivado: su historial sigue existiendo" do
       active = create(:customer, company:)
       archived = create(:customer, company:).tap { Customers::Archive.call(customer: it) }
 
-      expect([ active, archived ].map { described_class.exists_id?(id: it.id, company:) }).to eq([ true, true ])
+      expect([ active, archived ].map { described_class.history_start!(id: it.id, company:) }).to eq([ nil, nil ])
     end
 
-    it "false para uno de otra empresa, inexistente o con un id que no es uuid" do
+    it "la fecha de la última restauración, desde la que cuenta su historial" do
+      customer = create(:customer, company:).tap { Customers::Archive.call(customer: it) }
+      restored_at = Time.zone.parse("2026-12-01 10:00")
+      customer.update_columns(restored_at:)
+
+      expect(described_class.history_start!(id: customer.id, company:)).to eq(restored_at)
+    end
+
+    it "no encontrado para uno de otra empresa, inexistente o con un id que no es uuid", :aggregate_failures do
       foreign = create(:customer, company: sibling)
 
-      expect([ foreign.id, SecureRandom.uuid, "no-es-uuid", nil ].map { described_class.exists_id?(id: it, company:) }).to eq([ false ] * 4)
+      [ foreign.id, SecureRandom.uuid, "no-es-uuid", nil ].each do |id|
+        expect { described_class.history_start!(id:, company:) }.to raise_error(ActiveRecord::RecordNotFound)
+      end
     end
   end
 

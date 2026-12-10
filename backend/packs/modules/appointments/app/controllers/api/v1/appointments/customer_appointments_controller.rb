@@ -15,11 +15,11 @@ module Api
 
         def index
           authorize Current.context.branch, :customer_history?, policy_class: ::Appointments::AppointmentPolicy
-          raise ActiveRecord::RecordNotFound unless ::Customers::Lookup.exists_id?(id: params[:customer_id], company: Current.context.company)
+          since = ::Customers::Lookup.history_start!(id: params[:customer_id], company: Current.context.company)
 
           reject_repeated_query_params(%w[when])
           scope_name, direction = WHEN.fetch(history_filter, [ nil, :desc ])
-          page = ::Api::Pagination::Cursor.paginate(history(scope_name), limit: params[:limit], after: params[:after], order: { starts_at: direction })
+          page = ::Api::Pagination::Cursor.paginate(history(scope_name, since), limit: params[:limit], after: params[:after], order: { starts_at: direction })
           render json: { data: serialize(page.records), page: page.meta }
         end
 
@@ -35,8 +35,7 @@ module Api
           value
         end
 
-        def history(scope_name)
-          since = ::Customers::Lookup.restored_at(id: params[:customer_id], company: Current.context.company)
+        def history(scope_name, since)
           scope = ::Appointments::Appointment.of_customer_at(Current.context.branch, params[:customer_id], since:).includes(:services_snapshot)
           scope_name ? scope.public_send(scope_name, Time.current) : scope
         end

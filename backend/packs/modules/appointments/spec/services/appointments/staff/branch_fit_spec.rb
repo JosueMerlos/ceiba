@@ -62,4 +62,10 @@ RSpec.describe Appointments::Staff::BranchFit do
       expect([ result.effective, result.branch_closed ]).to eq([ [], [] ])
     end
   end
+
+  describe ".clocks" do
+    it "escribe una franja como la API: día y horas HH:MM" do
+      expect(described_class.clocks(slot(2, "08:05", "13:00"))).to eq(weekday: 2, starts_at_local: "08:05", ends_at_local: "13:00")
+    end
+  end
 end

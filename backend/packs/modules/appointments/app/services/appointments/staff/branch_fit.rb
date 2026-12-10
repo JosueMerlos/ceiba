@@ -23,6 +23,12 @@ module Appointments
         )
       end
 
+      # The branch's own weekly hours, the yardstick of every other owner in it.
+      def branch_hours(branch_id) = WeeklySchedule.where(branch_id:, owner_type: "branch").map { of(it) }
+
+      # A slot as the API writes one: weekday and wall-clock "HH:MM".
+      def clocks(slot) = { weekday: slot.weekday, starts_at_local: clock(slot.starts_minute), ends_at_local: clock(slot.ends_minute) }
+
       def of(row)
         Availability::WeeklySlot.new(weekday: row.weekday, starts_minute: minute(row.starts_at_local), ends_minute: minute(row.ends_at_local))
       end
@@ -52,6 +58,9 @@ module Appointments
 
       def minute(time) = time.hour * 60 + time.min
       private_class_method :minute
+
+      def clock(minute) = format("%02d:%02d", *minute.divmod(60))
+      private_class_method :clock
     end
   end
 end

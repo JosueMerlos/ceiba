@@ -69,8 +69,7 @@ module Appointments
       # After the rows were validated, so only well-formed slots are measured; raising here rolls the savepoint back. Slots
       # saved before this rule existed are left alone: only a new replacement is checked.
       def reject_outside_branch!(rows, branch_id)
-        branch_slots = WeeklySchedule.where(branch_id:, owner_type: "branch").map { BranchFit.of(it) }
-        outside = BranchFit.outside(rows.map { BranchFit.of(it) }, branch_slots)
+        outside = BranchFit.outside(rows.map { BranchFit.of(it) }, BranchFit.branch_hours(branch_id))
         return if outside.empty?
 
         raise ScheduleOutsideBranchHours, outside.map { |index|

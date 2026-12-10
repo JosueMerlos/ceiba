@@ -13,15 +13,15 @@ module Customers
       Customer.active.exists?(id:, company_id: company.id)
     end
 
-    # Is `id` a customer of the company, archived or not? For what outlives archiving, such as their appointment history.
-    def exists_id?(id:, company:)
-      return false unless id.is_a?(String) && id.match?(UUID)
+    # Where the visible appointment history of the company's customer `id` starts: when it was last restored from the archive,
+    # or nil for all of it. Archived customers count, since their history outlives archiving; an unknown or malformed id, or
+    # one from another company, is not found.
+    def history_start!(id:, company:)
+      found = id.is_a?(String) && id.match?(UUID) && Customer.where(id:, company_id: company.id).pick(:id, :restored_at)
+      raise ActiveRecord::RecordNotFound unless found
 
-      Customer.exists?(id:, company_id: company.id)
+      found.last
     end
-
-    # When the company's customer `id` was last restored from the archive, or nil: their visible history starts there.
-    def restored_at(id:, company:) = Customer.where(id:, company_id: company.id).pick(:restored_at)
 
     # { customer id => full name } of the company's customers among `ids`. Archived ones are included: their appointments remain.
     def full_names(ids:, company:)
