@@ -9,6 +9,7 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
     {
       "GET /api/health" => "sonda de vida del proxy/Docker: infraestructura, no devuelve datos",
       "GET /api/ready" => "sonda de disponibilidad (BD, Redis): infraestructura",
+      "GET /api/public/v1/c/:slug" => "página de reserva pública: anónima por diseño, sin datos de clientes ni contactos de profesionales; revalida con ETag y la limita Rack::Attack (regla 5)",
       "GET /api/public/v1/c/:slug/availability" => "disponibilidad de la reserva pública: anónima por diseño, sin PII; el módulo, la empresa y la reserva pública se comprueban en el controlador y la limita Rack::Attack",
       "POST /api/public/v1/c/:slug/appointments" => "reserva pública: anónima por diseño, exige Idempotency-Key, no devuelve datos del cliente; el módulo, la empresa y la reserva pública se comprueban en el controlador y la limita Rack::Attack (regla 6)",
       "GET /api/public/v1/c/:slug/branding" => "marca pública de la empresa para la página de reserva: anónima por diseño, solo colores, textos y URLs de imágenes; revalida con ETag y la limita Rack::Attack",

@@ -112,15 +112,15 @@ RSpec.describe "API pública v1: página de reserva" do
 
   describe "una puerta cerrada es siempre el mismo 404" do
     {
-      "un slug desconocido" => -> { @asked = "no-existe-nunca" },
+      "un slug desconocido" => -> { "no-existe-nunca" },
       "el módulo apagado" => -> { with_tenant(world.organization) { Modules::Disable.call(company: world.company_a, key: "appointments") } },
       "la organización suspendida" => -> { world.organization.update!(status: "suspended") },
       "la empresa inactiva" => -> { with_tenant(world.organization) { world.company_a.update!(status: "inactive") } }
     }.each do |door, close|
       it "con #{door}" do
-        instance_exec(&close)
+        asked = instance_exec(&close)
 
-        fetch(slug: @asked || slug)
+        fetch(slug: asked.is_a?(String) ? asked : slug)
 
         expect([ response.status, response.parsed_body.except("request_id", "instance") ]).to eq(
           [ 404, { "type" => "urn:ceiba:error:resource.not_found", "title" => "No se encontró el recurso", "status" => 404, "code" => "resource.not_found" } ]
