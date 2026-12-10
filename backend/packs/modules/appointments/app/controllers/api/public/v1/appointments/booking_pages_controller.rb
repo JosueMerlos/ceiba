@@ -16,8 +16,7 @@ module Api
           skip_authentication!
           skip_authorization!(reason: "endpoint anónimo: no hay principal; expone la empresa, su marca, sucursales, servicios y profesionales reservables, sin datos de clientes ni contactos de profesionales", only: :show)
           requires_module :appointments
-          before_action { raise ::Appointments::PublicAvailability::Closed unless Current.context.company.active? }
-          public_company
+          public_company doors: :active
 
           def show
             body = { data: ::Appointments::PublicBookingPage.call(company: Current.context.company) }

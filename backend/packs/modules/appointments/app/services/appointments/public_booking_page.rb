@@ -22,9 +22,10 @@ module Appointments
     end
 
     def build(company)
-      enabled = booking_enabled?(company)
-      branches = ::Tenancy::Directory.branches.where(company_id: company.id).order(:name).select(&:active?)
-      branches = branches.select { booking_enabled?(company, it) } if enabled
+      enabled = PublicAvailability::Gate.booking_enabled?(company)
+      branches = ::Tenancy::Directory.branches.where(company_id: company.id).order(:name).to_a
+      # Off, the page still lists the open branches so the visitor can call; on, only those that take bookings.
+      branches = enabled ? branches.select { PublicAvailability::Gate.branch_open?(company, it) } : branches.select(&:active?)
       catalog = enabled ? Catalog.load(company:, branches:) : Catalog.empty
 
       {
@@ -46,9 +47,6 @@ module Appointments
         end,
         service_overrides: catalog.overrides.fetch(branch.id, []).map { it.slice(:service_id, :duration_minutes, :price_minor).symbolize_keys } }
     end
-
-    # The settings are resolved per branch (two small reads each): a company has a handful of branches.
-    def booking_enabled?(company, branch = nil) = ::Modules.settings_for(:appointments, company:, branch:)["public_booking_enabled"] == true
 
     # The bookable catalog of the given branches, read with a fixed number of queries.
     Catalog = Data.define(:services, :professionals, :hours, :overrides) do

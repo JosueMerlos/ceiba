@@ -19,14 +19,17 @@ module Appointments
 
       def open!(company:, branch_id:, service_ids:, professional_id:)
         branch = ::Tenancy::Directory.branch!(branch_id, company_id: company.id)
-        raise Closed unless branch.active? && booking_enabled?(company, branch)
+        raise Closed unless branch_open?(company, branch)
 
         Opening.new(branch:, services: Service.where(company_id: company.id).in_order(service_ids),
                     professional: Availability::ProfessionalChoice.resolve(professional_id, within: Professional.assigned_to(branch)))
       end
 
+      # The page lists exactly the branches this lets through, so what it shows is what availability and booking accept.
+      def branch_open?(company, branch) = branch.active? && booking_enabled?(company, branch)
+
+      # Resolved per branch (two small reads each): a company has a handful of branches.
       def booking_enabled?(company, branch = nil) = ::Modules.settings_for(:appointments, company:, branch:)["public_booking_enabled"] == true
-      private_class_method :booking_enabled?
     end
   end
 end
