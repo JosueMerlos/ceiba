@@ -10,7 +10,7 @@ import {
   type AgendaColumn,
   type BlockColumn,
 } from "./agenda-model";
-import { effectiveRanges, slotsOn } from "./effective-schedule";
+import { branchOpenAround, effectiveRanges, intersect, slotsOn } from "./effective-schedule";
 import { useAgendaPermissions } from "./agenda-permissions";
 import { weekdayOf, type PlainDate } from "./agenda-time";
 
@@ -74,12 +74,19 @@ export function useAgendaAvailability({
       ? ownerIds.flatMap((id) => {
           const owner = owners.get(id);
           if (!owner) return [];
+          // A professional without the branch's week still learns from the server what the branch closes of their hours.
+          const aroundClosures = (weekday: number) =>
+            !branchSlots && owner.branchClosed ? branchOpenAround(owner.branchClosed, weekday) : null;
           return {
             id,
             timeOffs: owner.timeOffs,
-            openOn: (weekday: number) =>
-              effectiveRanges(branchSlots, owner.slots, lens.ownerKind, weekday),
-            branchOpenOn: (weekday: number) => (branchSlots ? slotsOn(branchSlots, weekday) : null),
+            openOn: (weekday: number) => {
+              const open = effectiveRanges(branchSlots, owner.slots, lens.ownerKind, weekday);
+              const around = aroundClosures(weekday);
+              return around ? intersect(open, around) : open;
+            },
+            branchOpenOn: (weekday: number) =>
+              branchSlots ? slotsOn(branchSlots, weekday) : aroundClosures(weekday),
           };
         })
       : [];

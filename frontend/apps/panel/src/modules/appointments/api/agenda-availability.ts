@@ -11,12 +11,20 @@ import { APPOINTMENTS_BASE as BASE, useCatalogScope } from "./shared";
 
 type Schemas = components["schemas"];
 type WeeklySlot = Schemas["WeeklyScheduleSlot"];
+type ScheduleSpan = Schemas["ScheduleSpan"];
 type TimeOff = Schemas["TimeOff"];
 export type AvailabilitySlot = Schemas["AvailabilitySlot"];
 
 export interface OwnerAvailability {
   slots: readonly WeeklySlot[];
+  /** What the branch keeps closed of a professional's own hours, when the server says so (resources: null). */
+  branchClosed: readonly ScheduleSpan[] | null;
   timeOffs: readonly TimeOff[];
+}
+
+interface OwnerHours {
+  slots: WeeklySlot[];
+  branchClosed: ScheduleSpan[] | null;
 }
 
 const QUERIES = {
@@ -53,12 +61,15 @@ export function useOwnerAvailability(
   const schedules = useQueries({
     queries: ownerIds.map((ownerId) => ({
       ...queries.schedule(client, scope, branchId, ownerId),
-      select: ({ data }: { data: WeeklySlot[] }) => ({ ownerId, value: data }),
+      select: ({ data, meta }: { data: WeeklySlot[]; meta?: { branch_closed: ScheduleSpan[] } }) => ({
+        ownerId,
+        value: { slots: data, branchClosed: meta?.branch_closed ?? null },
+      }),
       enabled,
       retry: false,
       throwOnError: false,
     })),
-    combine: combineOwners<WeeklySlot[]>,
+    combine: combineOwners<OwnerHours>,
   });
   const timeOffs = useQueries({
     queries: ownerIds.map((ownerId) => ({
@@ -72,9 +83,9 @@ export function useOwnerAvailability(
   });
   return useMemo(() => {
     const owners = new Map<string, OwnerAvailability>();
-    for (const [ownerId, slots] of schedules) {
+    for (const [ownerId, hours] of schedules) {
       const absences = timeOffs.get(ownerId);
-      if (absences) owners.set(ownerId, { slots, timeOffs: absences });
+      if (absences) owners.set(ownerId, { ...hours, timeOffs: absences });
     }
     return owners;
   }, [schedules, timeOffs]);

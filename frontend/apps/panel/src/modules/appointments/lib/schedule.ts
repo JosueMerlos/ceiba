@@ -1,4 +1,4 @@
-import type { components } from "@ceiba/api-client";
+import { isApiError, type components } from "@ceiba/api-client";
 import { clockAt, isClock, minutesOfClock, WEEK_ORDER, type Weekday } from "./agenda-time";
 import {
   boundsOf,
@@ -301,4 +301,28 @@ export function validateSlots(drafts: readonly SlotDraft[]): Map<string, SlotPro
     }
   }
   return problems;
+}
+
+const SLOT_FIELD = /^slots\[(\d+)\]$/;
+
+/**
+ * The 422 of a schedule save split by day: an error the server pins to one slot (`slots[i]`, the index in the payload
+ * sent) belongs to that slot's weekday; every other message stays general.
+ */
+export function scheduleErrorsByDay(
+  error: unknown,
+  payload: SchedulePayload,
+  general: (error: unknown) => string[],
+): { byDay: ReadonlyMap<number, string[]>; general: string[] } {
+  const byDay = new Map<number, string[]>();
+  if (!isApiError(error) || error.status !== 422) return { byDay, general: general(error) };
+  const rest = error.errors.filter((item) => {
+    const index = SLOT_FIELD.exec(item.field)?.[1];
+    const weekday = index === undefined ? undefined : payload.slots[Number(index)]?.weekday;
+    if (weekday === undefined) return true;
+    byDay.set(weekday, [...(byDay.get(weekday) ?? []), item.message]);
+    return false;
+  });
+  if (rest.length === error.errors.length) return { byDay, general: general(error) };
+  return { byDay, general: rest.map((item) => item.message) };
 }

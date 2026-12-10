@@ -1,3 +1,4 @@
+import { ApiError } from "@ceiba/api-client";
 import { describe, expect, it } from "vitest";
 import {
   addSlotTo,
@@ -6,6 +7,7 @@ import {
   isUsableSlot,
   moveSlot,
   reopenedDay,
+  scheduleErrorsByDay,
   resizeEnd,
   resizeStart,
   sameWeek,
@@ -380,5 +382,37 @@ describe("franjas nuevas con el horario de la sucursal", () => {
     expect(reopenedDay([], 6, () => "k", { opens: 9 * 60, closes: 10 * 60 })).toEqual([
       { key: "k", weekday: 6, start: "09:00", end: "10:00" },
     ]);
+  });
+});
+
+describe("scheduleErrorsByDay", () => {
+  const payload = {
+    slots: [
+      { weekday: 1, starts_at_local: "09:00", ends_at_local: "12:00" },
+      { weekday: 6, starts_at_local: "08:00", ends_at_local: "12:00" },
+    ],
+  };
+  const general = () => ["genérico"];
+  const outside = (field: string) =>
+    new ApiError(422, "appointments.schedule_outside_branch_hours", "No cabe", [
+      { field, code: "outside_branch_hours", message: `fuera ${field}` },
+    ]);
+
+  it("lleva el error de una franja al día de esa franja en el cuerpo enviado", () => {
+    const result = scheduleErrorsByDay(outside("slots[1]"), payload, general);
+
+    expect([...result.byDay]).toEqual([[6, ["fuera slots[1]"]]]);
+    expect(result.general).toEqual([]);
+  });
+
+  it("deja general un error sin franja (slots: overlap) y uno con un índice que no se envió", () => {
+    expect(scheduleErrorsByDay(outside("slots"), payload, general).general).toEqual(["genérico"]);
+    expect(scheduleErrorsByDay(outside("slots[7]"), payload, general).byDay.size).toBe(0);
+  });
+
+  it("un fallo que no es 422 no se reparte por días", () => {
+    const result = scheduleErrorsByDay(new ApiError(500, "internal.error", "Error"), payload, general);
+
+    expect(result).toEqual({ byDay: new Map(), general: ["genérico"] });
   });
 });

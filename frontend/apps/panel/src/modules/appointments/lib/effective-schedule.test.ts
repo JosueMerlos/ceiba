@@ -2,6 +2,7 @@ import type { components } from "@ceiba/api-client";
 import { describe, expect, it } from "vitest";
 import {
   boundsOf,
+  branchOpenAround,
   clipDay,
   closedReasons,
   effectiveRanges,
@@ -240,5 +241,30 @@ describe("merged y sameCoverage", () => {
     ];
     expect(sameCoverage(split, [{ weekday: MONDAY, start: "09:00", end: "18:00" }])).toBe(true);
     expect(sameCoverage(split, [{ weekday: MONDAY, start: "09:00", end: "17:00" }])).toBe(false);
+  });
+});
+
+describe("branchOpenAround", () => {
+  const closed = [
+    { weekday: 6, starts_at_local: "08:00", ends_at_local: "12:00" },
+    { weekday: 1, starts_at_local: "07:00", ends_at_local: "08:00" },
+  ];
+
+  it("es todo el día menos lo que la sucursal cierra de las horas propias ese día", () => {
+    expect(branchOpenAround(closed, 6)).toEqual([
+      [0, 480],
+      [720, 1440],
+    ]);
+  });
+
+  it("no mezcla los cierres de otro día", () => {
+    expect(branchOpenAround(closed, 1)).toEqual([
+      [0, 420],
+      [480, 1440],
+    ]);
+  });
+
+  it("sin cierres ese día, la sucursal no le cierra nada", () => {
+    expect(branchOpenAround(closed, 3)).toEqual([[0, 1440]]);
   });
 });

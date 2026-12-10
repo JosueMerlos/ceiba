@@ -43,6 +43,8 @@ export interface ScheduleListEditorProps {
   onDirtyChange?(dirty: boolean): void;
   /** Already user-facing messages from a failed save (the 422 on `slots`). */
   serverMessages?: readonly string[];
+  /** Messages of a failed save that the server pinned to one day's slot, by weekday. */
+  serverDayMessages?: ReadonlyMap<number, readonly string[]>;
   branchName: string;
   timeZone: string;
   /** Next to the title: which of the owner's branches the week belongs to. */
@@ -68,6 +70,7 @@ export function ScheduleListEditor({
   formId,
   onDirtyChange,
   serverMessages = [],
+  serverDayMessages,
   branchName,
   timeZone,
   switcher,
@@ -230,6 +233,7 @@ export function ScheduleListEditor({
               name={dayLabels[weekday] ?? ""}
               slots={drafts.filter((slot) => slot.weekday === weekday).sort(byStart)}
               problems={problems}
+              serverMessages={serverDayMessages?.get(weekday)}
               editable={editable}
               dispatch={dispatch}
               branch={branch}

@@ -138,6 +138,22 @@ export function effectiveWeek(
   );
 }
 
+/**
+ * What a professional may treat as the branch's open time on one day when they cannot read the branch's week: everything
+ * but the stretches the server says the branch keeps closed of their own hours.
+ */
+export const branchOpenAround = (
+  branchClosed: readonly { weekday: number; starts_at_local: string; ends_at_local: string }[],
+  weekday: number,
+): Interval[] =>
+  subtract(
+    [0, 24 * 60],
+    rangesOn(
+      branchClosed.map(({ weekday: day, starts_at_local: start, ends_at_local: end }) => ({ weekday: day, start, end })),
+      weekday,
+    ),
+  );
+
 /** The first opening and the last closing of a set of stretches, or null when there are none. */
 export function boundsOf(intervals: readonly Interval[]): BranchBounds | null {
   if (intervals.length === 0) return null;

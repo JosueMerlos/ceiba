@@ -20,8 +20,10 @@ export type ProfessionalPatch = Schemas["ProfessionalPatch"];
 // Every key carries organization and company (and branch where it applies) so two companies never share an entry.
 export const professionalKeys = {
   all: (org: string, company: string) => ["catalog", "professionals", org, company] as const,
+  branchSchedules: (org: string, company: string, branch: string) =>
+    ["catalog", "professional-schedule", org, company, branch] as const,
   schedule: (org: string, company: string, branch: string, professional: string) =>
-    ["catalog", "professional-schedule", org, company, branch, professional] as const,
+    [...professionalKeys.branchSchedules(org, company, branch), professional] as const,
   timeOffs: (org: string, company: string, branch: string, professional: string) =>
     ["catalog", "professional-time-offs", org, company, branch, professional] as const,
   companyTimeOffs: (org: string, company: string, professional: string) =>
