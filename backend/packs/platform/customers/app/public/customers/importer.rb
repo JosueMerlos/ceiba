@@ -8,9 +8,10 @@ module Customers
   # Consent to reminders (`consentimiento_recordatorios`: whatsapp, correo or ambos, with `fuente_consentimiento`) is read
   # at preview, so a malformed one is a row error before anyone confirms, but it is recorded only when the confirmer
   # declared holding its evidence (`consent`). It goes through the recorder another pack registers with
-  # `record_consent_with`, as this pack cannot depend on the one that keeps consents. A skipped row records nothing: the existing customer stays untouched.
-  # A channel the customer withdrew is not granted again by a file: the row is written with a `previously_withdrawn`
-  # notice instead.
+  # `record_consent_with`, as this pack cannot depend on the one that keeps consents. What a declared row asked for and
+  # did not happen is a notice on the row: `not_recorded_skipped` (skip leaves the existing customer untouched, consent
+  # included), `email_missing` (the customer ends with no email: the other channels are recorded) and
+  # `previously_withdrawn` (a file never grants again a channel the customer withdrew).
   class Importer < Imports::Importer
     STORE = Rails.application.config.x.customers
 
@@ -49,14 +50,18 @@ module Customers
     end
 
     def apply(attributes, mode:)
+      declared = attributes[:consent] if consent
       outcome, customer = write(attributes.except(:consent), mode:)
-      result = customer && grant_consent(customer, attributes[:consent])
-      return outcome unless result
+      return outcome unless declared
+      # A skipped existing customer must stay untouched, consent included: the row says it was not recorded.
+      return consent_notice(outcome, "not_recorded_skipped") unless customer
 
-      outcome = :updated if outcome == :skipped && result.granted.any?
-      return outcome if result.refused.empty?
-
-      Imports::AppliedRow.new(status: outcome, notices: { "consentimiento_recordatorios" => "previously_withdrawn" })
+      # Email is reachable with the email the customer ends up with, which `update` may keep from before.
+      channels = declared[:channels].select { |channel| channel != "email" || customer.email.present? }
+      result = grant_consent(customer, channels, declared[:source]) if channels.any?
+      outcome = :updated if outcome == :skipped && result&.granted&.any?
+      notice = ("email_missing" if channels.size < declared[:channels].size) || ("previously_withdrawn" if result&.refused&.any?)
+      notice ? consent_notice(outcome, notice) : outcome
     end
 
     private
@@ -91,7 +96,7 @@ module Customers
 
       channels = CONSENT_VALUES[value]
       source = squish(cells["fuente_consentimiento"])
-      error = consent_error(channels, source, attributes)
+      error = consent_error(channels, source)
       return { channels:, source: } unless error
 
       errors.store(*error)
@@ -101,9 +106,8 @@ module Customers
     # Spreadsheets pad cells with non-breaking spaces, which String#strip keeps.
     def squish(cell) = cell.to_s.gsub(/\A[[:space:]]+|[[:space:]]+\z/, "")
 
-    def consent_error(channels, source, attributes)
+    def consent_error(channels, source)
       return [ "consentimiento_recordatorios", "invalid" ] unless channels
-      return [ "consentimiento_recordatorios", "email_missing" ] if channels.include?("email") && attributes[:email].nil?
       return [ "fuente_consentimiento", "blank" ] if source.empty?
 
       [ "fuente_consentimiento", "too_long" ] if source.length > CONSENT_SOURCE_MAX
@@ -124,15 +128,14 @@ module Customers
       [ :restored, customer ]
     end
 
-    # The recorder's result (`granted` and `refused` channels), or nil without consent to record. Only with the
-    # confirmer's declaration, and after the customer exists and is active: the recorder refuses an archived one.
-    def grant_consent(customer, consent)
-      return unless consent && self.consent
-
-      recorder.call(company_id:, customer_id: customer.id, channels: consent[:channels],
-                    evidence: { import_batch_id: self.consent.import_batch_id, actor_id: self.consent.declared_by_id,
-                                declared_source: consent[:source] })
+    # The recorder's result (`granted` and `refused` channels). Only after the customer exists and is active: the
+    # recorder refuses an archived one.
+    def grant_consent(customer, channels, source)
+      recorder.call(company_id:, customer_id: customer.id, channels:,
+                    evidence: { import_batch_id: consent.import_batch_id, actor_id: consent.declared_by_id, declared_source: source })
     end
+
+    def consent_notice(outcome, code) = Imports::AppliedRow.new(status: outcome, notices: { "consentimiento_recordatorios" => code })
 
     def recorder
       STORE.import_consent_recorder or raise ArgumentError, "no recorder is registered for imported consent"

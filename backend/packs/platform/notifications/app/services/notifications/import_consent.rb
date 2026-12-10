@@ -2,7 +2,9 @@ module Notifications
   # Records the reminders consent of an imported customer, per channel, as the customers importer asks when the batch's
   # confirmer declared holding its evidence. Returns the channels newly `granted` and those `refused`: a file never
   # grants again a channel whose latest consent someone withdrew (an older file must not overturn the withdrawal).
-  # Withdrawn by archiving does not count: the archive is the business's, and a restore may be someone else entirely.
+  # Withdrawn by archiving does not count: the archive is the business's decision, not the customer's. A withdrawal
+  # recorded before an archive still counts after a restore, even if the number now belongs to someone else: refusing is
+  # the safe side, and staff can record the new person's consent with its own evidence.
   # A channel already in force is left as is, with its original evidence.
   module ImportConsent
     PURPOSE = "appointment_reminders".freeze
