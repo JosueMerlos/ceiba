@@ -73,8 +73,10 @@ RSpec.describe Customers::Importer do
       expect(consent("si").last).to eq("consentimiento_recordatorios" => "invalid")
     end
 
-    it "consentimiento por correo sin correo en la fila es un error de la fila" do
-      expect(consent("correo").last).to eq("consentimiento_recordatorios" => "email_missing")
+    it "consentimiento por correo sin correo en la fila no la rechaza: el cliente existente puede tenerlo" do
+      attributes, errors = consent("correo")
+
+      expect([ attributes[:consent][:channels], errors ]).to eq([ %w[email], {} ])
     end
 
     it "consentimiento sin fuente es un error de la fila" do

@@ -56,10 +56,30 @@ RSpec.describe Customers::Importer, "#apply" do
     expect([ apply(mode: "skip", declared: false), calls ]).to eq([ :created, [] ])
   end
 
-  it "saltar no toca al cliente existente y tampoco registra su consentimiento" do
+  it "saltar no toca al cliente existente ni registra su consentimiento, y lo avisa en la fila" do
     existing
 
-    expect([ apply(mode: "skip"), calls ]).to eq([ :skipped, [] ])
+    expect([ apply(mode: "skip"), calls ])
+      .to eq([ Imports::AppliedRow.new(status: :skipped, notices: { "consentimiento_recordatorios" => "not_recorded_skipped" }), [] ])
+  end
+
+  it "saltar sin declaración no avisa nada: no había consentimiento que registrar" do
+    existing
+
+    expect(apply(mode: "skip", declared: false)).to eq(:skipped)
+  end
+
+  it "actualizar con consentimiento por correo usa el correo que el cliente ya tiene", :aggregate_failures do
+    existing(email: "ana@ejemplo.com")
+
+    expect(apply(mode: "update", consentimiento_recordatorios: "correo")).to eq(:updated)
+    expect(calls.map { it[:channels] }).to eq([ %w[email] ])
+  end
+
+  it "un cliente que queda sin correo no recibe el canal de correo: se registra el resto y se avisa", :aggregate_failures do
+    expect(apply(mode: "skip", consentimiento_recordatorios: "ambos"))
+      .to eq(Imports::AppliedRow.new(status: :created, notices: { "consentimiento_recordatorios" => "email_missing" }))
+    expect(calls.map { it[:channels] }).to eq([ %w[whatsapp] ])
   end
 
   it "actualizar sin otros cambios registra el consentimiento y cuenta como actualizado" do
