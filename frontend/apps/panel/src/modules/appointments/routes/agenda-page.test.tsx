@@ -324,6 +324,45 @@ describe("Agenda: profesional", () => {
     expect(screen.queryByRole("group", { name: "Sin recurso" })).toBeNull();
   });
 
+  it("ve los cierres de la sucursal en sus propias horas como «Sucursal cerrada», sin leer el horario de la sucursal", async () => {
+    asProfessional();
+    const backend = agendaBackend({
+      appointments: [agendaAppointment()],
+      professionalsForbidden: true,
+      profiles: { p1: "Rosa Martínez" },
+      professionalSchedules: { p1: [{ id: "s", weekday: 3, starts_at_local: "10:00", ends_at_local: "12:00" }] },
+      professionalMeta: {
+        p1: {
+          effective: [{ weekday: 3, starts_at_local: "11:00", ends_at_local: "12:00" }],
+          branch_closed: [{ weekday: 3, starts_at_local: "10:00", ends_at_local: "11:00" }],
+        },
+      },
+    });
+    await renderApp({ route });
+
+    const band = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(".agenda-band[data-reason=branch]");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(band.textContent).toBe("Sucursal cerrada");
+    expect(backend.branchScheduleCalls).toBe(0);
+  });
+
+  it("sin el horario efectivo del servidor sigue rotulando sus cierres como «No atiende»", async () => {
+    asProfessional();
+    agendaBackend({
+      appointments: [agendaAppointment()],
+      professionalsForbidden: true,
+      profiles: { p1: "Rosa Martínez" },
+      professionalSchedules: { p1: [{ id: "s", weekday: 3, starts_at_local: "10:00", ends_at_local: "12:00" }] },
+    });
+    await renderApp({ route });
+
+    await waitFor(() => expect(document.querySelector(".agenda-band[data-reason=owner]")).not.toBeNull());
+    expect(document.querySelector(".agenda-band[data-reason=branch]")).toBeNull();
+  });
+
   it("sin citas ese día ve un aviso y no una pantalla de error", async () => {
     asProfessional();
     agendaBackend({ professionalsForbidden: true });
