@@ -2,6 +2,7 @@ import { formatTime, useTranslation } from "@ceiba/i18n";
 import { Button, buttonVariants } from "@ceiba/ui";
 import { useCustomerQuery } from "../../../platform/customers/api";
 import { useCan } from "../../../platform/permissions/can";
+import { useNow } from "../lib/use-now";
 import type { AgendaAppointment } from "../api/agenda";
 import { useStatusAction } from "../api/agenda-mutations";
 import { appointmentActions } from "../lib/agenda-actions";
@@ -95,7 +96,7 @@ export function UpcomingArrivals({
   onClose,
 }: UpcomingArrivalsProps) {
   const { t } = useTranslation("appointments");
-  const now = Date.now();
+  const now = useNow().getTime();
   return (
     <AgendaSidePanel
       id={id}
