@@ -67,20 +67,26 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   if (!customerId) return;
-  const deleted = await page.request.delete(`${api()}/branches/${branchId}/customers/${customerId}`, {
-    headers: { "X-CSRF-Token": session.csrf },
-  });
+  const deleted = await page.request.delete(
+    `${api()}/branches/${branchId}/customers/${customerId}`,
+    {
+      headers: { "X-CSRF-Token": session.csrf },
+    },
+  );
   expect(deleted.ok(), `borrar el cliente → ${deleted.status()}`).toBe(true);
 });
 
-test("la ficha nueva registra y retira el consentimiento de WhatsApp", async ({}, testInfo) => {
+test("la ficha nueva registra y retira el consentimiento de WhatsApp", async () => {
+  const testInfo = test.info();
   const problems = watch(page);
   await page.goto(`/customers/${customerId}`);
   await expect(page.getByRole("heading", { name: CUSTOMER })).toBeVisible();
 
   const reminders = page.getByRole("region", { name: "Recordatorios" });
   const steps = page.getByRole("region", { name: "Completar la ficha" });
-  await expect(reminders.getByText("No recibe recordatorios hasta que acepte recibirlos.")).toBeVisible();
+  await expect(
+    reminders.getByText("No recibe recordatorios hasta que acepte recibirlos."),
+  ).toBeVisible();
   await expect(page.getByText("Sin recordatorios", { exact: true })).toBeVisible();
   await expect(steps).toBeVisible();
   await expect(reminders.getByRole("button", { name: "Aceptó por correo" })).toBeDisabled();
