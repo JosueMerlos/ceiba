@@ -15,21 +15,37 @@ const API = `/api/public/v1/c/${SLUG}`;
 // Thursday 10 Dec, 10:15 a. m. and 2:00 p. m. in Managua.
 const AT_1015 = "2026-12-10T16:15:00Z";
 const AT_1400 = "2026-12-10T20:00:00Z";
-const slot = (starts_at: string, professional_id: string) => ({ starts_at, ends_at: starts_at, professional_id, resource_id: null });
+const slot = (starts_at: string, professional_id: string) => ({
+  starts_at,
+  ends_at: starts_at,
+  professional_id,
+  resource_id: null,
+});
 
 let posted: Array<{ body: Record<string, unknown>; key: string | null }>;
 
-function serve({ bookingPage = page, onBook }: { bookingPage?: typeof page; onBook?: () => Promise<Response> | Response } = {}) {
+function serve({
+  bookingPage = page,
+  onBook,
+}: { bookingPage?: typeof page; onBook?: () => Promise<Response> | Response } = {}) {
   posted = [];
   server.use(
     http.get(`*${API}`, () => HttpResponse.json({ data: bookingPage })),
     http.get(`*${API}/availability`, ({ request }) => {
       const who = new URL(request.url).searchParams.get("professional_id");
-      const slots = who === "any" ? [slot(AT_1015, "ana"), slot(AT_1400, "rosa")] : who === "rosa" ? [slot(AT_1400, "rosa")] : [];
+      const slots =
+        who === "any"
+          ? [slot(AT_1015, "ana"), slot(AT_1400, "rosa")]
+          : who === "rosa"
+            ? [slot(AT_1400, "rosa")]
+            : [];
       return HttpResponse.json({ data: slots, meta: {} });
     }),
     http.post(`*${API}/appointments`, async ({ request }) => {
-      posted.push({ body: (await request.json()) as Record<string, unknown>, key: request.headers.get("Idempotency-Key") });
+      posted.push({
+        body: (await request.json()) as Record<string, unknown>,
+        key: request.headers.get("Idempotency-Key"),
+      });
       if (onBook) return onBook();
       return HttpResponse.json(
         {
@@ -37,9 +53,15 @@ function serve({ bookingPage = page, onBook }: { bookingPage?: typeof page; onBo
             id: "appt-1",
             starts_at: AT_1015,
             ends_at: "2026-12-10T17:00:00Z",
-            branch: { id: "branch-centro", name: "Sucursal Centro", address: "Plaza El Sol, módulo 6, Managua" },
+            branch: {
+              id: "branch-centro",
+              name: "Sucursal Centro",
+              address: "Plaza El Sol, módulo 6, Managua",
+            },
             professional: { id: "ana", display_name: "Ana Gómez" },
-            services: [{ id: "cut", name: "Corte de dama", duration_minutes: 45, price_minor: 35_000 }],
+            services: [
+              { id: "cut", name: "Corte de dama", duration_minutes: 45, price_minor: 35_000 },
+            ],
             total: { amount_minor: 35_000, currency: "NIO" },
           },
         },
@@ -60,21 +82,27 @@ async function renderBooking() {
 
 const footerButton = () => screen.getByTestId("booking-footer-action");
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+// Times are written with non-breaking spaces so they never wrap; the test reads them as plain spaces.
+const time = (label: string) => (name: string) => name.replace(/\s+/g, " ") === label;
 
 async function toSchedule(...services: string[]) {
   await renderBooking();
-  for (const name of services) fireEvent.click(await screen.findByRole("button", { name: new RegExp(name) }));
+  for (const name of services)
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(name) }));
   fireEvent.click(footerButton());
   await screen.findByRole("heading", { name: "¿A qué hora?" });
+  await waitFor(() => expect(screen.queryByText("Buscando horas libres…")).toBeNull());
 }
 
 async function toDetails() {
   await toSchedule("Corte de dama");
   press("Ver el jueves 10");
-  fireEvent.click(await screen.findByRole("button", { name: "10:15 a. m." }));
+  fireEvent.click(await screen.findByRole("button", { name: time("10:15 a. m.") }));
   fireEvent.click(footerButton());
   await screen.findByRole("heading", { name: "Sus datos" });
-  fireEvent.change(screen.getByLabelText("Nombre y apellido"), { target: { value: "Mariela Castro" } });
+  fireEvent.change(screen.getByLabelText("Nombre y apellido"), {
+    target: { value: "Mariela Castro" },
+  });
   fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "8877 2210" } });
 }
 
@@ -120,16 +148,22 @@ describe("flujo de reserva", () => {
   });
 
   test("si la hora se ocupó vuelve al paso 2 con el aviso, sin esa hora y con los datos guardados", async () => {
-    serve({ onBook: () => HttpResponse.json({ code: "appointments.slot_unavailable" }, { status: 409 }) });
+    serve({
+      onBook: () => HttpResponse.json({ code: "appointments.slot_unavailable" }, { status: 409 }),
+    });
     await toDetails();
 
     fireEvent.click(footerButton());
 
-    expect((await screen.findByRole("alert")).textContent).toContain("Ese horario acaba de ocuparse.");
-    expect(screen.queryByRole("button", { name: "10:15 a. m." })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "2:00 p. m." }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Ese horario acaba de ocuparse.",
+    );
+    expect(screen.queryByRole("button", { name: time("10:15 a. m.") })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: time("2:00 p. m.") }));
     fireEvent.click(footerButton());
-    expect(((await screen.findByLabelText("Nombre y apellido")) as HTMLInputElement).value).toBe("Mariela Castro");
+    expect(((await screen.findByLabelText("Nombre y apellido")) as HTMLInputElement).value).toBe(
+      "Mariela Castro",
+    );
   });
 
   test("con demasiadas reservas seguidas pide esperar, ofrece WhatsApp y no deja confirmar", async () => {
@@ -140,7 +174,9 @@ describe("flujo de reserva", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Recibimos varias reservas seguidas");
-    expect(within(alert).getByRole("link", { name: "Escribir por WhatsApp" }).getAttribute("href")).toBe("https://wa.me/50522701234");
+    expect(
+      within(alert).getByRole("link", { name: "Escribir por WhatsApp" }).getAttribute("href"),
+    ).toBe("https://wa.me/50522701234");
     expect(footerButton().getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(footerButton());
     expect(posted).toHaveLength(1);
@@ -148,7 +184,9 @@ describe("flujo de reserva", () => {
 
   test("las casillas de recordatorio empiezan sin marcar y la de correo aparece solo con un correo válido", async () => {
     await toDetails();
-    const whatsapp = screen.getByRole("checkbox", { name: /Recordarme por WhatsApp/ }) as HTMLInputElement;
+    const whatsapp = screen.getByRole("checkbox", {
+      name: /Recordarme por WhatsApp/,
+    }) as HTMLInputElement;
 
     expect(whatsapp.checked).toBe(false);
     expect(screen.queryByRole("checkbox", { name: /Recordarme por correo/ })).toBeNull();
@@ -159,7 +197,10 @@ describe("flujo de reserva", () => {
     fireEvent.click(footerButton());
 
     await screen.findByRole("heading", { name: "¡Listo, Mariela!" });
-    expect(posted[0]!.body).toMatchObject({ customer: { email: "mariela@correo.com" }, reminders: { whatsapp: false, email: true } });
+    expect(posted[0]!.body).toMatchObject({
+      customer: { email: "mariela@correo.com" },
+      reminders: { whatsapp: false, email: true },
+    });
     expect(screen.getByText(/y al correo registrado/)).toBeTruthy();
   });
 
@@ -176,10 +217,12 @@ describe("flujo de reserva", () => {
 
 describe("estados", () => {
   test("mientras carga muestra un esqueleto, nunca una pantalla en blanco", async () => {
-    server.use(http.get(`*${API}`, async () => {
-      await delay("infinite");
-      return HttpResponse.json({});
-    }));
+    server.use(
+      http.get(`*${API}`, async () => {
+        await delay("infinite");
+        return HttpResponse.json({});
+      }),
+    );
     await renderBooking();
 
     expect(screen.getByRole("status").textContent).toBe("Cargando los servicios…");
@@ -190,9 +233,15 @@ describe("estados", () => {
     serve({ bookingPage: closedPage });
     await renderBooking();
 
-    expect(await screen.findByRole("heading", { name: "Las reservas en línea no están disponibles" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Llamar al 2270 1234" }).getAttribute("href")).toBe("tel:+50522701234");
-    expect(screen.getByRole("link", { name: "Escribir por WhatsApp" }).getAttribute("href")).toBe("https://wa.me/50522701234");
+    expect(
+      await screen.findByRole("heading", { name: "Las reservas en línea no están disponibles" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Llamar al 2270 1234" }).getAttribute("href")).toBe(
+      "tel:+50522701234",
+    );
+    expect(screen.getByRole("link", { name: "Escribir por WhatsApp" }).getAttribute("href")).toBe(
+      "https://wa.me/50522701234",
+    );
   });
 
   test("dos servicios que nadie hace juntos: lo dice y ofrece cambiar los servicios", async () => {
@@ -201,7 +250,9 @@ describe("estados", () => {
     fireEvent.click(screen.getByRole("button", { name: /Manicure semipermanente/ }));
     fireEvent.click(footerButton());
 
-    expect(await screen.findByText("Nadie de la sucursal hace todos estos servicios en una misma cita.")).toBeTruthy();
+    expect(
+      await screen.findByText("Nadie de la sucursal hace todos estos servicios en una misma cita."),
+    ).toBeTruthy();
     press("Cambiar los servicios");
     expect(await screen.findByRole("heading", { name: "¿Qué se quiere hacer?" })).toBeTruthy();
   });
@@ -210,10 +261,14 @@ describe("estados", () => {
     await toSchedule("Corte de dama");
 
     expect(screen.getByText("No quedan horas libres el miércoles 9.")).toBeTruthy();
-    expect(screen.getByText("La siguiente hora libre es el jueves 10 a las 10:15 a. m.")).toBeTruthy();
+    expect(
+      screen.getByText("La siguiente hora libre es el jueves 10 a las 10:15 a. m."),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Rosa/ }));
     expect(await screen.findByText("Rosa no tiene horas libres el miércoles 9.")).toBeTruthy();
     press("Ver horas con cualquier profesional");
-    expect((await screen.findByRole("button", { name: /Cualquiera/ })).getAttribute("aria-pressed")).toBe("true");
+    expect(
+      (await screen.findByRole("button", { name: /Cualquiera/ })).getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 });

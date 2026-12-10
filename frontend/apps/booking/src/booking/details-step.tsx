@@ -1,0 +1,227 @@
+import { formatTime, Trans, useTranslation } from "@ceiba/i18n";
+import { groupDigits, shortDay, whatsappLink } from "../flow/format";
+import { isValidEmail } from "../flow/model";
+import type { BookingFlow } from "../flow/use-booking-flow";
+import { ClockIcon } from "./icons";
+import { PersonAvatar } from "./person-avatar";
+import { ui } from "./ui";
+
+/** "jue 10 dic · 10:15 a. m. a 11:00 a. m.": the chosen slot in one line. */
+export function useWhenShort(flow: BookingFlow) {
+  const { t } = useTranslation("booking");
+  const slot = flow.state.slot;
+  if (!slot) return "";
+  const zone = flow.branch.time_zone;
+  return t("when.short", {
+    day: shortDay(slot.starts_at, zone),
+    start: formatTime(slot.starts_at, zone),
+    end: formatTime(slot.ends_at, zone),
+  });
+}
+
+export function useWithLine(flow: BookingFlow) {
+  const { t } = useTranslation("booking");
+  if (flow.chosenProfessional)
+    return t("footer.with", { name: flow.chosenProfessional.display_name });
+  return flow.assigned ? t("footer.withAnyone", { name: flow.assigned.display_name }) : "";
+}
+
+export function DetailsStep({ flow }: { flow: BookingFlow }) {
+  const { t } = useTranslation("booking");
+  const { state, set, branch, page } = flow;
+  const whenShort = useWhenShort(flow);
+  const withLine = useWithLine(flow);
+  const who = flow.chosenProfessional ?? flow.assigned;
+  const companyName = page.branding.brand_name ?? page.company.name;
+  const hasEmail = state.email.trim() !== "" && isValidEmail(state.email);
+
+  return (
+    <div className="flex flex-col gap-4 px-4 pt-4 pb-5">
+      <div className="flex items-center gap-3 rounded-xl border border-border py-2.5 pr-1.5 pl-3">
+        {who && <PersonAvatar name={who.display_name} />}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-bold">{whenShort}</span>
+          <span className="text-[13px] text-muted-foreground">
+            {flow.chosen.map((service) => service.name).join(" + ")}
+          </span>
+          <span className={ui.hint}>{withLine}</span>
+        </span>
+        <button type="button" onClick={() => window.history.back()} className={ui.link}>
+          {t("header.change")}
+        </button>
+      </div>
+
+      {state.limited && (
+        <div role="alert" className={`${ui.notice} flex-col px-3.5`}>
+          <span className="flex gap-2.5">
+            <span className="mt-px">
+              <ClockIcon />
+            </span>
+            <span>
+              <strong>{t("details.limitedStrong")}</strong> {t("details.limitedText")}
+            </span>
+          </span>
+          {branch.phone_e164 && (
+            <a
+              href={whatsappLink(branch.phone_e164)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${ui.soft} flex items-center justify-center no-underline`}
+            >
+              {t("details.writeWhatsapp")}
+            </a>
+          )}
+        </div>
+      )}
+      {state.error && (
+        <p role="alert" className={`m-0 ${ui.notice}`}>
+          {t(state.error === "rejected" ? "details.rejected" : "details.failed")}
+        </p>
+      )}
+
+      <div className="flex flex-col gap-1">
+        <h1 className="m-0 font-display text-[22px] font-semibold">{t("details.title")}</h1>
+        <p className="m-0 text-sm text-muted-foreground">{t("details.hint")}</p>
+      </div>
+
+      <label className="flex flex-col gap-1.5">
+        <span className={ui.label}>{t("details.name")}</span>
+        <input
+          type="text"
+          autoComplete="name"
+          maxLength={120}
+          value={state.name}
+          onChange={(event) => set({ name: event.target.value })}
+          placeholder={t("details.namePlaceholder")}
+          className={ui.input}
+        />
+      </label>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="booking-phone" className={ui.label}>
+          {t("details.phone")}
+        </label>
+        <div className="flex gap-2">
+          <span className="flex h-12 shrink-0 items-center rounded-[10px] border border-input bg-muted/50 px-3 font-semibold text-muted-foreground">
+            {t("details.phonePrefix")}
+          </span>
+          <input
+            id="booking-phone"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            value={groupDigits(state.phone)}
+            onChange={(event) => set({ phone: event.target.value.replace(/\D/g, "").slice(0, 8) })}
+            placeholder={t("details.phonePlaceholder")}
+            className={ui.input}
+          />
+        </div>
+        <span className={ui.hint}>{t("details.phoneNotice")}</span>
+      </div>
+
+      <label className="flex flex-col gap-1.5">
+        <span>
+          <span className={ui.label}>{t("details.email")}</span>{" "}
+          <span className={ui.hint}>{t("details.optional")}</span>
+        </span>
+        <input
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          maxLength={254}
+          value={state.email}
+          onChange={(event) => set({ email: event.target.value.trim() })}
+          placeholder={t("details.emailPlaceholder")}
+          className={ui.input}
+        />
+      </label>
+
+      {state.noteOpen ? (
+        <label className="flex flex-col gap-1.5">
+          <span>
+            <span className={ui.label}>{t("details.note")}</span>{" "}
+            <span className={ui.hint}>{t("details.optional")}</span>
+          </span>
+          <textarea
+            rows={3}
+            maxLength={500}
+            value={state.note}
+            onChange={(event) => set({ note: event.target.value })}
+            placeholder={t("details.notePlaceholder")}
+            className="w-full resize-none rounded-[10px] border border-input bg-background px-3 py-2.5 text-base text-foreground"
+          />
+        </label>
+      ) : (
+        <button
+          type="button"
+          onClick={() => set({ noteOpen: true })}
+          className={`${ui.link} self-start px-0.5`}
+        >
+          {t("details.addNote")}
+        </button>
+      )}
+
+      <fieldset className="m-0 flex flex-col gap-3 rounded-xl border border-border px-3.5 pt-3 pb-3.5">
+        <legend className="px-1.5 text-sm font-bold">{t("details.reminders")}</legend>
+        <Reminder
+          checked={state.remindWhatsapp}
+          onChange={() => set({ remindWhatsapp: !state.remindWhatsapp })}
+          title={t("details.remindWhatsapp")}
+          hint={t("details.remindWhatsappHint")}
+        />
+        {hasEmail && (
+          <Reminder
+            checked={state.remindEmail}
+            onChange={() => set({ remindEmail: !state.remindEmail })}
+            title={t("details.remindEmail")}
+            hint={t("details.remindEmailHint", { email: state.email })}
+          />
+        )}
+      </fieldset>
+
+      <p className="m-0 text-[13px] leading-normal text-muted-foreground">
+        <Trans
+          t={t}
+          i18nKey="details.privacy"
+          values={{ name: companyName }}
+          components={{
+            link: (
+              <button
+                type="button"
+                onClick={() => set({ sheet: "notice" })}
+                className="border-0 bg-transparent p-0 text-[13px] font-bold text-primary underline"
+              />
+            ),
+          }}
+        />
+      </p>
+    </div>
+  );
+}
+
+function Reminder({
+  checked,
+  onChange,
+  title,
+  hint,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        className="mt-px size-[22px] shrink-0 accent-primary"
+      />
+      <span className="flex flex-col gap-0.5">
+        <span className="font-semibold">{title}</span>
+        <span className={`leading-snug ${ui.hint}`}>{hint}</span>
+      </span>
+    </label>
+  );
+}

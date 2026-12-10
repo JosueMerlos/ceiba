@@ -1,3 +1,16 @@
 @import "@ceiba/ui/styles.css";
 
 @source "./";
+
+/* Horizontal rows scroll by touch; their scrollbar would only take height on a phone. */
+.booking-row {
+  scrollbar-width: none;
+}
+.booking-row::-webkit-scrollbar {
+  display: none;
+}
+
+.booking-shell :is(button, a, input, textarea):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

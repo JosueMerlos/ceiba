@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type BookedAppointment, createBooking, fetchAvailability } from "../api/public-api";
+import {
+  addDays,
+  type BookingPage,
+  capableProfessionals,
+  effectiveServices,
+  localDay,
+  missingDetails,
+  STRIP_DAYS,
+  type Slot,
+} from "./model";
+
+export type Step = 1 | 2 | 3 | 4;
+export type Sheet = "branches" | "contact" | "notice" | null;
+export type SubmitError = "failed" | "rejected" | null;
+export const ANYONE = "any";
+
+interface State {
+  step: Step;
+  branchId: string;
+  serviceIds: string[];
+  category: string | null;
+  professionalId: string;
+  day: string;
+  slot: Slot | null;
+  taken: string[];
+  name: string;
+  phone: string;
+  email: string;
+  note: string;
+  noteOpen: boolean;
+  remindWhatsapp: boolean;
+  remindEmail: boolean;
+  conflict: boolean;
+  limited: boolean;
+  error: SubmitError;
+  submitting: boolean;
+  booked: BookedAppointment | null;
+  idempotencyKey: string | null;
+  sheet: Sheet;
+}
+
+const patch = (state: State, change: Partial<State>): State => ({ ...state, ...change });
+const slotKey = (slot: Slot) => `${slot.starts_at}|${slot.professional_id}`;
+
+function fresh(branchId: string, today: string): State {
+  return {
+    step: 1,
+    branchId,
+    serviceIds: [],
+    category: null,
+    professionalId: ANYONE,
+    day: today,
+    slot: null,
+    taken: [],
+    name: "",
+    phone: "",
+    email: "",
+    note: "",
+    noteOpen: false,
+    remindWhatsapp: false,
+    remindEmail: false,
+    conflict: false,
+    limited: false,
+    error: null,
+    submitting: false,
+    booked: null,
+    idempotencyKey: null,
+    sheet: null,
+  };
+}
+
+type Availability = { key: string; status: "loading" | "ready" | "error"; slots: Slot[] };
+
+/** Free slots for the whole strip in one request; a refresh of the same query keeps the slots already shown. */
+function useAvailability(
+  slug: string,
+  query: { branchId: string; serviceIds: string[]; professionalId: string; from: string } | null,
+) {
+  const key = query ? JSON.stringify(query) : "";
+  const [state, setState] = useState<Availability>({ key: "", status: "loading", slots: [] });
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    if (!query) return;
+    const controller = new AbortController();
+    fetchAvailability(
+      slug,
+      { ...query, to: addDays(query.from, STRIP_DAYS - 1) },
+      controller.signal,
+    )
+      .then((slots) => setState({ key, status: "ready", slots }))
+      .catch((error: unknown) => {
+        if ((error as Error).name !== "AbortError") setState({ key, status: "error", slots: [] });
+      });
+    return () => controller.abort();
+    // `key` stands for `query`, which is rebuilt on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, key, round]);
+
+  const current = state.key === key ? state : { key, status: "loading" as const, slots: [] };
+  const refresh = () => {
+    setState((previous) =>
+      previous.slots.length > 0 ? previous : { ...previous, status: "loading" },
+    );
+    setRound((value) => value + 1);
+  };
+  return { ...current, refresh };
+}
+
+export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
+  const firstBranch = page.branches[0]!;
+  const today = localDay(now, firstBranch.time_zone);
+  const [state, set] = useReducer(patch, undefined, () => fresh(firstBranch.id, today));
+  const busy = useRef(false);
+
+  const branch = page.branches.find((candidate) => candidate.id === state.branchId) ?? firstBranch;
+  const services = useMemo(() => effectiveServices(page, branch.id), [page, branch.id]);
+  const chosen = state.serviceIds.flatMap((id) => services.filter((service) => service.id === id));
+  const capable = capableProfessionals(page, branch.id, state.serviceIds);
+  const professionalId =
+    state.professionalId !== ANYONE && capable.some((person) => person.id === state.professionalId)
+      ? state.professionalId
+      : ANYONE;
+  const chosenProfessional = capable.find((person) => person.id === professionalId) ?? null;
+
+  const availability = useAvailability(
+    slug,
+    state.step >= 2 && state.step <= 3 && capable.length > 0
+      ? { branchId: branch.id, serviceIds: state.serviceIds, professionalId, from: today }
+      : null,
+  );
+  const slots = useMemo(() => {
+    const seen = new Set<string>();
+    return availability.slots.filter((slot) => {
+      if (state.taken.includes(slotKey(slot)) || seen.has(slot.starts_at)) return false;
+      seen.add(slot.starts_at);
+      return true;
+    });
+  }, [availability.slots, state.taken]);
+
+  const assigned = state.slot
+    ? (page.professionals.find((person) => person.id === state.slot!.professional_id) ?? null)
+    : null;
+  const missing = missingDetails({ name: state.name, phone: state.phone, email: state.email });
+
+  const go = useCallback((step: Step, change: Partial<State> = {}) => {
+    window.history.pushState({ bookingStep: step }, "");
+    set({ ...change, step, sheet: null });
+  }, []);
+
+  const isBooked = state.booked !== null;
+  useEffect(() => {
+    // The phone's back button walks the steps; once booked, going back starts a new booking.
+    const onPop = (event: PopStateEvent) => {
+      const step = (event.state as { bookingStep?: Step } | null)?.bookingStep ?? 1;
+      if (isBooked) set(fresh(firstBranch.id, today));
+      else set({ step: Math.min(step, 3) as Step, sheet: null });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [firstBranch.id, today, isBooked]);
+
+  const toggleService = (id: string) =>
+    set({
+      serviceIds: state.serviceIds.includes(id)
+        ? state.serviceIds.filter((other) => other !== id)
+        : [...state.serviceIds, id],
+      slot: null,
+    });
+
+  const toDetails = () =>
+    // A new key for each visit to the form: another slot is another request, never a replay of the previous one.
+    go(3, { idempotencyKey: crypto.randomUUID(), error: null, conflict: false });
+
+  async function confirm() {
+    if (busy.current || state.limited || missing.length > 0 || !state.slot || !state.idempotencyKey)
+      return;
+    busy.current = true;
+    set({ submitting: true, error: null });
+    const email = state.email.trim();
+    const result = await createBooking(
+      slug,
+      {
+        branch_id: branch.id,
+        service_ids: state.serviceIds,
+        professional_id: state.slot.professional_id,
+        starts_at: state.slot.starts_at,
+        customer: { full_name: state.name.trim(), phone: state.phone, ...(email ? { email } : {}) },
+        ...(state.note.trim() ? { notes: state.note.trim() } : {}),
+        reminders: { whatsapp: state.remindWhatsapp, email: !!email && state.remindEmail },
+      },
+      state.idempotencyKey,
+    );
+    busy.current = false;
+    switch (result.status) {
+      case "booked":
+        window.history.replaceState({ bookingStep: 4 }, "");
+        set({ submitting: false, step: 4, booked: result.appointment });
+        return;
+      case "taken":
+        // Back to the slots through history, so the back button keeps matching the screen.
+        set({
+          submitting: false,
+          conflict: true,
+          slot: null,
+          taken: [...state.taken, slotKey(state.slot)],
+        });
+        window.history.back();
+        availability.refresh();
+        return;
+      case "limited":
+        set({ submitting: false, limited: true });
+        return;
+      case "rejected":
+        set({ submitting: false, error: "rejected" });
+        return;
+      default:
+        set({ submitting: false, error: "failed" });
+    }
+  }
+
+  return {
+    state,
+    set,
+    page,
+    branch,
+    today,
+    services,
+    chosen,
+    capable,
+    professionalId,
+    chosenProfessional,
+    availability,
+    slots,
+    assigned,
+    missing,
+    go,
+    toggleService,
+    toDetails,
+    confirm,
+    restart: () => {
+      window.history.replaceState({ bookingStep: 1 }, "");
+      set(fresh(branch.id, today));
+    },
+  };
+}
+
+export type BookingFlow = ReturnType<typeof useBookingFlow>;

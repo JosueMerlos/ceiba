@@ -1,0 +1,95 @@
+import type { components } from "@ceiba/api-client";
+import type { BookingPage, Slot } from "../flow/model";
+
+export type BookingInput = components["schemas"]["PublicAppointmentInput"];
+export type BookedAppointment = components["schemas"]["PublicAppointment"];
+
+// A plain fetch typed with the generated contract: the runtime client (and TanStack Query) would weigh more than the page.
+const base = (slug: string) => `/api/public/v1/c/${encodeURIComponent(slug)}`;
+const JSON_HEADERS = { Accept: "application/json" };
+
+export type PageResult =
+  { status: "ready"; page: BookingPage } | { status: "not-found" } | { status: "error" };
+
+export async function fetchBookingPage(slug: string, signal?: AbortSignal): Promise<PageResult> {
+  try {
+    const response = await fetch(base(slug), { headers: JSON_HEADERS, signal });
+    if (response.status === 404) return { status: "not-found" };
+    if (!response.ok) return { status: "error" };
+    const { data } = (await response.json()) as { data: BookingPage };
+    return { status: "ready", page: data };
+  } catch (error) {
+    if ((error as Error).name === "AbortError") throw error;
+    return { status: "error" };
+  }
+}
+
+export interface AvailabilityQuery {
+  branchId: string;
+  serviceIds: readonly string[];
+  professionalId: string;
+  from: string;
+  to: string;
+}
+
+export async function fetchAvailability(
+  slug: string,
+  query: AvailabilityQuery,
+  signal?: AbortSignal,
+): Promise<Slot[]> {
+  const params = new URLSearchParams({
+    branch_id: query.branchId,
+    service_ids: query.serviceIds.join(","),
+    professional_id: query.professionalId,
+    from: query.from,
+    to: query.to,
+  });
+  const response = await fetch(`${base(slug)}/availability?${params}`, {
+    headers: JSON_HEADERS,
+    signal,
+  });
+  if (!response.ok) throw new Error(`availability ${response.status}`);
+  const { data } = (await response.json()) as { data: Slot[] };
+  return data;
+}
+
+export type BookingResult =
+  | { status: "booked"; appointment: BookedAppointment }
+  | { status: "taken" }
+  | { status: "limited" }
+  | { status: "closed" }
+  | { status: "rejected" }
+  | { status: "failed" };
+
+export async function createBooking(
+  slug: string,
+  input: BookingInput,
+  idempotencyKey: string,
+): Promise<BookingResult> {
+  try {
+    const response = await fetch(`${base(slug)}/appointments`, {
+      method: "POST",
+      headers: {
+        ...JSON_HEADERS,
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+      },
+      body: JSON.stringify(input),
+    });
+    if (response.status === 201) {
+      const { data } = (await response.json()) as { data: BookedAppointment };
+      return { status: "booked", appointment: data };
+    }
+    if (response.status === 409) {
+      const { code } = (await response.json().catch(() => ({}))) as { code?: string };
+      // A reused key means the same visit is still being booked or was booked with other details: not a lost slot.
+      return code?.startsWith("idempotency.") ? { status: "failed" } : { status: "taken" };
+    }
+    if (response.status === 429) return { status: "limited" };
+    if (response.status === 404) return { status: "closed" };
+    if (response.status === 422 || response.status === 400) return { status: "rejected" };
+    return { status: "failed" };
+  } catch {
+    return { status: "failed" };
+  }
+}

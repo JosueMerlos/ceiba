@@ -41,15 +41,53 @@ export const page: Page = {
     },
   ],
   services: [
-    { id: "cut", name: "Corte de dama", category: "Cabello", duration_minutes: 45, price_minor: 35_000 },
-    { id: "dye", name: "Tinte completo", category: "Color", duration_minutes: 90, price_minor: 120_000 },
-    { id: "nails", name: "Manicure semipermanente", category: "Uñas", duration_minutes: 60, price_minor: 50_000 },
+    {
+      id: "cut",
+      name: "Corte de dama",
+      category: "Cabello",
+      duration_minutes: 45,
+      price_minor: 35_000,
+    },
+    {
+      id: "dye",
+      name: "Tinte completo",
+      category: "Color",
+      duration_minutes: 90,
+      price_minor: 120_000,
+    },
+    {
+      id: "nails",
+      name: "Manicure semipermanente",
+      category: "Uñas",
+      duration_minutes: 60,
+      price_minor: 50_000,
+    },
   ],
   professionals: [
-    { id: "rosa", display_name: "Rosa Martínez", service_ids: ["cut", "dye"], branch_ids: ["branch-centro"] },
-    { id: "ana", display_name: "Ana Gómez", service_ids: ["cut", "dye"], branch_ids: ["branch-centro"] },
-    { id: "luis", display_name: "Luis Pérez", service_ids: ["cut"], branch_ids: ["branch-centro", "branch-altamira"] },
-    { id: "karla", display_name: "Karla Mendieta", service_ids: ["nails"], branch_ids: ["branch-centro"] },
+    {
+      id: "rosa",
+      display_name: "Rosa Martínez",
+      service_ids: ["cut", "dye"],
+      branch_ids: ["branch-centro"],
+    },
+    {
+      id: "ana",
+      display_name: "Ana Gómez",
+      service_ids: ["cut", "dye"],
+      branch_ids: ["branch-centro"],
+    },
+    {
+      id: "luis",
+      display_name: "Luis Pérez",
+      service_ids: ["cut"],
+      branch_ids: ["branch-centro", "branch-altamira"],
+    },
+    {
+      id: "karla",
+      display_name: "Karla Mendieta",
+      service_ids: ["nails"],
+      branch_ids: ["branch-centro"],
+    },
   ],
 };
 

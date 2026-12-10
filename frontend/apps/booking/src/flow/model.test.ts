@@ -19,15 +19,34 @@ describe("servicios y profesionales", () => {
   test("los precios y duraciones de la sucursal pisan los del servicio", () => {
     const services = effectiveServices(page, "branch-centro");
 
-    expect(services.find((s) => s.id === "dye")).toMatchObject({ durationMinutes: 90, priceMinor: 110_000 });
-    expect(services.find((s) => s.id === "cut")).toMatchObject({ durationMinutes: 45, priceMinor: 35_000 });
-    expect(summarize(services.filter((s) => s.id !== "nails"))).toEqual({ count: 2, minutes: 135, priceMinor: 145_000 });
+    expect(services.find((s) => s.id === "dye")).toMatchObject({
+      durationMinutes: 90,
+      priceMinor: 110_000,
+    });
+    expect(services.find((s) => s.id === "cut")).toMatchObject({
+      durationMinutes: 45,
+      priceMinor: 35_000,
+    });
+    expect(summarize(services.filter((s) => s.id !== "nails"))).toEqual({
+      count: 2,
+      minutes: 135,
+      priceMinor: 145_000,
+    });
   });
 
   test("solo aparecen quienes hacen TODOS los servicios elegidos, en la sucursal elegida", () => {
-    expect(capableProfessionals(page, "branch-centro", ["cut", "dye"]).map((p) => p.id)).toEqual(["rosa", "ana"]);
-    expect(capableProfessionals(page, "branch-centro", ["cut"]).map((p) => p.id)).toEqual(["rosa", "ana", "luis"]);
-    expect(capableProfessionals(page, "branch-altamira", ["cut"]).map((p) => p.id)).toEqual(["luis"]);
+    expect(capableProfessionals(page, "branch-centro", ["cut", "dye"]).map((p) => p.id)).toEqual([
+      "rosa",
+      "ana",
+    ]);
+    expect(capableProfessionals(page, "branch-centro", ["cut"]).map((p) => p.id)).toEqual([
+      "rosa",
+      "ana",
+      "luis",
+    ]);
+    expect(capableProfessionals(page, "branch-altamira", ["cut"]).map((p) => p.id)).toEqual([
+      "luis",
+    ]);
   });
 
   test("dos servicios que nadie hace juntos dejan la lista vacía", () => {
@@ -35,7 +54,11 @@ describe("servicios y profesionales", () => {
   });
 
   test("iniciales de una o varias palabras", () => {
-    expect([initials("Rosa Martínez"), initials("Cher"), initials("  ana  de la  o ")]).toEqual(["RM", "C", "AO"]);
+    expect([initials("Rosa Martínez"), initials("Cher"), initials("  ana  de la  o ")]).toEqual([
+      "RM",
+      "C",
+      "AO",
+    ]);
   });
 });
 
@@ -56,8 +79,18 @@ describe("días y horas en la zona de la sucursal", () => {
 
   test("las 11:59 van a la mañana y las 12:00 a la tarde, en la hora de la sucursal", () => {
     const slots = [
-      { starts_at: "2026-12-10T17:59:00Z", ends_at: "x", professional_id: "rosa", resource_id: null },
-      { starts_at: "2026-12-10T18:00:00Z", ends_at: "x", professional_id: "rosa", resource_id: null },
+      {
+        starts_at: "2026-12-10T17:59:00Z",
+        ends_at: "x",
+        professional_id: "rosa",
+        resource_id: null,
+      },
+      {
+        starts_at: "2026-12-10T18:00:00Z",
+        ends_at: "x",
+        professional_id: "rosa",
+        resource_id: null,
+      },
     ];
 
     const { morning, afternoon } = splitByNoon(slots, TZ);
@@ -70,9 +103,24 @@ describe("días y horas en la zona de la sucursal", () => {
 
   test("la siguiente hora libre es la primera de un día posterior; sin ninguna, nada", () => {
     const slots = [
-      { starts_at: "2026-12-10T15:00:00Z", ends_at: "x", professional_id: "rosa", resource_id: null },
-      { starts_at: "2026-12-14T21:00:00Z", ends_at: "x", professional_id: "rosa", resource_id: null },
-      { starts_at: "2026-12-14T15:00:00Z", ends_at: "x", professional_id: "rosa", resource_id: null },
+      {
+        starts_at: "2026-12-10T15:00:00Z",
+        ends_at: "x",
+        professional_id: "rosa",
+        resource_id: null,
+      },
+      {
+        starts_at: "2026-12-14T21:00:00Z",
+        ends_at: "x",
+        professional_id: "rosa",
+        resource_id: null,
+      },
+      {
+        starts_at: "2026-12-14T15:00:00Z",
+        ends_at: "x",
+        professional_id: "rosa",
+        resource_id: null,
+      },
     ];
 
     expect(nextFreeSlot(slots, "2026-12-12", TZ)?.starts_at).toBe("2026-12-14T15:00:00Z");
@@ -89,8 +137,14 @@ describe("días y horas en la zona de la sucursal", () => {
 
 describe("datos del visitante", () => {
   test("lo que falta, en el orden del formulario", () => {
-    expect(missingDetails({ name: "M", phone: "8877", email: "mal@" })).toEqual(["name", "phone", "email"]);
+    expect(missingDetails({ name: "M", phone: "8877", email: "mal@" })).toEqual([
+      "name",
+      "phone",
+      "email",
+    ]);
     expect(missingDetails({ name: "Mariela", phone: "88772210", email: "" })).toEqual([]);
-    expect(missingDetails({ name: " Mariela ", phone: "88772210", email: "m@correo.com" })).toEqual([]);
+    expect(missingDetails({ name: " Mariela ", phone: "88772210", email: "m@correo.com" })).toEqual(
+      [],
+    );
   });
 });

@@ -19,7 +19,9 @@ export const STRIP_DAYS = 14;
 /** The company's services with the branch's own duration and price where it sets them. */
 export function effectiveServices(page: BookingPage, branchId: string): BookableService[] {
   const overrides = new Map(
-    page.branches.find((branch) => branch.id === branchId)?.service_overrides.map((o) => [o.service_id, o]) ?? [],
+    page.branches
+      .find((branch) => branch.id === branchId)
+      ?.service_overrides.map((o) => [o.service_id, o]) ?? [],
   );
   return page.services.map((service) => {
     const override = overrides.get(service.id);
@@ -42,10 +44,16 @@ export function summarize(services: readonly BookableService[]) {
 }
 
 /** Who works at the branch and does EVERY chosen service: one person attends the whole visit. */
-export function capableProfessionals(page: BookingPage, branchId: string, serviceIds: readonly string[]): Professional[] {
+export function capableProfessionals(
+  page: BookingPage,
+  branchId: string,
+  serviceIds: readonly string[],
+): Professional[] {
   if (serviceIds.length === 0) return [];
   return page.professionals.filter(
-    (person) => person.branch_ids.includes(branchId) && serviceIds.every((id) => person.service_ids.includes(id)),
+    (person) =>
+      person.branch_ids.includes(branchId) &&
+      serviceIds.every((id) => person.service_ids.includes(id)),
   );
 }
 
@@ -62,7 +70,12 @@ const dayFormats = new Map<string, Intl.DateTimeFormat>();
 export function localDay(instant: string | Date, timeZone: string): string {
   let format = dayFormats.get(timeZone);
   if (!format) {
-    format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    format = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
     dayFormats.set(timeZone, format);
   }
   return format.format(typeof instant === "string" ? new Date(instant) : instant);
@@ -103,12 +116,18 @@ export function dayStrip(today: string, hours: WeeklyHours): StripDay[] {
 }
 
 /** From the first opening to the last closing of that day, or null when the branch is closed. */
-export function todayHours(hours: WeeklyHours, day: string): { opens: string; closes: string } | null {
+export function todayHours(
+  hours: WeeklyHours,
+  day: string,
+): { opens: string; closes: string } | null {
   const slots = hours.filter((slot) => slot.weekday === weekdayOf(day));
   if (slots.length === 0) return null;
   return {
     opens: slots.map((slot) => slot.opens_at).sort()[0]!,
-    closes: slots.map((slot) => slot.closes_at).sort().at(-1)!,
+    closes: slots
+      .map((slot) => slot.closes_at)
+      .sort()
+      .at(-1)!,
   };
 }
 
