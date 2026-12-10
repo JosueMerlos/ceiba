@@ -33,6 +33,9 @@ const shifts = (weekday: number, ranges: ReadonlyArray<readonly [string, string]
   ranges.map(([starts_at_local, ends_at_local]) => ({ weekday, starts_at_local, ends_at_local }));
 
 const EVERY_WEEKDAY = [1, 2, 3, 4, 5];
+// A professional's hours must fall inside the branch's when written: the branch opens every day, all day, while the
+// professionals are written (or restored), and only then gets the hours under test.
+const WIDE_OPEN = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) => shifts(weekday, [["00:00", "23:59"]]));
 // The scenario: the branch opens 9–1 and 2–6; Don Efraín declares 8–12 and 1–5 and works Saturday morning;
 // Ramiro works Tuesday to Saturday inside the branch's hours.
 const SCENARIO = {
@@ -278,9 +281,10 @@ test.beforeAll(async ({ browser }) => {
   };
 
   await cleanLeftovers();
-  await putSchedule(undefined, SCENARIO.branch);
+  await putSchedule(undefined, WIDE_OPEN);
   await putSchedule(efrain.id, SCENARIO.efrain);
   await putSchedule(ramiro.id, SCENARIO.ramiro);
+  await putSchedule(undefined, SCENARIO.branch);
   // The barber in `bookScenario` is Ramiro; keep the services check with the schedule we just wrote.
   expect(ramiro.service_ids).toContain(cut.id);
   await bookScenario(cut.id);
@@ -318,10 +322,10 @@ test.afterAll(async () => {
     }
     if (originals) {
       await mustPass(
-        "restaurar la sucursal",
+        "abrir la sucursal para restaurar a los profesionales",
         page.request.put(schedulePath(undefined), {
           headers: { "X-CSRF-Token": session.csrf },
-          data: { slots: originals.branch },
+          data: { slots: WIDE_OPEN },
         }),
       );
       await mustPass(
@@ -340,6 +344,13 @@ test.afterAll(async () => {
           }),
         );
       }
+      await mustPass(
+        "restaurar la sucursal",
+        page.request.put(schedulePath(undefined), {
+          headers: { "X-CSRF-Token": session.csrf },
+          data: { slots: originals.branch },
+        }),
+      );
     }
   } finally {
     await context?.close();
