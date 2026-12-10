@@ -10,7 +10,13 @@ import {
   type AgendaColumn,
   type BlockColumn,
 } from "./agenda-model";
-import { branchOpenAround, effectiveRanges, intersect, slotsOn } from "./effective-schedule";
+import {
+  branchOpenAround,
+  effectiveRanges,
+  intersect,
+  slotsOn,
+  type Interval,
+} from "./effective-schedule";
 import { useAgendaPermissions } from "./agenda-permissions";
 import { weekdayOf, type PlainDate } from "./agenda-time";
 
@@ -96,7 +102,22 @@ export function useAgendaAvailability({
       blockColumns.flatMap((column) => column.openOn(weekdayOf(day))),
     );
     const range = timeRange({ openings, appointments, timeZone });
-    const blocks = closedBlocks({ columns: blockColumns, days, timeZone, range });
+    // Without the branch's week nothing is known to be closed, but an absence is still an absence: drawn over the whole
+    // visible day, and left out of the hours and the occupancy.
+    const absenceColumns: BlockColumn[] = known
+      ? []
+      : ownerIds.flatMap((id) => {
+          const timeOffs = owners.get(id)?.timeOffs ?? [];
+          if (timeOffs.length === 0) return [];
+          const visible: Interval[] = [[range.startMinute, range.endMinute]];
+          return { id, timeOffs, openOn: () => visible, branchOpenOn: () => null };
+        });
+    const blocks = closedBlocks({
+      columns: [...blockColumns, ...absenceColumns],
+      days,
+      timeZone,
+      range,
+    });
     // A column's open minutes on the first day shown: what its occupancy is measured against.
     const firstWeekday = weekdayOf(days[0]!);
     const openMinutes = new Map(
