@@ -252,6 +252,8 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
           submitting: false,
           conflict: true,
           slot: null,
+          // The form's key belongs to the slot just lost; the next slot gets a new one from "Continuar".
+          idempotencyKey: null,
           taken: [...state.taken, slotKey(state.slot)],
         });
         window.history.back();

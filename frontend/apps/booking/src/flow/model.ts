@@ -160,8 +160,9 @@ export type MissingDetail = "name" | "phone" | "email";
 // Ruby's URI::MailTo::EMAIL_REGEXP, the rule the API applies (ASCII only); an empty email is no email.
 const EMAIL =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
-// The Nicaraguan numbering plan the API validates against: landlines start with 2, mobiles with 5, 7 or 8.
-const PHONE = /^(?:2\d|5[578]|68|7[5-8]|8\d)\d{6}$/;
+// Only what no Nicaraguan number can be (a first digit of 0, 3, 4 or 9): the API checks the full numbering plan, which
+// changes, and names the phone in its 422. Blocking a valid number here would leave the visitor no way to book.
+const PHONE = /^[125-8]\d{7}$/;
 /** The API takes at most this many services in one appointment. */
 export const MAX_SERVICES = 5;
 
