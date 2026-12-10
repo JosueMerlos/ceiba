@@ -58,7 +58,7 @@ RSpec.describe "API v1: importaciones" do
           data = response.parsed_body["data"]
           expect(data.slice("kind", "status", "total_count", "ready_count", "rejected_count", "duplicate_modes", "columns"))
             .to eq("kind" => "customers", "status" => "previewed", "total_count" => 100, "ready_count" => 97, "rejected_count" => 3,
-                   "duplicate_modes" => %w[skip update], "columns" => %w[nombre telefono correo notas])
+                   "duplicate_modes" => %w[skip update], "columns" => %w[nombre telefono correo notas consentimiento_recordatorios fuente_consentimiento])
           expect(data["preview"].size).to eq(20)
           expect(data["preview"].first).to eq("row_number" => 2, "status" => "ready", "error_codes" => {}, "values" => { "nombre" => "Persona 0", "telefono" => "8800 0001", "correo" => nil })
           expect(data["preview"][10]).to include("row_number" => 12, "status" => "rejected", "error_codes" => { "telefono" => "invalid" })
@@ -174,11 +174,13 @@ RSpec.describe "API v1: importaciones" do
       response "202", "encolado" do
         let!(:signed_in) { sign_in(manager) }
         let(:import_id) { upload(manager).id }
-        let(:body) { { duplicate_mode: "skip" } }
+        let(:body) { { duplicate_mode: "skip", consent_declared: true } }
         schema single_schema
 
         run_test! do |response|
-          expect(response.parsed_body["data"].slice("status", "duplicate_mode")).to eq("status" => "queued", "duplicate_mode" => "skip")
+          # The file brings no consent columns: the declaration does not apply.
+          expect(response.parsed_body["data"].slice("status", "duplicate_mode", "consent_declared_at"))
+            .to eq("status" => "queued", "duplicate_mode" => "skip", "consent_declared_at" => nil)
           expect(response.parsed_body["data"]["preview"].pluck("values").uniq).to eq([ nil ])
         end
       end
