@@ -108,8 +108,8 @@ Decisión del desarrollador (opción A de la decisión 3 de M3.01), concretada e
   - Una fila omitida (modo `skip`) no registra nada: el cliente existente queda intacto.
   - En modo `update`, una fila sin otros cambios que gana un consentimiento cuenta como actualizada.
 - **Cómo se registra.** `customers` no puede depender de `notifications`, que guarda los consentimientos. Por eso el
-  importador llama a un registrador que `notifications` inscribe por nombre:
-  `config.x.customers.import_consent_recorder = "Notifications::ImportConsent"`.
+  importador llama a un registrador que `notifications` inscribe al arrancar:
+  `Customers::Importer.record_consent_with(Notifications::ImportConsent)`.
 
 Ajustes del desarrollador (2026-12-10):
 

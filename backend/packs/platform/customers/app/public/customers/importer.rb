@@ -7,11 +7,20 @@ module Customers
   #
   # Consent to reminders (`consentimiento_recordatorios`: whatsapp, correo or ambos, with `fuente_consentimiento`) is read
   # at preview, so a malformed one is a row error before anyone confirms, but it is recorded only when the confirmer
-  # declared holding its evidence (`consent`). It goes through the recorder another pack registers by name, as this pack
-  # cannot depend on the one that keeps consents. A skipped row records nothing: the existing customer stays untouched.
+  # declared holding its evidence (`consent`). It goes through the recorder another pack registers with
+  # `record_consent_with`, as this pack cannot depend on the one that keeps consents. A skipped row records nothing: the existing customer stays untouched.
   # A channel the customer withdrew is not granted again by a file: the row is written with a `previously_withdrawn`
   # notice instead.
   class Importer < Imports::Importer
+    STORE = Rails.application.config.x.customers
+
+    # `recorder.call(company_id:, customer_id:, channels:, evidence:)` returns the `granted` and `refused` channels.
+    def self.record_consent_with(recorder)
+      raise ArgumentError, "record_consent_with needs an object that responds to call" unless recorder.respond_to?(:call)
+
+      STORE.import_consent_recorder = recorder
+    end
+
     COLUMNS = {
       "nombre" => :full_name, "telefono" => :phone_e164, "correo" => :email, "notas" => :notes,
       "consentimiento_recordatorios" => :consent_channels, "fuente_consentimiento" => :consent_source
@@ -20,7 +29,8 @@ module Customers
     DUPLICATE_MODES = %w[skip update].freeze
     CONSENT_COLUMNS = %w[consentimiento_recordatorios fuente_consentimiento].freeze
     CONSENT_VALUES = { "whatsapp" => %w[whatsapp], "correo" => %w[email], "ambos" => %w[whatsapp email] }.freeze
-    MAX_LENGTHS = { full_name: 200, email: 254, notes: 2000, consent_source: 200 }.freeze
+    MAX_LENGTHS = { full_name: 200, email: 254, notes: 2000 }.freeze
+    CONSENT_SOURCE_MAX = 200
 
     def duplicate_column = "telefono"
 
@@ -67,7 +77,7 @@ module Customers
       errors["nombre"] = "blank" if attributes[:full_name].blank?
       errors["telefono"] = cells["telefono"].blank? ? "blank" : "invalid" unless attributes[:phone_e164]
       errors["correo"] = "invalid" if attributes[:email] && !attributes[:email].match?(URI::MailTo::EMAIL_REGEXP)
-      MAX_LENGTHS.except(:consent_source).each do |attribute, max|
+      MAX_LENGTHS.each do |attribute, max|
         errors[COLUMNS.key(attribute)] ||= "too_long" if attributes[attribute].to_s.length > max
       end
       errors
@@ -96,7 +106,7 @@ module Customers
       return [ "consentimiento_recordatorios", "email_missing" ] if channels.include?("email") && attributes[:email].nil?
       return [ "fuente_consentimiento", "blank" ] if source.empty?
 
-      [ "fuente_consentimiento", "too_long" ] if source.length > MAX_LENGTHS[:consent_source]
+      [ "fuente_consentimiento", "too_long" ] if source.length > CONSENT_SOURCE_MAX
     end
 
     # A competitor (another batch row, the booking page) can take the phone between the lookup and the insert: the loser
@@ -125,10 +135,7 @@ module Customers
     end
 
     def recorder
-      name = Rails.configuration.x.customers.import_consent_recorder
-      raise ArgumentError, "no recorder is registered for imported consent" if name.blank?
-
-      name.constantize
+      STORE.import_consent_recorder or raise ArgumentError, "no recorder is registered for imported consent"
     end
   end
 end

@@ -17,7 +17,7 @@ RSpec.describe Customers::Importer, "#apply" do
         result.new(granted: granted ? arguments[:channels] - refused : [], refused:)
       end
     end)
-    allow(Rails.configuration.x.customers).to receive(:import_consent_recorder).and_return("ImportConsentProbe")
+    allow(Rails.configuration.x.customers).to receive(:import_consent_recorder).and_return(ImportConsentProbe)
   end
 
   def apply(mode:, declared: true, **cells)
