@@ -3,7 +3,8 @@
 #   catch-all per IP                       600 / 5 min   (the /api/health and /api/ready probes do not count)
 #   login per IP                             5 / 15 min
 #   login per normalized email              10 / 15 min  (the key is a SHA-256 digest, never the email)
-#   public availability per IP + slug      60 / 1 min    (the slug is lowercased and the path decoded: variants share the counter)
+#   public booking page and availability   60 / 1 min    per IP + slug (the slug is lowercased and the path decoded: variants share the counter)
+#   public booking (POST) per IP + slug     5 / 10 min   (every POST counts, 422s and replays too: the page validates before sending)
 #   branding files (/api/storage) per IP  300 / 1 min
 #   404/405 on a NONEXISTENT ROUTE          10 / 5 min -> 1 h block (business 404s do not count)
 #   login with a body > 4 KB                413 (closes the padding that would dodge the per-email rule)
@@ -49,6 +50,11 @@ end
 
 Rack::Attack.throttle("public-availability/ip-slug", limit: ->(_request) { RateLimiting.limit(:public_availability) }, period: RateLimiting.period(:public_availability)) do |request|
   slug = RateLimiting.public_availability_slug(request)
+  "#{RateLimiting.client_key(request)}/#{slug}" if slug
+end
+
+Rack::Attack.throttle("public-booking/ip-slug", limit: ->(_request) { RateLimiting.limit(:public_booking) }, period: RateLimiting.period(:public_booking)) do |request|
+  slug = RateLimiting.public_booking_slug(request)
   "#{RateLimiting.client_key(request)}/#{slug}" if slug
 end
 

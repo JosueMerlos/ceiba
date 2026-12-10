@@ -8,10 +8,12 @@ require "json"
 
 module RateLimiting
   LOGIN_PATH = %r{\A/api/v1/auth/login(\.\w+)?\z} # with or without a format extension: Rails would accept it too
-  # The public availability route, with the slug captured as any non-slash segment: whether it is a valid slug is the endpoint's
+  # The public booking page and its availability (one counter), with the slug captured as any non-slash segment: whether it is a valid slug is the endpoint's
   # call (a 404), not this layer's. Compared on the DECODED, slash-squeezed path, ignoring case and surrounding whitespace, which is how the router will
   # resolve it: a variant must not slip past with a counter of its own while still reaching the endpoint.
-  PUBLIC_AVAILABILITY_PATH = %r{\A/api/public/v1/c/([^/]+)/availability/?\z}i
+  PUBLIC_AVAILABILITY_PATH = %r{\A/api/public/v1/c/([^/]+)(?:/availability)?/?\z}i
+  # Creating a public booking, matched the same way.
+  PUBLIC_BOOKING_PATH = %r{\A/api/public/v1/c/([^/]+)/appointments/?\z}i
   # Branding files served by Tenancy::Storage::RepresentationsController (matched on the decoded, slash-squeezed path).
   STORAGE_PATH = %r{\A/api/storage/}
   PROBE_PATHS = %w[/api/health /api/ready].freeze
@@ -23,11 +25,12 @@ module RateLimiting
     login_ip: { limit: 5, period: 15.minutes.to_i },
     login_email: { limit: 10, period: 15.minutes.to_i },
     public_availability: { limit: 60, period: 1.minute.to_i },
+    public_booking: { limit: 5, period: 10.minutes.to_i },
     storage: { limit: 300, period: 1.minute.to_i },
     not_found: { limit: 10, period: 5.minutes.to_i, ban: 1.hour.to_i }
   }.freeze
   # Relaxed in development (a developer mistypes the password more than 5 times); test is not limited.
-  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, public_availability: 100_000, storage: 100_000, not_found: 100_000 }.freeze
+  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, public_availability: 100_000, public_booking: 100_000, storage: 100_000, not_found: 100_000 }.freeze
 
   module_function
 
@@ -64,11 +67,20 @@ module RateLimiting
 
   def probe?(request) = PROBE_PATHS.include?(request.path)
 
-  # The company slug of an anonymous availability request, normalized as Tenancy::PublicDirectory does (strip and downcase), or
-  # nil for any other path. HEAD counts too: Rails routes it to the GET endpoint.
+  # The company slug of an anonymous booking page or availability request, normalized as Tenancy::PublicDirectory does (strip
+  # and downcase), or nil for any other path. HEAD counts too: Rails routes it to the GET endpoint.
   def public_availability_slug(request)
+    public_slug(request, PUBLIC_AVAILABILITY_PATH) if request.get? || request.head?
+  end
+
+  # The company slug of an anonymous booking (POST), normalized the same way, or nil.
+  def public_booking_slug(request)
+    public_slug(request, PUBLIC_BOOKING_PATH) if request.post?
+  end
+
+  def public_slug(request, pattern)
     path = Rack::Utils.unescape_path(request.path).squeeze("/")
-    PUBLIC_AVAILABILITY_PATH.match(path)&.captures&.first&.strip&.downcase if (request.get? || request.head?) && path.valid_encoding?
+    pattern.match(path)&.captures&.first&.strip&.downcase if path.valid_encoding?
   rescue ArgumentError
     nil
   end
