@@ -11,7 +11,7 @@ import {
   startBooking,
   uniquePhone,
 } from "../tests/agenda-helpers";
-import { brandSession, horizontalOverflow, shot, signIn } from "../tests/helpers";
+import { brandSession, horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
 import {
   blocks,
   closeWeek,
@@ -74,33 +74,6 @@ const sorted = (slots: Slot[]) =>
 
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1280, height: 800 } });
-
-/** Console errors and failed requests of the whole test; asserted at the end. */
-function watch(page: Page) {
-  const problems: string[] = [];
-  // The anonymous session probe before login answers 401 by design (and Chrome logs it as a console error).
-  let anonymousProbes = 0;
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
-    problems.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  page.on("requestfailed", (request) => {
-    const reason = request.failure()?.errorText ?? "";
-    if (reason !== "net::ERR_ABORTED")
-      problems.push(`requestfailed: ${request.method()} ${request.url()} (${reason})`);
-  });
-  page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
-      anonymousProbes += 1;
-      return;
-    }
-    if (response.status() >= 400)
-      problems.push(`http ${response.status()}: ${response.request().method()} ${response.url()}`);
-  });
-  return problems;
-}
 
 /** Evidence once the page is still: an opening dialog or a switch caught mid-transition is not what the user sees. */
 async function settledShot(page: Page, testInfo: TestInfo, name: string) {

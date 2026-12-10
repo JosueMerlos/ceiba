@@ -7,7 +7,7 @@ import {
   sidePanel,
   uniquePhone,
 } from "../tests/agenda-helpers";
-import { brandSession, shot, signIn } from "../tests/helpers";
+import { brandSession, shot, signIn, watch } from "../tests/helpers";
 
 // UI QA smoke for the effective schedule: the list editor limits the hours to the branch and warns about the ones
 // already outside, the detail shows the effective week next to the declared one, the agenda labels each closed band and
@@ -163,33 +163,6 @@ async function bookScenario(cutId: string) {
   const appointment = await json<{ data: AppointmentRow }>(booked);
   expect(booked.status(), JSON.stringify(appointment)).toBe(201);
   appointmentId = appointment.data.id;
-}
-
-/** Console errors and failed requests of one test; asserted at the end. */
-function watch(page: Page) {
-  const problems: string[] = [];
-  // The anonymous session probe before login answers 401 by design (and Chrome logs it as a console error).
-  let anonymousProbes = 0;
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
-    problems.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  page.on("requestfailed", (request) => {
-    const reason = request.failure()?.errorText ?? "";
-    if (reason !== "net::ERR_ABORTED")
-      problems.push(`requestfailed: ${request.method()} ${request.url()} (${reason})`);
-  });
-  page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
-      anonymousProbes += 1;
-      return;
-    }
-    if (response.status() >= 400)
-      problems.push(`http ${response.status()}: ${response.request().method()} ${response.url()}`);
-  });
-  return problems;
 }
 
 /** The horizontal middle of one professional's column, read from its header (it never moves with the vertical scroll). */

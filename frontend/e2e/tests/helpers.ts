@@ -142,3 +142,36 @@ export async function restoreDemoBranding(page: Page, session: BrandSession) {
   });
   expect(response.ok(), `restoring the demo brand answered ${response.status()}`).toBe(true);
 }
+
+/**
+ * Console errors, page errors and failed responses of one test; the smoke asserts the list is empty at the end. A smoke
+ * that cuts the network on purpose passes `requestFailures: false`, since its failed requests are the scenario.
+ */
+export function watch(page: Page, { requestFailures = true }: { requestFailures?: boolean } = {}) {
+  const problems: string[] = [];
+  // The anonymous session probe before login answers 401 by design (and Chrome logs it as a console error).
+  let anonymousProbes = 0;
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
+    problems.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  if (requestFailures) {
+    page.on("requestfailed", (request) => {
+      const reason = request.failure()?.errorText ?? "";
+      // A full navigation (page.goto) aborts the requests still in flight: that is not a failure of the app.
+      if (reason !== "net::ERR_ABORTED")
+        problems.push(`requestfailed: ${request.method()} ${request.url()} (${reason})`);
+    });
+  }
+  page.on("response", (response) => {
+    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
+      anonymousProbes += 1;
+      return;
+    }
+    if (response.status() >= 400)
+      problems.push(`http ${response.status()}: ${response.request().method()} ${response.url()}`);
+  });
+  return problems;
+}
