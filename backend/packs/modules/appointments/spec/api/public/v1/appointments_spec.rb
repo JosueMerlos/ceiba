@@ -86,6 +86,30 @@ RSpec.describe "API pública v1: reservar una cita" do
       expect(body_without_noise).to eq(new_phone)
       expect(new_phone.first).to eq(422)
     end
+
+    it "con un nombre de solo espacios Unicode y una hora pasada responde igual con un teléfono nuevo que con uno que ya es cliente" do
+      invalid = { starts_at: "2026-11-10T16:00:00Z", customer: visitor.merge(full_name: "  ") }
+      reserve(**invalid)
+      new_phone = body_without_noise
+      create_in(world.organization, :customer, company: world.company_a, phone_e164: "+50588772210")
+
+      reserve(key: SecureRandom.uuid, **invalid)
+
+      expect(body_without_noise).to eq(new_phone)
+      expect(new_phone.first).to eq(422)
+    end
+
+    it "con una hora pasada responde 422 sin buscar ni crear al cliente", :aggregate_failures do
+      allow(Customers::FindOrCreate).to receive(:call).and_call_original
+
+      reserve(starts_at: "2026-11-10T16:00:00Z")
+
+      expect([ response.status, response.parsed_body["errors"]&.map { it.slice("field", "code") } ]).to eq(
+        [ 422, [ { "field" => "starts_at", "code" => "in_the_past" } ] ]
+      )
+      expect(Customers::FindOrCreate).not_to have_received(:call)
+      expect(customers).to be_empty
+    end
   end
 
   describe "doble envío" do
@@ -146,6 +170,17 @@ RSpec.describe "API pública v1: reservar una cita" do
         expect(body_without_noise).to eq(expected)
         expect(appointments).to be_empty
       end
+    end
+
+    it "con un cliente que el modelo rechaza tras pasar la validación del visitante" do
+      expected = unknown_slug_body
+      rejected = with_tenant(world.organization) { Customers::Customer.new(company_id: world.company_a.id).tap(&:validate) }
+      allow(Customers::FindOrCreate).to receive(:call).and_raise(ActiveRecord::RecordInvalid.new(rejected))
+
+      reserve
+
+      expect(body_without_noise).to eq(expected)
+      expect(appointments).to be_empty
     end
   end
 
