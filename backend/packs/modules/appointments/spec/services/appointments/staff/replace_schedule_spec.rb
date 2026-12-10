@@ -242,6 +242,18 @@ RSpec.describe Appointments::Staff::ReplaceSchedule do
       end
     end
 
+    it "sin horario de la sucursal rechaza con un solo error general, no uno por franja, y deja vaciar el horario", :aggregate_failures do
+      with_tenant(organization) do
+        Appointments::WeeklySchedule.where(branch_id: branch.id, owner_type: "branch").delete_all
+
+        expect { described_class.call(owner: professional, branch_id: branch.id, slots: [ slot(1, "09:00", "12:00"), slot(2, "09:00", "12:00") ]) }
+          .to raise_error(Appointments::ScheduleBranchWithoutHours)
+        expect(hours(professional_id: professional.id)).to eq([])
+
+        expect { described_class.call(owner: professional, branch_id: branch.id, slots: []) }.not_to raise_error
+      end
+    end
+
     it "no compara el horario de la propia sucursal consigo mismo" do
       with_tenant(organization) do
         owner = Tenancy::Directory.branch!(branch.id, company_id: company.id)

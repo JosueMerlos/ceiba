@@ -159,7 +159,8 @@ RSpec.describe "API v1: horarios semanales" do
                   "viene se quita y una lista vacía quita todo. Las horas son locales de la sucursal (`HH:MM`, minutos enteros, sin cruzar la medianoche); " \
                   "`weekday` va de 0 (domingo) a 6. Franjas que se solapan (también con las del profesional en otras sucursales) dan 422 con `slots: overlap`. " \
                   "Una franja que el horario de la sucursal no cubre entera da 422 `appointments.schedule_outside_branch_hours`, con un error " \
-                  "`outside_branch_hours` por franja (`field: slots[i]`, el índice en el cuerpo). Lo ya guardado no se revisa."
+                  "`outside_branch_hours` por franja (`field: slots[i]`, el índice en el cuerpo); si la sucursal no tiene horario, un solo 422 " \
+                  "`appointments.schedule_branch_without_hours`. Lo ya guardado no se revisa."
       consumes "application/json"
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
@@ -270,6 +271,17 @@ RSpec.describe "API v1: horarios semanales" do
           expect(response.parsed_body["errors"]).to eq([ { "field" => "slots[1]", "code" => "outside_branch_hours",
                                                            "message" => "el domingo de 09:00 a 12:00 queda fuera del horario de la sucursal" } ])
           expect(slots_of(professional_id: professional.id)).to eq([ [ world.branch_a1.id, 5, "09:00", "13:00" ] ])
+        end
+      end
+
+      response "422", "la sucursal sin horario: un solo `appointments.schedule_branch_without_hours`, no un error por franja" do
+        let!(:signed_in) { sign_in(manager) }
+        let!(:closed) { with_tenant(world.organization) { ::Appointments::WeeklySchedule.where(branch_id: world.branch_a1.id, owner_type: "branch").delete_all } }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body["code"]).to eq("appointments.schedule_branch_without_hours")
+          expect(response.parsed_body).not_to have_key("errors")
         end
       end
 
