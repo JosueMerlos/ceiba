@@ -30,8 +30,13 @@ const isUncertain = (error: unknown) =>
 const NOT_PROCESSED = new Set([401, 403, 408, 429]);
 const leftUnprocessed = (error: unknown) => isApiError(error) && NOT_PROCESSED.has(error.status);
 
-function outcomeOf(error: unknown, body: AppointmentInput, retrying: boolean): BookingOutcome {
-  if (isUncertain(error) || (retrying && leftUnprocessed(error)))
+function outcomeOf(
+  error: unknown,
+  body: AppointmentInput,
+  previous: BookingOutcome | null,
+): BookingOutcome {
+  // A retry turned away unprocessed leaves the first attempt as uncertain as it was.
+  if (isUncertain(error) || (previous?.kind === "uncertain" && leftUnprocessed(error)))
     return { kind: "uncertain", body };
   if (isSlotTaken(error)) return { kind: "conflict", startsAt: body.starts_at, cause: "taken" };
   if (isStartInPast(error)) return { kind: "conflict", startsAt: body.starts_at, cause: "past" };
@@ -50,7 +55,7 @@ export function useBookingAttempt(branchId: string) {
       await book.mutateAsync({ body, key: keys.keyFor(body) });
       return null;
     } catch (error) {
-      const failure = outcomeOf(error, body, outcome?.kind === "uncertain");
+      const failure = outcomeOf(error, body, outcome);
       if (failure.kind !== "uncertain") keys.settle();
       setOutcome(failure);
       return failure;

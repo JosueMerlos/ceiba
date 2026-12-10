@@ -10,6 +10,7 @@ import {
   submit,
   fill,
   withScenarioClock,
+  summary,
 } from "./new-appointment-test-kit";
 
 withScenarioClock();
@@ -78,5 +79,16 @@ describe("Nueva cita: teclado y cierre", () => {
       .getAllByRole("radio", { checked: true })
       .map((item) => item.textContent);
     expect(checked.filter((text) => /\d:\d\d/.test(text ?? ""))).toEqual(["2:00\u00a0p.\u00a0m."]);
+  });
+});
+
+describe("Nueva cita: lectores de pantalla", () => {
+  it("lo que falta para agendar se anuncia en una región viva", async () => {
+    backend();
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+
+    const missing = await within(summary(dialog)).findByText(/^Falta:/);
+    expect(missing.closest("[role=status]")).not.toBeNull();
   });
 });

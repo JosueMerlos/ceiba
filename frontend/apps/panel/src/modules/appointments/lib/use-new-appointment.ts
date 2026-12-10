@@ -43,13 +43,9 @@ export interface PickedCustomer {
   origin: "known" | "created" | "restored";
 }
 
-/** The customer of the booking: the one picked here or, until someone touches it, the one whose file opened the modal. */
 type Listed = ReturnType<typeof effectiveServices>[number];
 
-/** Every service ever listed here, latest values first, so a chosen one keeps its card after it leaves the catalog. */
-const byIdOf = (known: ReadonlyMap<string, Listed>, listed: readonly Listed[]) =>
-  new Map([...known, ...listed.map((item) => [item.id, item] as const)]);
-
+/** The customer of the booking: the one picked here or, until someone touches it, the one whose file opened the modal. */
 function useBookingCustomer(branchId: string, customerId: string | null) {
   const [picked, setPicked] = useState<PickedCustomer | null | undefined>(undefined);
   const fromFile = useCustomerQuery(branchId, customerId ?? "", {
@@ -101,7 +97,9 @@ export function useNewAppointment({
     seedFromAgenda({ date, startsAt, professionalId, now: new Date(), timeZone }),
   );
   const { customer, customerLoading, pick } = useBookingCustomer(branch.id, customerId);
-  const [serviceIds, setServiceIds] = useState<readonly string[]>([]);
+  // In the order they are done, as they were listed when chosen.
+  const [picks, setPicks] = useState<readonly Listed[]>([]);
+  const serviceIds = useMemo(() => picks.map((item) => item.id), [picks]);
   const [choice, setChoice] = useState<ProfessionalChoice>(seed.choice);
   const [start, setStart] = useState(seed.day);
   const [pickedDay, setPickedDay] = useState(seed.wanted ? seed.day : null);
@@ -123,14 +121,10 @@ export function useNewAppointment({
     [servicesLoading, catalog.data, overrides.data],
   );
   // A chosen service archived meanwhile leaves the catalog but not the selection: it stays listed, to be unmarked.
-  const [seen, setSeen] = useState(() => ({ from: active, byId: byIdOf(new Map(), active) }));
-  if (seen.from !== active) setSeen({ from: active, byId: byIdOf(seen.byId, active) });
   const services = useMemo(() => {
-    const gone = serviceIds.flatMap((id) =>
-      active.some((item) => item.id === id) ? [] : (seen.byId.get(id) ?? []),
-    );
+    const gone = picks.filter((pick) => !active.some((item) => item.id === pick.id));
     return gone.length > 0 ? [...active, ...gone] : active;
-  }, [active, serviceIds, seen.byId]);
+  }, [active, picks]);
   const chosenServices = serviceIds.flatMap((id) => services.find((item) => item.id === id) ?? []);
 
   const professional = professionals.find((person) => person.id === choice) ?? null;
@@ -188,8 +182,7 @@ export function useNewAppointment({
   const sum = (field: "duration_minutes" | "price_minor") =>
     branchValuesUnknown ? null : chosenServices.reduce((total, item) => total + item[field], 0);
   // The answer prices the services as they are now; the catalog's currency is only a fallback.
-  const priced = meta?.price.currency;
-  const currency = priced === "NIO" || priced === "USD" ? priced : chosenServices[0]?.currency;
+  const currency = meta?.price.currency ?? chosenServices[0]?.currency;
   const total =
     hasServices && currency
       ? {
@@ -282,15 +275,16 @@ export function useNewAppointment({
     isBooking,
     submit,
     pickCustomer: changing(pick),
-    toggleService: changing((id: string) =>
-      setServiceIds((current) =>
-        current.includes(id)
-          ? current.filter((item) => item !== id)
-          : current.length < MAX_SERVICES
-            ? [...current, id]
+    toggleService: changing((id: string) => {
+      const listed = services.find((item) => item.id === id);
+      setPicks((current) =>
+        current.some((item) => item.id === id)
+          ? current.filter((item) => item.id !== id)
+          : listed && current.length < MAX_SERVICES
+            ? [...current, listed]
             : current,
-      ),
-    ),
+      );
+    }),
     pickProfessional: changing((next: ProfessionalChoice) => {
       // The hour stays asked for: it survives if the new person has it free too.
       setWanted((current) =>

@@ -179,3 +179,30 @@ describe("Nueva cita desde la ficha del cliente", () => {
     expect(state.customerReads).toEqual([]);
   });
 });
+
+describe("Nueva cita: cliente mientras se crea", () => {
+  it("no se cierra con Esc mientras se crea el cliente", async () => {
+    backend();
+    server.use(http.post("*/branches/:branchId/customers", () => delay("infinite")));
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+    await createCustomer(dialog, user);
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog", { name: "Nueva cita" })).toBeTruthy();
+  });
+
+  it("al cambiar la vista del cliente el foco va a la vista nueva", async () => {
+    backend();
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+
+    await pickCustomer(dialog, user);
+    const change = await within(dialog).findByRole("button", { name: "Cambiar" });
+    await waitFor(() => expect(document.activeElement).toBe(change));
+
+    await user.click(change);
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("searchbox")));
+  });
+});

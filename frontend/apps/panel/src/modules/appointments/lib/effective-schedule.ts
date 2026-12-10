@@ -33,8 +33,10 @@ export interface ClosedPart {
   reason: "branch" | "owner";
 }
 
+type SlotLike = Pick<WeeklyScheduleSlot, "weekday" | "starts_at_local" | "ends_at_local">;
+
 /** The API's slots as editable week ranges. */
-export const toRanges = (slots: readonly WeeklyScheduleSlot[]): WeekRange[] =>
+export const toRanges = (slots: readonly SlotLike[]): WeekRange[] =>
   slots.map(({ weekday, starts_at_local: start, ends_at_local: end }) => ({ weekday, start, end }));
 
 /** The usable ranges of one day as minutes since midnight, sorted: [start, end). */
@@ -45,7 +47,7 @@ export const rangesOn = (ranges: readonly WeekRange[], weekday: number): Interva
     .sort((a, b) => a[0] - b[0]);
 
 /** The hours of one day of a weekly schedule, sorted: [start, end). */
-export const slotsOn = (slots: readonly WeeklyScheduleSlot[], weekday: number): Interval[] =>
+export const slotsOn = (slots: readonly SlotLike[], weekday: number): Interval[] =>
   rangesOn(toRanges(slots), weekday);
 
 /** Stretches of one day back to editable ranges of that weekday. */
@@ -142,21 +144,8 @@ export function effectiveWeek(
  * What a professional may treat as the branch's open time on one day when they cannot read the branch's week: everything
  * but the stretches the server says the branch keeps closed of their own hours.
  */
-export const branchOpenAround = (
-  branchClosed: readonly { weekday: number; starts_at_local: string; ends_at_local: string }[],
-  weekday: number,
-): Interval[] =>
-  subtract(
-    [0, 24 * 60],
-    rangesOn(
-      branchClosed.map(({ weekday: day, starts_at_local: start, ends_at_local: end }) => ({
-        weekday: day,
-        start,
-        end,
-      })),
-      weekday,
-    ),
-  );
+export const branchOpenAround = (branchClosed: readonly SlotLike[], weekday: number): Interval[] =>
+  subtract([0, 24 * 60], slotsOn(branchClosed, weekday));
 
 /** The first opening and the last closing of a set of stretches, or null when there are none. */
 export function boundsOf(intervals: readonly Interval[]): BranchBounds | null {

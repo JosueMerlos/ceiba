@@ -7,11 +7,12 @@ import { describe, expect, it } from "vitest";
 import { MeProvider } from "../me/me-provider";
 import { API, ids, meFixture } from "../../test/fixtures";
 import { server } from "../../test/server";
+import { agendaKeys } from "../../modules/appointments/api/agenda";
 import { useCreateCustomer, useUpdateCustomer } from "./api";
 import { customerFixture, customersUrl } from "./test-support";
 
-// What the booking modal's customer search caches, under the agenda's own keys.
-const agendaSearch = ["agenda", "customers", ids.orgA, ids.companyA, ids.branchA, "Ana"];
+// What the booking modal's customer search caches.
+const agendaSearch = agendaKeys.customers(ids.orgA, ids.companyA, ids.branchA, "Ana");
 
 function setup() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

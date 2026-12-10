@@ -349,3 +349,32 @@ describe("Nueva cita: así queda el día", () => {
     expect(submit(dialog).getAttribute("aria-disabled")).toBe("false");
   });
 });
+
+describe("Nueva cita: reintentos y salida durante el envío", () => {
+  it("si el reintento de un envío incierto choca con un 429 antes de procesarse, conserva la clave", async () => {
+    const state = backend({ writeFailure: { status: 500, code: "internal.error" } });
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await fill(user);
+    await user.click(submit(dialog));
+    state.failure = { status: 429, code: "rate_limit.exceeded" };
+    await user.click(await within(dialog).findByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(state.writes).toHaveLength(2));
+
+    state.failure = undefined;
+    await user.click(await within(dialog).findByRole("button", { name: "Reintentar" }));
+
+    await waitFor(() => expect(state.writes).toHaveLength(3));
+    expect(new Set(state.writes.map((write) => write.key)).size).toBe(1);
+  });
+
+  it("si se sale de la agenda mientras se envía, el aviso de agendada no ofrece «Agendar otra»", async () => {
+    backend({ writeDelayMs: 300 });
+    const { app, user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    await user.click(submit(await fill(user)));
+
+    await act(() => app.router.navigate("/customers"));
+
+    expect(await screen.findByText(/Cita agendada/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Agendar otra" })).toBeNull();
+  });
+});

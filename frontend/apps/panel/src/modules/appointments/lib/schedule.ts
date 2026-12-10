@@ -309,11 +309,16 @@ const SLOT_FIELD = /^slots\[(\d+)\]$/;
  * The 422 of a schedule save split by day: an error the server pins to one slot (`slots[i]`, the index in the payload
  * sent) belongs to that slot's weekday; every other message stays general.
  */
+export interface ScheduleErrors {
+  byDay: ReadonlyMap<number, readonly string[]>;
+  general: readonly string[];
+}
+
 export function scheduleErrorsByDay(
   error: unknown,
   payload: SchedulePayload,
   general: (error: unknown) => string[],
-): { byDay: ReadonlyMap<number, string[]>; general: string[] } {
+): ScheduleErrors {
   const byDay = new Map<number, string[]>();
   if (!isApiError(error) || error.status !== 422) return { byDay, general: general(error) };
   const rest = error.errors.filter((item) => {

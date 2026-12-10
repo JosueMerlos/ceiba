@@ -6,11 +6,11 @@ import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { useBranchWeek, useFetchBranchSchedule, type Branch } from "../api/catalog";
 import type { OwnerReads, OwnerWrites } from "../api/owners";
 import type { OwnerKind } from "../lib/effective-schedule";
-import { scheduleErrorsByDay } from "../lib/schedule";
+import { scheduleErrorsByDay, type ScheduleErrors } from "../lib/schedule";
 import { TimeOffsSection } from "./owner-sections";
 import { ScheduleListEditor } from "./schedule-editor/schedule-list-editor";
 
-const NO_ERRORS = { byDay: new Map<number, string[]>(), general: [] };
+const NO_ERRORS: ScheduleErrors = { byDay: new Map(), general: [] };
 
 interface OwnerTabProps {
   /** Held by the modal, which shows their progress in the footer. */
@@ -41,8 +41,7 @@ export function OwnerScheduleTab({
   onSaved?(): void;
 }) {
   const { t } = useTranslation(["appointments", "common", "errors"]);
-  const [serverErrors, setServerErrors] =
-    useState<ReturnType<typeof scheduleErrorsByDay>>(NO_ERRORS);
+  const [serverErrors, setServerErrors] = useState<ScheduleErrors>(NO_ERRORS);
   const fetchBranchSchedule = useFetchBranchSchedule();
   const editable = formId !== undefined;
   // The same cached query as the agenda and the branch page: the editor limits hours to what the branch opens.

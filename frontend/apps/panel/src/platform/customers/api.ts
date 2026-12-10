@@ -30,8 +30,8 @@ const CSRF = { "X-CSRF-Token": "" };
 const PAGE_SIZE = 50;
 const PHONE_LIKE = /^[\d\s()+-]+$/;
 
-/** Where any screen caches a search of customers outside this one, such as the booking modal's. */
-export const CUSTOMER_SEARCHES_KEY = ["agenda", "customers"] as const;
+/** The prefix every other screen's customer search is cached under: what a change of a customer here makes stale. */
+export const CUSTOMER_SEARCHES_KEY = ["customer-searches"] as const;
 
 // A customer created or edited here must also be found, as it now is, by the other screens' searches.
 const invalidateCustomers = (queryClient: QueryClient, companyId: string) =>

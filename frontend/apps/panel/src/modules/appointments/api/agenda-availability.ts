@@ -17,14 +17,20 @@ export type AvailabilitySlot = Schemas["AvailabilitySlot"];
 
 export interface OwnerAvailability {
   slots: readonly WeeklySlot[];
-  /** What the branch keeps closed of a professional's own hours, when the server says so (resources: null). */
-  branchClosed: readonly ScheduleSpan[] | null;
+  /** A professional's own hours as the server cuts them by the branch's, when it says so (resources: null). */
+  fit: BranchFitSpans | null;
   timeOffs: readonly TimeOff[];
+}
+
+/** What the branch covers of a professional's own hours, and what it keeps closed. */
+export interface BranchFitSpans {
+  effective: readonly ScheduleSpan[];
+  branchClosed: readonly ScheduleSpan[];
 }
 
 interface OwnerHours {
   slots: WeeklySlot[];
-  branchClosed: ScheduleSpan[] | null;
+  fit: BranchFitSpans | null;
 }
 
 const QUERIES = {
@@ -66,10 +72,13 @@ export function useOwnerAvailability(
         meta,
       }: {
         data: WeeklySlot[];
-        meta?: { branch_closed: ScheduleSpan[] };
+        meta?: { effective: ScheduleSpan[]; branch_closed: ScheduleSpan[] };
       }) => ({
         ownerId,
-        value: { slots: data, branchClosed: meta?.branch_closed ?? null },
+        value: {
+          slots: data,
+          fit: meta ? { effective: meta.effective, branchClosed: meta.branch_closed } : null,
+        },
       }),
       enabled,
       retry: false,

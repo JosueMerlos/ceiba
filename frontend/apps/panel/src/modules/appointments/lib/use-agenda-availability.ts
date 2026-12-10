@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAgendaBranchSchedule, useOwnerAvailability } from "../api/agenda-availability";
+import {
+  useAgendaBranchSchedule,
+  useOwnerAvailability,
+  type OwnerAvailability,
+} from "../api/agenda-availability";
 import type { AgendaLens } from "./agenda-lens";
 import {
   NO_RESOURCE,
@@ -9,14 +13,9 @@ import {
   type AgendaAppointment,
   type AgendaColumn,
   type BlockColumn,
+  type MinuteRange,
 } from "./agenda-model";
-import {
-  branchOpenAround,
-  effectiveRanges,
-  intersect,
-  slotsOn,
-  type Interval,
-} from "./effective-schedule";
+import { branchOpenAround, effectiveRanges, slotsOn, type Interval } from "./effective-schedule";
 import { useAgendaPermissions } from "./agenda-permissions";
 import { weekdayOf, type PlainDate } from "./agenda-time";
 
@@ -80,21 +79,21 @@ export function useAgendaAvailability({
       ? ownerIds.flatMap((id) => {
           const owner = owners.get(id);
           if (!owner) return [];
-          // A professional without the branch's week still learns from the server what the branch closes of their hours.
-          const aroundClosures = (weekday: number) =>
-            !branchSlots && owner.branchClosed
-              ? branchOpenAround(owner.branchClosed, weekday)
-              : null;
+          // A professional cannot read the branch's week, but the server cuts their own hours by it and says what it closes.
+          const fit = branchSlots ? null : owner.fit;
           return {
             id,
             timeOffs: owner.timeOffs,
-            openOn: (weekday: number) => {
-              const open = effectiveRanges(branchSlots, owner.slots, lens.ownerKind, weekday);
-              const around = aroundClosures(weekday);
-              return around ? intersect(open, around) : open;
-            },
+            openOn: (weekday: number) =>
+              fit
+                ? slotsOn(fit.effective, weekday)
+                : effectiveRanges(branchSlots, owner.slots, lens.ownerKind, weekday),
             branchOpenOn: (weekday: number) =>
-              branchSlots ? slotsOn(branchSlots, weekday) : aroundClosures(weekday),
+              branchSlots
+                ? slotsOn(branchSlots, weekday)
+                : fit
+                  ? branchOpenAround(fit.branchClosed, weekday)
+                  : null,
           };
         })
       : [];
@@ -102,16 +101,7 @@ export function useAgendaAvailability({
       blockColumns.flatMap((column) => column.openOn(weekdayOf(day))),
     );
     const range = timeRange({ openings, appointments, timeZone });
-    // Without the branch's week nothing is known to be closed, but an absence is still an absence: drawn over the whole
-    // visible day, and left out of the hours and the occupancy.
-    const absenceColumns: BlockColumn[] = known
-      ? []
-      : ownerIds.flatMap((id) => {
-          const timeOffs = owners.get(id)?.timeOffs ?? [];
-          if (timeOffs.length === 0) return [];
-          const visible: Interval[] = [[range.startMinute, range.endMinute]];
-          return { id, timeOffs, openOn: () => visible, branchOpenOn: () => null };
-        });
+    const absenceColumns = known ? [] : absencesOnly(ownerIds, owners, range);
     const blocks = closedBlocks({
       columns: [...blockColumns, ...absenceColumns],
       days,
@@ -151,4 +141,22 @@ export function useAgendaAvailability({
     closeUnknown,
     columns,
   ]);
+}
+
+/**
+ * Without the branch's week nothing is known to be closed, but an absence is still an absence: each owner's absences, as
+ * columns open over the whole visible day so nothing else is drawn, and left out of the hours and the occupancy.
+ */
+function absencesOnly(
+  ownerIds: readonly string[],
+  owners: ReadonlyMap<string, OwnerAvailability>,
+  range: MinuteRange,
+): BlockColumn[] {
+  const visible: Interval[] = [[range.startMinute, range.endMinute]];
+  return ownerIds.flatMap((id) => {
+    const timeOffs = owners.get(id)?.timeOffs ?? [];
+    return timeOffs.length > 0
+      ? [{ id, timeOffs, openOn: () => visible, branchOpenOn: () => null }]
+      : [];
+  });
 }

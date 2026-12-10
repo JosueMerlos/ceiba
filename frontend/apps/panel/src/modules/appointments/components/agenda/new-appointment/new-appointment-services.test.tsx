@@ -1,7 +1,7 @@
 import { act, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, delay } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { problem } from "../../../../../test/fixtures";
+import { problem, service as catalogService } from "../../../../../test/fixtures";
 import { renderApp } from "../../../../../test/render-app";
 import { server } from "../../../../../test/server";
 import {
@@ -20,8 +20,11 @@ import {
   controlClock,
   withScenarioClock,
 } from "./new-appointment-test-kit";
+import { onlineManager } from "@tanstack/react-query";
 
 withScenarioClock();
+
+const page = (data: unknown[]) => ({ data, page: { has_more: false, next_cursor: null } });
 
 describe("Nueva cita: servicios, profesional y horas", () => {
   it("con el navegador en Madrid lista solo las horas de la respuesta, en hora de Managua", async () => {
@@ -365,5 +368,76 @@ describe("Nueva cita: fechas pasadas", () => {
 
     expect(within(dialog).queryByRole("radio", { name: /^10:30/ })).toBeNull();
     expect(within(dialog).getByRole("radio", { name: /^11:00/ })).toBeTruthy();
+  });
+});
+
+describe("Nueva cita: precios y servicios que cambian", () => {
+  it("el total lleva la moneda de la respuesta, no la del catálogo", async () => {
+    backend({ availabilityMeta: { price: { amount_minor: 45_000, currency: "USD" } } });
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+
+    await waitFor(() => expect(summary(dialog).textContent).toMatch(/US\$\s?450/));
+  });
+
+  it("un servicio archivado mientras se agenda sigue a la vista, marcado, para poder desmarcarlo", async () => {
+    const state = backend();
+    const { app, user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+    await user.click(await service(dialog, /Corte de dama/));
+    server.use(
+      http.get("*/appointments/services", () =>
+        HttpResponse.json(page([catalogService("s2", "Tinte completo")])),
+      ),
+    );
+    await app.queryClient.invalidateQueries({ queryKey: ["catalog"] });
+    await within(dialog).findByRole("checkbox", { name: /Tinte completo/ });
+
+    const archived = await service(dialog, /Corte de dama/);
+    expect(archived.getAttribute("aria-checked")).toBe("true");
+    await user.click(archived);
+    await waitFor(() =>
+      expect(within(dialog).queryByRole("checkbox", { name: /Corte de dama/ })).toBeNull(),
+    );
+    expect(state.writes).toHaveLength(0);
+  });
+
+  it("si los precios de la sucursal no se leyeron, el aviso deja reintentar y al lograrlo los muestra", async () => {
+    backend({ overrides: { s1: { price_minor: 40_000 } } });
+    server.use(
+      http.get(
+        "*/service_overrides",
+        () => HttpResponse.json(problem(500, "internal.error"), { status: 500 }),
+        { once: true },
+      ),
+    );
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+    const notice = await within(dialog).findByText(/precios ni las duraciones/);
+
+    await user.click(within(notice.parentElement!).getByRole("button", { name: "Reintentar" }));
+
+    await waitFor(() => expect(within(dialog).queryByText(/precios ni las duraciones/)).toBeNull());
+    expect((await service(dialog, /Corte de dama/)).textContent).toMatch(/C\$\s?400/);
+  });
+
+  it("al volver la red con los precios caídos, la lista de servicios no se vacía mientras se releen", async () => {
+    backend();
+    server.use(
+      http.get("*/service_overrides", () =>
+        HttpResponse.json(problem(500, "internal.error"), { status: 500 }),
+      ),
+    );
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+    await service(dialog, /Corte de dama/);
+    server.use(http.get("*/service_overrides", () => delay("infinite")));
+
+    act(() => onlineManager.setOnline(false));
+    act(() => onlineManager.setOnline(true));
+
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+    expect(within(dialog).getByRole("checkbox", { name: /Corte de dama/ })).toBeTruthy();
   });
 });
