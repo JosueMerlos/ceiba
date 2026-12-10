@@ -106,7 +106,7 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
         >
           {initials(customer.full_name)}
         </span>
-        <div className="mr-auto flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-display text-[1.625rem] font-semibold tracking-[-0.01em]">
               {customer.full_name}
