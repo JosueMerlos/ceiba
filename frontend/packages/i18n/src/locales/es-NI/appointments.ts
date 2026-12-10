@@ -261,6 +261,8 @@ export const appointments = {
       none: "Nadie llega en la próxima hora ni va con retraso.",
       withProfessional: "{{service}} · {{professional}}",
       arrived: "Llegó",
+      whatsapp: "WhatsApp",
+      whatsappLabel: "WhatsApp a {{name}}",
     },
   },
   summary: {
