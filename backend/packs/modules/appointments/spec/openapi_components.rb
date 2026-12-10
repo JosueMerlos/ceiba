@@ -315,7 +315,7 @@ OpenapiComponents.register(
     description: "Precio total de los servicios pedidos en la sucursal (con sus overrides): entero en unidades menores y moneda.",
     properties: {
       amount_minor: { type: :integer, format: :int64, minimum: 0, example: 25_000 },
-      currency: { type: :string, example: "NIO" }
+      currency: { type: :string, enum: %w[NIO USD], example: "NIO" }
     },
     required: %i[amount_minor currency],
     additionalProperties: false

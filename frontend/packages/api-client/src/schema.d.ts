@@ -6210,8 +6210,11 @@ export interface components {
              * @example 25000
              */
             amount_minor: number;
-            /** @example NIO */
-            currency: string;
+            /**
+             * @example NIO
+             * @enum {string}
+             */
+            currency: "NIO" | "USD";
         };
         /** @description Un inicio posible para los servicios y su fin (inicio + duración efectiva total). Instantes UTC. `professional_id` es quien atiende (el asignado si se pidió `any`) y `resource_id` el recurso reservado, o nulo si los servicios no piden recurso. */
         AvailabilitySlot: {

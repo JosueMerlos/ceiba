@@ -501,6 +501,9 @@ components:
           minimum: 0
           type: integer
         currency:
+          enum:
+          - NIO
+          - USD
           example: NIO
           type: string
       required:
