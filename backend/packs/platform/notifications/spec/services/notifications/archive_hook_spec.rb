@@ -24,7 +24,7 @@ RSpec.describe Notifications::ArchiveHook do
   it "al archivar retira cada consentimiento vigente con fuente `archive` y quién archivó", :aggregate_failures do
     grant("email")
     grant("whatsapp")
-    archived_at = Time.utc(2026, 12, 10, 15)
+    archived_at = 1.hour.from_now.change(usec: 0)
 
     travel_to(archived_at) { archive }
 
@@ -54,7 +54,9 @@ RSpec.describe Notifications::ArchiveHook do
     grant("whatsapp")
     allow(Notifications::Consent).to receive(:revoke).and_raise(ActiveRecord::StatementInvalid, "boom")
 
-    expect { archive }.to raise_error(ActiveRecord::StatementInvalid)
-    expect(Customers::Customer.find(customer.id).archived_at).to be_nil
+    record = Customers::Customer.find(customer.id)
+
+    expect { Customers::Archive.call(customer: record) }.to raise_error(ActiveRecord::StatementInvalid)
+    expect([ Customers::Customer.find(customer.id).archived_at, record.archived? ]).to eq([ nil, false ])
   end
 end

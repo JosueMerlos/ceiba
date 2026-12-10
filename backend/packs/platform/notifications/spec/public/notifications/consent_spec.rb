@@ -79,6 +79,15 @@ RSpec.describe Notifications::Consent do
         .to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors.of_kind?(:base, :archived)).to be(true) }
     end
 
+    it "si el índice único sigue rechazando sin un consentimiento vigente, reintenta una sola vez y falla" do
+      allow(Notifications::CustomerConsent).to receive(:new).and_wrap_original do |original, **attributes|
+        original.call(**attributes).tap { |consent| allow(consent).to receive(:save!).and_raise(ActiveRecord::RecordNotUnique) }
+      end
+
+      expect { grant }.to raise_error(ActiveRecord::RecordNotUnique)
+      expect(Notifications::CustomerConsent).to have_received(:new).twice
+    end
+
     it "rechaza un cliente de otra organización" do
       foreign = create_in(create(:organization), :customer)
 
