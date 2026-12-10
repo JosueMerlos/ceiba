@@ -796,6 +796,7 @@ components:
           - import
           - whatsapp_reply
           - self_service
+          - archive
           -
           nullable: true
           type: string

@@ -12,7 +12,7 @@ RSpec.describe Notifications::ArchiveHook do
 
   around { |example| with_tenant(organization) { example.run } }
 
-  before { Current.principal = Data.define(:id).new(id: actor_id) }
+  before { Current.principal = Data.define(:id) { def actor_type = "user" }.new(id: actor_id) }
 
   def grant(channel)
     Notifications::Consent.grant(company:, customer: customer.id, purpose: "appointment_reminders", channel:, source: "staff_entry")

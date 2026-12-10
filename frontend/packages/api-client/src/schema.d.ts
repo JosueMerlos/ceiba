@@ -6572,7 +6572,7 @@ export interface components {
             /** @enum {string} */
             purpose: "appointment_reminders";
             /** @enum {string|null} */
-            revoke_source: "public_booking" | "staff_entry" | "import" | "whatsapp_reply" | "self_service" | null;
+            revoke_source: "public_booking" | "staff_entry" | "import" | "whatsapp_reply" | "self_service" | "archive" | null;
             /**
              * Format: date-time
              * @description UTC; null si está vigente

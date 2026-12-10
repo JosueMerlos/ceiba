@@ -5,7 +5,8 @@ module Notifications
     self.table_name = "consents"
 
     SOURCES = %w[public_booking staff_entry import whatsapp_reply].freeze
-    REVOKE_SOURCES = (SOURCES + %w[self_service]).freeze
+    # `archive`: withdrawn by archiving the customer, not by them.
+    REVOKE_SOURCES = (SOURCES + %w[self_service archive]).freeze
 
     acts_as_tenant :organization, class_name: "Tenancy::Organization"
 

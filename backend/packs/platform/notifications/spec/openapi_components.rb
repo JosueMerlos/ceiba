@@ -12,7 +12,7 @@ OpenapiComponents.register(
       notice_version: { type: :string, description: "Versión del aviso de privacidad aceptado", example: "draft-1" },
       granted_at: { type: :string, format: "date-time", description: "UTC" },
       revoked_at: { type: :string, format: "date-time", nullable: true, description: "UTC; null si está vigente" },
-      revoke_source: { type: :string, nullable: true, enum: [ "public_booking", "staff_entry", "import", "whatsapp_reply", "self_service", nil ] }
+      revoke_source: { type: :string, nullable: true, enum: [ "public_booking", "staff_entry", "import", "whatsapp_reply", "self_service", "archive", nil ] }
     },
     required: %i[id purpose channel source notice_version granted_at revoked_at revoke_source],
     additionalProperties: false

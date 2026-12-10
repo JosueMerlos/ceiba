@@ -355,7 +355,7 @@ CREATE TABLE public.consents (
     CONSTRAINT chk_consents_channel CHECK ((((channel)::text = 'email'::text) OR ((channel)::text = 'whatsapp'::text))),
     CONSTRAINT chk_consents_notice_version_present CHECK ((length(btrim((notice_version)::text)) > 0)),
     CONSTRAINT chk_consents_purpose CHECK (((purpose)::text = 'appointment_reminders'::text)),
-    CONSTRAINT chk_consents_revoke_source CHECK (((revoke_source IS NULL) OR ((revoke_source)::text = 'public_booking'::text) OR ((revoke_source)::text = 'staff_entry'::text) OR ((revoke_source)::text = 'import'::text) OR ((revoke_source)::text = 'whatsapp_reply'::text) OR ((revoke_source)::text = 'self_service'::text))),
+    CONSTRAINT chk_consents_revoke_source CHECK (((revoke_source IS NULL) OR ((revoke_source)::text = 'public_booking'::text) OR ((revoke_source)::text = 'staff_entry'::text) OR ((revoke_source)::text = 'import'::text) OR ((revoke_source)::text = 'whatsapp_reply'::text) OR ((revoke_source)::text = 'self_service'::text) OR ((revoke_source)::text = 'archive'::text))),
     CONSTRAINT chk_consents_revoked_after_granted CHECK (((revoked_at IS NULL) OR (revoked_at >= granted_at))),
     CONSTRAINT chk_consents_revoked_with_source CHECK (((revoked_at IS NULL) = (revoke_source IS NULL))),
     CONSTRAINT chk_consents_source CHECK ((((source)::text = 'public_booking'::text) OR ((source)::text = 'staff_entry'::text) OR ((source)::text = 'import'::text) OR ((source)::text = 'whatsapp_reply'::text)))
@@ -2862,6 +2862,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261210120000'),
 ('20261210010231'),
 ('20261209195412'),
 ('20261209195411'),

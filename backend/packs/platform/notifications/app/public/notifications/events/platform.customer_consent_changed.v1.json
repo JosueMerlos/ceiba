@@ -11,7 +11,7 @@
     "purpose": { "type": "string", "enum": ["appointment_reminders"] },
     "channel": { "type": "string", "enum": ["email", "whatsapp"] },
     "change": { "type": "string", "enum": ["granted", "revoked"] },
-    "source": { "type": "string", "enum": ["public_booking", "staff_entry", "import", "whatsapp_reply", "self_service"] }
+    "source": { "type": "string", "enum": ["public_booking", "staff_entry", "import", "whatsapp_reply", "self_service", "archive"] }
   },
   "additionalProperties": false
 }
