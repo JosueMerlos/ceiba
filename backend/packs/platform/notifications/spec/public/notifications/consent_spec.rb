@@ -134,6 +134,39 @@ RSpec.describe Notifications::Consent do
     end
   end
 
+  describe ".latest" do
+    it "da el último consentimiento de cada canal, vigente o retirado, y filtra por propósito", :aggregate_failures do
+      travel_to(2.days.ago) { grant }
+      travel_to(1.day.ago) { revoke }
+      renewed = grant
+
+      expect(described_class.latest(company:, customer: customer.id, purpose: "appointment_reminders").map(&:id)).to eq([ renewed.id ])
+      expect(described_class.latest(company:, customer: customer.id, purpose: "appointment_confirmation")).to eq([])
+    end
+
+    it "con un canal retirado y sin renovar, da el retirado" do
+      grant
+      revoke
+
+      expect(described_class.latest(company:, customer: customer.id).map(&:current?)).to eq([ false ])
+    end
+  end
+
+  describe ".find" do
+    it "da el consentimiento del cliente por su id" do
+      consent = grant
+
+      expect(described_class.find(company:, customer: customer.id, id: consent.id).id).to eq(consent.id)
+    end
+
+    it "el de otro cliente no existe para este" do
+      other = create_in(organization, :customer, company:)
+      consent = described_class.grant(company:, customer: other.id, purpose: "appointment_reminders", channel: "whatsapp", source: "staff_entry")
+
+      expect { described_class.find(company:, customer: customer.id, id: consent.id) }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
   it "la base de datos impide dos consentimientos vigentes para el mismo canal" do
     create(:customer_consent, customer:)
 
