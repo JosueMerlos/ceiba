@@ -19,6 +19,8 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-override: var(--override);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-override-foreground: var(--override-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
