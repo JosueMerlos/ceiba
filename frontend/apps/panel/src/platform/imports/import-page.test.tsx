@@ -1,5 +1,5 @@
 import type { components } from "@ceiba/api-client";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { API, branch, ids, meFixture, problem } from "../../test/fixtures";
@@ -33,6 +33,7 @@ const batch = (overrides: Partial<Batch> = {}): { data: Batch } => ({
     failed_count: 0,
     expires_at: "2026-11-24T12:00:00.000Z",
     confirmed_at: null,
+    consent_declared_at: null,
     finished_at: null,
     created_at: "2026-11-23T12:00:00.000Z",
     preview: [
@@ -96,7 +97,11 @@ describe("importación desde CSV", () => {
     const summary = await screen.findByRole("region", { name: "Resumen del archivo" });
     expect(within(summary).getByText("97 listas para importar")).toBeTruthy();
     expect(within(summary).getByText("3 con errores: no se importarán")).toBeTruthy();
-    expect(screen.getByText(/no se registra el consentimiento/i)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "El archivo trae el consentimiento para recordatorios. Solo se registra si declara que tiene su evidencia; si no, los clientes entran sin él.",
+      ),
+    ).toBeTruthy();
     const errors = await screen.findByRole("list", { name: "Filas con errores" });
     expect(
       within(errors)
@@ -155,6 +160,53 @@ describe("importación desde CSV", () => {
     expect(within(report).getByText("5 actualizados")).toBeTruthy();
     expect(within(report).getByText("2 omitidos")).toBeTruthy();
     expect(confirmed).toEqual({ duplicate_mode: "update" });
+  });
+
+  it.each([
+    [true, "marcando la declaración"],
+    [false, "sin marcarla"],
+  ])("con consentimiento en el archivo, confirma %s y lo envía (%s)", async (declared) => {
+    manager();
+    let confirmed: unknown;
+    server.use(
+      http.post(IMPORTS, () =>
+        HttpResponse.json(batch({ warnings: ["consent_not_recorded"] }), { status: 201 }),
+      ),
+      http.get(`${IMPORTS}/${batchId}/rows`, () => HttpResponse.json(rejectedRows)),
+      http.post(`${IMPORTS}/${batchId}/confirm`, async ({ request }) => {
+        confirmed = await request.json();
+        return HttpResponse.json(batch({ status: "queued", duplicate_mode: "skip" }), {
+          status: 202,
+        });
+      }),
+      http.get(`${IMPORTS}/${batchId}`, () =>
+        HttpResponse.json(batch({ status: "queued", duplicate_mode: "skip" })),
+      ),
+    );
+    const { user } = await uploadCustomers();
+
+    const declaration = await screen.findByRole("checkbox", {
+      name: "Declaro que tengo la evidencia del consentimiento de estos clientes",
+    });
+    expect(declaration.getAttribute("aria-checked")).toBe("false");
+    if (declared) await user.click(declaration);
+    await user.click(screen.getByRole("button", { name: "Importar 97 filas" }));
+
+    await waitFor(() =>
+      expect(confirmed).toEqual({ duplicate_mode: "skip", consent_declared: declared }),
+    );
+  });
+
+  it("sin consentimiento en el archivo no ofrece la declaración", async () => {
+    manager();
+    server.use(
+      http.post(IMPORTS, () => HttpResponse.json(batch(), { status: 201 })),
+      http.get(`${IMPORTS}/${batchId}/rows`, () => HttpResponse.json(rejectedRows)),
+    );
+    await uploadCustomers();
+
+    expect(await screen.findByRole("button", { name: "Importar 97 filas" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("las filas con error se pueden ver todas, página a página", async () => {
