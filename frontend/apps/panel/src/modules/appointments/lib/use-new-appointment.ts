@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useCustomerQuery } from "../../../platform/customers/api";
 import type { AgendaProfessional } from "../api/agenda";
 import { useAgendaBranchSchedule, useFreeSlots } from "../api/agenda-availability";
@@ -9,7 +9,7 @@ import {
   type Branch,
 } from "../api/catalog";
 import { useAgendaPermissions } from "./agenda-permissions";
-import { todayInZone, type PlainDate } from "./agenda-time";
+import { dayInZone, todayInZone, type PlainDate } from "./agenda-time";
 import {
   ANYONE,
   dayCells,
@@ -37,8 +37,8 @@ export interface PickedCustomer {
   name: string;
   phone: string;
   /**
-   * "created" here has no history to ask for; "restored" (its phone was an archived customer's) has one that may be someone
-   * else's.
+   * "created" here has no history to ask for; "restored" (its phone was an archived customer's) starts again from now, and
+   * the server only counts what was booked since, wherever it is picked again.
    */
   origin: "known" | "created" | "restored";
 }
@@ -46,9 +46,6 @@ export interface PickedCustomer {
 /** The customer of the booking: the one picked here or, until someone touches it, the one whose file opened the modal. */
 function useBookingCustomer(branchId: string, customerId: string | null) {
   const [picked, setPicked] = useState<PickedCustomer | null | undefined>(undefined);
-  // The search list knows nothing of the archived record behind a phone: an id restored here must stay restored when
-  // the same customer is picked again from the search, or its history would be shown and its figures asked for.
-  const restored = useRef(new Set<string>());
   const fromFile = useCustomerQuery(branchId, customerId ?? "", {
     enabled: customerId !== null,
     throwOnError: false,
@@ -63,18 +60,10 @@ function useBookingCustomer(branchId: string, customerId: string | null) {
           origin: "known" as const,
         }
       : null;
-  const pick = (customer: PickedCustomer | null) => {
-    if (customer?.origin === "restored") restored.current.add(customer.id);
-    setPicked(
-      customer && customer.origin === "known" && restored.current.has(customer.id)
-        ? { ...customer, origin: "restored" }
-        : customer,
-    );
-  };
   return {
     customer: picked === undefined ? initial : picked,
     customerLoading: picked === undefined && fromFile.isLoading,
-    pick,
+    pick: setPicked,
   };
 }
 
@@ -155,15 +144,19 @@ export function useNewAppointment({
         )
       : null;
   }, [serviceIds, canAttend, answer, now, choice, lost, bufferBeforeMinutes, timeZone]);
-  // The chosen hour is only as good as the current answer: once it is no longer offered it is let go, and it does not
-  // come back by itself if a later answer offers it again. While another query is pending there is no answer yet, so
-  // the hour survives a change of professional that still offers it. Checked once per answer, while rendering.
+  // The chosen hour is only as good as an answer that covers its day: once such an answer no longer offers it, it is let
+  // go, and it does not come back by itself if a later answer offers it again. An answer for another week says nothing
+  // about it, so moving the strip away and back keeps it. While another query is pending there is no answer yet, so the
+  // hour survives a change of professional that still offers it. Checked once per answer, while rendering.
   const answered = availability.isSuccess ? byDay : null;
   const [checkedAnswer, setCheckedAnswer] = useState(answered);
   if (answered !== checkedAnswer) {
     setCheckedAnswer(answered);
+    const covered = !!wanted && days.includes(dayInZone(wanted.startsAt, timeZone));
     const offered =
-      !answered || [...answered.values()].some((slots) => findWanted(slots, wanted) !== null);
+      !answered ||
+      !covered ||
+      [...answered.values()].some((slots) => findWanted(slots, wanted) !== null);
     // Forgetting it (not just hiding it) is what keeps a later answer from selecting it again.
     if (wanted && !offered) setWanted(null);
   }
@@ -241,10 +234,10 @@ export function useNewAppointment({
     };
   }
 
+  // The hour stays asked for: another day only hides it, and coming back to its day shows it chosen if still free.
   const pickDay = changing((next: PlainDate) => {
     if (!days.includes(next)) setStart(next);
     setPickedDay(next);
-    setWanted(null);
   });
 
   return {
