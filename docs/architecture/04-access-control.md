@@ -27,6 +27,10 @@ Access::Principal
 
 Todos responden a la misma interfaz: `can?(permission_key, scope) → bool`.
 
+La reserva pública (M3.02) corre **sin principal** (`Current.principal` es nil): no hereda permisos de nadie. Al no haber actor,
+`Appointments::Book` registra la cita con `created_by_type = system`, como los jobs internos; el origen lo distingue
+`source = public_booking`. Un principal propio para el visitante anónimo es una decisión pendiente si la auditoría lo pide.
+
 ## Permisos como datos
 
 ```
