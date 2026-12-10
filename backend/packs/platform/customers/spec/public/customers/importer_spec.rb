@@ -53,6 +53,12 @@ RSpec.describe Customers::Importer do
       expect(attributes.except(:consent).keys).to eq(%i[full_name phone_e164 email notes])
     end
 
+    it "acepta el espacio duro que dejan las hojas de cálculo alrededor de las celdas" do
+      attributes, errors = consent("Ambos\u00A0", "\u00A0Formulario\u00A0", correo: "ana@ejemplo.com")
+
+      expect([ errors, attributes[:consent] ]).to eq([ {}, { channels: %w[whatsapp email], source: "Formulario" } ])
+    end
+
     it "«ambos» con correo son los dos canales" do
       expect(consent("ambos", correo: "ana@ejemplo.com").first[:consent][:channels]).to eq(%w[whatsapp email])
     end
