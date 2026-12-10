@@ -108,8 +108,8 @@ Decisión del desarrollador (opción A de la decisión 3 de M3.01), concretada e
   - Una fila omitida (modo `skip`) no registra nada: el cliente existente queda intacto, y la fila lleva el aviso
     `not_recorded_skipped` para que el reporte lo diga.
   - El canal de correo se decide con el correo con que queda el cliente (en `update`, el que ya tenía si la fila no
-    trae uno). Si queda sin correo, se registran los demás canales y la fila lleva el aviso `email_missing`; la
-    previsualización ya no la rechaza por eso.
+    trae uno). Si queda sin correo, se registran los demás canales y la fila lleva el aviso `email_missing` en `correo`; la
+    previsualización ya no la rechaza por eso. Una fila puede llevar los dos avisos a la vez.
   - En modo `update`, una fila sin otros cambios que gana un consentimiento cuenta como actualizada.
 - **Cómo se registra.** `customers` no puede depender de `notifications`, que guarda los consentimientos. Por eso el
   importador llama a un registrador que `notifications` inscribe al arrancar:

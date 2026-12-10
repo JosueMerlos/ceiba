@@ -64,7 +64,7 @@ Notifications::Consent.find(company:, customer:, id:)                           
   quien confirmó el lote declaró tener la evidencia ([ADR-0042](../adr/0042-importacion-csv.md), enmienda).
   - Devuelve los canales otorgados (`granted`) y los rechazados (`refused`): nunca vuelve a otorgar un canal cuyo último
     consentimiento se retiró, salvo que el retiro fuera por archivar. La fila rechazada lleva el aviso
-    `previously_withdrawn` en sus `error_codes` (y `email_missing` o `not_recorded_skipped`, que pone el importador).
+    `previously_withdrawn` en sus `error_codes` (y `not_recorded_skipped`, o `email_missing` en `correo`, que pone el importador).
 - **Archivar:** `Notifications::ArchiveHook` se registra en `Customers::Archive.after_archive`. Retira cada consentimiento
   vigente con `revoke_source = archive` y `actor_id`, en la misma transacción del archivo: si un retiro falla, el cliente
   no queda archivado.

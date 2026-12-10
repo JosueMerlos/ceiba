@@ -21,7 +21,8 @@ module Customers
       customer
     rescue StandardError
       # The savepoint rolled the archive back: the object must not keep saying it is archived.
-      customer.restore_attributes
+      customer.archived_at = nil
+      customer.clear_attribute_changes([ :archived_at ])
       raise
     end
 

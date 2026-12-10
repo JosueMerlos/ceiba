@@ -67,12 +67,13 @@ export const imports = {
   },
   reasonsByColumn: {
     telefono: { invalid: "no es un número válido" },
-    correo: { invalid: "no es un correo válido" },
+    correo: {
+      invalid: "no es un correo válido",
+      email_missing: "el cliente no tiene correo: no se registró el consentimiento por correo",
+    },
     consentimiento_recordatorios: {
       invalid: "debe ser whatsapp, correo o ambos",
-      email_missing:
-        "pide recordatorios por correo y el cliente no tiene correo: no se registró ese canal",
-      not_recorded_skipped: "el cliente ya existía y se omitió: su consentimiento no se registró",
+      not_recorded_skipped: "el cliente ya existía y se omitió: no se revisó su consentimiento",
       previously_withdrawn: "el cliente retiró ese consentimiento: no se vuelve a registrar",
     },
     moneda: { mismatch: "no es la moneda de la empresa" },
