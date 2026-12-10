@@ -1,5 +1,5 @@
 import {
-  formatCurrency,
+  formatMinor,
   formatDayHeading,
   formatDuration,
   formatTime,
@@ -64,9 +64,7 @@ function useSummaryTexts({
           : t("agenda.booking.summary.anyone"),
     duration,
     price:
-      total && total.priceMinor !== null
-        ? formatCurrency(total.priceMinor / 100, total.currency)
-        : null,
+      total && total.priceMinor !== null ? formatMinor(total.priceMinor, total.currency) : null,
     needsResource: !!chosen?.resource_id,
     // The system assigns it even when this user may not read its name.
     resource: resources.find((item) => item.id === chosen?.resource_id)?.name ?? null,

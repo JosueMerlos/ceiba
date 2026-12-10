@@ -1,6 +1,6 @@
 import { unwrap, useApiClient } from "@ceiba/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { customerKeys } from "../../../platform/customers/api";
+import { customerKeys, searchFilter } from "../../../platform/customers/api";
 import { agendaKeys } from "./agenda";
 import { CSRF, useCatalogScope } from "./shared";
 
@@ -8,7 +8,6 @@ const CUSTOMERS =
   "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers";
 const RESULTS = 10;
 const MIN_TERM = 2;
-const PHONE_LIKE = /^[\d\s()+-]+$/;
 
 /** The customer being created from the booking: while it runs, the booking modal does not close. */
 export const CREATE_CUSTOMER_KEY = ["agenda", "create-customer"] as const;
@@ -17,7 +16,7 @@ export function useCustomerSearch(branchId: string, term: string) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
   const query = term.trim();
-  const filter = PHONE_LIKE.test(query) ? { phone: query } : { name_prefix: query };
+  const filter = searchFilter(query);
   return useQuery({
     queryKey: agendaKeys.customers(organizationId, companyId, branchId, query),
     queryFn: () =>

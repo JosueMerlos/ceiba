@@ -1,4 +1,4 @@
-import { formatCurrency, useTranslation } from "@ceiba/i18n";
+import { formatMinor, useTranslation } from "@ceiba/i18n";
 import {
   Button,
   Form,
@@ -165,7 +165,7 @@ export function BranchOverrideFields({
                       inputMode="decimal"
                       autoComplete="off"
                       placeholder={t("catalog.override.pricePlaceholder", {
-                        value: formatCurrency(service.price_minor / 100, service.currency),
+                        value: formatMinor(service.price_minor, service.currency),
                       })}
                     />
                   </FormControl>
@@ -176,7 +176,7 @@ export function BranchOverrideFields({
           ) : (
             <ReadOnlyValue
               label={t("catalog.override.priceReadOnly")}
-              value={formatCurrency(effectivePrice / 100, service.currency)}
+              value={formatMinor(effectivePrice, service.currency)}
               hint={editable ? t("catalog.override.priceReadOnlyHint") : undefined}
             />
           )}

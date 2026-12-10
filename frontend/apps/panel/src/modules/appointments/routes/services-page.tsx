@@ -1,5 +1,5 @@
 import {
-  formatCurrency,
+  formatMinor,
   formatDuration,
   formatList,
   useTranslation,
@@ -219,7 +219,7 @@ function serviceDetails(service: Service, t: TFunction<["appointments", "common"
     },
     {
       label: t("catalog.services.detail.price"),
-      value: formatCurrency(service.price_minor / 100, service.currency),
+      value: formatMinor(service.price_minor, service.currency),
     },
     ...(service.buffer_before_minutes > 0
       ? [

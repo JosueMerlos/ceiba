@@ -1,4 +1,4 @@
-import { formatCurrency, formatDuration, useTranslation } from "@ceiba/i18n";
+import { formatMinor, formatDuration, useTranslation } from "@ceiba/i18n";
 import { Button, cn, LoadingState, ToggleGroup, ToggleGroupItem } from "@ceiba/ui";
 import { useId, useState } from "react";
 import type { Service } from "../../../api/catalog";
@@ -132,7 +132,7 @@ export function ServicesSection({
                   <span className="text-xs text-muted-foreground">
                     {[
                       formatDuration(item.duration_minutes),
-                      formatCurrency(item.price_minor / 100, item.currency),
+                      formatMinor(item.price_minor, item.currency),
                     ].join(" · ")}
                   </span>
                 )}
