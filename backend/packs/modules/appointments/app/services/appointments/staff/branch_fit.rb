@@ -24,7 +24,7 @@ module Appointments
       end
 
       # The branch's own weekly hours, the yardstick of every other owner in it.
-      def branch_hours(branch_id) = WeeklySchedule.where(branch_id:, owner_type: "branch").map { of(it) }
+      def branch_hours(company_id:, branch_id:) = WeeklySchedule.where(company_id:, branch_id:, owner_type: "branch").map { of(it) }
 
       # A slot as the API writes one: weekday and wall-clock "HH:MM".
       def clocks(slot) = { weekday: slot.weekday, starts_at_local: clock(slot.starts_minute), ends_at_local: clock(slot.ends_minute) }

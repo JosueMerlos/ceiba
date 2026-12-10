@@ -38,7 +38,7 @@ module Api
         # of the branch's week (a professional may read this without permission to read the branch's hours).
         def effective_hours(slots)
           fit = ::Appointments::Staff::BranchFit
-          fit.split(slots.map { fit.of(it) }, fit.branch_hours(branch_id)).to_h.transform_values { |spans| spans.map { fit.clocks(it) } }
+          fit.split(slots.map { fit.of(it) }, fit.branch_hours(company_id: owner.company_id, branch_id:)).to_h.transform_values { |spans| spans.map { fit.clocks(it) } }
         end
 
         # Required, and every slot an object of exactly the three fields with the right types: typed_params only checks the container.

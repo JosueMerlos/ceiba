@@ -44,7 +44,7 @@ module Appointments
         current.delete_all
 
         rows = slots.map { |slot| save!(slot, owner_attributes.merge(branch_id:, company_id: owner.company_id)) }
-        reject_outside_branch!(rows, branch_id) unless owner_attributes.fetch(:owner_type) == "branch"
+        reject_outside_branch!(rows, owner.company_id, branch_id) unless owner_attributes.fetch(:owner_type) == "branch"
 
         after = describe(rows)
         Audit.record(action:, subject: owner, before: { "slots" => before }, after: { "slots" => after },
@@ -68,10 +68,10 @@ module Appointments
 
       # After the rows were validated, so only well-formed slots are measured; raising here rolls the savepoint back. Slots
       # saved before this rule existed are left alone: only a new replacement is checked.
-      def reject_outside_branch!(rows, branch_id)
+      def reject_outside_branch!(rows, company_id, branch_id)
         return if rows.empty?
 
-        branch_hours = BranchFit.branch_hours(branch_id)
+        branch_hours = BranchFit.branch_hours(company_id:, branch_id:)
         raise ScheduleBranchWithoutHours if branch_hours.empty?
 
         outside = BranchFit.outside(rows.map { BranchFit.of(it) }, branch_hours)
