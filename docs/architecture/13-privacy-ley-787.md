@@ -70,8 +70,10 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
   - Declararla exige `platform.customer.update` además del permiso de importar: es el mismo permiso que registrarlo en la
     ficha.
   - Un archivo **nunca vuelve a otorgar** un canal cuyo último consentimiento retiró alguien (el cliente o el staff): la
-    fila se escribe igual y queda con el aviso `previously_withdrawn`. Un retiro por archivar no cuenta, porque no lo
-    decidió el cliente.
+    fila se escribe igual y queda con el aviso `previously_withdrawn`, que el reporte del panel lista en «Filas con
+    avisos». Un retiro por archivar no cuenta, porque no lo decidió el cliente. El historial es del cliente (la fila),
+    no del teléfono: si un número reasignado se restaura y su dueño anterior había retirado un canal, la importación no
+    lo otorga; el staff lo registra en la ficha con la nueva evidencia.
   - `declared_source` es **texto libre del archivo** (hasta 200 caracteres) y puede contener datos personales: se trata
     como PII y sigue la retención de la evidencia del consentimiento.
 - **Archivar un cliente retira sus consentimientos vigentes** con `revoke_source = archive` y quien archivó en la

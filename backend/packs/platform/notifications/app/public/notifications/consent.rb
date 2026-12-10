@@ -18,25 +18,29 @@ module Notifications
     # changes nothing. The email channel needs a customer with an email (ActiveRecord::RecordInvalid otherwise).
     def grant(company:, customer:, purpose:, channel:, source:, evidence: {}, notice_version: NOTICE_VERSION)
       contact = Recipients.find!(company:, customer:)
-      existing = current_row(company, contact.id, purpose, channel)
-      return ConsentRecord.from(existing) if existing
+      attempts = 0
+      begin
+        existing = current_row(company, contact.id, purpose, channel)
+        return ConsentRecord.from(existing) if existing
 
-      consent = CustomerConsent.new(company_id: company.id, customer_id: contact.id, purpose:, channel:, source:, notice_version:,
-                                    evidence: filtered(evidence), granted_at: Time.current)
-      consent.errors.add(:base, :archived) if contact.archived
-      consent.errors.add(:channel, :unreachable) if channel == "email" && contact.email.blank?
-      raise ActiveRecord::RecordInvalid, consent if consent.errors.any?
+        consent = CustomerConsent.new(company_id: company.id, customer_id: contact.id, purpose:, channel:, source:, notice_version:,
+                                      evidence: filtered(evidence), granted_at: Time.current)
+        consent.errors.add(:base, :archived) if contact.archived
+        consent.errors.add(:channel, :unreachable) if channel == "email" && contact.email.blank?
+        raise ActiveRecord::RecordInvalid, consent if consent.errors.any?
 
-      ApplicationRecord.transaction(requires_new: true) do
-        consent.save!
-        changed(consent, "granted", source)
+        ApplicationRecord.transaction(requires_new: true) do
+          consent.save!
+          changed(consent, "granted", source)
+        end
+        ConsentRecord.from(consent)
+      rescue ActiveRecord::RecordNotUnique
+        # A concurrent grant won the unique index on current consents: the next attempt returns it. If it was revoked in
+        # between, that attempt grants afresh; a violation that persists is not that race, so it propagates.
+        attempts += 1
+        retry if attempts < 2
+        raise
       end
-      ConsentRecord.from(consent)
-    rescue ActiveRecord::RecordNotUnique
-      # A concurrent grant won the unique index on current consents: the result is the same consent (or, if it was
-      # revoked in between, a fresh grant).
-      winner = current_row(company, contact.id, purpose, channel)
-      winner ? ConsentRecord.from(winner) : grant(company:, customer:, purpose:, channel:, source:, evidence:, notice_version:)
     end
 
     # Revokes the current consent and returns it, or nil (and does nothing) when there is none.

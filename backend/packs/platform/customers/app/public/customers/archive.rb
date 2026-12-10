@@ -19,6 +19,10 @@ module Customers
         hooks.each_value { |hook| hook.call(customer_id: customer.id, company_id: customer.company_id) }
       end
       customer
+    rescue StandardError
+      # The savepoint rolled the archive back: the object must not keep saying it is archived.
+      customer.archived_at = nil
+      raise
     end
 
     def after_archive(callable, key:)
