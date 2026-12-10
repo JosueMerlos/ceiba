@@ -87,9 +87,54 @@ export const customers = {
     reminders: {
       title: "Recordatorios",
       chip: "Sin recordatorios",
+      chipAccepted: {
+        whatsapp: "WhatsApp: acepta recordatorios",
+        email: "Correo: acepta recordatorios",
+        both: "WhatsApp y correo: acepta recordatorios",
+      },
       whatsapp: "WhatsApp",
       email: "Correo",
       noConsent: "Sin consentimiento",
+      acceptedOn: "Aceptó el {{date}}",
+      none: "No recibe recordatorios hasta que acepte recibirlos.",
+      grant: { whatsapp: "Aceptó por WhatsApp", email: "Aceptó por correo" },
+      needsEmail: "Agregue un correo para registrarlo.",
+      granted: {
+        whatsapp: "Recordatorios por WhatsApp registrados",
+        email: "Recordatorios por correo registrados",
+      },
+      grantFailed: "No se pudo registrar. Inténtelo de nuevo.",
+      revoke: "Retirar",
+      revokeLabel: {
+        whatsapp: "Retirar el consentimiento de WhatsApp",
+        email: "Retirar el consentimiento de correo",
+      },
+      revokeTitle: {
+        whatsapp: "¿Retirar el consentimiento de WhatsApp?",
+        email: "¿Retirar el consentimiento de correo?",
+      },
+      revokeDescription: {
+        whatsapp:
+          "Dejará de recibir recordatorios por WhatsApp. Queda registrado quién lo retiró y cuándo.",
+        email:
+          "Dejará de recibir recordatorios por correo. Queda registrado quién lo retiró y cuándo.",
+      },
+      revoked: {
+        whatsapp: "Consentimiento de WhatsApp retirado",
+        email: "Consentimiento de correo retirado",
+      },
+      revokeFailed: "No se pudo retirar. Inténtelo de nuevo.",
+      loadFailed: "No se pudieron cargar los recordatorios.",
+      retry: "Reintentar",
+    },
+    steps: {
+      title: "Completar la ficha",
+      done: "Hecho",
+      nameAndPhone: "Nombre y teléfono",
+      consent: "Registrar consentimiento",
+      consentHint: "Para enviarle recordatorios",
+      email: "Agregar correo",
+      emailHint: "Opcional",
     },
   },
 } as const;

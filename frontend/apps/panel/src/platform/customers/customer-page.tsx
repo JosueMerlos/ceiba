@@ -9,14 +9,22 @@ import { useMe } from "../me/me-provider";
 import { useCan } from "../permissions/can";
 import { initials } from "../shell/initials";
 import {
+  useCustomerConsents,
   useCustomerQuery,
   useCustomerStats,
   useUpdateCustomer,
   type Customer,
   type CustomerAppointment,
 } from "./api";
+import { CompleteProfile } from "./complete-profile";
 import { CustomerDialog } from "./customer-dialog";
 import { CustomerHistory } from "./customer-history";
+import {
+  CustomerReminders,
+  currentConsents,
+  grantButtonId,
+  REMINDER_CHANNELS,
+} from "./customer-reminders";
 import { StatsStrip } from "./customer-stats";
 import { daysFromToday, formatPhone, localDate, serviceNames } from "./lib";
 import { useCustomerVisits } from "./use-customer-visits";
@@ -51,7 +59,7 @@ function CustomerProfile({ branch }: { branch: WorkingBranch }) {
 }
 
 function Profile({ customer, branch }: { customer: Customer; branch: WorkingBranch }) {
-  const { t } = useTranslation("customers");
+  const { t } = useTranslation(["customers", "common"]);
   const can = useCan();
   const me = useMe();
   const [editing, setEditing] = useState(false);
@@ -66,9 +74,14 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   const canChangeVisits = agendaActive && can("appointments.appointment.update");
   const stats = useCustomerStats(branch.id, customer.id, canReadHistory);
   const visits = useCustomerVisits(branch.id, customer.id, canReadHistory, stats.data?.data);
+  const consents = useCustomerConsents(branch.id, customer.id);
+  const current = currentConsents(consents.data?.data);
   const timeZone = branch.time_zone;
   const createdToday = daysFromToday(customer.created_at, new Date(), timeZone) === 0;
+  // With the history readable, "new" is having no appointments at all; without it, being created today.
+  const noVisitsYet = canReadHistory ? stats.data?.data.total === 0 : createdToday;
   const edit = () => setEditing(true);
+  const acceptedChannels = REMINDER_CHANNELS.filter((channel) => current.has(channel));
 
   async function save(body: Parameters<typeof update.mutateAsync>[0]["body"]) {
     await update.mutateAsync({ id: customer.id, body });
@@ -125,10 +138,19 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
                 {t("profile.contact.addEmail")}
               </button>
             ) : null}
-            <span className={`${CHIP} text-muted-foreground`}>
-              <HollowDot className="size-[7px]" />
-              {t("profile.reminders.chip")}
-            </span>
+            {acceptedChannels.length > 0 ? (
+              <span className={`${CHIP} bg-accent text-accent-foreground`}>
+                <span aria-hidden="true" className="size-[7px] shrink-0 rounded-full bg-primary" />
+                {t(
+                  `profile.reminders.chipAccepted.${acceptedChannels.length === 2 ? "both" : acceptedChannels[0]!}`,
+                )}
+              </span>
+            ) : (
+              <span className={`${CHIP} text-muted-foreground`}>
+                <HollowDot className="size-[7px]" />
+                {t("profile.reminders.chip")}
+              </span>
+            )}
             <span className="flex h-[26px] items-center px-2.5 text-muted-foreground">
               {createdToday
                 ? t("profile.createdToday", { time: formatTime(customer.created_at, timeZone) })
@@ -169,6 +191,14 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
             branchName={branch.name}
             canBook={canBook}
           />
+          {canEdit && noVisitsYet && consents.isSuccess ? (
+            <CompleteProfile
+              hasConsent={current.size > 0}
+              hasEmail={customer.email !== null}
+              onConsent={() => document.getElementById(grantButtonId("whatsapp"))?.focus()}
+              onEmail={edit}
+            />
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-3">
@@ -194,18 +224,29 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
             </p>
           </SideCard>
           <SideCard id="customer-reminders" title={t("profile.reminders.title")}>
-            {/* No consent is recorded anywhere yet: every channel is still off. */}
-            <ul className="flex flex-col gap-2">
-              {REMINDER_CHANNELS.map((channel) => (
-                <li key={channel} className="flex items-center gap-2">
-                  <HollowDot className="size-2" />
-                  <span className="flex-1">{t(`profile.reminders.${channel}`)}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {t("profile.reminders.noConsent")}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {consents.isPending ? (
+              <p className="text-muted-foreground">{t("common:loading")}</p>
+            ) : consents.isError ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="flex-1 text-muted-foreground">{t("profile.reminders.loadFailed")}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => consents.refetch()}
+                >
+                  {t("profile.reminders.retry")}
+                </Button>
+              </div>
+            ) : (
+              <CustomerReminders
+                branchId={branch.id}
+                customer={customer}
+                current={current}
+                canEdit={canEdit}
+                timeZone={timeZone}
+              />
+            )}
           </SideCard>
         </div>
       </div>
@@ -222,7 +263,6 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   );
 }
 
-const REMINDER_CHANNELS: readonly ("whatsapp" | "email")[] = ["whatsapp", "email"];
 const CHIP = "flex h-[26px] items-center gap-1.5 rounded-full bg-sidebar px-2.5";
 
 function HollowDot({ className }: { className: string }) {

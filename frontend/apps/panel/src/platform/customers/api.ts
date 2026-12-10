@@ -14,6 +14,8 @@ export type CustomerInput = Schemas["CustomerInput"];
 export type CustomerPatch = Schemas["CustomerPatch"];
 export type CustomerAppointment = Schemas["CustomerAppointment"];
 export type CustomerAppointmentStats = Schemas["CustomerAppointmentStats"];
+export type Consent = Schemas["Consent"];
+export type ConsentChannel = Consent["channel"];
 /** Which of the customer's appointments a history list holds: still ahead (soonest first) or the rest (newest first). */
 export type HistoryWhen = "upcoming" | "past";
 
@@ -24,6 +26,8 @@ const HISTORY =
   "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/customers/{customer_id}/appointments";
 const STATS =
   "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/customers/{customer_id}/appointment_stats";
+const CONSENTS = `${CUSTOMERS}/{customer_id}/consents` as const;
+const CONSENT = `${CONSENTS}/{id}` as const;
 // The contract declares X-CSRF-Token as required; the client middleware replaces this with the real token.
 const CSRF = { "X-CSRF-Token": "" };
 const PAGE_SIZE = 50;
@@ -41,6 +45,8 @@ export const customerKeys = {
     [...customerKeys.histories(companyId), branchId, id, when] as const,
   stats: (companyId: string, branchId: string, id: string) =>
     [...customerKeys.allStats(companyId), branchId, id] as const,
+  consents: (companyId: string, id: string) =>
+    [...customerKeys.all(companyId), "consents", id] as const,
 };
 
 /** Digits (and phone punctuation) search by phone; anything else by the start of the name. */
@@ -158,6 +164,53 @@ export function useUpdateCustomer(branchId: string) {
     mutationFn: ({ id, body }: { id: string; body: CustomerPatch }) =>
       unwrap(client.PATCH(CUSTOMER, { params: { path: { ...path, id }, header: CSRF }, body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all(companyId) }),
+    meta: { silent: true },
+  });
+}
+
+/** The customer's consents, newest first, current and withdrawn (the history is the evidence). */
+export function useCustomerConsents(branchId: string, customerId: string) {
+  const client = useApiClient();
+  const { companyId, path } = useBranchScope(branchId);
+  return useQuery({
+    queryKey: customerKeys.consents(companyId, customerId),
+    queryFn: () =>
+      unwrap(client.GET(CONSENTS, { params: { path: { ...path, customer_id: customerId } } })),
+  });
+}
+
+// Silent: the reminders card says what failed in its own words.
+export function useGrantConsent(branchId: string, customerId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { companyId, path } = useBranchScope(branchId);
+  return useMutation({
+    mutationFn: (channel: ConsentChannel) =>
+      unwrap(
+        client.POST(CONSENTS, {
+          params: { path: { ...path, customer_id: customerId }, header: CSRF },
+          body: { purpose: "appointment_reminders", channel },
+        }),
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: customerKeys.consents(companyId, customerId) }),
+    meta: { silent: true },
+  });
+}
+
+export function useRevokeConsent(branchId: string, customerId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { companyId, path } = useBranchScope(branchId);
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        client.DELETE(CONSENT, {
+          params: { path: { ...path, customer_id: customerId, id }, header: CSRF },
+        }),
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: customerKeys.consents(companyId, customerId) }),
     meta: { silent: true },
   });
 }

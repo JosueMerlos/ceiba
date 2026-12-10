@@ -172,6 +172,12 @@ export function formatDayMonth(
   return year === partsOf(now, timeZone).year ? `${day} ${short}.` : `${day} ${short}. ${year}`;
 }
 
+/** "3 mar. 2026": a date always with its year, as on a record that may be read years later. */
+export function formatDayMonthYear(value: Instant, timeZone: string): string {
+  const { day, short, year } = partsOf(value, timeZone);
+  return `${day} ${short}. ${year}`;
+}
+
 /** "Noviembre 2026": the heading of a month in a list. */
 export function formatMonthHeading(value: Instant, timeZone: string): string {
   const { long, year } = partsOf(value, timeZone);
