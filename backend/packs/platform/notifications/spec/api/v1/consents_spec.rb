@@ -87,7 +87,7 @@ RSpec.describe "API v1: consentimientos del cliente" do
 
       response "422", "un cliente archivado" do
         let!(:signed_in) { sign_in(receptionist) }
-        before { Customers::Archive.call(customer:) }
+        before { with_tenant(world.organization) { Customers::Archive.call(customer:) } }
 
         schema "$ref" => "#/components/schemas/ValidationProblem"
 

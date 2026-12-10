@@ -23,5 +23,7 @@ es-NI:
       models:
         notifications/customer_consent:
           attributes:
+            base:
+              archived: "el cliente está archivado y no admite cambios"
             channel:
               unreachable: "no tiene una dirección para este canal"

@@ -3,7 +3,8 @@ module Notifications
   # platform.customer_consent_changed.v1 and are audited by id, all inside the caller's transaction.
   #
   # Every method takes `company:` (responds to `id`) and `customer:` (the customer's id), and raises
-  # Notifications::UnknownCustomer when the customer is not of that company. `grant` also refuses an archived customer.
+  # Notifications::UnknownCustomer when the customer is not of that company. `grant` refuses an archived customer as a
+  # validation error (base: archived), as editing one is.
   module Consent
     NOTICE_VERSION = "draft-1".freeze
     EVENT = "platform.customer_consent_changed.v1".freeze
@@ -16,12 +17,13 @@ module Notifications
     # Records the consent and returns its Notifications::ConsentRecord. With one already current it returns that one and
     # changes nothing. The email channel needs a customer with an email (ActiveRecord::RecordInvalid otherwise).
     def grant(company:, customer:, purpose:, channel:, source:, evidence: {}, notice_version: NOTICE_VERSION)
-      contact = Recipients.active!(company:, customer:)
+      contact = Recipients.find!(company:, customer:)
       existing = current_row(company, contact.id, purpose, channel)
       return ConsentRecord.from(existing) if existing
 
       consent = CustomerConsent.new(company_id: company.id, customer_id: contact.id, purpose:, channel:, source:, notice_version:,
                                     evidence: filtered(evidence), granted_at: Time.current)
+      consent.errors.add(:base, :archived) if contact.archived
       consent.errors.add(:channel, :unreachable) if channel == "email" && contact.email.blank?
       raise ActiveRecord::RecordInvalid, consent if consent.errors.any?
 
