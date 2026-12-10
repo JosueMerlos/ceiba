@@ -265,6 +265,13 @@ describe("estados", () => {
     );
   });
 
+  test("con la reserva encendida pero sin servicios reservables muestra cómo comunicarse", async () => {
+    serve({ bookingPage: { ...page, services: [], professionals: [] } });
+    await renderBooking();
+
+    expect(await screen.findByRole("heading", { name: "Las reservas en línea no están disponibles" })).toBeTruthy();
+  });
+
   test("dos servicios que nadie hace juntos: lo dice y ofrece cambiar los servicios", async () => {
     await renderBooking();
     fireEvent.click(await screen.findByRole("button", { name: /Tinte completo/ }));
