@@ -2005,7 +2005,7 @@ export interface paths {
         };
         /**
          * Reemplaza el horario semanal de un profesional en la sucursal
-         * @description Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas del profesional en esa sucursal en una transacción: lo que no viene se quita y una lista vacía quita todo. Las horas son locales de la sucursal (`HH:MM`, minutos enteros, sin cruzar la medianoche); `weekday` va de 0 (domingo) a 6. Franjas que se solapan (también con las del profesional en otras sucursales) dan 422 con `slots: overlap`. Una franja que el horario de la sucursal no cubre entera da 422 `appointments.schedule_outside_branch_hours`, con un error `outside_branch_hours` por franja (`field: slots[i]`, el índice en el cuerpo); si la sucursal no tiene horario, un solo 422 `appointments.schedule_branch_without_hours`. Lo ya guardado no se revisa.
+         * @description Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas del profesional en esa sucursal en una transacción: lo que no viene se quita y una lista vacía quita todo. Las horas son locales de la sucursal (`HH:MM`, minutos enteros, sin cruzar la medianoche); `weekday` va de 0 (domingo) a 6. Franjas que se solapan (también con las del profesional en otras sucursales) dan 422 con `slots: overlap`. Una franja que el horario de la sucursal no cubre entera da 422 `appointments.schedule_outside_branch_hours`, con un error `outside_branch_hours` por franja (`field: slots[i]`, el índice en el cuerpo); si la sucursal no tiene horario, un solo 422 `appointments.schedule_branch_without_hours`. Lo ya guardado se lee igual y solo se revisa al volver a guardarlo.
          */
         put: {
             parameters: {

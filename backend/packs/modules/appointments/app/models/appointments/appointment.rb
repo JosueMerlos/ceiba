@@ -30,11 +30,12 @@ module Appointments
     # Half-open: a blocking interval that ends exactly at `from`, or starts exactly at `to`, does not overlap.
     scope :overlapping, ->(from, to) { where("blocks_from < ? AND blocks_to > ?", to, from) }
     # When the booking an appointment comes from was made: a reschedule is a new row, so walk `rescheduled_from` back to the
-    # first one. Every move is created after the one it replaces, so the earliest creation is the origin's.
+    # first one. Every move is created after the one it replaces, so the earliest creation is the origin's. UNION (not ALL)
+    # stops the walk if a bad data fix ever closes a loop.
     BOOKED_AT = <<~SQL.squish.freeze
       (WITH RECURSIVE chain(id, rescheduled_from_id, created_at) AS (
         SELECT appointments.id, appointments.rescheduled_from_id, appointments.created_at
-        UNION ALL
+        UNION
         SELECT earlier.id, earlier.rescheduled_from_id, earlier.created_at
         FROM appointments earlier JOIN chain ON earlier.id = chain.rescheduled_from_id
       ) SELECT MIN(chain.created_at) FROM chain)

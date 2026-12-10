@@ -67,7 +67,7 @@ module Appointments
       private_class_method :save!
 
       # After the rows were validated, so only well-formed slots are measured; raising here rolls the savepoint back. Slots
-      # saved before this rule existed are left alone: only a new replacement is checked.
+      # saved before this rule existed still read; the next replacement re-sends and checks them.
       def reject_outside_branch!(rows, company_id, branch_id)
         return if rows.empty?
 

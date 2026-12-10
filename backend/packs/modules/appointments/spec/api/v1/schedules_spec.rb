@@ -160,7 +160,7 @@ RSpec.describe "API v1: horarios semanales" do
                   "`weekday` va de 0 (domingo) a 6. Franjas que se solapan (también con las del profesional en otras sucursales) dan 422 con `slots: overlap`. " \
                   "Una franja que el horario de la sucursal no cubre entera da 422 `appointments.schedule_outside_branch_hours`, con un error " \
                   "`outside_branch_hours` por franja (`field: slots[i]`, el índice en el cuerpo); si la sucursal no tiene horario, un solo 422 " \
-                  "`appointments.schedule_branch_without_hours`. Lo ya guardado no se revisa."
+                  "`appointments.schedule_branch_without_hours`. Lo ya guardado se lee igual y solo se revisa al volver a guardarlo."
       consumes "application/json"
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
