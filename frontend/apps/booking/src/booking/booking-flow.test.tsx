@@ -23,16 +23,20 @@ const slot = (starts_at: string, professional_id: string) => ({
 });
 
 let posted: Array<{ body: Record<string, unknown>; key: string | null }>;
+let asked: URLSearchParams[];
 
 function serve({
   bookingPage = page,
   onBook,
 }: { bookingPage?: typeof page; onBook?: () => Promise<Response> | Response } = {}) {
   posted = [];
+  asked = [];
   server.use(
     http.get(`*${API}`, () => HttpResponse.json({ data: bookingPage })),
     http.get(`*${API}/availability`, ({ request }) => {
-      const who = new URL(request.url).searchParams.get("professional_id");
+      const params = new URL(request.url).searchParams;
+      asked.push(params);
+      const who = params.get("professional_id");
       const slots =
         who === "any"
           ? [slot(AT_1015, "ana"), slot(AT_1400, "rosa")]
@@ -233,6 +237,134 @@ describe("flujo de reserva", () => {
 
     expect(screen.getByText("Falta: su teléfono de 8 dígitos")).toBeTruthy();
     expect(posted).toHaveLength(0);
+  });
+});
+
+describe("respuestas del servidor y navegación", () => {
+  const problem = (
+    status: number,
+    code: string,
+    errors: Array<{ field: string; code: string }> = [],
+  ) => HttpResponse.json({ status, code, errors }, { status });
+
+  test("si la reserva se apagó mientras llenaba los datos, ofrece comunicarse con el negocio", async () => {
+    serve({ onBook: () => problem(404, "resource.not_found") });
+    await toDetails();
+
+    fireEvent.click(footerButton());
+
+    expect(
+      await screen.findByRole("heading", { name: "Las reservas en línea no están disponibles" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Revise su conexión/)).toBeNull();
+  });
+
+  test("si la hora ya pasó mientras llenaba los datos, vuelve a elegir hora con el aviso", async () => {
+    serve({
+      onBook: () =>
+        problem(422, "appointments.booking_invalid", [{ field: "starts_at", code: "in_the_past" }]),
+    });
+    await toDetails();
+
+    fireEvent.click(footerButton());
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Ese horario acaba de ocuparse.",
+    );
+    expect(screen.getByRole("heading", { name: "¿A qué hora?" })).toBeTruthy();
+  });
+
+  test("si el servidor rechaza solo el correo, dice que revise el correo", async () => {
+    serve({
+      onBook: () =>
+        problem(422, "appointments.booking_invalid", [
+          { field: "customer.email", code: "invalid" },
+        ]),
+    });
+    await toDetails();
+    fireEvent.change(screen.getByLabelText(/Correo/), { target: { value: "mariela@correo.com" } });
+
+    fireEvent.click(footerButton());
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "No pudimos reservar con esos datos. Revise su correo.",
+    );
+  });
+
+  test("un correo o un teléfono que el servidor rechazaría no se envían", async () => {
+    await toDetails();
+    fireEvent.change(screen.getByLabelText(/Correo/), { target: { value: "maría@correo.com" } });
+    fireEvent.click(footerButton());
+    expect(screen.getByText("Falta: un correo válido")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/Correo/), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "0000 0000" } });
+    fireEvent.click(footerButton());
+    expect(screen.getByText("Falta: su teléfono de 8 dígitos")).toBeTruthy();
+    expect(posted).toHaveLength(0);
+  });
+
+  test("tras un conflicto, «adelante» en el navegador no deja un paso 3 sin hora", async () => {
+    serve({
+      onBook: () => HttpResponse.json({ code: "appointments.slot_unavailable" }, { status: 409 }),
+    });
+    await toDetails();
+    fireEvent.click(footerButton());
+    await screen.findByRole("heading", { name: "¿A qué hora?" });
+
+    // What the browser's forward button delivers: the entry of step 3, whose slot was just lost.
+    window.dispatchEvent(new PopStateEvent("popstate", { state: { bookingStep: 3 } }));
+
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Sus datos" })).toBeNull());
+    expect(screen.getByRole("heading", { name: "¿A qué hora?" })).toBeTruthy();
+  });
+
+  test("sin crypto.randomUUID (navegadores viejos) llega igual al paso 3 con una clave UUID", async () => {
+    const original = crypto.randomUUID;
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+    try {
+      await toDetails();
+      fireEvent.click(footerButton());
+      await screen.findByRole("heading", { name: "¡Listo, Mariela!" });
+      expect(posted[0]!.key).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    } finally {
+      Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true });
+    }
+  });
+
+  test("el «hoy» de los horarios es el de la zona de la sucursal elegida", async () => {
+    // At NOW it is still the 9th in Managua but already the 10th in Auckland.
+    const far = { ...page.branches[1]!, time_zone: "Pacific/Auckland" };
+    serve({ bookingPage: { ...page, branches: [page.branches[0]!, far] } });
+    await renderBooking();
+    fireEvent.click(await screen.findByRole("button", { name: /^Sucursal: / }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(far.name) }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Corte de dama/ }));
+    fireEvent.click(footerButton());
+    await screen.findByRole("heading", { name: "¿A qué hora?" });
+
+    await waitFor(() => expect(asked.at(-1)?.get("branch_id")).toBe(far.id));
+    expect(asked.at(-1)?.get("from")).toBe("2026-12-10");
+  });
+
+  test("con 5 servicios elegidos no deja sumar un sexto y lo dice", async () => {
+    const extra = Array.from({ length: 3 }, (_, index) => ({
+      ...page.services[0]!,
+      id: `extra-${index}`,
+      name: `Extra ${index + 1}`,
+    }));
+    serve({ bookingPage: { ...page, services: [...page.services, ...extra] } });
+    await renderBooking();
+    for (const name of ["Corte de dama", "Tinte completo", "Extra 1", "Extra 2", "Extra 3"])
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(name) }));
+
+    const sixth = screen.getByRole("button", { name: /Manicure/ }) as HTMLButtonElement;
+    expect(sixth.disabled).toBe(true);
+    expect(screen.getByText("Puede elegir hasta 5 servicios por cita.")).toBeTruthy();
   });
 });
 
