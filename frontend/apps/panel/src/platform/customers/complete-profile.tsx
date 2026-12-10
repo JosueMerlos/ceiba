@@ -46,7 +46,11 @@ export function CompleteProfile({ hasConsent, hasEmail, onConsent, onEmail }: Pr
                   <span className="sr-only">{t("profile.steps.done")}</span>
                 </div>
               ) : (
-                <button type="button" className={`${STEP_BOX} hover:bg-muted`} onClick={step.onClick}>
+                <button
+                  type="button"
+                  className={`${STEP_BOX} hover:bg-muted`}
+                  onClick={step.onClick}
+                >
                   <span
                     aria-hidden="true"
                     className="size-5 shrink-0 rounded-full border-[1.5px] border-muted-foreground/60"
