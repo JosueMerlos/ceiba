@@ -87,3 +87,21 @@ export function historyHandler(
     return found ? HttpResponse.json(found) : HttpResponse.json({}, { status: 500 });
   });
 }
+
+export const consentsUrl = (id = customerId, branchId = ids.branchA) =>
+  `${customersUrl(branchId)}/${id}/consents`;
+
+export const consentFixture = (
+  overrides: Partial<components["schemas"]["Consent"]> = {},
+): components["schemas"]["Consent"] => ({
+  id: "0198f0a0-0000-7000-8000-00000000a101",
+  purpose: "appointment_reminders",
+  channel: "whatsapp",
+  source: "staff_entry",
+  notice_version: "draft-1",
+  // 9:00 a. m. of 3 Mar 2026 in Managua.
+  granted_at: "2026-03-03T15:00:00.000Z",
+  revoked_at: null,
+  revoke_source: null,
+  ...overrides,
+});
