@@ -17,7 +17,7 @@ module Api
           include ::Appointments::PublicCompany
 
           # Enough to tell the browser apart; an anonymous caller must not inflate an evidence table kept for years.
-          EVIDENCE_USER_AGENT_LENGTH = 512
+          EVIDENCE_USER_AGENT_BYTES = 512
 
           skip_authentication!
           skip_authorization!(reason: "endpoint anónimo: no hay principal; reserva una cita de una empresa con la reserva pública activa y no devuelve datos del cliente", only: :create)
@@ -38,7 +38,7 @@ module Api
                                                                     professional_id: values[:professional_id])
             appointment = ::Appointments::PublicBooking.call(company:, **opening.to_h, starts_at: values[:starts_at], customer: values[:customer],
                                                              notes: values[:notes], reminders: values[:reminders],
-                                                             evidence: { ip: request.remote_ip, user_agent: request.user_agent&.first(EVIDENCE_USER_AGENT_LENGTH) }.compact)
+                                                             evidence: { ip: request.remote_ip, user_agent: evidence_user_agent }.compact)
             render json: { data: serialize(appointment, opening) }, status: :created
           end
 
@@ -71,6 +71,13 @@ module Api
             raise ActionController::BadRequest, "reminders must be an object" unless raw.is_a?(Hash)
 
             strict_object(raw, %w[whatsapp email], name: :reminders) { |value| value.nil? || [ true, false ].include?(value) }
+          end
+
+          # Only the consent insert would choke on a NUL or invalid UTF-8 (the audit cuts earlier), and that insert only runs for
+          # phones without a consent: cleaned here, a hostile header answers the same for every phone.
+          def evidence_user_agent
+            request.user_agent.to_s.dup.force_encoding(Encoding::UTF_8).scrub("").delete("\u0000")
+                   .truncate_bytes(EVIDENCE_USER_AGENT_BYTES, omission: "").presence
           end
 
           def serialize(appointment, opening)
