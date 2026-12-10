@@ -347,6 +347,7 @@ CREATE TABLE public.customers (
     archived_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    restored_at timestamp(6) without time zone,
     CONSTRAINT chk_customers_full_name_present CHECK ((length(btrim((full_name)::text)) > 0))
 );
 
@@ -2616,6 +2617,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261209200814'),
 ('20261124202438'),
 ('20261124202437'),
 ('20261124202436'),

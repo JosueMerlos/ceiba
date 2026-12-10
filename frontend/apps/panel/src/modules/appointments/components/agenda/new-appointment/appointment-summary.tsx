@@ -1,5 +1,5 @@
 import {
-  formatCurrency,
+  formatMinor,
   formatDayHeading,
   formatDuration,
   formatTime,
@@ -64,9 +64,7 @@ function useSummaryTexts({
           : t("agenda.booking.summary.anyone"),
     duration,
     price:
-      total && total.priceMinor !== null
-        ? formatCurrency(total.priceMinor / 100, total.currency)
-        : null,
+      total && total.priceMinor !== null ? formatMinor(total.priceMinor, total.currency) : null,
     needsResource: !!chosen?.resource_id,
     // The system assigns it even when this user may not read its name.
     resource: resources.find((item) => item.id === chosen?.resource_id)?.name ?? null,
@@ -222,13 +220,17 @@ function SubmitArea({ booking, onSubmit }: { booking: NewAppointment; onSubmit()
       {outcome?.kind === "rejected" ? (
         <FormAlert messages={apiErrorMessages(outcome.error, t)} />
       ) : null}
-      {ready ? null : (
-        <span className="text-xs text-muted-foreground md:text-[0.8125rem]">
-          {t("agenda.booking.missing.text", {
-            parts: missing.map((part) => t(`agenda.booking.missing.${part}`)).join(", "),
-          })}
-        </span>
-      )}
+      {/* Always in the page: a live region announces changes, not its own arrival. */}
+      <span
+        role="status"
+        className="text-xs text-muted-foreground empty:hidden md:text-[0.8125rem]"
+      >
+        {ready
+          ? null
+          : t("agenda.booking.missing.text", {
+              parts: missing.map((part) => t(`agenda.booking.missing.${part}`)).join(", "),
+            })}
+      </span>
       <Button
         type="button"
         aria-disabled={!ready}

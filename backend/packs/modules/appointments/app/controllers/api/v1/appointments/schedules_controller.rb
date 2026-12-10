@@ -15,7 +15,10 @@ module Api
 
         def show
           authorize owner, :show?, policy_class: ::Appointments::SchedulePolicy
-          render_slots(branch_slots)
+          slots = branch_slots.to_a
+          return render_slots(slots) unless owner.is_a?(::Appointments::Professional)
+
+          render json: { data: serialize(slots), meta: effective_hours(slots) }
         end
 
         def update
@@ -27,7 +30,16 @@ module Api
 
         def branch_slots = ::Appointments::WeeklySchedule.where(branch_id:).owned_by(owner).order(:weekday, :starts_at_local)
 
-        def render_slots(slots) = render json: { data: ::Appointments::WeeklyScheduleSerializer.new(slots).serializable_hash }
+        def render_slots(slots) = render json: { data: serialize(slots) }
+
+        def serialize(slots) = ::Appointments::WeeklyScheduleSerializer.new(slots).serializable_hash
+
+        # Only the professional's own hours cut by the branch's: what the branch covers and what it keeps closed, never the rest
+        # of the branch's week (a professional may read this without permission to read the branch's hours).
+        def effective_hours(slots)
+          fit = ::Appointments::Staff::BranchFit
+          fit.split(slots.map { fit.of(it) }, fit.branch_hours(company_id: owner.company_id, branch_id:)).to_h.transform_values { |spans| spans.map { fit.clocks(it) } }
+        end
 
         # Required, and every slot an object of exactly the three fields with the right types: typed_params only checks the container.
         def slots_param

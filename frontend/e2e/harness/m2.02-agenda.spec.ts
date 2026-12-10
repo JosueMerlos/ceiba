@@ -13,7 +13,7 @@ import {
   openAgenda,
   uniquePhone,
 } from "../tests/agenda-helpers";
-import { horizontalOverflow, shot, signIn } from "../tests/helpers";
+import { horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
 
 // UI QA smoke for the agenda: dragging, a browser in another zone, phone width and the load measurement (meaningful only
 // against a production build: the dev server ships every module separately). The pilot scenarios need `SEED_DEMO_PASSWORD=<demo password> bin/rails demo:agenda_pilot`, which creates the "Piloto interno" organization.
@@ -57,25 +57,6 @@ async function servePanelBuild(page: Page, dist: string) {
   );
 }
 
-function watch(page: Page) {
-  const problems: string[] = [];
-  let anonymousProbes = 0;
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
-    problems.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
-      anonymousProbes += 1;
-    } else if (response.status() >= 400) {
-      problems.push(`http ${response.status()}: ${response.url()}`);
-    }
-  });
-  return problems;
-}
-
 async function openPilot(page: Page, email: string) {
   await signIn(page, email);
   await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
@@ -87,7 +68,7 @@ test.describe("smoke de la agenda", () => {
   test("arrastrar una cita a otro profesional y otra hora la reprograma", async ({
     page,
   }, testInfo) => {
-    const problems = watch(page);
+    const problems = watch(page, { requestFailures: false });
     const stamp = Date.now();
     const customer = `smoke-arrastre-${stamp}`;
     const day = nextWorkingDay();
@@ -141,7 +122,7 @@ test.describe("smoke de la agenda", () => {
   test("Nueva cita toma el profesional de la columna clicada, y en la semana el de esa semana", async ({
     page,
   }, testInfo) => {
-    const problems = watch(page);
+    const problems = watch(page, { requestFailures: false });
     await openAgenda(page, RECEPTION, nextWorkingDay());
     const proposes = (professional: string) =>
       expect(bookingDialog(page).getByRole("radio", { name: professional })).toBeChecked();
@@ -187,7 +168,7 @@ test.describe("smoke de la agenda", () => {
     test("las citas se ven en la hora de Managua y el día queda completo", async ({
       page,
     }, testInfo) => {
-      const problems = watch(page);
+      const problems = watch(page, { requestFailures: false });
       const listing = page.waitForResponse(
         (response) => /\/appointments\?from=/.test(response.url()) && response.ok(),
       );

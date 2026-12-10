@@ -6,11 +6,11 @@ module Appointments
   class CustomerStats
     Figures = Data.define(:total, :attended, :no_show, :last_visit_at, :upcoming, :past)
 
-    def self.call(branch:, customer_id:, now: Time.current)
+    def self.call(branch:, customer_id:, since: nil, now: Time.current)
       counted = Appointment.sanitize_sql([ "status <> ?", "rescheduled" ])
       attended = Appointment.sanitize_sql([ "status IN (?)", Appointment::ATTENDED_STATUSES ])
       no_show = Appointment.sanitize_sql([ "status = ?", "no_show" ])
-      row = Appointment.of_customer_at(branch, customer_id).pick(
+      row = Appointment.of_customer_at(branch, customer_id, since:).pick(
         Arel.sql("COUNT(*) FILTER (WHERE #{counted})"),
         Arel.sql("COUNT(*) FILTER (WHERE #{attended})"),
         Arel.sql("COUNT(*) FILTER (WHERE #{no_show})"),

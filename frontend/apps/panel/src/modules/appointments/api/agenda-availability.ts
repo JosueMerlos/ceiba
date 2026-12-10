@@ -11,12 +11,26 @@ import { APPOINTMENTS_BASE as BASE, useCatalogScope } from "./shared";
 
 type Schemas = components["schemas"];
 type WeeklySlot = Schemas["WeeklyScheduleSlot"];
+type ScheduleSpan = Schemas["ScheduleSpan"];
 type TimeOff = Schemas["TimeOff"];
 export type AvailabilitySlot = Schemas["AvailabilitySlot"];
 
 export interface OwnerAvailability {
   slots: readonly WeeklySlot[];
+  /** A professional's own hours as the server cuts them by the branch's, when it says so (resources: null). */
+  fit: BranchFitSpans | null;
   timeOffs: readonly TimeOff[];
+}
+
+/** What the branch covers of a professional's own hours, and what it keeps closed. */
+export interface BranchFitSpans {
+  effective: readonly ScheduleSpan[];
+  branchClosed: readonly ScheduleSpan[];
+}
+
+interface OwnerHours {
+  slots: WeeklySlot[];
+  fit: BranchFitSpans | null;
 }
 
 const QUERIES = {
@@ -53,12 +67,24 @@ export function useOwnerAvailability(
   const schedules = useQueries({
     queries: ownerIds.map((ownerId) => ({
       ...queries.schedule(client, scope, branchId, ownerId),
-      select: ({ data }: { data: WeeklySlot[] }) => ({ ownerId, value: data }),
+      select: ({
+        data,
+        meta,
+      }: {
+        data: WeeklySlot[];
+        meta?: { effective: ScheduleSpan[]; branch_closed: ScheduleSpan[] };
+      }) => ({
+        ownerId,
+        value: {
+          slots: data,
+          fit: meta ? { effective: meta.effective, branchClosed: meta.branch_closed } : null,
+        },
+      }),
       enabled,
       retry: false,
       throwOnError: false,
     })),
-    combine: combineOwners<WeeklySlot[]>,
+    combine: combineOwners<OwnerHours>,
   });
   const timeOffs = useQueries({
     queries: ownerIds.map((ownerId) => ({
@@ -72,9 +98,9 @@ export function useOwnerAvailability(
   });
   return useMemo(() => {
     const owners = new Map<string, OwnerAvailability>();
-    for (const [ownerId, slots] of schedules) {
+    for (const [ownerId, hours] of schedules) {
       const absences = timeOffs.get(ownerId);
-      if (absences) owners.set(ownerId, { slots, timeOffs: absences });
+      if (absences) owners.set(ownerId, { ...hours, timeOffs: absences });
     }
     return owners;
   }, [schedules, timeOffs]);

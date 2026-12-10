@@ -1,4 +1,4 @@
-import { formatCurrency, formatDuration, useTranslation } from "@ceiba/i18n";
+import { formatMinor, formatDuration, useTranslation } from "@ceiba/i18n";
 import { Button, cn, LoadingState, ToggleGroup, ToggleGroupItem } from "@ceiba/ui";
 import { useId, useState } from "react";
 import type { Service } from "../../../api/catalog";
@@ -15,6 +15,8 @@ interface ServicesSectionProps {
   failed: boolean;
   /** The branch's own prices and durations could not be read, and the base ones may not be what applies here. */
   branchValuesUnknown: boolean;
+  retryingBranchValues: boolean;
+  onRetryBranchValues(): void;
   onRetry(): void;
   /** In the order they are done. */
   selected: readonly string[];
@@ -26,6 +28,8 @@ export function ServicesSection({
   loading,
   failed,
   branchValuesUnknown,
+  retryingBranchValues,
+  onRetryBranchValues,
   onRetry,
   selected,
   onToggle,
@@ -80,9 +84,20 @@ export function ServicesSection({
         </p>
       ) : null}
       {branchValuesUnknown && services.length > 0 ? (
-        <p role="status" className="text-[0.8125rem] text-muted-foreground">
-          {t("agenda.booking.services.pricesFailed")}
-        </p>
+        <div className="flex flex-col items-start gap-2">
+          <p role="status" className="text-[0.8125rem] text-muted-foreground">
+            {t("agenda.booking.services.pricesFailed")}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            loading={retryingBranchValues}
+            onClick={onRetryBranchValues}
+          >
+            {t("common:retry")}
+          </Button>
+        </div>
       ) : null}
       <div className="grid gap-1.5 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
         {shown.map((item) => {
@@ -117,7 +132,7 @@ export function ServicesSection({
                   <span className="text-xs text-muted-foreground">
                     {[
                       formatDuration(item.duration_minutes),
-                      formatCurrency(item.price_minor / 100, item.currency),
+                      formatMinor(item.price_minor, item.currency),
                     ].join(" · ")}
                   </span>
                 )}

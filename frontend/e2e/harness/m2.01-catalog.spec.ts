@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { horizontalOverflow, shot, signIn } from "../tests/helpers";
+import { horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
 
 // UI QA smoke for the catalog panel (services are created in a modal since the catalog moved to modals). It complements tests/catalog.spec.ts (AC1/AC2/AC6) with AC3, AC4, AC5, the shell
 // (sidebar, ContextPanel) and a 360 px pass. It CREATES data in Clínica Sonrisa: services are archived at the end and
@@ -9,34 +9,6 @@ const stamp = Date.now();
 const branchName = `e2e-smoke-${stamp}`;
 const serviceName = `e2e-smoke-servicio-${stamp}`;
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegación principal" });
-
-/** Records console errors and failed requests for the whole test; asserted at the end. */
-function watch(page: Page) {
-  const problems: string[] = [];
-  // The anonymous session probe before login answers 401 by design (and Chrome logs it as a console error).
-  let anonymousProbes = 0;
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
-    problems.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  // A full navigation (page.goto) aborts the requests still in flight: that is not a failure of the app.
-  page.on("requestfailed", (request) => {
-    const reason = request.failure()?.errorText ?? "";
-    if (reason !== "net::ERR_ABORTED")
-      problems.push(`requestfailed: ${request.method()} ${request.url()} (${reason})`);
-  });
-  page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
-      anonymousProbes += 1;
-      return;
-    }
-    if (response.status() >= 400)
-      problems.push(`http ${response.status()}: ${response.request().method()} ${response.url()}`);
-  });
-  return problems;
-}
 
 async function createService(page: Page, name: string) {
   await nav(page).getByRole("link", { name: "Servicios" }).click();

@@ -2,7 +2,7 @@ module Customers
   # Saves a customer and audits the change BY ID in the same savepoint: full_name is plaintext PII, so the event carries
   # the names of the fields that changed, never values.
   module Persist
-    TRACKED_FIELDS = (Customer::EDITABLE + %w[archived_at]).freeze
+    TRACKED_FIELDS = (Customer::EDITABLE + %w[archived_at restored_at]).freeze
 
     module_function
 

@@ -1,7 +1,7 @@
 import { formatDayMonth, useTranslation } from "@ceiba/i18n";
 import { Button, LoadingState } from "@ceiba/ui";
 import { Plus, Search } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useCustomerStats } from "../../../../../platform/customers/api";
 import { formatPhone } from "../../../../../platform/customers/lib";
 import { useCan } from "../../../../../platform/permissions/can";
@@ -34,6 +34,16 @@ export function CustomerSection({
   const { t } = useTranslation("appointments");
   const headingId = useId();
   const [creating, setCreating] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const view = loading ? "loading" : value ? `card:${value.id}` : creating ? "form" : "search";
+  const shownView = useRef(view);
+  // The control that replaced another one takes the focus, or it would fall to the dialog; the first view keeps the
+  // dialog's own initial focus.
+  useEffect(() => {
+    if (shownView.current === view) return;
+    shownView.current = view;
+    body.current?.querySelector<HTMLElement>("input, button")?.focus();
+  }, [view]);
 
   function renderBody() {
     if (loading) return <LoadingState label={t("agenda.booking.customer.loading")} />;
@@ -69,7 +79,9 @@ export function CustomerSection({
       <SectionHeading id={headingId} number={1} done={!!value}>
         {t("agenda.booking.customer.title")}
       </SectionHeading>
-      {renderBody()}
+      <div ref={body} className="contents">
+        {renderBody()}
+      </div>
     </section>
   );
 }

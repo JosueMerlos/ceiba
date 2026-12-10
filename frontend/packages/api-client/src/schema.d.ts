@@ -1569,7 +1569,7 @@ export interface paths {
         };
         /**
          * Cifras de las citas de un cliente en la sucursal
-         * @description Cuenta las citas del cliente EN LA SUCURSAL de la ruta: `total` (todas menos las reprogramadas), `attended` (`completed` + `checked_in`), `no_show`, `last_visit_at` (la más reciente de las asistidas, o `null`), `upcoming` (programadas o confirmadas posteriores a este instante) y `past` (el resto sin las reprogramadas; `upcoming + past = total`). Exige `appointments.appointment.read` en la sucursal, igual que el historial. Un cliente archivado conserva sus cifras.
+         * @description Cuenta las citas del cliente EN LA SUCURSAL de la ruta: `total` (todas menos las reprogramadas), `attended` (`completed` + `checked_in`), `no_show`, `last_visit_at` (la más reciente de las asistidas, o `null`), `upcoming` (programadas o confirmadas posteriores a este instante) y `past` (el resto sin las reprogramadas; `upcoming + past = total`). Exige `appointments.appointment.read` en la sucursal, igual que el historial. Un cliente archivado conserva sus cifras; uno restaurado solo cuenta las citas creadas desde su restauración.
          */
         get: {
             parameters: {
@@ -1585,7 +1585,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description un cliente archivado conserva sus cifras */
+                /** @description un cliente restaurado solo cuenta las citas creadas desde su restauración */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1638,7 +1638,7 @@ export interface paths {
         };
         /**
          * Historial de citas de un cliente en la sucursal
-         * @description Paginado por cursor. Solo las citas de la sucursal de la ruta. Sin `when`, todas (también las reprogramadas) de la más reciente a la más antigua. Con `when=upcoming`, las programadas o confirmadas posteriores a este instante, de la más cercana a la más lejana; con `when=past`, el resto sin las reprogramadas, de la más reciente a la más antigua. Exige `appointments.appointment.read` en la sucursal. Un cliente archivado conserva su historial.
+         * @description Paginado por cursor. Solo las citas de la sucursal de la ruta. Sin `when`, todas (también las reprogramadas) de la más reciente a la más antigua. Con `when=upcoming`, las programadas o confirmadas posteriores a este instante, de la más cercana a la más lejana; con `when=past`, el resto sin las reprogramadas, de la más reciente a la más antigua. Exige `appointments.appointment.read` en la sucursal. Un cliente archivado conserva su historial; uno restaurado solo muestra las citas creadas desde su restauración.
          */
         get: {
             parameters: {
@@ -1659,7 +1659,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description las citas con su estado y los nombres de profesional y servicio */
+                /** @description un cliente restaurado solo ve las citas creadas desde su restauración, también las próximas */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1948,7 +1948,7 @@ export interface paths {
         };
         /**
          * Horario semanal de un profesional en la sucursal
-         * @description Exige `appointments.schedule.read` en la sucursal, o `appointments.schedule.read_own` si el registro es del propio usuario y está asignado a la sucursal. Devuelve solo las franjas de ESA sucursal. El profesional debe estar asignado a la sucursal de la ruta (si no, 404).
+         * @description Exige `appointments.schedule.read` en la sucursal, o `appointments.schedule.read_own` si el registro es del propio usuario y está asignado a la sucursal. Devuelve solo las franjas de ESA sucursal. El profesional debe estar asignado a la sucursal de la ruta (si no, 404). `meta.effective` es lo que la sucursal cubre de esas franjas y `meta.branch_closed`, lo que la sucursal mantiene cerrado.
          */
         get: {
             parameters: {
@@ -1965,15 +1965,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description el profesional lee su PROPIO horario con schedule.read_own */
+                /** @description el profesional ve su horario efectivo y lo que la sucursal le cierra; lo guardado fuera de ella se lee igual */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            data: components["schemas"]["WeeklyScheduleSlot"][];
-                        };
+                        "application/json": components["schemas"]["ProfessionalSchedule"];
                     };
                 };
                 /** @description sin sesión válida */
@@ -2007,7 +2005,7 @@ export interface paths {
         };
         /**
          * Reemplaza el horario semanal de un profesional en la sucursal
-         * @description Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas del profesional en esa sucursal en una transacción: lo que no viene se quita y una lista vacía quita todo. Las horas son locales de la sucursal (`HH:MM`, minutos enteros, sin cruzar la medianoche); `weekday` va de 0 (domingo) a 6. Franjas que se solapan (también con las del profesional en otras sucursales) dan 422 con `slots: overlap`.
+         * @description Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas del profesional en esa sucursal en una transacción: lo que no viene se quita y una lista vacía quita todo. Las horas son locales de la sucursal (`HH:MM`, minutos enteros, sin cruzar la medianoche); `weekday` va de 0 (domingo) a 6. Franjas que se solapan (también con las del profesional en otras sucursales) dan 422 con `slots: overlap`. Una franja que el horario de la sucursal no cubre entera da 422 `appointments.schedule_outside_branch_hours`, con un error `outside_branch_hours` por franja (`field: slots[i]`, el índice en el cuerpo); si la sucursal no tiene horario, un solo 422 `appointments.schedule_branch_without_hours`. Lo ya guardado se lee igual y solo se revisa al volver a guardarlo.
          */
         put: {
             parameters: {
@@ -2746,7 +2744,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description el branch_manager reemplaza el horario del recurso */
+                /** @description de 8:00 a 17:00 cabe en la sucursal */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3068,7 +3066,7 @@ export interface paths {
         };
         /**
          * Reemplaza el horario semanal de la sucursal
-         * @description Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas de la sucursal; mismas reglas que el horario de un profesional.
+         * @description Exige `appointments.schedule.manage` en la sucursal. Reemplaza TODAS las franjas de la sucursal; mismas reglas que el horario de un profesional, salvo la de caber en la sucursal (no se compara consigo).
          */
         put: {
             parameters: {
@@ -6212,8 +6210,11 @@ export interface components {
              * @example 25000
              */
             amount_minor: number;
-            /** @example NIO */
-            currency: string;
+            /**
+             * @example NIO
+             * @enum {string}
+             */
+            currency: "NIO" | "USD";
         };
         /** @description Un inicio posible para los servicios y su fin (inicio + duración efectiva total). Instantes UTC. `professional_id` es quien atiende (el asignado si se pidió `any`) y `resource_id` el recurso reservado, o nulo si los servicios no piden recurso. */
         AvailabilitySlot: {
@@ -6770,6 +6771,14 @@ export interface components {
             /** Format: uuid */
             user_id?: string | null;
         };
+        /** @description El horario declarado del profesional en la sucursal (`data`) y, en `meta`, cómo lo recorta la sucursal: `effective` es lo que la sucursal cubre y `branch_closed`, lo que la sucursal mantiene cerrado. No expone el resto del horario de la sucursal. */
+        ProfessionalSchedule: {
+            data: components["schemas"]["WeeklyScheduleSlot"][];
+            meta: {
+                branch_closed: components["schemas"]["ScheduleSpan"][];
+                effective: components["schemas"]["ScheduleSpan"][];
+            };
+        };
         /** @description El conjunto completo de servicios que presta el profesional; lo que no viene se quita */
         ProfessionalServicesInput: {
             service_ids: string[];
@@ -6814,6 +6823,15 @@ export interface components {
             /** @enum {string} */
             kind?: "chair" | "room" | "equipment";
             name?: string;
+        };
+        /** @description Un tramo semanal calculado (no es una fila guardada) en hora LOCAL de la sucursal. */
+        ScheduleSpan: {
+            /** @example 13:00 */
+            ends_at_local: string;
+            /** @example 09:00 */
+            starts_at_local: string;
+            /** @description 0 = domingo, como `Date#wday` */
+            weekday: number;
         };
         /** @description Servicio del catálogo de una empresa. El precio es un entero en unidades menores (`price_minor`) en la moneda de la empresa. */
         Service: {
