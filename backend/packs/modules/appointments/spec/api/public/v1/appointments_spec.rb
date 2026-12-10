@@ -98,6 +98,12 @@ RSpec.describe "API pública v1: reservar una cita" do
       expect(appointments.size).to eq(1)
     end
 
+    it "sin Idempotency-Key es un 400 idempotency.key_required y no reserva" do
+      reserve(key: nil)
+
+      expect([ response.status, response.parsed_body["code"], appointments.size ]).to eq([ 400, "idempotency.key_required", 0 ])
+    end
+
     it "la misma clave con otro cuerpo es un 409 idempotency.key_reused" do
       reserve
       reserve(notes: "otra nota")
@@ -202,12 +208,12 @@ RSpec.describe "API pública v1: reservar una cita" do
         end
       end
 
-      response "400", "sin Idempotency-Key" do
-        let(:"Idempotency-Key") { nil }
+      response "400", "Idempotency-Key que no es un UUID" do
+        let(:"Idempotency-Key") { "no-es-uuid" }
 
         schema "$ref" => "#/components/schemas/Problem"
 
-        run_test! { |response| expect(response.parsed_body).to include("code" => "idempotency.key_required") }
+        run_test! { |response| expect(response.parsed_body).to include("code" => "idempotency.key_invalid") }
       end
 
       response "404", "slug desconocido, puerta cerrada o dato del catálogo que no aplica: siempre el mismo cuerpo" do
@@ -219,9 +225,9 @@ RSpec.describe "API pública v1: reservar una cita" do
       end
 
       response "409", "la hora acaba de ocuparse" do
-        before do
+        let!(:taken) do
           other = create_in(world.organization, :customer, company: world.company_a)
-          create_in(world.organization, :appointment, professional:, branch: world.branch_a1, customer_id: other.id,
+          create_in(world.organization, :appointment, professional:, branch: world.branch_a1, customer: other,
                                                       starts_at: Time.utc(2026, 11, 16, 16), ends_at: Time.utc(2026, 11, 16, 16, 30))
         end
 

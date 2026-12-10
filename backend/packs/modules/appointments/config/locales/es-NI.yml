@@ -93,6 +93,17 @@ es-NI:
           invalid: "el motivo debe ser customer_request, professional_unavailable, business_decision u other"
     booking:
       errors:
+        customer:
+          full_name:
+            blank: "escriba su nombre"
+            too_short: "el nombre debe tener al menos 2 caracteres"
+            too_long: "el nombre no puede superar los 120 caracteres"
+          phone:
+            blank: "escriba su teléfono"
+            invalid: "el teléfono no es válido"
+          email:
+            invalid: "el correo no es válido"
+            too_long: "el correo no puede superar los 254 caracteres"
         customer_id:
           invalid: "el cliente no existe, está archivado o no es de la empresa"
         source:

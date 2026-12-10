@@ -280,6 +280,69 @@ OpenapiComponents.register(
     required: %i[starts_at ends_at professional_id resource_id],
     additionalProperties: false
   },
+  PublicAppointmentInput: {
+    type: :object,
+    description: "Reserva desde la página pública. `professional_id` es el profesional concreto del hueco elegido (también con «Cualquiera»). " \
+                 "`customer.phone` es el número nacional (8 dígitos en Nicaragua). `reminders` es el consentimiento para recordatorios por canal: " \
+                 "nunca marcado por defecto; `email` solo con un correo escrito.",
+    properties: {
+      branch_id: { type: :string, format: :uuid },
+      service_ids: { type: :array, items: { type: :string, format: :uuid }, minItems: 1, maxItems: 5, description: "En el orden en que se harán" },
+      professional_id: { type: :string, format: :uuid },
+      starts_at: { type: :string, format: "date-time", description: "Inicio del hueco elegido, con desplazamiento" },
+      customer: {
+        type: :object,
+        properties: {
+          full_name: { type: :string, minLength: 2, maxLength: 120 },
+          phone: { type: :string, example: "88772210" },
+          email: { type: :string, nullable: true, maxLength: 254 }
+        },
+        required: %i[full_name phone],
+        additionalProperties: false
+      },
+      notes: { type: :string, nullable: true, maxLength: 500, description: "Nota para el negocio" },
+      reminders: {
+        type: :object,
+        properties: { whatsapp: { type: :boolean, default: false }, email: { type: :boolean, default: false } },
+        additionalProperties: false
+      }
+    },
+    required: %i[branch_id service_ids professional_id starts_at customer],
+    additionalProperties: false
+  },
+  PublicAppointment: {
+    type: :object,
+    description: "La cita reservada desde la página pública. Nunca incluye datos del cliente.",
+    properties: {
+      id: { type: :string, format: :uuid },
+      starts_at: { type: :string, format: "date-time", description: "UTC" },
+      ends_at: { type: :string, format: "date-time", description: "UTC" },
+      branch: {
+        type: :object,
+        properties: { id: { type: :string, format: :uuid }, name: { type: :string }, address: { type: :string, nullable: true } },
+        required: %i[id name address], additionalProperties: false
+      },
+      professional: {
+        type: :object,
+        properties: { id: { type: :string, format: :uuid }, display_name: { type: :string } },
+        required: %i[id display_name], additionalProperties: false
+      },
+      services: {
+        type: :array,
+        items: {
+          type: :object,
+          properties: {
+            id: { type: :string, format: :uuid }, name: { type: :string }, duration_minutes: { type: :integer },
+            price_minor: { type: :integer, format: :int64, minimum: 0 }
+          },
+          required: %i[id name duration_minutes price_minor], additionalProperties: false
+        }
+      },
+      total: { "$ref" => "#/components/schemas/AvailabilityPrice" }
+    },
+    required: %i[id starts_at ends_at branch professional services total],
+    additionalProperties: false
+  },
   AvailabilityPrice: {
     type: :object,
     description: "Precio total de los servicios pedidos en la sucursal (con sus overrides): entero en unidades menores y moneda.",
