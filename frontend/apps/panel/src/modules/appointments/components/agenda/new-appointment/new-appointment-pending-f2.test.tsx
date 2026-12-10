@@ -1,6 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
+import { onlineManager } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
+import { problem } from "../../../../../test/fixtures";
 import { service as catalogService } from "../../../../../test/fixtures";
 import { renderApp } from "../../../../../test/render-app";
 import { server } from "../../../../../test/server";
@@ -109,5 +111,43 @@ describe("Nueva cita: pendientes de la primera versión", () => {
 
     const missing = await within(summary(dialog)).findByText(/^Falta:/);
     expect(missing.closest("[role=status]")).not.toBeNull();
+  });
+
+  it("si los precios de la sucursal no se leyeron, el aviso deja reintentar y al lograrlo los muestra", async () => {
+    backend({ overrides: { s1: { price_minor: 40_000 } } });
+    server.use(
+      http.get(
+        "*/service_overrides",
+        () => HttpResponse.json(problem(500, "internal.error"), { status: 500 }),
+        { once: true },
+      ),
+    );
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+    const notice = await within(dialog).findByText(/precios ni las duraciones/);
+
+    await user.click(within(notice.parentElement!).getByRole("button", { name: "Reintentar" }));
+
+    await waitFor(() => expect(within(dialog).queryByText(/precios ni las duraciones/)).toBeNull());
+    expect((await service(dialog, /Corte de dama/)).textContent).toMatch(/C\$\s?400/);
+  });
+
+  it("al volver la red con los precios caídos, la lista de servicios no se vacía mientras se releen", async () => {
+    backend();
+    server.use(
+      http.get("*/service_overrides", () =>
+        HttpResponse.json(problem(500, "internal.error"), { status: 500 }),
+      ),
+    );
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+    await service(dialog, /Corte de dama/);
+    server.use(http.get("*/service_overrides", () => delay("infinite")));
+
+    act(() => onlineManager.setOnline(false));
+    act(() => onlineManager.setOnline(true));
+
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+    expect(within(dialog).getByRole("checkbox", { name: /Corte de dama/ })).toBeTruthy();
   });
 });
