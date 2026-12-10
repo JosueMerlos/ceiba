@@ -74,11 +74,15 @@ module Api
         end
 
         def filtered_rows
-          status = params[:status]
+          status = params[:status].presence
           raise ActionController::BadRequest, "status no es un estado de fila" unless status.nil? || ::Imports::Row::STATUSES.include?(status)
 
+          notices = params[:notices]
+          raise ActionController::BadRequest, "notices debe ser true o false" unless notices.nil? || %w[true false].include?(notices)
+
           scope = batch.rows.unscope(:order)
-          status ? scope.where(status:) : scope
+          scope = scope.where(status:) if status
+          notices == "true" ? scope.where(status: ::Imports::Row::APPLIED).where.not(error_codes: {}) : scope
         end
 
         def render_batch(batch, status: :ok)

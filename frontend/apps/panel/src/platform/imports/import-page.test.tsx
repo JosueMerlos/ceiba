@@ -317,7 +317,11 @@ describe("importación desde CSV", () => {
     await user.click(await screen.findByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Importar 97 filas" }));
 
-    const notices = await screen.findByRole("list", { name: "Filas con avisos" }, { timeout: 5000 });
+    const notices = await screen.findByRole(
+      "list",
+      { name: "Filas con avisos" },
+      { timeout: 5000 },
+    );
     expect(within(notices).getByRole("listitem").textContent).toBe(
       "Fila 3: Consentimiento para recordatorios: el cliente retiró ese consentimiento: no se vuelve a registrar",
     );

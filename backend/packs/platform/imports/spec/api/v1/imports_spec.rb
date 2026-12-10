@@ -166,6 +166,7 @@ RSpec.describe "API v1: importaciones" do
             end
           end.id
         end
+        let(:status) { "" } # unset: rswag would otherwise send the response helper's status
         let(:notices) { true }
         schema rows_schema
 

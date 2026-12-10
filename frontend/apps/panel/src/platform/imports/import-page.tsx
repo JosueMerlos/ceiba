@@ -15,6 +15,7 @@ import {
   useConfirmImport,
   useImportProgress,
   useBatchRows,
+  type RowFilter,
   useUploadImport,
   type DuplicateMode,
   type ImportBatch,
@@ -333,13 +334,13 @@ function RowErrors({
 }: {
   branchId: string;
   batch: ImportBatch;
-  status: "rejected" | "failed";
+  status: RowFilter;
   title: string;
 }) {
   const { t } = useTranslation("imports");
   const id = useId();
   const rows = useBatchRows(branchId, batch, status, true);
-  if (!rows.data) return null;
+  if (!rows.data || rows.data.pages[0]?.data.length === 0) return null;
 
   return (
     <section className="grid gap-2">
@@ -527,6 +528,14 @@ function Outcome({
           batch={batch}
           status="failed"
           title={t("report.failedTitle")}
+        />
+      ) : null}
+      {batch.consent_declared_at ? (
+        <RowErrors
+          branchId={branchId}
+          batch={batch}
+          status="notices"
+          title={t("report.noticesTitle")}
         />
       ) : null}
       <div className="flex flex-wrap gap-2">

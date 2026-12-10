@@ -29,7 +29,9 @@ OpenapiComponents.register(
     properties: {
       row_number: { type: :integer, minimum: 2 },
       status: { type: :string, enum: %w[ready rejected created updated restored skipped failed] },
-      error_codes: { type: :object, additionalProperties: { type: :string }, description: "Columna => código del error, nunca el valor" },
+      error_codes: { type: :object, additionalProperties: { type: :string },
+                     description: "Columna => código, nunca el valor. En una fila rechazada o fallida, por qué no se importó; en una " \
+                                  "escrita (`created`, `updated`, `restored`, `skipped`), el aviso de lo que pedía y no se hizo" },
       values: { type: :object, nullable: true, additionalProperties: { type: :string, nullable: true },
                 description: "Celdas de la fila por columna; solo mientras el lote está en previsualización y no ha vencido" }
     },

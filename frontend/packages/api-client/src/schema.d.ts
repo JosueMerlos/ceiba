@@ -5556,6 +5556,8 @@ export interface paths {
             parameters: {
                 query?: {
                     status?: "ready" | "rejected" | "created" | "updated" | "restored" | "skipped" | "failed";
+                    /** @description Solo las filas escritas que llevan un aviso (lo que la fila pedía y no se hizo) */
+                    notices?: boolean;
                     limit?: number;
                     after?: string;
                 };
@@ -5570,7 +5572,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description las filas rechazadas */
+                /** @description las filas escritas con un aviso */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6769,7 +6771,7 @@ export interface components {
         };
         /** @description Una fila de datos del archivo. `row_number` es su línea en la hoja (el encabezado es la 1). */
         ImportRow: {
-            /** @description Columna => código del error, nunca el valor */
+            /** @description Columna => código, nunca el valor. En una fila rechazada o fallida, por qué no se importó; en una escrita (`created`, `updated`, `restored`, `skipped`), el aviso de lo que pedía y no se hizo */
             error_codes: {
                 [key: string]: string;
             };

@@ -99,6 +99,7 @@ export const imports = {
     skipped: "{{count}} omitidos",
     failedRows: "{{count}} no se pudieron importar",
     failedTitle: "Filas que no se importaron",
+    noticesTitle: "Filas con avisos",
     rejected: "{{count}} con errores en el archivo",
     another: "Importar otro archivo",
     toCustomers: "Ver clientes",

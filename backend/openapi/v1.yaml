@@ -1193,7 +1193,7 @@ components:
         error_codes:
           additionalProperties:
             type: string
-          description: Columna => código del error, nunca el valor
+          description: Columna => código, nunca el valor. En una fila rechazada o fallida, por qué no se importó; en una escrita (`created`, `updated`, `restored`, `skipped`), el aviso de lo que pedía y no se hizo
           type: object
         row_number:
           minimum: 2
@@ -6883,6 +6883,12 @@ paths:
           - skipped
           - failed
           type: string
+      - description: Solo las filas escritas que llevan un aviso (lo que la fila pedía y no se hizo)
+        in: query
+        name: notices
+        required: false
+        schema:
+          type: boolean
       - in: query
         name: limit
         required: false
@@ -6912,7 +6918,7 @@ paths:
                 - data
                 - page
                 type: object
-          description: las filas rechazadas
+          description: las filas escritas con un aviso
       security:
       - cookieAuth: []
       summary: Filas de un lote, por número de fila
