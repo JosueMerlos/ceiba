@@ -184,6 +184,46 @@ RSpec.describe "API pública v1: reservar una cita" do
     end
   end
 
+  describe "consentimiento de recordatorios" do
+    def consents
+      with_tenant(world.organization) { Notifications::CustomerConsent.where(company_id: world.company_a.id).to_a }
+    end
+
+    it "registra cada canal marcado con origen public_booking, la IP y el navegador de la petición", :aggregate_failures do
+      reserve(reminders: { whatsapp: true, email: true })
+
+      expect(response).to have_http_status(:created)
+      expect(consents.map { [ it.purpose, it.channel, it.source, it.evidence.keys.sort ] }).to contain_exactly(
+        [ "appointment_reminders", "whatsapp", "public_booking", %w[ip user_agent] ],
+        [ "appointment_reminders", "email", "public_booking", %w[ip user_agent] ]
+      )
+    end
+
+    it "sin casillas no registra ninguno" do
+      reserve
+
+      expect([ response.status, consents ]).to eq([ 201, [] ])
+    end
+
+    it "la casilla de correo sin correo es un 422 en reminders.email" do
+      reserve(customer: visitor.except(:email), reminders: { whatsapp: false, email: true })
+
+      expect(response.parsed_body["errors"]).to contain_exactly(a_hash_including("field" => "reminders.email", "code" => "email_required"))
+    end
+
+    it "responde igual a un cliente con otro correo que a uno nuevo, aunque solo al nuevo le registre el correo" do
+      reserve(reminders: { whatsapp: true, email: true })
+      new_customer = [ response.status, response.parsed_body["data"].except("id") ]
+      with_tenant(world.organization) { Appointments::Appointment.delete_all && Notifications::CustomerConsent.delete_all && Customers::Customer.delete_all }
+      create_in(world.organization, :customer, company: world.company_a, phone_e164: "+50588772210", email: "otra@correo.com")
+
+      reserve(key: SecureRandom.uuid, reminders: { whatsapp: true, email: true })
+
+      expect([ response.status, response.parsed_body["data"].except("id") ]).to eq(new_customer)
+      expect(consents.map(&:channel)).to eq(%w[whatsapp])
+    end
+  end
+
   describe "lo que sí se dice" do
     it "`professional_id = any` es un 422 any_not_allowed: la página envía el profesional concreto del hueco" do
       reserve(professional_id: "any")

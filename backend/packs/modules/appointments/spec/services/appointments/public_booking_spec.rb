@@ -92,4 +92,65 @@ RSpec.describe Appointments::PublicBooking do
       expect(Customers::Customer.find(appointment.customer_id).email).to be_nil
     end
   end
+
+  describe "consentimiento de recordatorios por canal" do
+    let(:evidence) { { ip: "190.212.10.4", user_agent: "Mozilla/5.0" } }
+
+    def consent(appointment, channel)
+      Notifications::Consent.current(company:, customer: appointment.customer_id, purpose: "appointment_reminders", channel:)
+    end
+
+    def channels(appointment) = %w[whatsapp email].select { consent(appointment, it) }
+
+    it "sin casillas marcadas no registra ningún consentimiento" do
+      expect(channels(book(reminders: { whatsapp: false, email: false }, evidence:))).to be_empty
+    end
+
+    it "con correo y solo la casilla de correo lo registra por correo y no por WhatsApp", :aggregate_failures do
+      appointment = book(reminders: { whatsapp: false, email: true }, evidence:)
+      record = consent(appointment, "email")
+
+      expect(channels(appointment)).to eq(%w[email])
+      expect(record.source).to eq("public_booking")
+      expect(record.evidence).to eq("ip" => "190.212.10.4", "user_agent" => "Mozilla/5.0")
+    end
+
+    it "con solo WhatsApp lo registra por WhatsApp" do
+      expect(channels(book(reminders: { whatsapp: true, email: false }, evidence:))).to eq(%w[whatsapp])
+    end
+
+    it "rechaza la casilla de correo sin correo escrito, sin crear nada" do
+      expect do
+        expect(errors_of(customer: visitor(email: nil), reminders: { email: true })).to include(field: :"reminders.email", code: :email_required)
+      end.not_to(change { rows })
+    end
+
+    it "no deja consentimientos si el hueco ya estaba tomado" do
+      book(customer: visitor(phone: "88770000"))
+
+      expect { book(reminders: { whatsapp: true, email: true }, evidence:) }.to raise_error(Appointments::SlotUnavailable)
+      expect(Notifications::CustomerConsent.count).to eq(0)
+    end
+
+    it "al cliente sin correo le guarda el escrito y registra el consentimiento por correo" do
+      create(:customer, company:, phone_e164: "+50588772210", email: nil)
+
+      expect(channels(book(reminders: { whatsapp: true, email: true }, evidence:))).to eq(%w[whatsapp email])
+    end
+
+    it "al cliente con otro correo no le registra consentimiento por correo ni le cambia el correo", :aggregate_failures do
+      customer = create(:customer, company:, phone_e164: "+50588772210", email: "registrado@correo.com")
+
+      appointment = book(reminders: { whatsapp: true, email: true }, evidence:)
+
+      expect(channels(appointment)).to eq(%w[whatsapp])
+      expect(customer.reload.email).to eq("registrado@correo.com")
+    end
+
+    it "al cliente con el mismo correo, con otras mayúsculas, le registra el consentimiento por correo" do
+      create(:customer, company:, phone_e164: "+50588772210", email: "mariela@correo.com")
+
+      expect(channels(book(customer: visitor(email: "Mariela@Correo.com"), reminders: { email: true }, evidence:))).to eq(%w[email])
+    end
+  end
 end
