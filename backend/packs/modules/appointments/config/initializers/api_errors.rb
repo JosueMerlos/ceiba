@@ -28,6 +28,8 @@ Rails.application.config.to_prepare do
         { field: entry[:field], code: entry[:code], message: }
       end
     })
+  Api::ErrorRegistry.register(Appointments::ScheduleBranchWithoutHours, status: :unprocessable_content,
+    code: "appointments.schedule_branch_without_hours")
   Api::ErrorRegistry.register(Appointments::Agenda::InvalidRequest, status: :unprocessable_content, code: "appointments.agenda_invalid",
     errors: field_errors.call("agenda"))
 end
