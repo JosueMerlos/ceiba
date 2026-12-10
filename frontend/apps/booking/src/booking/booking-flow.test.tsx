@@ -319,6 +319,31 @@ describe("respuestas del servidor y navegación", () => {
     expect(screen.getByRole("heading", { name: "¿A qué hora?" })).toBeTruthy();
   });
 
+  test("un móvil válido de cualquier prefijo nicaragüense se envía: el servidor es el que decide", async () => {
+    await toDetails();
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "6355 1234" } });
+
+    fireEvent.click(footerButton());
+
+    await screen.findByRole("heading", { name: "¡Listo, Mariela!" });
+    expect(posted[0]!.body).toMatchObject({ customer: { phone: "63551234" } });
+  });
+
+  test("tras un conflicto y «adelante», tocar una hora no abre el formulario sin pasar por «Continuar»", async () => {
+    serve({
+      onBook: () => HttpResponse.json({ code: "appointments.slot_unavailable" }, { status: 409 }),
+    });
+    await toDetails();
+    fireEvent.click(footerButton());
+    await screen.findByRole("heading", { name: "¿A qué hora?" });
+    window.dispatchEvent(new PopStateEvent("popstate", { state: { bookingStep: 3 } }));
+
+    fireEvent.click(await screen.findByRole("button", { name: time("2:00 p. m.") }));
+
+    expect(screen.getByRole("heading", { name: "¿A qué hora?" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Sus datos" })).toBeNull();
+  });
+
   test("sin crypto.randomUUID (navegadores viejos) llega igual al paso 3 con una clave UUID", async () => {
     const original = crypto.randomUUID;
     Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
