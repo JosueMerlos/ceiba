@@ -4,8 +4,7 @@ import { page } from "../test/fixtures";
 import { server } from "../test/server";
 import { fetchBookingPage } from "./public-api";
 
-type Prefetched = { url: string; response: Promise<Response> };
-const win = window as unknown as { __bookingPage?: Prefetched };
+const win = window;
 afterEach(() => delete win.__bookingPage);
 
 describe("fetchBookingPage", () => {

@@ -12,7 +12,7 @@ export function BookingSheets({ flow }: { flow: BookingFlow }) {
   const hoursLine = useHoursLine();
   const { state, page, branch } = flow;
   const name = page.branding.brand_name ?? page.company.name;
-  const close = () => flow.set({ sheet: null });
+  const close = () => flow.openSheet(null);
   const titles = {
     branches: t("sheet.branches"),
     contact: t("sheet.contact", { name }),

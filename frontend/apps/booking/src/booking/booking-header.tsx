@@ -35,7 +35,7 @@ export function FullHeader({ flow }: { flow: BookingFlow }) {
         {branch.phone_e164 && (
           <button
             type="button"
-            onClick={() => flow.set({ sheet: "contact" })}
+            onClick={() => flow.openSheet("contact")}
             aria-label={t("header.contactAria", { name })}
             className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-background text-foreground"
           >
@@ -46,7 +46,7 @@ export function FullHeader({ flow }: { flow: BookingFlow }) {
       {page.branches.length > 1 ? (
         <button
           type="button"
-          onClick={() => flow.set({ sheet: "branches" })}
+          onClick={() => flow.openSheet("branches")}
           aria-label={t("header.branchAria", { name: branch.name })}
           className={BRANCH_BOX}
         >

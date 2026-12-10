@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { type BookedAppointment, createBooking, fetchAvailability } from "../api/public-api";
+import {
+  type BookedAppointment,
+  createBooking,
+  fetchAvailability,
+  isAbort,
+} from "../api/public-api";
 import {
   addDays,
   type BookingPage,
@@ -15,7 +20,15 @@ import {
 
 export type Step = 1 | 2 | 3 | 4;
 export type Sheet = "branches" | "contact" | "notice" | null;
-export type SubmitError = "failed" | "rejected" | null;
+/** Where the last attempt to book stands; only the form (step 3) shows it. */
+export type Submission =
+  | { status: "idle" }
+  | { status: "submitting" }
+  | { status: "limited" }
+  | { status: "failed" }
+  | { status: "rejected"; fields: string[] }
+  | { status: "closed" };
+const IDLE: Submission = { status: "idle" };
 export const ANYONE = "any";
 
 interface State {
@@ -35,19 +48,15 @@ interface State {
   remindWhatsapp: boolean;
   remindEmail: boolean;
   conflict: boolean;
-  limited: boolean;
-  error: SubmitError;
-  /** The fields the server refused, when `error` is "rejected". */
-  rejected: string[];
-  /** The server stopped taking bookings while the visitor was in the flow. */
-  closed: boolean;
-  submitting: boolean;
+  submission: Submission;
   booked: BookedAppointment | null;
   idempotencyKey: string | null;
   sheet: Sheet;
 }
 
 const patch = (state: State, change: Partial<State>): State => ({ ...state, ...change });
+type DetailField =
+  "name" | "phone" | "email" | "note" | "noteOpen" | "remindWhatsapp" | "remindEmail";
 const slotKey = (slot: Slot) => `${slot.starts_at}|${slot.professional_id}`;
 
 function fresh(branchId: string, today: string): State {
@@ -68,11 +77,7 @@ function fresh(branchId: string, today: string): State {
     remindWhatsapp: false,
     remindEmail: false,
     conflict: false,
-    limited: false,
-    error: null,
-    rejected: [],
-    closed: false,
-    submitting: false,
+    submission: IDLE,
     booked: null,
     idempotencyKey: null,
     sheet: null,
@@ -122,7 +127,7 @@ function useAvailability(
     )
       .then((slots) => setState({ key, status: "ready", slots }))
       .catch((error: unknown) => {
-        if ((error as Error).name !== "AbortError") setState({ key, status: "error", slots: [] });
+        if (!isAbort(error)) setState({ key, status: "error", slots: [] });
       });
     return () => controller.abort();
     // `key` stands for `query`, which is rebuilt on every render.
@@ -196,7 +201,7 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
         set({
           step: Math.min(step, 3) as Step,
           sheet: null,
-          ...(step < 3 ? { limited: false, error: null, rejected: [] } : {}),
+          ...(step < 3 ? { submission: IDLE } : {}),
         });
     };
     window.addEventListener("popstate", onPop);
@@ -216,16 +221,24 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
   };
   const chooseBranch = (at: Branch) =>
     set({ branchId: at.id, day: todayAt(at), sheet: null, slot: null });
+  // Any change of who or when drops the chosen slot and the "it was just taken" notice with it.
+  const pickProfessional = (id: string) => set({ professionalId: id, slot: null, conflict: false });
+  const pickDay = (day: string) => set({ day, slot: null, conflict: false });
+  const pickSlot = (slot: Slot) => set({ slot, conflict: false });
+  const pickCategory = (category: string | null) => set({ category });
+  const openSheet = (sheet: Sheet) => set({ sheet });
+  const editDetails = (change: Partial<Pick<State, DetailField>>) => set(change);
 
   const toDetails = () =>
     // A new key for each visit to the form: another slot is another request, never a replay of the previous one.
-    go(3, { idempotencyKey: newIdempotencyKey(), error: null, rejected: [], conflict: false });
+    go(3, { idempotencyKey: newIdempotencyKey(), submission: IDLE, conflict: false });
 
   async function confirm() {
-    if (busy.current || state.limited || missing.length > 0 || !state.slot || !state.idempotencyKey)
+    const limited = state.submission.status === "limited";
+    if (busy.current || limited || missing.length > 0 || !state.slot || !state.idempotencyKey)
       return;
     busy.current = true;
-    set({ submitting: true, error: null, rejected: [] });
+    set({ submission: { status: "submitting" } });
     const email = state.email.trim();
     const result = await createBooking(
       slug,
@@ -244,12 +257,12 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
     switch (result.status) {
       case "booked":
         window.history.replaceState({ bookingStep: 4 }, "");
-        set({ submitting: false, step: 4, booked: result.appointment });
+        set({ submission: IDLE, step: 4, booked: result.appointment });
         return;
       case "taken":
         // Back to the slots through history, so the back button keeps matching the screen.
         set({
-          submitting: false,
+          submission: IDLE,
           conflict: true,
           slot: null,
           // The form's key belongs to the slot just lost; the next slot gets a new one from "Continuar".
@@ -259,23 +272,16 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
         window.history.back();
         availability.refresh();
         return;
-      case "limited":
-        set({ submitting: false, limited: true });
-        return;
       case "rejected":
-        set({ submitting: false, error: "rejected", rejected: result.fields });
-        return;
-      case "closed":
-        set({ submitting: false, closed: true });
+        set({ submission: { status: "rejected", fields: result.fields } });
         return;
       default:
-        set({ submitting: false, error: "failed" });
+        set({ submission: { status: result.status } });
     }
   }
 
   return {
     state,
-    set,
     page,
     branch,
     today,
@@ -293,6 +299,12 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
     go,
     toggleService,
     chooseBranch,
+    pickProfessional,
+    pickDay,
+    pickSlot,
+    pickCategory,
+    openSheet,
+    editDetails,
     toDetails,
     confirm,
     restart: () => {

@@ -40,7 +40,7 @@ export function ServicesStep({ flow }: { flow: BookingFlow }) {
               key={category ?? "all"}
               type="button"
               aria-pressed={state.category === category}
-              onClick={() => flow.set({ category })}
+              onClick={() => flow.pickCategory(category)}
               className={chip(state.category === category)}
             >
               {category ?? t("services.all")}

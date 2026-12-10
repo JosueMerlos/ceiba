@@ -11,13 +11,21 @@ const JSON_HEADERS = { Accept: "application/json" };
 export type PageResult =
   { status: "ready"; page: BookingPage } | { status: "not-found" } | { status: "error" };
 
-/** The request public/prefetch.js started before the app's JS arrived, taken once and only for the same URL. */
-function takePrefetched(url: string): Promise<Response> | null {
-  const holder = window as unknown as {
+declare global {
+  interface Window {
+    /** Set by public/prefetch.js, which starts the page's request before the app's JS arrives. */
     __bookingPage?: { url: string; response: Promise<Response> };
-  };
-  const prefetched = holder.__bookingPage;
-  delete holder.__bookingPage;
+  }
+}
+
+/** Whether a fetch failed because its signal was aborted (a newer request replaced it). */
+export const isAbort = (error: unknown) =>
+  error instanceof DOMException && error.name === "AbortError";
+
+/** The request public/prefetch.js started, taken once and only for the same URL. */
+function takePrefetched(url: string): Promise<Response> | null {
+  const prefetched = window.__bookingPage;
+  delete window.__bookingPage;
   return prefetched?.url === url
     ? prefetched.response.catch(() => fetch(url, { headers: JSON_HEADERS }))
     : null;
@@ -32,7 +40,7 @@ export async function fetchBookingPage(slug: string, signal?: AbortSignal): Prom
     const { data } = (await response.json()) as { data: BookingPage };
     return { status: "ready", page: data };
   } catch (error) {
-    if ((error as Error).name === "AbortError") throw error;
+    if (isAbort(error)) throw error;
     return { status: "error" };
   }
 }

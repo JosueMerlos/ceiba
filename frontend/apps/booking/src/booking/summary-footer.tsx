@@ -2,7 +2,7 @@ import { formatDuration, formatList, useTranslation } from "@ceiba/i18n";
 import { money } from "../flow/format";
 import type { MissingDetail } from "../flow/model";
 import type { BookingFlow } from "../flow/use-booking-flow";
-import { useWhenShort, useWithLine } from "./details-step";
+import { useWhenShort, useWithLine } from "../flow/use-summary-lines";
 import { ui } from "./ui";
 
 const MISSING_KEYS = {
@@ -15,6 +15,8 @@ const MISSING_KEYS = {
 export function SummaryFooter({ flow }: { flow: BookingFlow }) {
   const { t } = useTranslation("booking");
   const { state, chosen, page } = flow;
+  const submitting = state.submission.status === "submitting";
+  const limited = state.submission.status === "limited";
   const whenShort = useWhenShort(flow);
   const withLine = useWithLine(flow);
   const currency = page.company.currency;
@@ -61,9 +63,9 @@ export function SummaryFooter({ flow }: { flow: BookingFlow }) {
     }
     const missing = flow.missing.map((detail) => t(MISSING_KEYS[detail]));
     return {
-      ready: missing.length === 0 && !state.limited && !state.submitting,
-      label: t(state.submitting ? "footer.booking" : "footer.confirm"),
-      main: state.limited
+      ready: missing.length === 0 && !limited && !submitting,
+      label: t(submitting ? "footer.booking" : "footer.confirm"),
+      main: limited
         ? t("footer.waitLimited")
         : missing.length > 0
           ? t("footer.missing", { list: formatList(missing) })
@@ -78,7 +80,7 @@ export function SummaryFooter({ flow }: { flow: BookingFlow }) {
     <footer className="flex shrink-0 flex-col gap-2.5 border-t border-border bg-background px-4 pt-3 pb-4 shadow-[0_-8px_24px_color-mix(in_oklab,var(--foreground)_6%,transparent)]">
       <div aria-live="polite" className="flex min-h-[38px] flex-col justify-center gap-0.5">
         <span
-          className={`text-[15px] ${ready || state.submitting ? "font-bold text-foreground" : "font-semibold text-muted-foreground"}`}
+          className={`text-[15px] ${ready || submitting ? "font-bold text-foreground" : "font-semibold text-muted-foreground"}`}
         >
           {main}
         </span>
@@ -90,14 +92,14 @@ export function SummaryFooter({ flow }: { flow: BookingFlow }) {
         aria-disabled={!ready}
         onClick={() => ready && action()}
         className={
-          state.submitting
+          submitting
             ? `${ui.primary} cursor-progress opacity-85`
             : ready
               ? ui.primary
               : ui.primaryOff
         }
       >
-        {state.submitting && (
+        {submitting && (
           <span
             aria-hidden="true"
             className="size-[18px] animate-spin rounded-full border-[2.5px] border-primary-foreground/40 border-t-primary-foreground motion-reduce:animate-none"

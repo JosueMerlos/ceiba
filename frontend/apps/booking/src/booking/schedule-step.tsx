@@ -85,7 +85,7 @@ function WhoSection({ flow }: { flow: BookingFlow }) {
   const atBranch = page.professionals.filter((person) =>
     person.branch_ids.includes(branch.id),
   ).length;
-  const pick = (id: string) => flow.set({ professionalId: id, slot: null, conflict: false });
+  const pick = (id: string) => flow.pickProfessional(id);
   const people = [{ id: ANYONE, display_name: t("schedule.anyone") }, ...capable];
   const hint = [
     chosenProfessional
@@ -172,7 +172,7 @@ function DaySection({ flow }: { flow: BookingFlow }) {
                     ? t("schedule.dayAriaClosed", { day: label })
                     : label
               }
-              onClick={() => !closed && flow.set({ day, slot: null, conflict: false })}
+              onClick={() => !closed && flow.pickDay(day)}
               className={`flex h-[72px] w-14 shrink-0 flex-col items-center justify-center gap-[3px] rounded-xl ${
                 selected
                   ? "bg-primary text-primary-foreground"
@@ -244,20 +244,12 @@ function TimeSlots({ flow }: { flow: BookingFlow }) {
             : t("schedule.noNext")}
         </p>
         {nextDay && (
-          <button
-            type="button"
-            onClick={() => flow.set({ day: nextDay, slot: null })}
-            className={ui.soft}
-          >
+          <button type="button" onClick={() => flow.pickDay(nextDay)} className={ui.soft}>
             {t("schedule.seeDay", { day: dayName(nextDay) })}
           </button>
         )}
         {chosenProfessional && (
-          <button
-            type="button"
-            onClick={() => flow.set({ professionalId: ANYONE, slot: null })}
-            className={ui.ghost}
-          >
+          <button type="button" onClick={() => flow.pickProfessional(ANYONE)} className={ui.ghost}>
             {t("schedule.tryAnyone")}
           </button>
         )}
@@ -284,7 +276,7 @@ function TimeSlots({ flow }: { flow: BookingFlow }) {
                 type="button"
                 aria-pressed={isChosen(slot)}
                 aria-label={formatTime(slot.starts_at, zone)}
-                onClick={() => flow.set({ slot, conflict: false })}
+                onClick={() => flow.pickSlot(slot)}
                 className={`h-12 rounded-[10px] text-[15px] font-semibold tabular-nums ${
                   isChosen(slot)
                     ? "bg-primary text-primary-foreground"

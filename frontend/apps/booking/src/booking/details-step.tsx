@@ -1,30 +1,11 @@
-import { formatList, formatTime, Trans, useTranslation } from "@ceiba/i18n";
-import { groupDigits, shortDay, whatsappLink } from "../flow/format";
+import { formatList, Trans, useTranslation } from "@ceiba/i18n";
+import { groupDigits, whatsappLink } from "../flow/format";
 import { isValidEmail } from "../flow/model";
 import type { BookingFlow } from "../flow/use-booking-flow";
+import { useWhenShort, useWithLine } from "../flow/use-summary-lines";
 import { ClockIcon } from "./icons";
 import { PersonAvatar } from "./person-avatar";
 import { ui } from "./ui";
-
-/** "jue 10 dic · 10:15 a. m. a 11:00 a. m.": the chosen slot in one line. */
-export function useWhenShort(flow: BookingFlow) {
-  const { t } = useTranslation("booking");
-  const slot = flow.state.slot;
-  if (!slot) return "";
-  const zone = flow.branch.time_zone;
-  return t("when.short", {
-    day: shortDay(slot.starts_at, zone),
-    start: formatTime(slot.starts_at, zone),
-    end: formatTime(slot.ends_at, zone),
-  });
-}
-
-export function useWithLine(flow: BookingFlow) {
-  const { t } = useTranslation("booking");
-  if (flow.chosenProfessional)
-    return t("footer.with", { name: flow.chosenProfessional.display_name });
-  return flow.assigned ? t("footer.withAnyone", { name: flow.assigned.display_name }) : "";
-}
 
 const REJECTED_LABELS = {
   "customer.full_name": "details.rejectedName",
@@ -47,13 +28,16 @@ function useRejectedMessage(fields: readonly string[]) {
 
 export function DetailsStep({ flow }: { flow: BookingFlow }) {
   const { t } = useTranslation("booking");
-  const { state, set, branch, page } = flow;
+  const { state, editDetails: set, branch, page } = flow;
   const whenShort = useWhenShort(flow);
   const withLine = useWithLine(flow);
   const who = flow.chosenProfessional ?? flow.assigned;
   const companyName = page.branding.brand_name ?? page.company.name;
   const hasEmail = state.email.trim() !== "" && isValidEmail(state.email);
-  const rejectedMessage = useRejectedMessage(state.rejected);
+  const { submission } = state;
+  const rejectedMessage = useRejectedMessage(
+    submission.status === "rejected" ? submission.fields : [],
+  );
 
   return (
     <div className="flex flex-col gap-4 px-4 pt-4 pb-5">
@@ -71,7 +55,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
         </button>
       </div>
 
-      {state.limited && (
+      {submission.status === "limited" && (
         <div role="alert" className={`${ui.notice} flex-col px-3.5`}>
           <span className="flex gap-2.5">
             <span className="mt-px">
@@ -93,9 +77,9 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
           )}
         </div>
       )}
-      {state.error && (
+      {(submission.status === "failed" || submission.status === "rejected") && (
         <p role="alert" className={`m-0 ${ui.notice}`}>
-          {state.error === "rejected" ? rejectedMessage : t("details.failed")}
+          {submission.status === "rejected" ? rejectedMessage : t("details.failed")}
         </p>
       )}
 
@@ -208,7 +192,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
             notice: (
               <button
                 type="button"
-                onClick={() => set({ sheet: "notice" })}
+                onClick={() => flow.openSheet("notice")}
                 className="border-0 bg-transparent p-0 text-[13px] font-bold text-primary underline"
               />
             ),
