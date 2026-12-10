@@ -274,6 +274,55 @@ describe("importación desde CSV", () => {
     expect(screen.queryByRole("button", { name: "Ver más filas con errores" })).toBeNull();
   });
 
+  it("con la declaración, el reporte lista las filas escritas con un aviso", async () => {
+    manager([...IMPORT_PERMISSIONS, "platform.customer.update"]);
+    const done = batch({
+      status: "completed",
+      created_count: 96,
+      skipped_count: 1,
+      ready_count: 0,
+      rejected_count: 0,
+      warnings: ["consent_not_recorded"],
+      consent_declared_at: "2026-11-23T12:05:00.000Z",
+    });
+    server.use(
+      http.post(IMPORTS, () =>
+        HttpResponse.json(batch({ rejected_count: 0, warnings: ["consent_not_recorded"] }), {
+          status: 201,
+        }),
+      ),
+      http.post(`${IMPORTS}/${batchId}/confirm`, () =>
+        HttpResponse.json(batch({ status: "queued", duplicate_mode: "skip" }), { status: 202 }),
+      ),
+      http.get(`${IMPORTS}/${batchId}`, () => HttpResponse.json(done)),
+      http.get(`${IMPORTS}/${batchId}/rows`, ({ request }) =>
+        HttpResponse.json({
+          data:
+            new URL(request.url).searchParams.get("notices") === "true"
+              ? [
+                  {
+                    row_number: 3,
+                    status: "skipped",
+                    error_codes: { consentimiento_recordatorios: "previously_withdrawn" },
+                    values: null,
+                  },
+                ]
+              : [],
+          page: { has_more: false, next_cursor: null },
+        }),
+      ),
+    );
+    const { user } = await uploadCustomers();
+
+    await user.click(await screen.findByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Importar 97 filas" }));
+
+    const notices = await screen.findByRole("list", { name: "Filas con avisos" }, { timeout: 5000 });
+    expect(within(notices).getByRole("listitem").textContent).toBe(
+      "Fila 3: Consentimiento para recordatorios: el cliente retiró ese consentimiento: no se vuelve a registrar",
+    );
+  });
+
   it("el reporte final lista las filas que no se pudieron importar y por qué", async () => {
     manager();
     server.use(
