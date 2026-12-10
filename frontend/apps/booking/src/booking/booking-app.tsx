@@ -46,7 +46,9 @@ export function BookingApp({ slug, now = new Date() }: { slug: string; now?: Dat
   if (current.status === "not-found") return <NotFound />;
   if (current.status === "error")
     return <LoadError onRetry={() => setRound((value) => value + 1)} />;
-  if (!current.page.company.booking_enabled || current.page.branches.length === 0) {
+  // Nothing to book (booking off, no branch takes it, or no service anyone does) reads the same: call the business.
+  const { company, branches, services } = current.page;
+  if (!company.booking_enabled || branches.length === 0 || services.length === 0) {
     return <ClosedScreen page={current.page} className={SHELL} />;
   }
   return <BookingFlowView page={current.page} slug={slug} now={now} />;
