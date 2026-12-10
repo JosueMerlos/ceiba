@@ -182,6 +182,27 @@ describe("flujo de reserva", () => {
     expect(posted).toHaveLength(1);
   });
 
+  test("tras el aviso de límite, volver al paso 2 y regresar deja confirmar otra vez", async () => {
+    let calls = 0;
+    serve({
+      onBook: () =>
+        ++calls === 1
+          ? HttpResponse.json({ code: "rate_limit.exceeded" }, { status: 429 })
+          : HttpResponse.json({ code: "appointments.slot_unavailable" }, { status: 409 }),
+    });
+    await toDetails();
+    fireEvent.click(footerButton());
+    await screen.findByRole("alert");
+
+    press("Cambiar");
+    await screen.findByRole("heading", { name: "¿A qué hora?" });
+    fireEvent.click(footerButton());
+    await screen.findByRole("heading", { name: "Sus datos" });
+
+    expect(screen.queryByText(/Recibimos varias reservas seguidas/)).toBeNull();
+    expect(footerButton().getAttribute("aria-disabled")).toBe("false");
+  });
+
   test("las casillas de recordatorio empiezan sin marcar y la de correo aparece solo con un correo válido", async () => {
     await toDetails();
     const whatsapp = screen.getByRole("checkbox", {
@@ -270,5 +291,59 @@ describe("estados", () => {
     expect(
       (await screen.findByRole("button", { name: /Cualquiera/ })).getAttribute("aria-pressed"),
     ).toBe("true");
+  });
+});
+
+describe("hojas inferiores", () => {
+  const sheet = () => screen.getByRole("dialog");
+
+  test("contacto: llamar y WhatsApp a la sucursal, sin inyectar estilos en la página", async () => {
+    await renderBooking();
+    const styles = document.head.querySelectorAll("style").length;
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Llamar o escribir a Estética Rosa" }),
+    );
+
+    expect(
+      within(sheet()).getByRole("heading", { name: "Comuníquese con Estética Rosa" }),
+    ).toBeTruthy();
+    expect(
+      within(sheet())
+        .getByRole("link", { name: /Llamar al 2270 1234/ })
+        .getAttribute("href"),
+    ).toBe("tel:+50522701234");
+    expect(
+      within(sheet())
+        .getByRole("link", { name: /WhatsApp 2270 1234/ })
+        .getAttribute("href"),
+    ).toBe("https://wa.me/50522701234");
+    expect(document.head.querySelectorAll("style").length).toBe(styles);
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("sucursal: elegir otra cambia la del encabezado y cierra la hoja", async () => {
+    await renderBooking();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sucursal: Sucursal Centro. Cambiar sucursal" }),
+    );
+    fireEvent.click(within(sheet()).getByRole("button", { name: /Sucursal Altamira/ }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Sucursal: Sucursal Altamira. Cambiar sucursal" }),
+    ).toBeTruthy();
+  });
+
+  test("aviso de privacidad: se abre desde el paso 3 y «Entendido» lo cierra", async () => {
+    await toDetails();
+
+    press("aviso de privacidad");
+
+    expect(within(sheet()).getByText(/Ley 787/)).toBeTruthy();
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Entendido" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
