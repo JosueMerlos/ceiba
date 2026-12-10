@@ -147,6 +147,39 @@ RSpec.describe Appointments::PublicBooking do
       expect(customer.reload.email).to eq("registrado@correo.com")
     end
 
+    {
+      "nuevo" => nil,
+      "sin correo" => { email: nil },
+      "archivado" => { email: "viejo@correo.com", archived_at: Time.utc(2026, 10, 1) }
+    }.each do |label, existing|
+      it "a un cliente #{label} que escribe el correo con mayúsculas le registra el consentimiento por correo" do
+        create(:customer, company:, phone_e164: "+50588772210", **existing) if existing
+
+        expect(channels(book(customer: visitor(email: "Mariela@Correo.com"), reminders: { email: true }, evidence:))).to eq(%w[email])
+      end
+    end
+
+    def withdrawn(customer, channel, source)
+      Notifications::Consent.grant(company:, customer: customer.id, purpose: "appointment_reminders", channel:, source: "staff_entry")
+      Notifications::Consent.revoke(company:, customer: customer.id, purpose: "appointment_reminders", channel:, source:)
+    end
+
+    %w[self_service staff_entry].each do |source|
+      it "no vuelve a otorgar un canal que se retiró (#{source}), y responde igual" do
+        customer = create(:customer, company:, phone_e164: "+50588772210", email: "mariela@correo.com")
+        withdrawn(customer, "whatsapp", source)
+
+        expect(channels(book(reminders: { whatsapp: true, email: true }, evidence:))).to eq(%w[email])
+      end
+    end
+
+    it "vuelve a otorgar un canal que solo se retiró al archivar al cliente" do
+      customer = create(:customer, company:, phone_e164: "+50588772210", email: "mariela@correo.com")
+      withdrawn(customer, "whatsapp", "archive")
+
+      expect(channels(book(reminders: { whatsapp: true }, evidence:))).to eq(%w[whatsapp])
+    end
+
     it "al cliente con el mismo correo, con otras mayúsculas, le registra el consentimiento por correo" do
       create(:customer, company:, phone_e164: "+50588772210", email: "mariela@correo.com")
 

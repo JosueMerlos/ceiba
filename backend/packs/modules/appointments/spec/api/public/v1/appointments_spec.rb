@@ -34,8 +34,8 @@ RSpec.describe "API pública v1: reservar una cita" do
 
   after { travel_back }
 
-  def reserve(slug: self.slug, key: self.key, **overrides)
-    headers = { "CONTENT_TYPE" => "application/json", "HTTP_USER_AGENT" => "Mozilla/5.0 (Android)" }
+  def reserve(slug: self.slug, key: self.key, user_agent: "Mozilla/5.0 (Android)", **overrides)
+    headers = { "CONTENT_TYPE" => "application/json", "HTTP_USER_AGENT" => user_agent }
     headers["Idempotency-Key"] = key if key
     post "/api/public/v1/c/#{slug}/appointments", params: attributes.merge(overrides).to_json, headers:
   end
@@ -197,6 +197,12 @@ RSpec.describe "API pública v1: reservar una cita" do
         [ "appointment_reminders", "whatsapp", "public_booking", %w[ip user_agent] ],
         [ "appointment_reminders", "email", "public_booking", %w[ip user_agent] ]
       )
+    end
+
+    it "guarda el navegador recortado: un anónimo no infla la evidencia" do
+      reserve(user_agent: "M" * 5_000, reminders: { whatsapp: true })
+
+      expect(consents.map { it.evidence["user_agent"].length }).to eq([ 512 ])
     end
 
     it "sin casillas no registra ninguno" do
