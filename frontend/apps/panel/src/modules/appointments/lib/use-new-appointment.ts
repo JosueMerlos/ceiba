@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useCustomerQuery } from "../../../platform/customers/api";
 import type { AgendaProfessional } from "../api/agenda";
 import { useAgendaBranchSchedule, useFreeSlots } from "../api/agenda-availability";
@@ -108,10 +108,19 @@ export function useNewAppointment({
   const overrides = useEveryServiceOverrideQuery(branch.id);
   // The base price and duration are not the branch's: nothing is listed until both are known.
   const servicesLoading = catalog.isPending || (!catalog.isLoadingError && overrides.isPending);
-  const services = useMemo(
+  const active = useMemo(
     () => (servicesLoading ? [] : effectiveServices(catalog.data ?? [], overrides.data ?? [])),
     [servicesLoading, catalog.data, overrides.data],
   );
+  // A chosen service archived meanwhile leaves the catalog but not the selection: it stays listed, to be unmarked.
+  const seen = useRef(new Map<string, (typeof active)[number]>());
+  for (const item of active) seen.current.set(item.id, item);
+  const services = useMemo(() => {
+    const gone = serviceIds.flatMap((id) =>
+      active.some((item) => item.id === id) ? [] : (seen.current.get(id) ?? []),
+    );
+    return gone.length > 0 ? [...active, ...gone] : active;
+  }, [active, serviceIds]);
   const branchValuesUnknown = overrides.isLoadingError;
   const chosenServices = serviceIds.flatMap((id) => services.find((item) => item.id === id) ?? []);
 
@@ -169,7 +178,7 @@ export function useNewAppointment({
   const meta = hasServices && canAttend ? availability.data?.meta : undefined;
   const sum = (field: "duration_minutes" | "price_minor") =>
     branchValuesUnknown ? null : chosenServices.reduce((total, item) => total + item[field], 0);
-  const currency = chosenServices[0]?.currency;
+  const currency = meta?.price.currency ?? chosenServices[0]?.currency;
   const total =
     hasServices && currency
       ? {

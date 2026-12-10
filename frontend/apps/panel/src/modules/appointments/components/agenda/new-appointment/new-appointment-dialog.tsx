@@ -9,7 +9,9 @@ import {
   toast,
 } from "@ceiba/ui";
 import { CalendarDays, Check } from "lucide-react";
-import { useState } from "react";
+import { useIsMutating } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { CREATE_CUSTOMER_KEY } from "../../../api/agenda-customers";
 import type { AgendaAppointment, AgendaProfessional, AgendaResource } from "../../../api/agenda";
 import type { Branch } from "../../../api/catalog";
 import { dayInZone, type PlainDate } from "../../../lib/agenda-time";
@@ -88,10 +90,22 @@ export function NewAppointmentDialog({
     customerId,
   });
   const { timeZone, seed, customer, frozen } = booking;
+  const creatingCustomer = useIsMutating({ mutationKey: CREATE_CUSTOMER_KEY }) > 0;
+  // Leaving the agenda while the booking is in flight unmounts the page that «Agendar otra» would open the modal in.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function submit() {
     const booked = await booking.submit();
     if (!booked) return;
+    const another = mounted.current
+      ? { action: { label: t("agenda.booking.another"), onClick: onBookAnother } }
+      : {};
     toast.success(
       t("agenda.booking.booked", {
         customer: customer?.name ?? t("agenda.customerFallback"),
@@ -99,7 +113,7 @@ export function NewAppointmentDialog({
         time: formatTime(booked.startsAt, timeZone),
         professional: professionalName(booked.professionalId),
       }),
-      { ...BOOKED_TOAST, action: { label: t("agenda.booking.another"), onClick: onBookAnother } },
+      { ...BOOKED_TOAST, ...another },
     );
     onClose();
   }
@@ -121,7 +135,7 @@ export function NewAppointmentDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !booking.isBooking) onClose();
+        if (!open && !booking.isBooking && !creatingCustomer) onClose();
       }}
     >
       <DialogContent

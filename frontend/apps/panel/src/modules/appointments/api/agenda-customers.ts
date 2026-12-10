@@ -10,6 +10,9 @@ const RESULTS = 10;
 const MIN_TERM = 2;
 const PHONE_LIKE = /^[\d\s()+-]+$/;
 
+/** The customer being created from the booking: while it runs, the booking modal does not close. */
+export const CREATE_CUSTOMER_KEY = ["agenda", "create-customer"] as const;
+
 export function useCustomerSearch(branchId: string, term: string) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
@@ -34,6 +37,7 @@ export function useCreateCustomer(branchId: string) {
   const queryClient = useQueryClient();
   const { organizationId, companyId, path } = useCatalogScope();
   return useMutation({
+    mutationKey: [...CREATE_CUSTOMER_KEY, branchId],
     mutationFn: (body: { full_name: string; phone_e164: string }) =>
       unwrap(
         client.POST(CUSTOMERS, {
