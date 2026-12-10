@@ -427,6 +427,7 @@ export const appointments = {
       dayRun: "{{from}}–{{to}}",
       summaryDay: "{{days}}:",
       noSchedule: "Sin horario",
+      loadingSchedule: "Cargando horario",
       closedDay: "Cerrado",
       addSlot: "Agregar franja",
       removeSlot: "Quitar franja",

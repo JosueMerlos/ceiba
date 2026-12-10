@@ -11,6 +11,7 @@ import {
   formatZoneLabel,
   formatZoneName,
   formatCurrency,
+  formatMinor,
   formatDate,
   formatDateTime,
   formatDayMonth,
@@ -40,6 +41,20 @@ describe("formatos es-NI", () => {
   it("formatea córdobas y dólares con su símbolo", () => {
     expect(formatCurrency(1250.5, "NIO")).toMatch(/C\$\s?1,250\.50|NIO\s?1,250\.50/);
     expect(formatCurrency(35, "USD")).toMatch(/US\$\s?35\.00|\$\s?35\.00/);
+  });
+
+  describe("formatMinor", () => {
+    it("lee un monto en unidades menores: 45000 son C$ 450.00", () => {
+      expect(formatMinor(45_000, "NIO")).toBe(formatCurrency(450, "NIO"));
+    });
+
+    it("conserva los centavos", () => {
+      expect(formatMinor(12_345, "USD")).toBe(formatCurrency(123.45, "USD"));
+    });
+
+    it("cero es cero, no un monto vacío", () => {
+      expect(formatMinor(0, "NIO")).toBe(formatCurrency(0, "NIO"));
+    });
   });
 
   it("formatea números con separador de miles", () => {

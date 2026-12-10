@@ -11,7 +11,15 @@ RSpec.describe Appointments::Staff::ReplaceSchedule do
   def hours(**owner) = Appointments::WeeklySchedule.where(**owner).order(:weekday, :starts_at_local).map { [ it.branch_id, it.weekday, it.starts_at_local.strftime("%H:%M"), it.ends_at_local.strftime("%H:%M") ] }
   def slot(weekday, starts, ends) = { weekday:, starts_at_local: starts, ends_at_local: ends }
 
-  before { with_tenant(organization) { create(:professional_branch_assignment, professional:, branch:) } }
+  # Both branches open Monday to Saturday 8–6, like a freshly enabled module: the owners' slots below fit in them.
+  def open_branch(target) = (1..6).each { create(:weekly_schedule, branch: target, weekday: it, starts_at_local: "08:00", ends_at_local: "18:00") }
+
+  before do
+    with_tenant(organization) do
+      create(:professional_branch_assignment, professional:, branch:)
+      [ branch, other_branch ].each { open_branch(it) }
+    end
+  end
 
   it "reemplaza TODAS las franjas del profesional en la sucursal y audita una vez con el antes y el después", :aggregate_failures do
     with_tenant(organization) do
@@ -47,13 +55,12 @@ RSpec.describe Appointments::Staff::ReplaceSchedule do
       create(:professional_branch_assignment, professional: other_professional, branch:)
       create(:weekly_schedule, branch: other_branch, professional:, weekday: 4)
       create(:weekly_schedule, branch:, professional: other_professional)
-      create(:weekly_schedule, branch:)
 
       described_class.call(owner: professional, branch_id: branch.id, slots: [ slot(1, "09:00", "13:00") ])
 
       expect(hours(professional_id: professional.id)).to contain_exactly([ other_branch.id, 4, "09:00", "13:00" ], [ branch.id, 1, "09:00", "13:00" ])
       expect(hours(professional_id: other_professional.id).size).to eq(1)
-      expect(hours(owner_type: "branch").size).to eq(1)
+      expect(hours(owner_type: "branch").size).to eq(12)
     end
   end
 
@@ -120,13 +127,12 @@ RSpec.describe Appointments::Staff::ReplaceSchedule do
   it "reemplaza el horario de la sucursal y el de un recurso", :aggregate_failures do
     with_tenant(organization) do
       chair = create(:resource, branch:)
-      create(:weekly_schedule, branch:, weekday: 1)
 
       described_class.call(owner: Tenancy::Directory.branch!(branch.id, company_id: company.id), branch_id: branch.id, slots: [ slot(2, "08:00", "18:00") ])
-      described_class.call(owner: chair, branch_id: branch.id, slots: [ slot(3, "09:00", "12:00") ])
+      described_class.call(owner: chair, branch_id: branch.id, slots: [ slot(2, "09:00", "12:00") ])
 
-      expect(hours(owner_type: "branch")).to eq([ [ branch.id, 2, "08:00", "18:00" ] ])
-      expect(hours(resource_id: chair.id)).to eq([ [ branch.id, 3, "09:00", "12:00" ] ])
+      expect(hours(owner_type: "branch", branch_id: branch.id)).to eq([ [ branch.id, 2, "08:00", "18:00" ] ])
+      expect(hours(resource_id: chair.id)).to eq([ [ branch.id, 2, "09:00", "12:00" ] ])
       expect(events("schedule.replaced").size).to eq(2)
     end
   end
@@ -189,6 +195,73 @@ RSpec.describe Appointments::Staff::ReplaceSchedule do
       expect { described_class.call(owner: professional, branch_id: branch.id, slots: [ slot(1, "09:00", "13:00") ]) }
         .to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors.where(:slots).map(&:type)).to eq([ :invalid ]) }
       expect(hours(professional_id: professional.id).size).to eq(1)
+    end
+  end
+
+  context "con franjas fuera del horario de la sucursal" do
+    it "rechaza la franja del profesional en un día que la sucursal cierra, con su índice, y no guarda nada", :aggregate_failures do
+      with_tenant(organization) do
+        create(:weekly_schedule, branch:, professional:, weekday: 2, starts_at_local: "09:00", ends_at_local: "12:00")
+
+        expect { described_class.call(owner: professional, branch_id: branch.id, slots: [ slot(1, "09:00", "13:00"), slot(0, "09:00", "12:00") ]) }
+          .to raise_error(Appointments::ScheduleOutsideBranchHours) { |error|
+            expect(error.errors).to eq([ { field: "slots[1]", code: "outside_branch_hours", weekday: 0, starts_at_local: "09:00", ends_at_local: "12:00" } ])
+          }
+
+        expect(hours(professional_id: professional.id)).to eq([ [ branch.id, 2, "09:00", "12:00" ] ])
+        expect(events("schedule.replaced")).to be_empty
+      end
+    end
+
+    it "rechaza la franja del recurso que empieza antes de que abra la sucursal y acepta la que cabe", :aggregate_failures do
+      with_tenant(organization) do
+        chair = create(:resource, branch:)
+
+        expect { described_class.call(owner: chair, branch_id: branch.id, slots: [ slot(3, "07:00", "17:00") ]) }
+          .to raise_error(Appointments::ScheduleOutsideBranchHours) { |error| expect(error.errors.map { it[:field] }).to eq([ "slots[0]" ]) }
+
+        described_class.call(owner: chair, branch_id: branch.id, slots: [ slot(3, "08:00", "17:00") ])
+        expect(hours(resource_id: chair.id)).to eq([ [ branch.id, 3, "08:00", "17:00" ] ])
+      end
+    end
+
+    it "mide contra el horario de la sucursal de la ruta, no el de otra sucursal del profesional" do
+      with_tenant(organization) do
+        create(:professional_branch_assignment, professional:, branch: other_branch)
+        Appointments::WeeklySchedule.where(branch_id: other_branch.id, owner_type: "branch", weekday: 6).delete_all
+
+        expect { described_class.call(owner: professional, branch_id: other_branch.id, slots: [ slot(6, "09:00", "12:00") ]) }
+          .to raise_error(Appointments::ScheduleOutsideBranchHours)
+      end
+    end
+
+    it "una franja inválida sigue siendo slots: invalid aunque también caiga fuera de la sucursal" do
+      with_tenant(organization) do
+        expect { described_class.call(owner: professional, branch_id: branch.id, slots: [ slot(0, "13:00", "09:00") ]) }
+          .to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors.where(:slots).map(&:type)).to eq([ :invalid ]) }
+      end
+    end
+
+    it "sin horario de la sucursal rechaza con un solo error general, no uno por franja, y deja vaciar el horario", :aggregate_failures do
+      with_tenant(organization) do
+        Appointments::WeeklySchedule.where(branch_id: branch.id, owner_type: "branch").delete_all
+
+        expect { described_class.call(owner: professional, branch_id: branch.id, slots: [ slot(1, "09:00", "12:00"), slot(2, "09:00", "12:00") ]) }
+          .to raise_error(Appointments::ScheduleBranchWithoutHours)
+        expect(hours(professional_id: professional.id)).to eq([])
+
+        expect { described_class.call(owner: professional, branch_id: branch.id, slots: []) }.not_to raise_error
+      end
+    end
+
+    it "no compara el horario de la propia sucursal consigo mismo" do
+      with_tenant(organization) do
+        owner = Tenancy::Directory.branch!(branch.id, company_id: company.id)
+
+        described_class.call(owner:, branch_id: branch.id, slots: [ slot(0, "06:00", "22:00") ])
+
+        expect(hours(owner_type: "branch", branch_id: branch.id)).to eq([ [ branch.id, 0, "06:00", "22:00" ] ])
+      end
     end
   end
 end

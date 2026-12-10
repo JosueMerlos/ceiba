@@ -20,6 +20,16 @@ Rails.application.config.to_prepare do
     errors: field_errors.call("transition"))
   Api::ErrorRegistry.register(Appointments::InvalidCancellation, status: :unprocessable_content, code: "appointments.cancellation_invalid",
     errors: field_errors.call("cancellation"))
+  Api::ErrorRegistry.register(Appointments::ScheduleOutsideBranchHours, status: :unprocessable_content, code: "appointments.schedule_outside_branch_hours",
+    errors: ->(error) {
+      error.errors.map do |entry|
+        message = I18n.t("appointments.schedule.errors.outside_branch_hours", day: I18n.t("appointments.schedule.weekdays")[entry[:weekday]],
+                         from: entry[:starts_at_local], to: entry[:ends_at_local])
+        { field: entry[:field], code: entry[:code], message: }
+      end
+    })
+  Api::ErrorRegistry.register(Appointments::ScheduleBranchWithoutHours, status: :unprocessable_content,
+    code: "appointments.schedule_branch_without_hours")
   Api::ErrorRegistry.register(Appointments::Agenda::InvalidRequest, status: :unprocessable_content, code: "appointments.agenda_invalid",
     errors: field_errors.call("agenda"))
 end

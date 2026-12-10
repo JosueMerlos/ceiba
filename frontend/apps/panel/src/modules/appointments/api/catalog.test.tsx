@@ -30,6 +30,7 @@ import {
   useServiceOverridesQuery,
   useServicesQuery,
 } from "./catalog";
+import { professionalKeys } from "./professionals";
 
 const BASE = `${API}/api/v1/organizations/${ids.orgA}/companies/${ids.companyA}`;
 const page = (data: unknown[]) => ({ data, page: { has_more: false, next_cursor: null } });
@@ -233,6 +234,25 @@ describe("sucursales y horario", () => {
     await act(() => result.current.mutateAsync({ body, idempotencyKey: "clave-1" }));
 
     expect(keys).toEqual(["clave-1"]);
+  });
+
+  it("guardar el horario de la sucursal deja viejo el de sus profesionales, que se recorta con él, y no el de otra sucursal", async () => {
+    server.use(
+      http.put(`${BASE}/appointments/branches/${ids.branchA}/schedule`, () =>
+        HttpResponse.json({ data: [] }),
+      ),
+    );
+    const { queryClient, wrapper } = setup();
+    const here = professionalKeys.schedule(ids.orgA, ids.companyA, ids.branchA, "p1");
+    const there = professionalKeys.schedule(ids.orgA, ids.companyA, ids.branchA2, "p1");
+    queryClient.setQueryData(here, { data: [] });
+    queryClient.setQueryData(there, { data: [] });
+    const { result } = renderHook(() => usePutBranchSchedule(ids.branchA), { wrapper });
+
+    await act(() => result.current.mutateAsync({ slots: [] }));
+
+    expect(queryClient.getQueryState(here)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(there)?.isInvalidated).toBe(false);
   });
 
   it("el PUT del horario manda las franjas y el 422 llega como ApiError con el campo slots", async () => {

@@ -10,7 +10,7 @@ import {
   startBooking,
   uniquePhone,
 } from "../tests/agenda-helpers";
-import { shot, signIn } from "../tests/helpers";
+import { shot, signIn, watch } from "../tests/helpers";
 import { blocks, closeWeek, dragHours, openBranch, timeline } from "../tests/schedule-grid";
 
 // UI QA smoke: the week drawn as blocks (real drag, popover and copy), the customer profile with its figures and tabs,
@@ -26,33 +26,6 @@ const customerName = `qa-m208-${stamp}`;
 const customerPhone = uniquePhone(stamp);
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegación principal" });
 const ALL_BRANCHES = "Todas las sucursales";
-
-/** Records console errors and failed requests for the whole test; asserted at the end. */
-function watch(page: Page) {
-  const problems: string[] = [];
-  // The anonymous session probe before login answers 401 by design (and Chrome logs it as a console error).
-  let anonymousProbes = 0;
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
-    problems.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  page.on("requestfailed", (request) => {
-    const reason = request.failure()?.errorText ?? "";
-    if (reason !== "net::ERR_ABORTED")
-      problems.push(`requestfailed: ${request.method()} ${request.url()} (${reason})`);
-  });
-  page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
-      anonymousProbes += 1;
-      return;
-    }
-    if (response.status() >= 400)
-      problems.push(`http ${response.status()}: ${response.request().method()} ${response.url()}`);
-  });
-  return problems;
-}
 
 /** The service whose variation the catalog shows, as its table row and its price cell (name, duration, price). */
 const serviceRow = (page: Page) =>

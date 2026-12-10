@@ -44,6 +44,7 @@ module Appointments
         current.delete_all
 
         rows = slots.map { |slot| save!(slot, owner_attributes.merge(branch_id:, company_id: owner.company_id)) }
+        reject_outside_branch!(rows, owner.company_id, branch_id) unless owner_attributes.fetch(:owner_type) == "branch"
 
         after = describe(rows)
         Audit.record(action:, subject: owner, before: { "slots" => before }, after: { "slots" => after },
@@ -64,6 +65,25 @@ module Appointments
         raise ActiveRecord::RecordInvalid, Rejection.new(error.record.errors.of_kind?(:base, :overlap) ? :overlap : :invalid)
       end
       private_class_method :save!
+
+      # After the rows were validated, so only well-formed slots are measured; raising here rolls the savepoint back. Slots
+      # saved before this rule existed still read; the next replacement re-sends and checks them.
+      def reject_outside_branch!(rows, company_id, branch_id)
+        return if rows.empty?
+
+        branch_hours = BranchFit.branch_hours(company_id:, branch_id:)
+        raise ScheduleBranchWithoutHours if branch_hours.empty?
+
+        outside = BranchFit.outside(rows.map { BranchFit.of(it) }, branch_hours)
+        return if outside.empty?
+
+        raise ScheduleOutsideBranchHours, outside.map { |index|
+          row = rows[index]
+          { field: "slots[#{index}]", code: "outside_branch_hours", weekday: row.weekday,
+            starts_at_local: WeeklySchedule.clock(row.starts_at_local), ends_at_local: WeeklySchedule.clock(row.ends_at_local) }
+        }
+      end
+      private_class_method :reject_outside_branch!
 
       def clock_slot?(slot)
         slot.with_indifferent_access.values_at("starts_at_local", "ends_at_local").all? { it.is_a?(String) && CLOCK.match?(it) }

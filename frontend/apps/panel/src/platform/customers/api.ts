@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
   type InfiniteData,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { useBranchScope } from "../context/use-branch-scope";
 
@@ -32,6 +33,17 @@ const CONSENT = `${CONSENTS}/{id}` as const;
 const CSRF = { "X-CSRF-Token": "" };
 const PAGE_SIZE = 50;
 const PHONE_LIKE = /^[\d\s()+-]+$/;
+
+/** The prefix every other screen's customer search is cached under: what a change of a customer here makes stale. */
+export const CUSTOMER_SEARCHES_KEY = ["customer-searches"] as const;
+
+// A customer created or edited here must also be found, as it now is, by the other screens' searches.
+const invalidateCustomers = (queryClient: QueryClient, companyId: string) =>
+  Promise.all(
+    [customerKeys.all(companyId), CUSTOMER_SEARCHES_KEY].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }),
+    ),
+  );
 
 export const customerKeys = {
   all: (companyId: string) => ["customers", companyId] as const,
@@ -151,7 +163,7 @@ export function useCreateCustomer(branchId: string) {
   return useMutation({
     mutationFn: (body: CustomerInput) =>
       unwrap(client.POST(CUSTOMERS, { params: { path, header: CSRF }, body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all(companyId) }),
+    onSuccess: () => invalidateCustomers(queryClient, companyId),
     meta: { silent: true },
   });
 }
@@ -163,7 +175,7 @@ export function useUpdateCustomer(branchId: string) {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: CustomerPatch }) =>
       unwrap(client.PATCH(CUSTOMER, { params: { path: { ...path, id }, header: CSRF }, body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all(companyId) }),
+    onSuccess: () => invalidateCustomers(queryClient, companyId),
     meta: { silent: true },
   });
 }

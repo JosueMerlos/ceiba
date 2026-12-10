@@ -11,7 +11,7 @@ import {
   openAgenda,
   uniquePhone,
 } from "../tests/agenda-helpers";
-import { horizontalOverflow, shot, signIn } from "../tests/helpers";
+import { horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
 
 // UI QA smoke for booking in a modal, next to the R-Cita-Nueva (1440 × 900) and R-Cita-Nueva-Movil (360 × 800)
 // prototypes. The views read the pilot salon (`bin/rails demo:agenda_pilot`) and save nothing: categories and what each
@@ -37,26 +37,6 @@ function freeDay() {
   do day.setUTCDate(day.getUTCDate() + 1);
   while (day.getUTCDay() !== 1);
   return day.toISOString().slice(0, 10);
-}
-
-function watch(page: Page) {
-  const problems: string[] = [];
-  // The anonymous session probe before login answers 401 by design (and Chrome logs it as a console error).
-  let anonymousProbes = 0;
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
-    problems.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
-      anonymousProbes += 1;
-    } else if (response.status() >= 400) {
-      problems.push(`http ${response.status()}: ${response.url()}`);
-    }
-  });
-  return problems;
 }
 
 /** The pilot's catalog with the prototype's variety: categories, and Ana Gómez, who does not do color. */
@@ -193,7 +173,7 @@ test.describe("escritorio, junto a R-Cita-Nueva", () => {
   test.use({ viewport: DESKTOP });
 
   test("vacío, buscando, creando cliente, completo y con nota", async ({ page }, testInfo) => {
-    const problems = watch(page);
+    const problems = watch(page, { requestFailures: false });
     await varyCatalog(page);
     await openPilot(page);
     const dialog = await fillViews(page, testInfo, "m2.11-escritorio");
@@ -268,7 +248,7 @@ test.describe("celular, junto a R-Cita-Nueva-Movil", () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
   test("vacío, buscando, creando cliente y completo", async ({ page }, testInfo) => {
-    const problems = watch(page);
+    const problems = watch(page, { requestFailures: false });
     await varyCatalog(page);
     await openPilot(page);
     const dialog = await fillViews(page, testInfo, "m2.11-celular");

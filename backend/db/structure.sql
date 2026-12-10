@@ -377,6 +377,7 @@ CREATE TABLE public.customers (
     archived_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    restored_at timestamp(6) without time zone,
     CONSTRAINT chk_customers_full_name_present CHECK ((length(btrim((full_name)::text)) > 0))
 );
 
@@ -2864,6 +2865,7 @@ SET search_path TO "$user", public;
 INSERT INTO "schema_migrations" (version) VALUES
 ('20261210120000'),
 ('20261210010231'),
+('20261209200814'),
 ('20261209195412'),
 ('20261209195411'),
 ('20261209195410'),

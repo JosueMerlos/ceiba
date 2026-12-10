@@ -1,4 +1,4 @@
-import { formatCurrency, useTranslation } from "@ceiba/i18n";
+import { formatMinor, useTranslation } from "@ceiba/i18n";
 import {
   Badge,
   Button,
@@ -97,7 +97,7 @@ export function ServicesTable({
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 <VariedValue count={varied("price_minor")} onShow={show} align="end">
-                  {formatCurrency(service.price_minor / 100, service.currency)}
+                  {formatMinor(service.price_minor, service.currency)}
                 </VariedValue>
               </TableCell>
               <TableCell>

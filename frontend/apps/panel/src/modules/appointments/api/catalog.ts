@@ -15,6 +15,7 @@ import {
   type WeeklyScheduleInput,
   type WeeklyScheduleSlot,
 } from "./shared";
+import { professionalKeys } from "./professionals";
 
 type Schemas = components["schemas"];
 export type Service = Schemas["Service"];
@@ -451,9 +452,15 @@ export function usePutBranchSchedule(branchId: string) {
         ),
       ),
     meta: { silent: true },
+    // A professional's effective hours are cut by the branch's, so theirs in this branch go stale too.
     onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: catalogKeys.schedule(organizationId, companyId, branchId),
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: catalogKeys.schedule(organizationId, companyId, branchId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: professionalKeys.branchSchedules(organizationId, companyId, branchId),
+        }),
+      ]),
   });
 }

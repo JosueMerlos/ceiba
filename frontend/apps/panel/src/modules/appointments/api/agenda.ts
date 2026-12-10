@@ -1,6 +1,7 @@
 import { unwrap, useApiClient, type components } from "@ceiba/api-client";
 import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { CUSTOMER_SEARCHES_KEY } from "../../../platform/customers/api";
 import type { PlainDate } from "../lib/agenda-time";
 import { everyServiceQuery } from "./catalog";
 import { professionalProfileQuery, useEveryProfessionalQuery } from "./professionals";
@@ -40,9 +41,9 @@ export const agendaKeys = {
     ["agenda", "details", org, company, branch, id] as const,
   chain: (org: string, company: string, branch: string, id: string | null) =>
     ["agenda", "details", org, company, "chain", branch, id] as const,
-  allCustomers: (org: string, company: string) => ["agenda", "customers", org, company] as const,
+  allCustomers: (org: string, company: string) => [...CUSTOMER_SEARCHES_KEY, org, company] as const,
   customers: (org: string, company: string, branch: string, term: string) =>
-    ["agenda", "customers", org, company, branch, term] as const,
+    [...CUSTOMER_SEARCHES_KEY, org, company, branch, term] as const,
 };
 
 export function useAgendaAppointments(

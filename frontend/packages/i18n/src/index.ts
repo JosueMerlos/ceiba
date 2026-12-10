@@ -16,6 +16,7 @@ export {
   formatHourLabel,
   formatShortClock,
   formatCurrency,
+  formatMinor,
   formatDate,
   formatDateTime,
   formatDayHeading,
