@@ -33,6 +33,7 @@ const batch = (overrides: Partial<Batch> = {}): { data: Batch } => ({
     failed_count: 0,
     expires_at: "2026-11-24T12:00:00.000Z",
     confirmed_at: null,
+    consent_declarable: false,
     consent_declared_at: null,
     finished_at: null,
     created_at: "2026-11-23T12:00:00.000Z",
@@ -165,12 +166,14 @@ describe("importación desde CSV", () => {
   it.each([
     [true, "marcando la declaración"],
     [false, "sin marcarla"],
-  ])("con consentimiento en el archivo, confirma %s y lo envía (%s)", async (declared) => {
-    manager([...IMPORT_PERMISSIONS, "platform.customer.update"]);
+  ])("si el servidor la admite, confirma %s y lo envía (%s)", async (declared) => {
+    manager();
     let confirmed: unknown;
     server.use(
       http.post(IMPORTS, () =>
-        HttpResponse.json(batch({ warnings: ["consent_not_recorded"] }), { status: 201 }),
+        HttpResponse.json(batch({ warnings: ["consent_not_recorded"], consent_declarable: true }), {
+          status: 201,
+        }),
       ),
       http.get(`${IMPORTS}/${batchId}/rows`, () => HttpResponse.json(rejectedRows)),
       http.post(`${IMPORTS}/${batchId}/confirm`, async ({ request }) => {
@@ -197,10 +200,8 @@ describe("importación desde CSV", () => {
     );
   });
 
-  it("sin permiso de editar clientes no ofrece la declaración ni la envía", async () => {
-    signedInBackend({
-      me: meFixture({ role: "company_manager", permissions: IMPORT_PERMISSIONS }),
-    });
+  it("si el servidor no la admite (sin permiso de editar clientes), no ofrece la declaración ni la envía", async () => {
+    manager([...IMPORT_PERMISSIONS, "platform.customer.update"]);
     let confirmed: unknown;
     server.use(
       http.post(IMPORTS, () =>
@@ -283,13 +284,21 @@ describe("importación desde CSV", () => {
       ready_count: 0,
       rejected_count: 0,
       warnings: ["consent_not_recorded"],
+      consent_declarable: true,
       consent_declared_at: "2026-11-23T12:05:00.000Z",
     });
     server.use(
       http.post(IMPORTS, () =>
-        HttpResponse.json(batch({ rejected_count: 0, warnings: ["consent_not_recorded"] }), {
-          status: 201,
-        }),
+        HttpResponse.json(
+          batch({
+            rejected_count: 0,
+            warnings: ["consent_not_recorded"],
+            consent_declarable: true,
+          }),
+          {
+            status: 201,
+          },
+        ),
       ),
       http.post(`${IMPORTS}/${batchId}/confirm`, () =>
         HttpResponse.json(batch({ status: "queued", duplicate_mode: "skip" }), { status: 202 }),
