@@ -71,7 +71,7 @@ export type BookingResult =
   | { status: "taken" }
   | { status: "limited" }
   | { status: "closed" }
-  | { status: "rejected" }
+  | { status: "rejected"; fields: string[] }
   | { status: "failed" };
 
 export async function createBooking(
@@ -100,7 +100,16 @@ export async function createBooking(
     }
     if (response.status === 429) return { status: "limited" };
     if (response.status === 404) return { status: "closed" };
-    if (response.status === 422 || response.status === 400) return { status: "rejected" };
+    if (response.status === 422 || response.status === 400) {
+      const { errors = [] } = (await response.json().catch(() => ({}))) as {
+        errors?: Array<{ field?: string }>;
+      };
+      const fields = errors.flatMap((error) => (error.field ? [error.field] : []));
+      // A start that passed or a slot that changed while the form was open is a lost slot, not the visitor's typo.
+      if (fields.some((field) => field === "starts_at" || field === "professional_id"))
+        return { status: "taken" };
+      return { status: "rejected", fields };
+    }
     return { status: "failed" };
   } catch {
     return { status: "failed" };

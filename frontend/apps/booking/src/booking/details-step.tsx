@@ -1,4 +1,4 @@
-import { formatTime, Trans, useTranslation } from "@ceiba/i18n";
+import { formatList, formatTime, Trans, useTranslation } from "@ceiba/i18n";
 import { groupDigits, shortDay, whatsappLink } from "../flow/format";
 import { isValidEmail } from "../flow/model";
 import type { BookingFlow } from "../flow/use-booking-flow";
@@ -26,6 +26,25 @@ export function useWithLine(flow: BookingFlow) {
   return flow.assigned ? t("footer.withAnyone", { name: flow.assigned.display_name }) : "";
 }
 
+const REJECTED_LABELS = {
+  "customer.full_name": "details.rejectedName",
+  "customer.phone": "details.rejectedPhone",
+  "customer.email": "details.rejectedEmail",
+  notes: "details.rejectedNote",
+} as const;
+
+/** Names what the server refused; anything it did not name keeps the general message. */
+function useRejectedMessage(fields: readonly string[]) {
+  const { t } = useTranslation("booking");
+  const known = fields.filter((field): field is keyof typeof REJECTED_LABELS =>
+    Object.hasOwn(REJECTED_LABELS, field),
+  );
+  if (known.length === 0 || known.length < fields.length) return t("details.rejected");
+  return t("details.rejectedFields", {
+    list: formatList([...new Set(known)].map((field) => t(REJECTED_LABELS[field]))),
+  });
+}
+
 export function DetailsStep({ flow }: { flow: BookingFlow }) {
   const { t } = useTranslation("booking");
   const { state, set, branch, page } = flow;
@@ -34,6 +53,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
   const who = flow.chosenProfessional ?? flow.assigned;
   const companyName = page.branding.brand_name ?? page.company.name;
   const hasEmail = state.email.trim() !== "" && isValidEmail(state.email);
+  const rejectedMessage = useRejectedMessage(state.rejected);
 
   return (
     <div className="flex flex-col gap-4 px-4 pt-4 pb-5">
@@ -75,7 +95,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
       )}
       {state.error && (
         <p role="alert" className={`m-0 ${ui.notice}`}>
-          {t(state.error === "rejected" ? "details.rejected" : "details.failed")}
+          {state.error === "rejected" ? rejectedMessage : t("details.failed")}
         </p>
       )}
 

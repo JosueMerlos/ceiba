@@ -57,13 +57,14 @@ export function BookingApp({ slug, now = new Date() }: { slug: string; now?: Dat
 function BookingFlowView({ page, slug, now }: { page: BookingPage; slug: string; now: Date }) {
   const { t } = useTranslation("booking");
   const flow = useBookingFlow(page, slug, now);
-  const { step, booked } = flow.state;
+  const { step, booked, closed } = flow.state;
 
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     if (main.current) main.current.scrollTop = 0;
   }, [step]);
 
+  if (closed) return <ClosedScreen page={page} className={SHELL} />;
   return (
     <div className={SHELL}>
       {step === 1 && <FullHeader flow={flow} />}

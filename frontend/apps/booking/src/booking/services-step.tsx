@@ -1,6 +1,7 @@
 import { formatDuration, useTranslation } from "@ceiba/i18n";
 import type { BookingFlow } from "../flow/use-booking-flow";
 import { money } from "../flow/format";
+import { MAX_SERVICES } from "../flow/model";
 import { ui } from "./ui";
 
 export function ServicesStep({ flow }: { flow: BookingFlow }) {
@@ -24,7 +25,9 @@ export function ServicesStep({ flow }: { flow: BookingFlow }) {
       <div className="flex flex-col gap-1">
         <p className={`m-0 ${ui.hint}`}>{t("services.step")}</p>
         <h1 className={ui.heading}>{t("services.title")}</h1>
-        <p className="m-0 text-sm text-muted-foreground">{t("services.hint")}</p>
+        <p className="m-0 text-sm text-muted-foreground">
+          {t(flow.servicesFull ? "services.full" : "services.hint", { count: MAX_SERVICES })}
+        </p>
       </div>
       {categories.length > 1 && (
         <div
@@ -54,8 +57,9 @@ export function ServicesStep({ flow }: { flow: BookingFlow }) {
               <button
                 type="button"
                 aria-pressed={selected}
+                disabled={!selected && flow.servicesFull}
                 onClick={() => flow.toggleService(service.id)}
-                className={`flex min-h-16 w-full items-center gap-3 rounded-xl py-2.5 pr-3 pl-3.5 text-left text-foreground ${
+                className={`flex min-h-16 w-full items-center gap-3 rounded-xl py-2.5 pr-3 pl-3.5 text-left text-foreground disabled:opacity-50 ${
                   selected ? ui.selected : ui.idle
                 }`}
               >

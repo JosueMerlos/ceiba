@@ -34,7 +34,7 @@ export function BookingSheets({ flow }: { flow: BookingFlow }) {
                 key={candidate.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => flow.set({ branchId: candidate.id, sheet: null, slot: null })}
+                onClick={() => flow.chooseBranch(candidate)}
                 className={`flex min-h-[72px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-foreground ${
                   selected ? ui.selected : ui.idle
                 }`}
@@ -43,7 +43,7 @@ export function BookingSheets({ flow }: { flow: BookingFlow }) {
                   <span className="font-semibold">{candidate.name}</span>
                   {candidate.address && <span className={ui.hint}>{candidate.address}</span>}
                   <span className="text-[13px] text-muted-foreground">
-                    {hoursLine(candidate, flow.today)}
+                    {hoursLine(candidate, flow.todayAt(candidate))}
                   </span>
                 </span>
                 <span

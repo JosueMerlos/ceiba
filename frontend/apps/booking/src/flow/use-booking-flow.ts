@@ -5,7 +5,9 @@ import {
   type BookingPage,
   capableProfessionals,
   effectiveServices,
+  type Branch,
   localDay,
+  MAX_SERVICES,
   missingDetails,
   STRIP_DAYS,
   type Slot,
@@ -35,6 +37,10 @@ interface State {
   conflict: boolean;
   limited: boolean;
   error: SubmitError;
+  /** The fields the server refused, when `error` is "rejected". */
+  rejected: string[];
+  /** The server stopped taking bookings while the visitor was in the flow. */
+  closed: boolean;
   submitting: boolean;
   booked: BookedAppointment | null;
   idempotencyKey: string | null;
@@ -64,11 +70,35 @@ function fresh(branchId: string, today: string): State {
     conflict: false,
     limited: false,
     error: null,
+    rejected: [],
+    closed: false,
     submitting: false,
     booked: null,
     idempotencyKey: null,
     sheet: null,
   };
+}
+
+/** A v4 UUID; `crypto.randomUUID` is missing on older phones (Safari before 15.4) and outside secure contexts. */
+export function newIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * The step the state can actually show. History entries outlive what they needed: the browser's forward button can
+ * return to the form after its slot was lost, or to step 2 after a fresh start.
+ */
+function reachableStep(state: State): Step {
+  if (state.step === 4) return state.booked ? 4 : 1;
+  if (state.step === 3 && (!state.slot || !state.idempotencyKey))
+    return state.serviceIds.length > 0 ? 2 : 1;
+  if (state.step === 2 && state.serviceIds.length === 0) return 1;
+  return state.step;
 }
 
 type Availability = { key: string; status: "loading" | "ready" | "error"; slots: Slot[] };
@@ -111,11 +141,16 @@ function useAvailability(
 
 export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
   const firstBranch = page.branches[0]!;
-  const today = localDay(now, firstBranch.time_zone);
-  const [state, set] = useReducer(patch, undefined, () => fresh(firstBranch.id, today));
+  // Each branch has its own "today": a company may have branches in different time zones.
+  const todayAt = useCallback((at: Branch) => localDay(now, at.time_zone), [now]);
+  const [stored, set] = useReducer(patch, undefined, () =>
+    fresh(firstBranch.id, todayAt(firstBranch)),
+  );
+  const state = useMemo(() => ({ ...stored, step: reachableStep(stored) }), [stored]);
   const busy = useRef(false);
 
   const branch = page.branches.find((candidate) => candidate.id === state.branchId) ?? firstBranch;
+  const today = todayAt(branch);
   const services = useMemo(() => effectiveServices(page, branch.id), [page, branch.id]);
   const chosen = state.serviceIds.flatMap((id) => services.filter((service) => service.id === id));
   const capable = capableProfessionals(page, branch.id, state.serviceIds);
@@ -155,36 +190,42 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
     // The phone's back button walks the steps; once booked, going back starts a new booking.
     const onPop = (event: PopStateEvent) => {
       const step = (event.state as { bookingStep?: Step } | null)?.bookingStep ?? 1;
-      if (isBooked) set(fresh(firstBranch.id, today));
+      if (isBooked) set(fresh(branch.id, today));
       // Leaving the form lifts the wait notice: the next attempt is the server's to judge.
       else
         set({
           step: Math.min(step, 3) as Step,
           sheet: null,
-          ...(step < 3 ? { limited: false, error: null } : {}),
+          ...(step < 3 ? { limited: false, error: null, rejected: [] } : {}),
         });
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [firstBranch.id, today, isBooked]);
+  }, [branch.id, today, isBooked]);
 
-  const toggleService = (id: string) =>
+  const servicesFull = state.serviceIds.length >= MAX_SERVICES;
+  const toggleService = (id: string) => {
+    const chosenAlready = state.serviceIds.includes(id);
+    if (!chosenAlready && servicesFull) return;
     set({
-      serviceIds: state.serviceIds.includes(id)
+      serviceIds: chosenAlready
         ? state.serviceIds.filter((other) => other !== id)
         : [...state.serviceIds, id],
       slot: null,
     });
+  };
+  const chooseBranch = (at: Branch) =>
+    set({ branchId: at.id, day: todayAt(at), sheet: null, slot: null });
 
   const toDetails = () =>
     // A new key for each visit to the form: another slot is another request, never a replay of the previous one.
-    go(3, { idempotencyKey: crypto.randomUUID(), error: null, conflict: false });
+    go(3, { idempotencyKey: newIdempotencyKey(), error: null, rejected: [], conflict: false });
 
   async function confirm() {
     if (busy.current || state.limited || missing.length > 0 || !state.slot || !state.idempotencyKey)
       return;
     busy.current = true;
-    set({ submitting: true, error: null });
+    set({ submitting: true, error: null, rejected: [] });
     const email = state.email.trim();
     const result = await createBooking(
       slug,
@@ -220,7 +261,10 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
         set({ submitting: false, limited: true });
         return;
       case "rejected":
-        set({ submitting: false, error: "rejected" });
+        set({ submitting: false, error: "rejected", rejected: result.fields });
+        return;
+      case "closed":
+        set({ submitting: false, closed: true });
         return;
       default:
         set({ submitting: false, error: "failed" });
@@ -233,7 +277,9 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
     page,
     branch,
     today,
+    todayAt,
     services,
+    servicesFull,
     chosen,
     capable,
     professionalId,
@@ -244,6 +290,7 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
     missing,
     go,
     toggleService,
+    chooseBranch,
     toDetails,
     confirm,
     restart: () => {

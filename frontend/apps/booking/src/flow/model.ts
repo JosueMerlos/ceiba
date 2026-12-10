@@ -157,8 +157,13 @@ export interface VisitorDetails {
 
 export type MissingDetail = "name" | "phone" | "email";
 
-// The same rule the API applies: an empty email is no email.
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Ruby's URI::MailTo::EMAIL_REGEXP, the rule the API applies (ASCII only); an empty email is no email.
+const EMAIL =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+// The Nicaraguan numbering plan the API validates against: landlines start with 2, mobiles with 5, 7 or 8.
+const PHONE = /^(?:2\d|5[578]|68|7[5-8]|8\d)\d{6}$/;
+/** The API takes at most this many services in one appointment. */
+export const MAX_SERVICES = 5;
 
 export const isValidEmail = (email: string) => EMAIL.test(email.trim());
 
@@ -166,7 +171,7 @@ export const isValidEmail = (email: string) => EMAIL.test(email.trim());
 export function missingDetails(details: VisitorDetails): MissingDetail[] {
   const missing: MissingDetail[] = [];
   if (details.name.trim().length < 2) missing.push("name");
-  if (!/^\d{8}$/.test(details.phone)) missing.push("phone");
+  if (!PHONE.test(details.phone)) missing.push("phone");
   if (details.email.trim() !== "" && !isValidEmail(details.email)) missing.push("email");
   return missing;
 }
