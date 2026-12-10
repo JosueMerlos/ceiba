@@ -300,7 +300,7 @@ describe("Agenda: recepción", () => {
       return screen.findByRole("complementary", { name: "Próximas llegadas" });
     };
 
-    it("con permiso de ver clientes ofrece «WhatsApp», que abre el chat con su número", async () => {
+    it("con permiso de ver clientes ofrece «WhatsApp», que abre el chat con su número, y conserva «Llegó»", async () => {
       asReception();
       agendaBackend({
         appointments: [agendaAppointment({ starts_at: late(), status: "confirmed" })],
@@ -313,7 +313,8 @@ describe("Agenda: recepción", () => {
       expect(whatsapp.getAttribute("href")).toBe("https://wa.me/50588123456");
       expect(whatsapp.getAttribute("target")).toBe("_blank");
       expect(whatsapp.getAttribute("rel")).toBe("noopener noreferrer");
-      expect(within(panel).queryByRole("button", { name: "Llegó" })).toBeNull();
+      // Someone running late may still walk in: checking them in stays one click away.
+      expect(within(panel).getByRole("button", { name: "Llegó" })).toBeTruthy();
     });
 
     it("sin permiso de ver clientes ofrece «Llegó» y no pide el cliente", async () => {
