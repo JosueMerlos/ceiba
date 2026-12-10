@@ -147,6 +147,32 @@ RSpec.describe "API pública v1: página de reserva" do
         run_test!
       end
 
+      response "429", "más de 60 peticiones por minuto desde la misma IP para la misma empresa, contando la disponibilidad (rate_limit.exceeded)" do
+        # Rate limiting is off in the test environment: it is turned on for this example only, with a limit of zero requests (the first one is already over it).
+        around do |example|
+          Rack::Attack.enabled = true
+          Rack::Attack.reset!
+          ENV["RATE_LIMIT_PUBLIC_AVAILABILITY"] = "0"
+          example.run
+        ensure
+          ENV.delete("RATE_LIMIT_PUBLIC_AVAILABILITY")
+          Rack::Attack.reset!
+          Rack::Attack.enabled = false
+        end
+
+        header "Retry-After", schema: { type: :integer }, description: "Segundos hasta que se abre la ventana siguiente"
+        header "RateLimit-Limit", schema: { type: :integer }, description: "Peticiones permitidas por ventana"
+        header "RateLimit-Remaining", schema: { type: :integer }, description: "Peticiones restantes en la ventana (0)"
+        header "RateLimit-Reset", schema: { type: :integer }, description: "Segundos hasta el reinicio de la ventana"
+
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body).to include("code" => "rate_limit.exceeded", "status" => 429)
+          expect(response.headers).to include("Retry-After" => be_present, "RateLimit-Limit" => "0", "RateLimit-Remaining" => "0", "RateLimit-Reset" => be_present)
+        end
+      end
+
       response "404", "slug desconocido o puerta cerrada: siempre el mismo cuerpo" do
         let(:slug) { "no-existe-nunca" }
 

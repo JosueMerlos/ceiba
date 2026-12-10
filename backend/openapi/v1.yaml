@@ -2464,6 +2464,29 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Problem"
           description: 'slug desconocido o puerta cerrada: siempre el mismo cuerpo'
+        '429':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: más de 60 peticiones por minuto desde la misma IP para la misma empresa, contando la disponibilidad (rate_limit.exceeded)
+          headers:
+            RateLimit-Limit:
+              description: Peticiones permitidas por ventana
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Peticiones restantes en la ventana (0)
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Segundos hasta el reinicio de la ventana
+              schema:
+                type: integer
+            Retry-After:
+              description: Segundos hasta que se abre la ventana siguiente
+              schema:
+                type: integer
       security: []
       summary: Página de reserva de una empresa
       tags:
@@ -2520,7 +2543,7 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
-          description: Idempotency-Key que no es un UUID
+          description: 'petición mal formada: Idempotency-Key ausente o que no es un UUID (idempotency.key_required, idempotency.key_invalid), un campo obligatorio ausente, `service_ids` que no es una lista o repite servicios, o claves desconocidas (request.invalid, request.bad_request)'
         '404':
           content:
             application/problem+json:
@@ -2539,6 +2562,29 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ValidationProblem"
           description: datos del visitante inválidos
+        '429':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: más de 5 reservas en 10 minutos desde la misma IP para la misma empresa (rate_limit.exceeded)
+          headers:
+            RateLimit-Limit:
+              description: Peticiones permitidas por ventana
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              description: Peticiones restantes en la ventana (0)
+              schema:
+                type: integer
+            RateLimit-Reset:
+              description: Segundos hasta el reinicio de la ventana
+              schema:
+                type: integer
+            Retry-After:
+              description: Segundos hasta que se abre la ventana siguiente
+              schema:
+                type: integer
       security: []
       summary: Reserva una cita desde la página pública
       tags:

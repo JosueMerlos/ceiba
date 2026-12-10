@@ -7273,6 +7273,23 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description más de 60 peticiones por minuto desde la misma IP para la misma empresa, contando la disponibilidad (rate_limit.exceeded) */
+            429: {
+                headers: {
+                    /** @description Peticiones permitidas por ventana */
+                    "RateLimit-Limit"?: number;
+                    /** @description Peticiones restantes en la ventana (0) */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Segundos hasta el reinicio de la ventana */
+                    "RateLimit-Reset"?: number;
+                    /** @description Segundos hasta que se abre la ventana siguiente */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     createPublicAppointment: {
@@ -7305,7 +7322,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Idempotency-Key que no es un UUID */
+            /** @description petición mal formada: Idempotency-Key ausente o que no es un UUID (idempotency.key_required, idempotency.key_invalid), un campo obligatorio ausente, `service_ids` que no es una lista o repite servicios, o claves desconocidas (request.invalid, request.bad_request) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7339,6 +7356,23 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description más de 5 reservas en 10 minutos desde la misma IP para la misma empresa (rate_limit.exceeded) */
+            429: {
+                headers: {
+                    /** @description Peticiones permitidas por ventana */
+                    "RateLimit-Limit"?: number;
+                    /** @description Peticiones restantes en la ventana (0) */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Segundos hasta el reinicio de la ventana */
+                    "RateLimit-Reset"?: number;
+                    /** @description Segundos hasta que se abre la ventana siguiente */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

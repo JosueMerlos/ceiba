@@ -222,12 +222,39 @@ RSpec.describe "API pública v1: reservar una cita" do
         end
       end
 
-      response "400", "Idempotency-Key que no es un UUID" do
+      response "400", "petición mal formada: Idempotency-Key ausente o que no es un UUID (idempotency.key_required, idempotency.key_invalid), " \
+                      "un campo obligatorio ausente, `service_ids` que no es una lista o repite servicios, o claves desconocidas (request.invalid, request.bad_request)" do
         let(:"Idempotency-Key") { "no-es-uuid" }
 
         schema "$ref" => "#/components/schemas/Problem"
 
         run_test! { |response| expect(response.parsed_body).to include("code" => "idempotency.key_invalid") }
+      end
+
+      response "429", "más de 5 reservas en 10 minutos desde la misma IP para la misma empresa (rate_limit.exceeded)" do
+        # Rate limiting is off in the test environment: it is turned on for this example only, with a limit of zero requests (the first one is already over it).
+        around do |example|
+          Rack::Attack.enabled = true
+          Rack::Attack.reset!
+          ENV["RATE_LIMIT_PUBLIC_BOOKING"] = "0"
+          example.run
+        ensure
+          ENV.delete("RATE_LIMIT_PUBLIC_BOOKING")
+          Rack::Attack.reset!
+          Rack::Attack.enabled = false
+        end
+
+        header "Retry-After", schema: { type: :integer }, description: "Segundos hasta que se abre la ventana siguiente"
+        header "RateLimit-Limit", schema: { type: :integer }, description: "Peticiones permitidas por ventana"
+        header "RateLimit-Remaining", schema: { type: :integer }, description: "Peticiones restantes en la ventana (0)"
+        header "RateLimit-Reset", schema: { type: :integer }, description: "Segundos hasta el reinicio de la ventana"
+
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body).to include("code" => "rate_limit.exceeded", "status" => 429)
+          expect(response.headers).to include("Retry-After" => be_present, "RateLimit-Limit" => "0", "RateLimit-Remaining" => "0", "RateLimit-Reset" => be_present)
+        end
       end
 
       response "404", "slug desconocido, puerta cerrada o dato del catálogo que no aplica: siempre el mismo cuerpo" do
