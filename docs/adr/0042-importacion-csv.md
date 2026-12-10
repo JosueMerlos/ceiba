@@ -111,3 +111,11 @@ Decisión del desarrollador (opción A de la decisión 3 de M3.01), concretada e
   importador llama a un registrador que `notifications` inscribe por nombre:
   `config.x.customers.import_consent_recorder = "Notifications::ImportConsent"`.
 
+Ajustes del desarrollador (2026-12-10):
+
+- Declarar la evidencia exige `platform.customer.update` además de `platform.customer.import` (403 si falta; el panel no
+  muestra la casilla).
+- Un archivo no vuelve a otorgar un canal cuyo último consentimiento se retiró, salvo que el retiro fuera por archivar: la
+  fila se escribe y queda con el aviso `previously_withdrawn` en `import_rows.error_codes`.
+- `fuente_consentimiento` sigue como texto libre y se trata como PII ([13](../architecture/13-privacy-ley-787.md)).
+

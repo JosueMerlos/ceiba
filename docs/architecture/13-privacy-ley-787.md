@@ -43,7 +43,7 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
   granted_at, source           -- 'public_booking' | 'staff_entry' | 'import' | 'whatsapp_reply'
   notice_version  -- versión del aviso de privacidad aceptado ("draft-1" hasta M4.05)
   evidence JSONB  -- solo actor_id, ip, user_agent, import_batch_id, declared_source, message_id
-  revoked_at NULL, revoke_source NULL (las fuentes de arriba + 'self_service'), revoke_evidence JSONB NULL
+  revoked_at NULL, revoke_source NULL (las fuentes de arriba + 'self_service' + 'archive'), revoke_evidence JSONB NULL
   UNIQUE (organization_id, customer_id, purpose, channel) WHERE revoked_at IS NULL
 ```
 
@@ -67,6 +67,17 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
 - En la importación CSV, los clientes importados **no** tienen consentimiento salvo que el negocio declare tener la
   evidencia al confirmar el lote. En ese caso queda `source = import`, y la evidencia lleva `import_batch_id`, `actor_id` y
   `declared_source` (ver «Importación CSV» abajo).
+  - Declararla exige `platform.customer.update` además del permiso de importar: es el mismo permiso que registrarlo en la
+    ficha.
+  - Un archivo **nunca vuelve a otorgar** un canal cuyo último consentimiento retiró alguien (el cliente o el staff): la
+    fila se escribe igual y queda con el aviso `previously_withdrawn`. Un retiro por archivar no cuenta, porque no lo
+    decidió el cliente.
+  - `declared_source` es **texto libre del archivo** (hasta 200 caracteres) y puede contener datos personales: se trata
+    como PII y sigue la retención de la evidencia del consentimiento.
+- **Archivar un cliente retira sus consentimientos vigentes** con `revoke_source = archive` y quien archivó en la
+  evidencia. El teléfono de un archivado puede restaurarse para otra persona, que no debe heredarlos.
+- **El consentimiento por correo es del cliente, no de la dirección:** se mantiene si el staff cambia el correo. Si se
+  borra el correo, los envíos por ese canal quedan `skipped_no_address` (decisión del desarrollador, 2026-12-10).
 - **Registro de entregas (`deliveries`):**
   - Guarda ids, plantilla, canal, finalidad, estado, proveedor y el código de error. Nunca guarda la dirección.
   - Los datos del mensaje (`payload`) van cifrados y solo viven mientras la entrega está `pending`: se borran al

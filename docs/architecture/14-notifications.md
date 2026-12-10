@@ -60,14 +60,22 @@ Notifications::Consent.history(company:, customer:)                             
   `current?`. La evidencia nunca sale del pack.
 - **Importación CSV:** el importador de clientes registra con `Notifications::ImportConsent` (fuente `import`), solo si
   quien confirmó el lote declaró tener la evidencia ([ADR-0042](../adr/0042-importacion-csv.md), enmienda).
+  - Devuelve los canales otorgados (`granted`) y los rechazados (`refused`): nunca vuelve a otorgar un canal cuyo último
+    consentimiento se retiró, salvo que el retiro fuera por archivar. La fila rechazada lleva el aviso
+    `previously_withdrawn` en sus `error_codes`.
+- **Archivar:** `Notifications::ArchiveHook` se registra en `Customers::Archive.after_archive`. Retira cada consentimiento
+  vigente con `revoke_source = archive` y `actor_id`, en la misma transacción del archivo: si un retiro falla, el cliente
+  no queda archivado.
 - **Fuentes:**
   - `grant`: `public_booking`, `staff_entry`, `import`, `whatsapp_reply`;
-  - `revoke`: las mismas, más `self_service` («Dejar de recibirlos» en «Mi cita»).
+  - `revoke`: las mismas, más `self_service` («Dejar de recibirlos» en «Mi cita») y `archive` (al archivar el cliente).
 - **Evidencia admitida:** `actor_id`, `ip`, `user_agent`, `import_batch_id`, `declared_source`, `message_id`. Cualquier otra
   clave se descarta.
 - **Comportamiento:**
   - `grant` con uno vigente lo devuelve sin cambios.
-  - `grant` rechaza un cliente archivado, y el canal `email` sin correo (`ActiveRecord::RecordInvalid`).
+  - `grant` rechaza un cliente archivado (`base: archived`) y el canal `email` sin correo (`ActiveRecord::RecordInvalid`;
+    la API responde 422).
+  - El consentimiento por correo se mantiene si cambia el correo del cliente: es del cliente, no de la dirección.
   - `revoke` sin vigente devuelve `nil`.
   - Cada cambio real publica `platform.customer_consent_changed.v1` y se audita por id, en la transacción del llamador.
 - `notice_version` vale `"draft-1"` hasta M4.05.

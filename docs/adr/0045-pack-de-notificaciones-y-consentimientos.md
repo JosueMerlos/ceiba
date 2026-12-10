@@ -90,3 +90,14 @@
 - Si un proveedor ofrece idempotencia propia.
 - Si el envío lento retiene conexiones del pool.
 - Si el abogado concluye que la confirmación necesita consentimiento.
+
+## Decisiones del desarrollador sobre el ciclo del consentimiento (2026-12-10)
+
+- Archivar un cliente retira sus consentimientos vigentes (`revoke_source = archive`), en la transacción del archivo.
+- Un archivo CSV no vuelve a otorgar un canal retirado por el cliente o el staff; un retiro por archivar no lo impide.
+- El consentimiento por correo se mantiene si cambia el correo: es del cliente, no de la dirección.
+- Declarar la evidencia al importar exige `platform.customer.update`.
+- `declared_source` es texto libre y se trata como PII.
+
+Detalle en [13](../architecture/13-privacy-ley-787.md) y [14](../architecture/14-notifications.md).
+
