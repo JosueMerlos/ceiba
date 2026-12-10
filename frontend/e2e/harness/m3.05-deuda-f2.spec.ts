@@ -99,6 +99,8 @@ test.beforeAll(async ({ browser }) => {
   context = await browser.newContext({ locale: "es-NI", timezoneId: BRANCH_ZONE });
   page = await context.newPage();
   await signIn(page, MANAGER);
+  // The context is chosen once the panel lands; reading /me before that has none yet.
+  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
   session = await brandSession(page);
 
   const branches = await json<{ data: Array<{ id: string; name: string }> }>(
