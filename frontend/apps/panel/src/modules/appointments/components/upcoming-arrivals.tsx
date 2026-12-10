@@ -39,8 +39,9 @@ function ArrivedButton({
 const ROW_ACTION = "h-[1.875rem] shrink-0 rounded-lg px-2.5 text-xs";
 
 /**
- * Someone running late: the quickest thing to do is write to them, so the row offers their WhatsApp chat. It needs
- * their phone, which only whoever may read customers gets; anyone else, or a customer no longer active, keeps «Llegó».
+ * Someone running late: the quickest thing to do is write to them, so the row offers their WhatsApp chat next to
+ * «Llegó» (they may still walk in). The chat needs their phone, which only whoever may read customers gets; anyone else,
+ * or a customer no longer active, only sees «Llegó».
  */
 function LateAction({
   branchId,
@@ -49,19 +50,25 @@ function LateAction({
   branchId: string;
   appointment: AgendaAppointment;
 }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      <WhatsAppLink branchId={branchId} customerId={appointment.customer_id} />
+      <ArrivedButton branchId={branchId} appointment={appointment} />
+    </span>
+  );
+}
+
+function WhatsAppLink({ branchId, customerId }: { branchId: string; customerId: string }) {
   const { t } = useTranslation("appointments");
   const can = useCan();
   const canRead = can("platform.customer.read");
-  const customer = useCustomerQuery(branchId, appointment.customer_id, {
+  const customer = useCustomerQuery(branchId, customerId, {
     enabled: canRead,
     throwOnError: false,
   });
-  if (!canRead || customer.isError)
-    return <ArrivedButton branchId={branchId} appointment={appointment} />;
-  if (customer.isPending) return null;
+  if (!canRead || !customer.isSuccess || customer.data.data.archived_at) return null;
 
-  const { full_name: name, phone_e164: phone, archived_at: archivedAt } = customer.data.data;
-  if (archivedAt) return <ArrivedButton branchId={branchId} appointment={appointment} />;
+  const { full_name: name, phone_e164: phone } = customer.data.data;
   return (
     <a
       href={`https://wa.me/${phone.replace(/\D/g, "")}`}
