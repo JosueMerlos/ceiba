@@ -205,6 +205,22 @@ RSpec.describe "API pública v1: reservar una cita" do
       expect(consents.map { it.evidence["user_agent"].length }).to eq([ 512 ])
     end
 
+    it "un navegador con bytes inválidos después del 255 responde igual a un teléfono nuevo que a uno con consentimiento" do
+      hostile = "#{'M' * 300}\u0000\xFF fin".b
+      reserve(user_agent: hostile, reminders: { whatsapp: true })
+      new_phone = response.status
+      customer = create_in(world.organization, :customer, company: world.company_a, phone_e164: "+50557001122")
+      with_tenant(world.organization) do
+        Notifications::Consent.grant(company: world.company_a, customer: customer.id, purpose: "appointment_reminders", channel: "whatsapp",
+                                     source: "staff_entry")
+      end
+
+      reserve(key: SecureRandom.uuid, user_agent: hostile, customer: visitor.merge(phone: "57001122"), reminders: { whatsapp: true },
+              starts_at: "2026-11-16T17:00:00Z")
+
+      expect([ new_phone, response.status ]).to eq([ 201, 201 ])
+    end
+
     it "sin casillas no registra ninguno" do
       reserve
 
