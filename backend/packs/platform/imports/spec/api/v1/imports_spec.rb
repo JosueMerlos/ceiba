@@ -112,7 +112,29 @@ RSpec.describe "API v1: importaciones" do
         let(:import_id) { upload(manager).id }
         schema single_schema
 
-        run_test! { |response| expect(response.parsed_body["data"].slice("id", "status")).to eq("id" => import_id, "status" => "previewed") }
+        run_test! do |response|
+          expect(response.parsed_body["data"].slice("id", "status", "consent_declarable"))
+            .to eq("id" => import_id, "status" => "previewed", "consent_declarable" => false)
+        end
+      end
+
+      response "200", "con consentimiento en el archivo, declarable por quien puede editar clientes" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:import_id) { upload(manager, "nombre;telefono;consentimiento_recordatorios\nAna;8800 0001;whatsapp\n").id }
+        schema single_schema
+
+        run_test! { |response| expect(response.parsed_body["data"]["consent_declarable"]).to be(true) }
+      end
+
+      response "200", "con consentimiento en el archivo, no declarable sin `platform.customer.update`" do
+        let(:importer) do
+          user_with_custom_role(world, scope_level: "branch", branch: world.branch_a1, permissions: %w[platform.customer.import platform.customer.read])
+        end
+        let!(:signed_in) { sign_in(importer) }
+        let(:import_id) { upload(importer, "nombre;telefono;consentimiento_recordatorios\nAna;8800 0001;whatsapp\n").id }
+        schema single_schema
+
+        run_test! { |response| expect(response.parsed_body["data"]["consent_declarable"]).to be(false) }
       end
 
       response "404", "un lote de otra empresa no existe para esta ruta" do

@@ -51,6 +51,8 @@ OpenapiComponents.register(
       required_columns: { type: :array, items: { type: :string } },
       warnings: { type: :array, items: { type: :string, enum: %w[consent_not_recorded] },
                   description: "`consent_not_recorded`: el archivo trae consentimiento, que solo se registra si se declara la evidencia al confirmar" },
+      consent_declarable: { type: :boolean,
+                            description: "Si quien consulta puede declarar al confirmar la evidencia del consentimiento que trae el archivo" },
       consent_declared_at: { type: :string, format: "date-time", nullable: true,
                              description: "UTC; cuando quien confirmó declaró tener la evidencia del consentimiento" },
       total_count: { type: :integer }, ready_count: { type: :integer }, rejected_count: { type: :integer },
@@ -63,7 +65,8 @@ OpenapiComponents.register(
       preview: { type: :array, items: { "$ref" => "#/components/schemas/ImportRow" }, description: "Las primeras 20 filas" }
     },
     required: %i[id kind status duplicate_mode duplicate_modes columns required_columns warnings total_count ready_count rejected_count
-                 created_count updated_count restored_count skipped_count failed_count expires_at confirmed_at consent_declared_at finished_at created_at
+                 created_count updated_count restored_count skipped_count failed_count expires_at confirmed_at consent_declarable consent_declared_at
+                 finished_at created_at
                  preview],
     additionalProperties: false
   }
