@@ -88,7 +88,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M3.02](../milestones/F3-reserva-publica/M3.02-reserva-publica.md) | Reserva pública `/c/:slug` (`apps/booking`) | 15 | M1.05, M2.04, M0.13 | ⬜ |
 | [M3.03](../milestones/F3-reserva-publica/M3.03-recordatorios-correo-y-whatsapp.md) | Recordatorios por correo y WhatsApp | 15 | M3.01, M1.06 | ⬜ |
 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | Autogestión del cliente (cancelar/reprogramar con enlace firmado) | 10 | M3.02, M3.03 | ⬜ |
-| [M3.05](../milestones/F3-reserva-publica/M3.05-deuda-de-f2.md) | Deuda de F2: horario validado en el servidor, agenda del profesional y pendientes de la nueva cita | 14 | M2.11, M2.12 | ⬜ |
+| [M3.05](../milestones/F3-reserva-publica/M3.05-deuda-de-f2.md) | Deuda de F2: horario validado en el servidor, agenda del profesional y pendientes de la nueva cita | 14 | M2.11, M2.12 | ✅ |
 
 ### F4 — Preparación de pilotos
 
