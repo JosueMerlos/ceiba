@@ -29,11 +29,23 @@ module Appointments
     scope :blocking, -> { where.not(status: RELEASING_STATUSES) }
     # Half-open: a blocking interval that ends exactly at `from`, or starts exactly at `to`, does not overlap.
     scope :overlapping, ->(from, to) { where("blocks_from < ? AND blocks_to > ?", to, from) }
+    # When the booking an appointment comes from was made: a reschedule is a new row, so walk `rescheduled_from` back to the
+    # first one. Every move is created after the one it replaces, so the earliest creation is the origin's.
+    BOOKED_AT = <<~SQL.squish.freeze
+      (WITH RECURSIVE chain(id, rescheduled_from_id, created_at) AS (
+        SELECT appointments.id, appointments.rescheduled_from_id, appointments.created_at
+        UNION ALL
+        SELECT earlier.id, earlier.rescheduled_from_id, earlier.created_at
+        FROM appointments earlier JOIN chain ON earlier.id = chain.rescheduled_from_id
+      ) SELECT MIN(chain.created_at) FROM chain)
+    SQL
+    private_constant :BOOKED_AT
+
     # A customer's appointments at ONE branch: what the profile's history and figures read. `since` hides what was booked
-    # before the customer was restored: the phone number may have belonged to someone else.
+    # before the customer was restored, also once moved: the phone number may have belonged to someone else.
     scope :of_customer_at, ->(branch, customer_id, since: nil) {
       scope = where(company_id: branch.company_id, branch_id: branch.id, customer_id:)
-      since ? scope.where(created_at: since..) : scope
+      since ? scope.where("#{BOOKED_AT} >= ?", since) : scope
     }
     # The ONE rule for "upcoming" and "past", as conditions, so the customer's lists and figures can never disagree. They
     # split the non-rescheduled appointments (the new one already counts) and an appointment starting exactly at `now` is past.
