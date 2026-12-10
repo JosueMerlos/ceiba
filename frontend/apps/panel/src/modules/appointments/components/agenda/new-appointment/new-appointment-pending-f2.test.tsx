@@ -9,6 +9,7 @@ import {
   createCustomer,
   fill,
   openDialog,
+  pickCustomer,
   service,
   submit,
   summary,
@@ -86,5 +87,27 @@ describe("Nueva cita: pendientes de la primera versión", () => {
     await user.keyboard("{Escape}");
 
     expect(screen.getByRole("dialog", { name: "Nueva cita" })).toBeTruthy();
+  });
+
+  it("al cambiar la vista del cliente el foco va a la vista nueva", async () => {
+    backend();
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+
+    await pickCustomer(dialog, user);
+    const change = await within(dialog).findByRole("button", { name: "Cambiar" });
+    await waitFor(() => expect(document.activeElement).toBe(change));
+
+    await user.click(change);
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("searchbox")));
+  });
+
+  it("lo que falta para agendar se anuncia en una región viva", async () => {
+    backend();
+    const { user } = await renderApp({ route: "/agenda?date=2026-11-18" });
+    const dialog = await openDialog(user);
+
+    const missing = await within(summary(dialog)).findByText(/^Falta:/);
+    expect(missing.closest("[role=status]")).not.toBeNull();
   });
 });
