@@ -54,6 +54,8 @@ Notifications::Consent.grant(company:, customer:, purpose: "appointment_reminder
 Notifications::Consent.revoke(company:, customer:, purpose:, channel:, source: "whatsapp_reply", evidence: { message_id: })  # => ConsentRecord | nil
 Notifications::Consent.current(company:, customer:, purpose:, channel:)                  # => ConsentRecord | nil
 Notifications::Consent.history(company:, customer:)                                      # => [ConsentRecord], del más nuevo al más antiguo
+Notifications::Consent.latest(company:, customer:, purpose: nil)                         # => [ConsentRecord], el último de cada finalidad y canal
+Notifications::Consent.find(company:, customer:, id:)                                    # => ConsentRecord | ActiveRecord::RecordNotFound
 ```
 
 - `ConsentRecord` lleva `id`, `purpose`, `channel`, `source`, `notice_version`, `granted_at`, `revoked_at`, `revoke_source` y

@@ -12,8 +12,7 @@ module Notifications
 
     def call(company_id:, customer_id:, channels:, evidence:)
       company = Tenancy::Directory.company!(company_id)
-      latest = Consent.history(company:, customer: customer_id).select { it.purpose == PURPOSE }.group_by(&:channel)
-                      .transform_values { |records| records.max_by(&:granted_at) }
+      latest = Consent.latest(company:, customer: customer_id, purpose: PURPOSE).index_by(&:channel)
       granted, refused = [], []
       channels.each do |channel|
         consent = latest[channel]

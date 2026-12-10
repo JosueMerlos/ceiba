@@ -66,6 +66,21 @@ module Notifications
       CustomerConsent.where(company_id: company.id, customer_id: contact.id).order(granted_at: :desc, id: :desc).map { |consent| ConsentRecord.from(consent) }
     end
 
+    # The newest consent of each purpose and channel, in force or withdrawn: what currently decides each channel.
+    def latest(company:, customer:, purpose: nil)
+      contact = Recipients.find!(company:, customer:)
+      scope = CustomerConsent.where(company_id: company.id, customer_id: contact.id)
+      scope = scope.where(purpose:) if purpose
+      scope.select("DISTINCT ON (purpose, channel) consents.*").order(:purpose, :channel, granted_at: :desc, id: :desc)
+           .map { |consent| ConsentRecord.from(consent) }
+    end
+
+    # One consent of THIS customer by id; ActiveRecord::RecordNotFound otherwise (another customer's included).
+    def find(company:, customer:, id:)
+      contact = Recipients.find!(company:, customer:)
+      ConsentRecord.from(CustomerConsent.find_by!(company_id: company.id, customer_id: contact.id, id:))
+    end
+
     def current_row(company, customer_id, purpose, channel)
       CustomerConsent.current.find_by(company_id: company.id, customer_id:, purpose:, channel:)
     end

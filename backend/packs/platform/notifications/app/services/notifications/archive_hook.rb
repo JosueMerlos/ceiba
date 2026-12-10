@@ -11,7 +11,7 @@ module Notifications
     def call(customer_id:, company_id:)
       company = Tenancy::Directory.company!(company_id)
       evidence = { actor_id: Current.principal&.id }.compact
-      Consent.history(company:, customer: customer_id).select(&:current?).each do |consent|
+      Consent.latest(company:, customer: customer_id).select(&:current?).each do |consent|
         Consent.revoke(company:, customer: customer_id, purpose: consent.purpose, channel: consent.channel, source: SOURCE, evidence:)
       end
     end

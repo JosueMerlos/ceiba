@@ -22,9 +22,7 @@ module Api
 
         def destroy
           authorize :consent, :destroy?, policy_class: ::Notifications::ConsentPolicy
-          consent = ::Notifications::Consent.history(company:, customer: @customer_id).find { |record| record.id == params[:id] }
-          raise ActiveRecord::RecordNotFound unless consent
-
+          consent = ::Notifications::Consent.find(company:, customer: @customer_id, id: params[:id])
           if consent.current?
             ::Notifications::Consent.revoke(company:, customer: @customer_id, purpose: consent.purpose, channel: consent.channel,
                                             source: "staff_entry", evidence:)
