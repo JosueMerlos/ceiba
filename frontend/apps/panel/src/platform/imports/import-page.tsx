@@ -6,7 +6,6 @@ import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { describeError } from "../errors/global-errors";
 import { ForbiddenPage } from "../errors/status-pages";
-import { useCan } from "../permissions/can";
 import { useMe } from "../me/me-provider";
 import { ContextBranchGate } from "../context/context-branch-gate";
 import {
@@ -241,10 +240,8 @@ function Preview({
   const [mode, setMode] = useState<DuplicateMode>(batch.duplicate_modes[0]!);
   const [consentDeclared, setConsentDeclared] = useState(false);
   const confirm = useConfirmImport(branchId);
-  const can = useCan();
-  // Declaring the evidence records consent, which needs the same permission as recording it on the customer page.
-  const offersDeclaration =
-    batch.warnings.includes("consent_not_recorded") && can("platform.customer.update");
+  // The server decides: the file must bring consent and whoever confirms must be allowed to record it.
+  const offersDeclaration = batch.consent_declarable;
 
   return (
     <div className="grid gap-6">
