@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { calendarFile } from "./ics";
+import { calendarFile, downloadCalendar } from "./ics";
 
 const event = {
   id: "cita-1",
@@ -21,5 +21,23 @@ describe("calendarFile", () => {
       "LOCATION:Centro\\nATTENDEE:mailto:x@y.z\\nDESCRIPTION:hola\\nfin",
     );
     expect(file.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe("downloadCalendar", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("suelta el archivo después del clic, no en el mismo instante (algunos móviles lo cancelarían)", () => {
+    vi.useFakeTimers();
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:cita");
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    downloadCalendar(event);
+
+    expect(revoke).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(revoke).toHaveBeenCalledWith("blob:cita");
+    expect(document.querySelector('a[download="cita.ics"]')).toBeNull();
   });
 });
