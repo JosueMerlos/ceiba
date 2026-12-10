@@ -106,8 +106,13 @@ export function useNewAppointment({
 
   const catalog = useEveryActiveServiceQuery({ throwOnError: false });
   const overrides = useEveryServiceOverrideQuery(branch.id);
+  // A failed read that is tried again goes back to pending without data: once it has failed, the branch's values stay
+  // unknown until it succeeds, instead of emptying the list on every retry or reconnection.
+  const branchValuesUnknown = overrides.data === undefined && overrides.errorUpdateCount > 0;
   // The base price and duration are not the branch's: nothing is listed until both are known.
-  const servicesLoading = catalog.isPending || (!catalog.isLoadingError && overrides.isPending);
+  const servicesLoading =
+    catalog.isPending ||
+    (!catalog.isLoadingError && overrides.isPending && !branchValuesUnknown);
   const active = useMemo(
     () => (servicesLoading ? [] : effectiveServices(catalog.data ?? [], overrides.data ?? [])),
     [servicesLoading, catalog.data, overrides.data],
@@ -121,7 +126,6 @@ export function useNewAppointment({
     );
     return gone.length > 0 ? [...active, ...gone] : active;
   }, [active, serviceIds]);
-  const branchValuesUnknown = overrides.isLoadingError;
   const chosenServices = serviceIds.flatMap((id) => services.find((item) => item.id === id) ?? []);
 
   const professional = professionals.find((person) => person.id === choice) ?? null;
@@ -258,6 +262,8 @@ export function useNewAppointment({
     servicesFailed: catalog.isLoadingError,
     retryServices: () => void catalog.refetch(),
     branchValuesUnknown,
+    retryBranchValues: () => void overrides.refetch(),
+    retryingBranchValues: overrides.isFetching,
     customerLoading,
     serviceIds,
     choice,
