@@ -32,11 +32,23 @@ export function useConfirmImport(branchId: string) {
   const client = useApiClient();
   const { path } = useBranchScope(branchId);
   return useMutation({
-    mutationFn: ({ id, mode }: { id: string; mode: DuplicateMode }) =>
+    // `consentDeclared` is sent only for a file that brings consent: on any other it means nothing.
+    mutationFn: ({
+      id,
+      mode,
+      consentDeclared,
+    }: {
+      id: string;
+      mode: DuplicateMode;
+      consentDeclared?: boolean;
+    }) =>
       unwrap(
         client.POST(`${IMPORT}/confirm`, {
           params: { path: { ...path, import_id: id }, header: CSRF },
-          body: { duplicate_mode: mode },
+          body: {
+            duplicate_mode: mode,
+            ...(consentDeclared === undefined ? {} : { consent_declared: consentDeclared }),
+          },
         }),
       ),
   });
@@ -58,14 +70,18 @@ export function useImportProgress(branchId: string, batch: ImportBatch | null) {
 }
 
 /** A batch's rows in one state (rejected in the preview, failed in the report), page by page: numbers and codes only. */
+export type RowFilter = "rejected" | "failed" | "notices";
+
 export function useBatchRows(
   branchId: string,
   batch: ImportBatch,
-  status: "rejected" | "failed",
+  status: RowFilter,
   enabled: boolean,
 ) {
   const client = useApiClient();
   const { path } = useBranchScope(branchId);
+  // "notices": rows written with a notice of what they asked for and did not happen.
+  const filter = status === "notices" ? { notices: true } : { status };
   return useInfiniteQuery({
     queryKey: ["imports", path.company_id, batch.id, status],
     initialPageParam: undefined as string | undefined,
@@ -74,7 +90,7 @@ export function useBatchRows(
         client.GET(`${IMPORT}/rows`, {
           params: {
             path: { ...path, import_id: batch.id },
-            query: { status, limit: ROWS_PAGE, ...(pageParam ? { after: pageParam } : {}) },
+            query: { ...filter, limit: ROWS_PAGE, ...(pageParam ? { after: pageParam } : {}) },
           },
         }),
       ),

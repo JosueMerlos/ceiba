@@ -17,7 +17,9 @@ RSpec.describe Imports::ProcessChunk do
     with_tenant(organization) { Imports::CreateBatch.call(kind: "customers", bytes:, company_id: company.id, branch_id: branch.id, created_by_id: user_id) }
   end
 
-  def confirm(batch, mode: "skip") = with_tenant(organization) { Imports::ConfirmBatch.call(batch: batch.reload, duplicate_mode: mode, confirmed_by_id: confirmer_id) }
+  def confirm(batch, mode: "skip", consent_declared: false)
+    with_tenant(organization) { Imports::ConfirmBatch.call(batch: batch.reload, duplicate_mode: mode, confirmed_by_id: confirmer_id, consent_declared:) }
+  end
 
   def process(batch) = with_tenant(organization) { described_class.call(batch_id: batch.id) }
 
@@ -44,7 +46,25 @@ RSpec.describe Imports::ProcessChunk do
       expect([ batch.reload.status, batch.duplicate_mode, batch.confirmed_at.present? ]).to eq([ "queued", "skip", true ])
       expect(chunk_events(batch)).to eq(1)
       expect(with_tenant(organization) { Audit::Event.where(action: "import.confirmed", auditable_id: batch.id).pluck(:metadata) })
-        .to eq([ { "kind" => "customers", "duplicate_mode" => "skip", "ready_count" => 3 } ])
+        .to eq([ { "kind" => "customers", "duplicate_mode" => "skip", "ready_count" => 3, "consent_declared" => false } ])
+    end
+
+    it "con columnas de consentimiento guarda la declaración de quien confirma y la audita" do
+      batch = upload("nombre;telefono;consentimiento_recordatorios;fuente_consentimiento\nAna;8800 0001;whatsapp;Formulario")
+
+      declared_at = Time.utc(2026, 12, 9, 15, 30)
+      travel_to(declared_at) { confirm(batch, consent_declared: true) }
+
+      expect(batch.reload.consent_declared_at).to eq(declared_at)
+      expect(with_tenant(organization) { Audit::Event.find_by(action: "import.confirmed", auditable_id: batch.id).metadata["consent_declared"] }).to be(true)
+    end
+
+    it "sin columnas de consentimiento la declaración no aplica y no se guarda" do
+      batch = upload(csv(1))
+
+      confirm(batch, consent_declared: true)
+
+      expect([ batch.reload.consent_declared_at, batch.importer.consent ]).to eq([ nil, nil ])
     end
 
     it "no se confirma dos veces" do

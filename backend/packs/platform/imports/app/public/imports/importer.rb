@@ -4,17 +4,24 @@ module Imports
   # - `COLUMNS`: CSV header (normalized: lowercase, no accents, "_") => attribute. `REQUIRED`: headers that must be there.
   # - `validate(cells)`: cells by header => [attributes, {header => error code}]. Pure: never writes, may read.
   # - `duplicate_column`: the header whose normalized value identifies a row (a repeat inside the file is rejected).
-  # - `apply(attributes, mode:)`: writes one valid row and returns :created, :updated, :restored or :skipped. Raises
+  # - `apply(attributes, mode:)`: writes one valid row and returns :created, :updated, :restored or :skipped, or an
+  #   AppliedRow with that status and the notices of what the row asked for and did not happen. Raises
   #   ActiveRecord::RecordInvalid for a row the database refuses.
+  # - `consent`: the batch's ConsentDeclaration, or nil when nobody declared holding the consent evidence. An importer that
+  #   reads consent from the file records it only with one.
   class Importer
+    # The warning of a file that brings consent: it is recorded only if the confirmer declares holding its evidence.
+    CONSENT_WARNING = "consent_not_recorded".freeze
+
     COLUMNS = {}.freeze
     REQUIRED = [].freeze
     DUPLICATE_MODES = %w[skip].freeze
 
-    attr_reader :company_id
+    attr_reader :company_id, :consent
 
-    def initialize(company_id:)
+    def initialize(company_id:, consent: nil)
       @company_id = company_id
+      @consent = consent
     end
 
     def columns = self.class::COLUMNS

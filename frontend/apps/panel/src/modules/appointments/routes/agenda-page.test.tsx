@@ -328,6 +328,90 @@ describe("Agenda: recepción", () => {
     expect(within(panel).getByText("Corte de dama · Rosa Martínez")).toBeTruthy();
     expect(within(panel).queryByText("Por confirmar")).toBeNull();
   });
+
+  describe("quien va tarde", () => {
+    const late = () => new Date(Date.now() - 10 * 60_000).toISOString();
+    const openArrivals = async (user: Awaited<ReturnType<typeof renderApp>>["user"]) => {
+      await user.click(await screen.findByRole("button", { name: /^Llegadas/ }));
+      return screen.findByRole("complementary", { name: "Próximas llegadas" });
+    };
+
+    it("con permiso de ver clientes ofrece «WhatsApp», que abre el chat con su número, y conserva «Llegó»", async () => {
+      asReception();
+      agendaBackend({
+        appointments: [agendaAppointment({ starts_at: late(), status: "confirmed" })],
+        customers: [{ id: "c1", full_name: "Ana Ruiz", phone_e164: "+50588123456" }],
+      });
+      const { user } = await renderApp({ route: `/agenda?date=${todayInZone("America/Managua")}` });
+
+      const panel = await openArrivals(user);
+      const whatsapp = await within(panel).findByRole("link", { name: "WhatsApp a Ana Ruiz" });
+      expect(whatsapp.getAttribute("href")).toBe("https://wa.me/50588123456");
+      expect(whatsapp.getAttribute("target")).toBe("_blank");
+      expect(whatsapp.getAttribute("rel")).toBe("noopener noreferrer");
+      // Someone running late may still walk in: checking them in stays one click away.
+      expect(within(panel).getByRole("button", { name: "Llegó" })).toBeTruthy();
+    });
+
+    it("sin permiso de ver clientes ofrece «Llegó» y no pide el cliente", async () => {
+      signedInBackend({
+        me: meFixture({
+          role: "receptionist",
+          permissions: RECEPTION_PERMISSIONS.filter((key) => key !== "platform.customer.read"),
+        }),
+        branches: [centro],
+      });
+      const backend = agendaBackend({
+        appointments: [agendaAppointment({ starts_at: late(), status: "confirmed" })],
+        customers: [{ id: "c1", full_name: "Ana Ruiz", phone_e164: "+50588123456" }],
+      });
+      const { user } = await renderApp({ route: `/agenda?date=${todayInZone("America/Managua")}` });
+
+      const panel = await openArrivals(user);
+      expect(await within(panel).findByRole("button", { name: "Llegó" })).toBeTruthy();
+      expect(within(panel).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
+      expect(backend.customerReads).toEqual([]);
+    });
+
+    it("si el cliente no se puede leer o está archivado, ofrece «Llegó»", async () => {
+      asReception();
+      const backend = agendaBackend({
+        appointments: [agendaAppointment({ starts_at: late(), status: "confirmed" })],
+        customers: [
+          {
+            id: "c1",
+            full_name: "Ana Ruiz",
+            phone_e164: "+50588123456",
+            archived_at: "2026-01-01T00:00:00Z",
+          },
+        ],
+      });
+      const { user } = await renderApp({ route: `/agenda?date=${todayInZone("America/Managua")}` });
+
+      const panel = await openArrivals(user);
+      await waitFor(() => expect(backend.customerReads).toEqual(["c1"]));
+      expect(await within(panel).findByRole("button", { name: "Llegó" })).toBeTruthy();
+      expect(within(panel).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
+    });
+
+    it("quien aún no llega tarde no pide el cliente", async () => {
+      asReception();
+      const backend = agendaBackend({
+        appointments: [
+          agendaAppointment({
+            starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+            status: "confirmed",
+          }),
+        ],
+        customers: [{ id: "c1", full_name: "Ana Ruiz", phone_e164: "+50588123456" }],
+      });
+      const { user } = await renderApp({ route: `/agenda?date=${todayInZone("America/Managua")}` });
+
+      const panel = await openArrivals(user);
+      expect(await within(panel).findByRole("button", { name: "Llegó" })).toBeTruthy();
+      expect(backend.customerReads).toEqual([]);
+    });
+  });
 });
 
 describe("Agenda: profesional", () => {

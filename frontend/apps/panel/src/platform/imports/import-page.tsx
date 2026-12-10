@@ -1,6 +1,6 @@
 import { isApiError } from "@ceiba/api-client";
 import { formatDateTime, translator, useTranslation } from "@ceiba/i18n";
-import { Button, Label, PageHeader, buttonVariants, cn } from "@ceiba/ui";
+import { Button, Checkbox, Label, PageHeader, buttonVariants, cn } from "@ceiba/ui";
 import { ChevronLeft, Download, FileUp, TriangleAlert } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -14,6 +14,7 @@ import {
   useConfirmImport,
   useImportProgress,
   useBatchRows,
+  type RowFilter,
   useUploadImport,
   type DuplicateMode,
   type ImportBatch,
@@ -237,7 +238,10 @@ function Preview({
   const { t } = useTranslation(["imports", "errors"]);
   // The server lists the modes the kind accepts, the safest one first.
   const [mode, setMode] = useState<DuplicateMode>(batch.duplicate_modes[0]!);
+  const [consentDeclared, setConsentDeclared] = useState(false);
   const confirm = useConfirmImport(branchId);
+  // The server decides: the file must bring consent and whoever confirms must be allowed to record it.
+  const offersDeclaration = batch.consent_declarable;
 
   return (
     <div className="grid gap-6">
@@ -277,6 +281,23 @@ function Preview({
           {batch.duplicate_modes.length > 1 ? (
             <ModeChooser modes={batch.duplicate_modes} value={mode} onChange={setMode} />
           ) : null}
+          {offersDeclaration ? (
+            <div className="flex items-start gap-2.5">
+              <Checkbox
+                id="import-consent-declaration"
+                className="mt-0.5"
+                checked={consentDeclared}
+                aria-describedby="import-consent-declaration-hint"
+                onCheckedChange={(checked) => setConsentDeclared(checked === true)}
+              />
+              <div className="grid gap-0.5">
+                <Label htmlFor="import-consent-declaration">{t("consentDeclaration")}</Label>
+                <p id="import-consent-declaration-hint" className="text-sm text-muted-foreground">
+                  {t("consentDeclarationHint")}
+                </p>
+              </div>
+            </div>
+          ) : null}
           {confirm.isError ? <Alert>{describeError(confirm.error, t)}</Alert> : null}
           <Button
             type="button"
@@ -284,7 +305,11 @@ function Preview({
             disabled={confirm.isPending}
             onClick={() =>
               confirm.mutate(
-                { id: batch.id, mode },
+                {
+                  id: batch.id,
+                  mode,
+                  ...(offersDeclaration ? { consentDeclared } : {}),
+                },
                 { onSuccess: (result) => onConfirmed(result.data) },
               )
             }
@@ -306,13 +331,13 @@ function RowErrors({
 }: {
   branchId: string;
   batch: ImportBatch;
-  status: "rejected" | "failed";
+  status: RowFilter;
   title: string;
 }) {
   const { t } = useTranslation("imports");
   const id = useId();
   const rows = useBatchRows(branchId, batch, status, true);
-  if (!rows.data) return null;
+  if (!rows.data || rows.data.pages[0]?.data.length === 0) return null;
 
   return (
     <section className="grid gap-2">
@@ -500,6 +525,14 @@ function Outcome({
           batch={batch}
           status="failed"
           title={t("report.failedTitle")}
+        />
+      ) : null}
+      {batch.consent_declared_at ? (
+        <RowErrors
+          branchId={branchId}
+          batch={batch}
+          status="notices"
+          title={t("report.noticesTitle")}
         />
       ) : null}
       <div className="flex flex-wrap gap-2">

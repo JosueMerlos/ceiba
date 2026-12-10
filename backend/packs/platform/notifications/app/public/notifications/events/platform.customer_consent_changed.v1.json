@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "platform.customer_consent_changed.v1",
+  "description": "Un cliente otorgó o revocó su consentimiento para una finalidad y un canal (Notifications::Consent, M3.01). Solo ids y códigos: nada de datos personales ni de la evidencia. Solo se emite si hubo un cambio real.",
+  "type": "object",
+  "required": ["consent_id", "company_id", "customer_id", "purpose", "channel", "change", "source"],
+  "properties": {
+    "consent_id": { "type": "string", "format": "uuid" },
+    "company_id": { "type": "string", "format": "uuid" },
+    "customer_id": { "type": "string", "format": "uuid" },
+    "purpose": { "type": "string", "enum": ["appointment_reminders"] },
+    "channel": { "type": "string", "enum": ["email", "whatsapp"] },
+    "change": { "type": "string", "enum": ["granted", "revoked"] },
+    "source": { "type": "string", "enum": ["public_booking", "staff_entry", "import", "whatsapp_reply", "self_service", "archive"] }
+  },
+  "additionalProperties": false
+}

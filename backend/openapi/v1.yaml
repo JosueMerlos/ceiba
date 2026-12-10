@@ -768,6 +768,80 @@ components:
       - created_at
       - updated_at
       type: object
+    Consent:
+      additionalProperties: false
+      description: Consentimiento de un cliente para una finalidad y un canal (Ley 787). Revocar llena `revoked_at`; volver a otorgar crea otro registro, así que la lista es el historial. La evidencia (actor, IP) no sale por la API.
+      properties:
+        channel:
+          enum:
+          - email
+          - whatsapp
+          type: string
+        granted_at:
+          description: UTC
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        notice_version:
+          description: Versión del aviso de privacidad aceptado
+          example: draft-1
+          type: string
+        purpose:
+          enum:
+          - appointment_reminders
+          type: string
+        revoke_source:
+          enum:
+          - public_booking
+          - staff_entry
+          - import
+          - whatsapp_reply
+          - self_service
+          - archive
+          -
+          nullable: true
+          type: string
+        revoked_at:
+          description: UTC; null si está vigente
+          format: date-time
+          nullable: true
+          type: string
+        source:
+          enum:
+          - public_booking
+          - staff_entry
+          - import
+          - whatsapp_reply
+          type: string
+      required:
+      - id
+      - purpose
+      - channel
+      - source
+      - notice_version
+      - granted_at
+      - revoked_at
+      - revoke_source
+      type: object
+    ConsentInput:
+      additionalProperties: false
+      description: Registro, desde el panel, de un consentimiento que el cliente dio al negocio
+      properties:
+        channel:
+          enum:
+          - email
+          - whatsapp
+          type: string
+        purpose:
+          enum:
+          - appointment_reminders
+          type: string
+      required:
+      - purpose
+      - channel
+      type: object
     Customer:
       additionalProperties: false
       description: Cliente de una empresa. El teléfono, el correo y las notas solo salen por los endpoints de clientes (`platform.customer.read`).
@@ -996,6 +1070,14 @@ components:
           format: date-time
           nullable: true
           type: string
+        consent_declarable:
+          description: Si quien consulta puede declarar al confirmar la evidencia del consentimiento que trae el archivo
+          type: boolean
+        consent_declared_at:
+          description: UTC; cuando quien confirmó declaró tener la evidencia del consentimiento
+          format: date-time
+          nullable: true
+          type: string
         created_at:
           format: date-time
           type: string
@@ -1065,6 +1147,7 @@ components:
         updated_count:
           type: integer
         warnings:
+          description: "`consent_not_recorded`: el archivo trae consentimiento, que solo se registra si se declara la evidencia al confirmar"
           items:
             enum:
             - consent_not_recorded
@@ -1089,6 +1172,8 @@ components:
       - failed_count
       - expires_at
       - confirmed_at
+      - consent_declarable
+      - consent_declared_at
       - finished_at
       - created_at
       - preview
@@ -1096,6 +1181,9 @@ components:
     ImportConfirmation:
       additionalProperties: false
       properties:
+        consent_declared:
+          description: Quien confirma declara tener la evidencia del consentimiento de los clientes del archivo (sin él, `false`). Solo aplica si el lote avisa `consent_not_recorded`; si no, se ignora
+          type: boolean
         duplicate_mode:
           description: "`update` solo para clientes"
           enum:
@@ -1112,7 +1200,7 @@ components:
         error_codes:
           additionalProperties:
             type: string
-          description: Columna => código del error, nunca el valor
+          description: Columna => código, nunca el valor. En una fila rechazada o fallida, por qué no se importó; en una escrita (`created`, `updated`, `restored`, `skipped`), el aviso de lo que pedía y no se hizo
           type: object
         row_number:
           minimum: 2
@@ -1163,6 +1251,8 @@ components:
         - telefono
         - correo
         - notas
+        - consentimiento_recordatorios
+        - fuente_consentimiento
         professionals:
         - nombre
         - activo
@@ -6311,6 +6401,176 @@ paths:
       summary: Crea un cliente
       tags:
       - Clientes
+  "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{customer_id}/consents":
+    get:
+      description: Exige `platform.customer.read` en la sucursal. Del más nuevo al más antiguo; los vigentes tienen `revoked_at` null.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      "$ref": "#/components/schemas/Consent"
+                    type: array
+                required:
+                - data
+                type: object
+          description: el historial
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin `platform.customer.read`
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: un cliente de otra empresa
+      security:
+      - cookieAuth: []
+      summary: Historial de consentimientos del cliente
+      tags:
+      - Clientes
+    parameters:
+    - in: path
+      name: organization_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: company_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: branch_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: customer_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    post:
+      description: Exige `platform.customer.update` en la sucursal. Queda con `source = staff_entry` y el usuario como evidencia. Si ya está vigente responde 200 con el mismo registro. El canal `email` exige que el cliente tenga correo.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ConsentInput"
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Consent"
+                required:
+                - data
+                type: object
+          description: ya estaba vigente
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Consent"
+                required:
+                - data
+                type: object
+          description: registrado
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin `platform.customer.update`
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/ValidationProblem"
+          description: un canal desconocido
+      security:
+      - cookieAuth: []
+      summary: Registra que el cliente aceptó recibir recordatorios por un canal
+      tags:
+      - Clientes
+  "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{customer_id}/consents/{id}":
+    delete:
+      description: Exige `platform.customer.update` en la sucursal. Queda revocado con `revoke_source = staff_entry`; uno ya revocado no cambia.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: retirado
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: un consentimiento de otra empresa
+      security:
+      - cookieAuth: []
+      summary: Retira un consentimiento vigente
+      tags:
+      - Clientes
+    parameters:
+    - in: path
+      name: organization_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: company_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: branch_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: customer_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: id
+      required: true
+      schema:
+        format: uuid
+        type: string
   "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{id}":
     delete:
       description: 'Exige `platform.customer.archive`. No borra la fila: fija `archived_at` y lo saca del listado. Repetirlo no cambia nada.'
@@ -6547,7 +6807,7 @@ paths:
                 required:
                 - data
                 type: object
-          description: el lote
+          description: con consentimiento en el archivo, no declarable sin `platform.customer.update`
         '404':
           content:
             application/problem+json:
@@ -6636,7 +6896,13 @@ paths:
                 required:
                 - data
                 type: object
-          description: encolado
+          description: declarado por quien puede editar clientes
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: declarar la evidencia exige también `platform.customer.update`
         '409':
           content:
             application/problem+json:
@@ -6665,6 +6931,12 @@ paths:
           - skipped
           - failed
           type: string
+      - description: Solo las filas escritas que llevan un aviso (lo que la fila pedía y no se hizo)
+        in: query
+        name: notices
+        required: false
+        schema:
+          type: boolean
       - in: query
         name: limit
         required: false
@@ -6694,7 +6966,7 @@ paths:
                 - data
                 - page
                 type: object
-          description: las filas rechazadas
+          description: las filas escritas con un aviso
       security:
       - cookieAuth: []
       summary: Filas de un lote, por número de fila

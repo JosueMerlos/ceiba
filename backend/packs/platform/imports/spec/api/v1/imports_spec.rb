@@ -58,7 +58,7 @@ RSpec.describe "API v1: importaciones" do
           data = response.parsed_body["data"]
           expect(data.slice("kind", "status", "total_count", "ready_count", "rejected_count", "duplicate_modes", "columns"))
             .to eq("kind" => "customers", "status" => "previewed", "total_count" => 100, "ready_count" => 97, "rejected_count" => 3,
-                   "duplicate_modes" => %w[skip update], "columns" => %w[nombre telefono correo notas])
+                   "duplicate_modes" => %w[skip update], "columns" => %w[nombre telefono correo notas consentimiento_recordatorios fuente_consentimiento])
           expect(data["preview"].size).to eq(20)
           expect(data["preview"].first).to eq("row_number" => 2, "status" => "ready", "error_codes" => {}, "values" => { "nombre" => "Persona 0", "telefono" => "8800 0001", "correo" => nil })
           expect(data["preview"][10]).to include("row_number" => 12, "status" => "rejected", "error_codes" => { "telefono" => "invalid" })
@@ -112,7 +112,29 @@ RSpec.describe "API v1: importaciones" do
         let(:import_id) { upload(manager).id }
         schema single_schema
 
-        run_test! { |response| expect(response.parsed_body["data"].slice("id", "status")).to eq("id" => import_id, "status" => "previewed") }
+        run_test! do |response|
+          expect(response.parsed_body["data"].slice("id", "status", "consent_declarable"))
+            .to eq("id" => import_id, "status" => "previewed", "consent_declarable" => false)
+        end
+      end
+
+      response "200", "con consentimiento en el archivo, declarable por quien puede editar clientes" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:import_id) { upload(manager, "nombre;telefono;consentimiento_recordatorios\nAna;8800 0001;whatsapp\n").id }
+        schema single_schema
+
+        run_test! { |response| expect(response.parsed_body["data"]["consent_declarable"]).to be(true) }
+      end
+
+      response "200", "con consentimiento en el archivo, no declarable sin `platform.customer.update`" do
+        let(:importer) do
+          user_with_custom_role(world, scope_level: "branch", branch: world.branch_a1, permissions: %w[platform.customer.import platform.customer.read])
+        end
+        let!(:signed_in) { sign_in(importer) }
+        let(:import_id) { upload(importer, "nombre;telefono;consentimiento_recordatorios\nAna;8800 0001;whatsapp\n").id }
+        schema single_schema
+
+        run_test! { |response| expect(response.parsed_body["data"]["consent_declarable"]).to be(false) }
       end
 
       response "404", "un lote de otra empresa no existe para esta ruta" do
@@ -139,6 +161,8 @@ RSpec.describe "API v1: importaciones" do
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
       parameter name: :status, in: :query, schema: { type: :string, enum: Imports::Row::STATUSES }, required: false
+      parameter name: :notices, in: :query, schema: { type: :boolean }, required: false,
+                description: "Solo las filas escritas que llevan un aviso (lo que la fila pedía y no se hizo)"
       parameter name: :limit, in: :query, schema: { type: :integer, minimum: 1, maximum: 100 }, required: false
       parameter name: :after, in: :query, schema: { type: :string }, required: false
 
@@ -150,6 +174,27 @@ RSpec.describe "API v1: importaciones" do
 
         run_test! do |response|
           expect(response.parsed_body["data"]).to eq([ { "row_number" => 3, "status" => "rejected", "error_codes" => { "telefono" => "invalid" }, "values" => { "nombre" => "Mal", "telefono" => "12" } } ])
+        end
+      end
+
+      response "200", "las filas escritas con un aviso" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:import_id) do
+          upload(manager, "nombre;telefono\nAna;8800 0001\nLuis;8800 0002\nMal;12\n").tap do |batch|
+            with_tenant(world.organization) do
+              notice = { "consentimiento_recordatorios" => "previously_withdrawn" }
+              batch.rows.find_by!(row_number: 2).update!(status: "created", payload: nil)
+              batch.rows.find_by!(row_number: 3).update!(status: "skipped", payload: nil, error_codes: notice)
+            end
+          end.id
+        end
+        let(:status) { "" } # unset: rswag would otherwise send the response helper's status
+        let(:notices) { true }
+        schema rows_schema
+
+        run_test! do |response|
+          expect(response.parsed_body["data"].map { it.slice("row_number", "status", "error_codes") })
+            .to eq([ { "row_number" => 3, "status" => "skipped", "error_codes" => { "consentimiento_recordatorios" => "previously_withdrawn" } } ])
         end
       end
     end
@@ -174,12 +219,41 @@ RSpec.describe "API v1: importaciones" do
       response "202", "encolado" do
         let!(:signed_in) { sign_in(manager) }
         let(:import_id) { upload(manager).id }
-        let(:body) { { duplicate_mode: "skip" } }
+        let(:body) { { duplicate_mode: "skip", consent_declared: true } }
         schema single_schema
 
         run_test! do |response|
-          expect(response.parsed_body["data"].slice("status", "duplicate_mode")).to eq("status" => "queued", "duplicate_mode" => "skip")
+          # The file brings no consent columns: the declaration does not apply.
+          expect(response.parsed_body["data"].slice("status", "duplicate_mode", "consent_declared_at"))
+            .to eq("status" => "queued", "duplicate_mode" => "skip", "consent_declared_at" => nil)
           expect(response.parsed_body["data"]["preview"].pluck("values").uniq).to eq([ nil ])
+        end
+      end
+
+      context "con consentimiento en el archivo" do
+        let(:consent_csv) { "nombre;telefono;correo;consentimiento_recordatorios;fuente_consentimiento\r\nAna;8800 0001;;whatsapp;Formulario" }
+        let(:body) { { duplicate_mode: "skip", consent_declared: true } }
+
+        response "202", "declarado por quien puede editar clientes" do
+          let!(:signed_in) { sign_in(manager) }
+          let(:import_id) { upload(manager, consent_csv).id }
+          schema single_schema
+
+          run_test! { |response| expect(response.parsed_body["data"]["consent_declared_at"]).to be_present }
+        end
+
+        response "403", "declarar la evidencia exige también `platform.customer.update`" do
+          let(:importer) do
+            user_with_custom_role(world, scope_level: "branch", branch: world.branch_a1, permissions: %w[platform.customer.import platform.customer.read])
+          end
+          let!(:signed_in) { sign_in(importer) }
+          let(:import_id) { upload(importer, consent_csv).id }
+          schema "$ref" => "#/components/schemas/Problem"
+
+          run_test! do |response|
+            expect(response.parsed_body["code"]).to eq("access.forbidden")
+            expect(with_tenant(world.organization) { Imports::Batch.find(import_id).status }).to eq("previewed")
+          end
         end
       end
 

@@ -15,6 +15,7 @@ import {
   formatDate,
   formatDateTime,
   formatDayMonth,
+  formatDayMonthYear,
   formatDuration,
   formatList,
   formatMonthHeading,
@@ -207,6 +208,11 @@ describe("fechas de la ficha del cliente, en la zona de la sucursal", () => {
     const now = "2026-12-28T15:00:00Z";
     expect(formatDayMonth(LATE, MANAGUA, now)).toBe("30 nov.");
     expect(formatDayMonth("2026-11-05T15:00:00Z", MANAGUA, now)).toBe("5 nov.");
+  });
+
+  it("formatDayMonthYear: siempre con el año, en la zona de la sucursal: «3 mar. 2026»", () => {
+    expect(formatDayMonthYear("2026-03-03T15:00:00Z", MANAGUA)).toBe("3 mar. 2026");
+    expect(formatDayMonthYear("2026-01-01T03:00:00Z", MANAGUA)).toBe("31 dic. 2025");
   });
 
   it("formatDayMonth: de otro año lleva el año: «11 nov. 2024»", () => {

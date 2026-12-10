@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { branch, ids, meFixture } from "../../test/fixtures";
+import { branch, ids, meFixture, problem } from "../../test/fixtures";
 import { renderApp } from "../../test/render-app";
 import { server, signedInBackend } from "../../test/server";
 import {
   CUSTOMER_PERMISSIONS,
+  consentFixture,
+  consentsUrl,
   customerFixture,
   customerId,
   customerStats,
@@ -30,6 +32,7 @@ const BACKEND = (
 // The suite runs on a frozen day (9:00 a. m. of 28 Dec in Managua), so "today" and "tomorrow" never move.
 const NOW = "2026-12-28T15:00:00.000Z";
 type Visit = ReturnType<typeof visitFixture>;
+type Consent = ReturnType<typeof consentFixture>;
 const past = (overrides: Parameters<typeof visitFixture>[0] = {}) =>
   visitFixture({ status: "completed", starts_at: "2026-12-20T18:00:00.000Z", ...overrides });
 const ahead = (overrides: Parameters<typeof visitFixture>[0] = {}) =>
@@ -50,6 +53,8 @@ const backend = ({
   stats,
   onStats,
   requests = [],
+  consents = [],
+  extraPermissions = CUSTOMER_PERMISSIONS,
 }: {
   modules?: string[];
   permissions?: string[];
@@ -60,8 +65,10 @@ const backend = ({
   stats?: ReturnType<typeof customerStats>;
   onStats?(): void;
   requests?: HistoryRequest[];
+  consents?: Consent[];
+  extraPermissions?: string[];
 } = {}) => {
-  BACKEND(modules, permissions);
+  BACKEND(modules, permissions, extraPermissions);
   const figures =
     stats ??
     customerStats({
@@ -79,6 +86,7 @@ const backend = ({
       onStats?.();
       return HttpResponse.json({ data: figures });
     }),
+    http.get(consentsUrl(), () => HttpResponse.json({ data: consents })),
   );
 };
 
@@ -211,18 +219,18 @@ describe("ficha de cliente", () => {
     expect(within(notes).getByText("Prefiere citas temprano.")).toBeTruthy();
     expect(within(notes).getByRole("button", { name: "Editar notas" })).toBeTruthy();
     const reminders = screen.getByRole("region", { name: "Recordatorios" });
-    const channels = within(reminders).getAllByRole("listitem");
-    expect(channels).toHaveLength(2);
-    expect(within(channels[0]!).getByText("WhatsApp")).toBeTruthy();
-    expect(within(channels[0]!).getByText("Sin consentimiento")).toBeTruthy();
-    expect(within(channels[1]!).getByText("Correo")).toBeTruthy();
-    expect(within(channels[1]!).getByText("Sin consentimiento")).toBeTruthy();
+    expect(
+      await within(reminders).findByText("No recibe recordatorios hasta que acepte recibirlos."),
+    ).toBeTruthy();
+    expect(within(reminders).getByRole("button", { name: "Aceptó por WhatsApp" })).toBeTruthy();
+    expect(within(reminders).getByRole("button", { name: "Aceptó por correo" })).toBeTruthy();
   });
 
   it("el texto de la ficha va a 14 px: notas, canales, banda, filas y la invitación a agendar", async () => {
     backend({
       upcoming: [ahead({ id: "u1", services: [service("Corte de dama")] })],
       pastVisits: [past({ id: "p1" })],
+      consents: [consentFixture()],
     });
     await renderApp({ route: ROUTE });
 
@@ -233,6 +241,7 @@ describe("ficha de cliente", () => {
     const row = rowsOf(upcoming)[0]!;
     const notes = screen.getByRole("region", { name: "Notas del negocio" });
     const reminders = screen.getByRole("region", { name: "Recordatorios" });
+    await within(reminders).findByText("Aceptó el 3 mar. 2026");
     for (const node of [
       within(notes).getByText("Sin notas."),
       within(reminders).getByText("WhatsApp"),
@@ -340,8 +349,8 @@ describe("ficha de cliente", () => {
     expect(within(history).queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("region", { name: "Resumen de citas" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Próxima cita" })).toBeNull();
-    expect(screen.queryByText("Completar la ficha")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Aceptó por/ })).toBeNull();
+    expect(await screen.findByRole("region", { name: "Completar la ficha" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Aceptó por WhatsApp" })).toBeTruthy();
   });
 
   it("creado ayer en la sucursal no es «Nuevo», aunque en UTC sea hoy", async () => {
@@ -658,3 +667,179 @@ describe("ficha de cliente", () => {
 function service(name: string) {
   return { service_id: "0198f0a0-0000-7000-8000-00000000f001", name };
 }
+
+describe("recordatorios y consentimiento en la ficha", () => {
+  const reminders = () => screen.findByRole("region", { name: "Recordatorios" });
+  // A customer with history: «Completar la ficha» is not on screen, only the reminders card.
+  const withHistory = { pastVisits: [visitFixture()] };
+
+  it("con WhatsApp vigente: «Aceptó el 3 mar. 2026», correo sin consentimiento y el chip lo dice", async () => {
+    backend({
+      ...withHistory,
+      consents: [
+        consentFixture(),
+        consentFixture({
+          id: "0198f0a0-0000-7000-8000-00000000a102",
+          channel: "email",
+          revoked_at: "2026-04-01T15:00:00.000Z",
+          revoke_source: "staff_entry",
+        }),
+      ],
+    });
+    await renderApp({ route: ROUTE });
+
+    const card = await reminders();
+    expect(await within(card).findByText("Aceptó el 3 mar. 2026")).toBeTruthy();
+    // Each row's parts, as separate pieces: channel, state and its action.
+    const rows = within(card)
+      .getAllByRole("listitem")
+      .map((row) =>
+        [...row.children]
+          .map((part) => part.textContent)
+          .filter(Boolean)
+          .join(" "),
+      );
+    expect(rows).toEqual(["WhatsApp Aceptó el 3 mar. 2026 Retirar", "Correo Sin consentimiento"]);
+    expect(screen.getByText("WhatsApp: acepta recordatorios")).toBeTruthy();
+    expect(screen.queryByText("Sin recordatorios")).toBeNull();
+    expect(within(card).getByRole("button", { name: "Aceptó por correo" })).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Aceptó por WhatsApp" })).toBeNull();
+  });
+
+  it("sin consentimientos, «Aceptó por WhatsApp» lo registra y la tarjeta cambia", async () => {
+    const bodies: unknown[] = [];
+    let consents: Consent[] = [];
+    backend(withHistory);
+    server.use(
+      http.get(consentsUrl(), () => HttpResponse.json({ data: consents })),
+      http.post(consentsUrl(), async ({ request }) => {
+        bodies.push(await request.json());
+        consents = [consentFixture({ granted_at: NOW })];
+        return HttpResponse.json({ data: consents[0] }, { status: 201 });
+      }),
+    );
+    const { user } = await renderApp({ route: ROUTE });
+
+    const card = await reminders();
+    expect(
+      await within(card).findByText("No recibe recordatorios hasta que acepte recibirlos."),
+    ).toBeTruthy();
+    expect(screen.getByText("Sin recordatorios")).toBeTruthy();
+    await user.click(within(card).getByRole("button", { name: "Aceptó por WhatsApp" }));
+
+    expect(await within(card).findByText("Aceptó el 28 dic. 2026")).toBeTruthy();
+    expect(bodies).toEqual([{ purpose: "appointment_reminders", channel: "whatsapp" }]);
+    expect(await screen.findByText("Recordatorios por WhatsApp registrados")).toBeTruthy();
+    expect(screen.getByText("WhatsApp: acepta recordatorios")).toBeTruthy();
+  });
+
+  it("sin permiso de editar clientes muestra el estado sin botones", async () => {
+    backend({
+      ...withHistory,
+      extraPermissions: ["platform.customer.read"],
+      consents: [consentFixture()],
+    });
+    await renderApp({ route: ROUTE });
+
+    const card = await reminders();
+    expect(await within(card).findByText("Aceptó el 3 mar. 2026")).toBeTruthy();
+    expect(within(card).queryByRole("button")).toBeNull();
+  });
+
+  it("si registrar falla lo dice y el estado no cambia", async () => {
+    backend(withHistory);
+    server.use(
+      http.post(consentsUrl(), () =>
+        HttpResponse.json(problem(500, "internal.error"), { status: 500 }),
+      ),
+    );
+    const { user } = await renderApp({ route: ROUTE });
+
+    const card = await reminders();
+    await user.click(await within(card).findByRole("button", { name: "Aceptó por WhatsApp" }));
+
+    expect(await screen.findByText("No se pudo registrar. Inténtelo de nuevo.")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Aceptó por WhatsApp" })).toBeTruthy();
+    expect(screen.getByText("Sin recordatorios")).toBeTruthy();
+  });
+
+  it("sin correo, «Aceptó por correo» está deshabilitado y explica por qué", async () => {
+    backend(withHistory);
+    await renderApp({ route: ROUTE });
+
+    const button = await within(await reminders()).findByRole("button", {
+      name: "Aceptó por correo",
+    });
+    expect(button).toHaveProperty("disabled", true);
+    expect(button.getAttribute("aria-describedby")).toBeTruthy();
+    expect(
+      document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Agregue un correo para registrarlo.");
+  });
+
+  it("«Retirar» pide confirmación y retira el consentimiento de ese canal", async () => {
+    const consent = consentFixture();
+    const deleted: string[] = [];
+    let consents: Consent[] = [consent];
+    backend(withHistory);
+    server.use(
+      http.get(consentsUrl(), () => HttpResponse.json({ data: consents })),
+      http.delete(`${consentsUrl()}/:id`, ({ params }) => {
+        deleted.push(String(params.id));
+        consents = [{ ...consent, revoked_at: NOW, revoke_source: "staff_entry" }];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = await renderApp({ route: ROUTE });
+
+    const card = await reminders();
+    await user.click(
+      await within(card).findByRole("button", { name: "Retirar el consentimiento de WhatsApp" }),
+    );
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "¿Retirar el consentimiento de WhatsApp?",
+    });
+    await user.click(within(confirm).getByRole("button", { name: "Retirar" }));
+
+    expect(
+      await within(card).findByText("No recibe recordatorios hasta que acepte recibirlos."),
+    ).toBeTruthy();
+    expect(deleted).toEqual([consent.id]);
+    expect(screen.getByText("Sin recordatorios")).toBeTruthy();
+  });
+
+  it("«Completar la ficha» marca lo hecho, lleva a cada paso y desaparece cuando está todo", async () => {
+    backend({ upcoming: [], pastVisits: [] });
+    const { user } = await renderApp({ route: ROUTE });
+
+    const steps = await screen.findByRole("region", { name: "Completar la ficha" });
+    const [done, ...pending] = within(steps).getAllByRole("listitem");
+    // A step already done is not something to click: it says so, and only the pending ones are buttons.
+    expect(within(done!).getByText("Nombre y teléfono")).toBeTruthy();
+    expect(within(done!).getByText("Hecho")).toBeTruthy();
+    expect(within(done!).queryByRole("button")).toBeNull();
+    expect(pending.map((step) => within(step).getByRole("button"))).toHaveLength(2);
+    const consentStep = within(steps).getByRole("button", { name: /Registrar consentimiento/ });
+    expect(within(consentStep).getByText("Para enviarle recordatorios")).toBeTruthy();
+    await user.click(within(steps).getByRole("button", { name: /Registrar consentimiento/ }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Aceptó por WhatsApp" }),
+    );
+
+    await user.click(within(steps).getByRole("button", { name: /Agregar correo/ }));
+    expect(await screen.findByRole("dialog", { name: "Editar datos" })).toBeTruthy();
+  });
+
+  it("«Completar la ficha» no aparece si ya tiene correo y consentimiento", async () => {
+    backend({
+      upcoming: [],
+      pastVisits: [],
+      customer: customerFixture({ email: "fernanda.ruiz@correo.com" }),
+      consents: [consentFixture()],
+    });
+    await renderApp({ route: ROUTE });
+
+    expect(await within(await reminders()).findByText("Aceptó el 3 mar. 2026")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Completar la ficha" })).toBeNull();
+  });
+});
