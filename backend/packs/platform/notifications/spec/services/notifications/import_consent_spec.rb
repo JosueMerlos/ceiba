@@ -14,10 +14,10 @@ RSpec.describe Notifications::ImportConsent do
     CSV
   end
 
-  def import(consent_declared:)
+  def import(consent_declared:, mode: "skip")
     with_tenant(organization) do
       batch = Imports::CreateBatch.call(kind: "customers", bytes: file, company_id: company.id, branch_id: branch.id, created_by_id: SecureRandom.uuid_v7)
-      Imports::ConfirmBatch.call(batch:, duplicate_mode: "skip", confirmed_by_id: confirmer_id, consent_declared:)
+      Imports::ConfirmBatch.call(batch:, duplicate_mode: mode, confirmed_by_id: confirmer_id, consent_declared:)
       3.times { Imports::ProcessChunk.call(batch_id: batch.id) }
       batch.reload
     end
@@ -49,7 +49,43 @@ RSpec.describe Notifications::ImportConsent do
     evidence = { import_batch_id: SecureRandom.uuid_v7, actor_id: confirmer_id, declared_source: "Formulario" }
     call = -> { with_tenant(organization) { described_class.call(company_id: company.id, customer_id: contact.id, channels: [ "whatsapp" ], evidence:) } }
 
-    expect([ call.call, call.call ]).to eq([ true, false ])
+    expect([ call.call.granted, call.call.granted ]).to eq([ [ "whatsapp" ], [] ])
     expect(consents.size).to eq(1)
+  end
+
+  context "con un cliente que ya existía" do
+    let!(:luis) { create_in(organization, :customer, company:, full_name: "Luis Ruiz", phone_e164: "+50588000002") }
+
+    def grant_and_withdraw(source)
+      with_tenant(organization) do
+        Notifications::Consent.grant(company:, customer: luis.id, purpose: "appointment_reminders", channel: "whatsapp", source: "staff_entry")
+        Notifications::Consent.revoke(company:, customer: luis.id, purpose: "appointment_reminders", channel: "whatsapp", source:)
+      end
+    end
+
+    def luis_row(batch) = with_tenant(organization) { batch.rows.find_by!(row_number: 3) }
+
+    it "no vuelve a otorgar un canal que el cliente retiró, y lo avisa en su fila", :aggregate_failures do
+      grant_and_withdraw("staff_entry")
+
+      batch = import(consent_declared: true, mode: "update")
+
+      expect(consents.select { it.customer_id == luis.id }.map { [ it.source, it.revoke_source ] }).to eq([ [ "staff_entry", "staff_entry" ] ])
+      expect(luis_row(batch).slice(:status, :error_codes))
+        .to eq("status" => "updated", "error_codes" => { "consentimiento_recordatorios" => "previously_withdrawn" })
+    end
+
+    it "un retiro por archivar no lo impide: el archivo restaura al cliente y registra lo declarado", :aggregate_failures do
+      with_tenant(organization) do
+        Notifications::Consent.grant(company:, customer: luis.id, purpose: "appointment_reminders", channel: "whatsapp", source: "staff_entry")
+        Customers::Archive.call(customer: luis.reload)
+      end
+
+      batch = import(consent_declared: true, mode: "update")
+
+      current = consents.select { it.customer_id == luis.id && it.revoked_at.nil? }
+      expect(current.map { [ it.channel, it.source ] }).to eq([ [ "whatsapp", "import" ] ])
+      expect(luis_row(batch).slice(:status, :error_codes)).to eq("status" => "restored", "error_codes" => {})
+    end
   end
 end
