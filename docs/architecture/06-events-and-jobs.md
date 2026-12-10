@@ -82,7 +82,8 @@ Eventos de plataforma:
 | --- | --- |
 | `platform.organization_provisioned.v1` | Emitido por `Events::ProvisioningHook` (hook de `ProvisionOrganization`, M0.10). Payload: `organization_id, company_id, branch_id` |
 | `platform.module_enabled.v1`, `platform.module_disabled.v1` | Emitidos por `Modules::Enable`/`Disable` (M0.09) en la misma transacción que el cambio, solo si hubo cambio real. Payload confirmado: `company_id, module` |
-| `platform.customer_consent_changed.v1` | Sin esquema todavía (M3.01) |
+| `platform.customer_consent_changed.v1` | Emitido por `Notifications::Consent.grant`/`revoke` (M3.01) solo si hubo un cambio real, en la transacción del llamador. Payload: `consent_id, company_id, customer_id, purpose, channel, change (granted\|revoked), source`; sin datos personales ni evidencia. Sin suscriptores todavía |
+| `platform.notification_requested.v1` | Emitido por `Notifications.deliver` (M3.01) por cada entrega `pending`. Payload: `delivery_id`. Interno del pack: su suscriptor `notifications.send` (cola `notifications`) bloquea la entrega, vuelve a comprobar el consentimiento y envía como último paso de su transacción (al menos una vez, ver [14](14-notifications.md)) |
 | `platform.import_chunk_requested.v1` | Emitido por `Imports::ConfirmBatch` y por cada tramo aplicado (M2.03): pide el siguiente tramo de 200 filas de un lote, cada uno en su transacción. Payload: `import_batch_id`. Su suscriptor es idempotente (un tramo repetido no aplica filas ya aplicadas) |
 
 ## Jobs: reglas

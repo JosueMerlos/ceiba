@@ -23,8 +23,15 @@ module Imports
     validates :status, inclusion: { in: STATUSES }
     validates :duplicate_mode, inclusion: { in: DUPLICATE_MODES }, allow_nil: true
 
-    # The importer of this batch's kind, for its company.
-    def importer = Registry.fetch(kind).importer_for(company_id:)
+    # The importer of this batch's kind, for its company, with the confirmer's consent declaration if there was one.
+    def importer = Registry.fetch(kind).importer_for(company_id:, consent: consent_declaration)
+
+    def consent_declaration
+      ConsentDeclaration.new(import_batch_id: id, declared_by_id: confirmed_by_id) if consent_declared_at
+    end
+
+    # The file brings consent, which is only recorded if the confirmer declares holding its evidence.
+    def brings_consent? = warnings.include?(Importer::CONSENT_WARNING)
 
     def previewed? = status == "previewed"
     def running? = RUNNING.include?(status)

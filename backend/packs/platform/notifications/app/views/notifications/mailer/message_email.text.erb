@@ -1,0 +1,27 @@
+<%= @message.title %>
+
+<%= @message.intro %>
+<%- @message.details.each do |label, value, link| -%>
+<%= label %>: <%= value %>
+<%- if link -%>
+<%= link["label"] %>: <%= link["url"] %>
+<%- end -%>
+<%- end -%>
+<%- if @message.action -%>
+
+<%= @message.action["label"] %>: <%= @message.action["url"] %>
+<%- end -%>
+<%- if @message.note -%>
+
+<%= @message.note %>
+<%- end -%>
+
+--
+<%= @message.footer_reason %>
+<%- if @message.unsubscribe_url -%>
+<%= t("notifications.email.unsubscribe") %>: <%= @message.unsubscribe_url %>
+<%- end -%>
+<%- if @message.contact_line -%>
+<%= @message.contact_line %>
+<%- end -%>
+<%= t("notifications.email.sent_by", company: @branding.name) %>

@@ -21,6 +21,7 @@ export {
   formatDateTime,
   formatDayHeading,
   formatDayMonth,
+  formatDayMonthYear,
   formatDuration,
   formatList,
   formatMonthHeading,

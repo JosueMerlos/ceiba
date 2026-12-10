@@ -34,8 +34,8 @@ Si algún día un módulo necesita escalar por separado, los límites ya existen
 | `platform/events` | Outbox, relay, suscripciones, consumidores idempotentes | `Events.publish`, `Events.subscribe` |
 | `platform/audit` | `audit_events` (tenant) y `auth_audit_events` (global) append-only, diff sin datos sensibles | `Audit.record`, `Audit.record_auth`, `Audit::Error`, `Audit::NoContext` |
 | `platform/idempotency` | `idempotency_keys`: repetición segura de creaciones con `Idempotency-Key` | `Idempotency::Idempotent` (concern), `Idempotency::KeyReused`, `KeyRequired`, `KeyInvalid`, `MissingContext` |
-| `platform/notifications` | Canales (correo, WhatsApp), plantillas, consentimientos, delivery log | `Notifications.deliver`, `Notifications::Consent` |
-| `platform/customers` | Cliente final, único **por empresa** | `Customers::FindOrCreate` |
+| `platform/notifications` | Canales (correo, WhatsApp), plantillas, consentimientos, delivery log. Detalle en [14](14-notifications.md) | `Notifications.deliver`, `Notifications::Consent`, `Notifications::Channel` + `Notifications::Channels.register`, `Notifications::Purposes`, los resultados (`DeliveryResult`, `ConsentRecord`, `Message`) y los errores |
+| `platform/customers` | Cliente final, único **por empresa** | `Customers::FindOrCreate`, `Customers::Lookup` (sin datos de contacto). **Excepción:** `Customers::Contact` entrega correo y teléfono, y solo puede usarla `platform/notifications` para enviar mensajes ([ADR-0045](../adr/0045-pack-de-notificaciones-y-consentimientos.md)). Ganchos hacia packs que dependen de este, sin que `customers` dependa de ellos: `Customers::Archive.after_archive` (notifications retira los consentimientos al archivar) y `Customers::Importer.record_consent_with` (notifications registra quién guarda el consentimiento importado) |
 | `modules/appointments` | Servicios, profesionales, recursos, horarios, disponibilidad, citas | `Appointments::Book`, `Appointments::Availability` |
 
 > `customers` vive en platform porque **todos** los módulos futuros (facturación, lealtad, historial) lo comparten. Si viviera en `appointments`, facturación tendría que depender de citas.

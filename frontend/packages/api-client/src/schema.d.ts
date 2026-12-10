@@ -4965,6 +4965,200 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{customer_id}/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+                branch_id: string;
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Historial de consentimientos del cliente
+         * @description Exige `platform.customer.read` en la sucursal. Del más nuevo al más antiguo; los vigentes tienen `revoked_at` null.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                    customer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description el historial */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Consent"][];
+                        };
+                    };
+                };
+                /** @description sin `platform.customer.read` */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description un cliente de otra empresa */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Registra que el cliente aceptó recibir recordatorios por un canal
+         * @description Exige `platform.customer.update` en la sucursal. Queda con `source = staff_entry` y el usuario como evidencia. Si ya está vigente responde 200 con el mismo registro. El canal `email` exige que el cliente tenga correo.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                    customer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConsentInput"];
+                };
+            };
+            responses: {
+                /** @description ya estaba vigente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Consent"];
+                        };
+                    };
+                };
+                /** @description registrado */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Consent"];
+                        };
+                    };
+                };
+                /** @description sin `platform.customer.update` */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description un canal desconocido */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{customer_id}/consents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+                branch_id: string;
+                customer_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retira un consentimiento vigente
+         * @description Exige `platform.customer.update` en la sucursal. Queda revocado con `revoke_source = staff_entry`; uno ya revocado no cambia.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                    customer_id: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description retirado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description un consentimiento de otra empresa */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{branch_id}/customers/{id}": {
         parameters: {
             query?: never;
@@ -5280,7 +5474,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description el lote */
+                /** @description con consentimiento en el archivo, no declarable sin `platform.customer.update` */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -5349,7 +5543,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description encolado */
+                /** @description declarado por quien puede editar clientes */
                 202: {
                     headers: {
                         [name: string]: unknown;
@@ -5358,6 +5552,15 @@ export interface paths {
                         "application/json": {
                             data: components["schemas"]["ImportBatch"];
                         };
+                    };
+                };
+                /** @description declarar la evidencia exige también `platform.customer.update` */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
                 /** @description ya confirmado */
@@ -5397,6 +5600,8 @@ export interface paths {
             parameters: {
                 query?: {
                     status?: "ready" | "rejected" | "created" | "updated" | "restored" | "skipped" | "failed";
+                    /** @description Solo las filas escritas que llevan un aviso (lo que la fila pedía y no se hizo) */
+                    notices?: boolean;
                     limit?: number;
                     after?: string;
                 };
@@ -5411,7 +5616,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description las filas rechazadas */
+                /** @description las filas escritas con un aviso */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6406,6 +6611,41 @@ export interface components {
              */
             updated_at: string;
         };
+        /** @description Consentimiento de un cliente para una finalidad y un canal (Ley 787). Revocar llena `revoked_at`; volver a otorgar crea otro registro, así que la lista es el historial. La evidencia (actor, IP) no sale por la API. */
+        Consent: {
+            /** @enum {string} */
+            channel: "email" | "whatsapp";
+            /**
+             * Format: date-time
+             * @description UTC
+             */
+            granted_at: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Versión del aviso de privacidad aceptado
+             * @example draft-1
+             */
+            notice_version: string;
+            /** @enum {string} */
+            purpose: "appointment_reminders";
+            /** @enum {string|null} */
+            revoke_source: "public_booking" | "staff_entry" | "import" | "whatsapp_reply" | "self_service" | "archive" | null;
+            /**
+             * Format: date-time
+             * @description UTC; null si está vigente
+             */
+            revoked_at: string | null;
+            /** @enum {string} */
+            source: "public_booking" | "staff_entry" | "import" | "whatsapp_reply";
+        };
+        /** @description Registro, desde el panel, de un consentimiento que el cliente dio al negocio */
+        ConsentInput: {
+            /** @enum {string} */
+            channel: "email" | "whatsapp";
+            /** @enum {string} */
+            purpose: "appointment_reminders";
+        };
         /** @description Cliente de una empresa. El teléfono, el correo y las notas solo salen por los endpoints de clientes (`platform.customer.read`). */
         Customer: {
             /**
@@ -6529,6 +6769,13 @@ export interface components {
             columns: string[];
             /** Format: date-time */
             confirmed_at: string | null;
+            /** @description Si quien consulta puede declarar al confirmar la evidencia del consentimiento que trae el archivo */
+            consent_declarable: boolean;
+            /**
+             * Format: date-time
+             * @description UTC; cuando quien confirmó declaró tener la evidencia del consentimiento
+             */
+            consent_declared_at: string | null;
             /** Format: date-time */
             created_at: string;
             created_count: number;
@@ -6559,9 +6806,12 @@ export interface components {
             status: "previewed" | "queued" | "processing" | "completed" | "failed" | "expired";
             total_count: number;
             updated_count: number;
+            /** @description `consent_not_recorded`: el archivo trae consentimiento, que solo se registra si se declara la evidencia al confirmar */
             warnings: "consent_not_recorded"[];
         };
         ImportConfirmation: {
+            /** @description Quien confirma declara tener la evidencia del consentimiento de los clientes del archivo (sin él, `false`). Solo aplica si el lote avisa `consent_not_recorded`; si no, se ignora */
+            consent_declared?: boolean;
             /**
              * @description `update` solo para clientes
              * @enum {string}
@@ -6570,7 +6820,7 @@ export interface components {
         };
         /** @description Una fila de datos del archivo. `row_number` es su línea en la hoja (el encabezado es la 1). */
         ImportRow: {
-            /** @description Columna => código del error, nunca el valor */
+            /** @description Columna => código, nunca el valor. En una fila rechazada o fallida, por qué no se importó; en una escrita (`created`, `updated`, `restored`, `skipped`), el aviso de lo que pedía y no se hizo */
             error_codes: {
                 [key: string]: string;
             };

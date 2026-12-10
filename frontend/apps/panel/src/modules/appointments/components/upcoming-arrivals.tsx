@@ -1,5 +1,8 @@
 import { formatTime, useTranslation } from "@ceiba/i18n";
-import { Button } from "@ceiba/ui";
+import { Button, buttonVariants } from "@ceiba/ui";
+import { useCustomerQuery } from "../../../platform/customers/api";
+import { useCan } from "../../../platform/permissions/can";
+import { useNow } from "../lib/use-now";
 import type { AgendaAppointment } from "../api/agenda";
 import { useStatusAction } from "../api/agenda-mutations";
 import { appointmentActions } from "../lib/agenda-actions";
@@ -24,12 +27,58 @@ function ArrivedButton({
       type="button"
       variant="outline"
       size="sm"
-      className="h-[1.875rem] shrink-0 rounded-lg px-2.5 text-xs"
+      className={ROW_ACTION}
       loading={statusAction.isPending}
       onClick={() => statusAction.mutate({ id: appointment.id, action: "check_in" })}
     >
       {t("agenda.upcoming.arrived")}
     </Button>
+  );
+}
+
+const ROW_ACTION = "h-[1.875rem] shrink-0 rounded-lg px-2.5 text-xs";
+
+/**
+ * Someone running late: the quickest thing to do is write to them, so the row offers their WhatsApp chat next to
+ * «Llegó» (they may still walk in). The chat needs their phone, which only whoever may read customers gets; anyone else,
+ * or a customer no longer active, only sees «Llegó».
+ */
+function LateAction({
+  branchId,
+  appointment,
+}: {
+  branchId: string;
+  appointment: AgendaAppointment;
+}) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      <WhatsAppLink branchId={branchId} customerId={appointment.customer_id} />
+      <ArrivedButton branchId={branchId} appointment={appointment} />
+    </span>
+  );
+}
+
+function WhatsAppLink({ branchId, customerId }: { branchId: string; customerId: string }) {
+  const { t } = useTranslation("appointments");
+  const can = useCan();
+  const canRead = can("platform.customer.read");
+  const customer = useCustomerQuery(branchId, customerId, {
+    enabled: canRead,
+    throwOnError: false,
+  });
+  if (!canRead || !customer.isSuccess || customer.data.data.archived_at) return null;
+
+  const { full_name: name, phone_e164: phone } = customer.data.data;
+  return (
+    <a
+      href={`https://wa.me/${phone.replace(/\D/g, "")}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t("agenda.upcoming.whatsappLabel", { name })}
+      className={buttonVariants({ variant: "outline", size: "sm", className: ROW_ACTION })}
+    >
+      {t("agenda.upcoming.whatsapp")}
+    </a>
   );
 }
 
@@ -54,6 +103,7 @@ export function UpcomingArrivals({
   onClose,
 }: UpcomingArrivalsProps) {
   const { t } = useTranslation("appointments");
+  const now = useNow().getTime();
   return (
     <AgendaSidePanel
       id={id}
@@ -82,7 +132,11 @@ export function UpcomingArrivals({
                   })}
                 </span>
               </span>
-              <ArrivedButton branchId={branchId} appointment={arrival} />
+              {new Date(arrival.starts_at).getTime() <= now ? (
+                <LateAction branchId={branchId} appointment={arrival} />
+              ) : (
+                <ArrivedButton branchId={branchId} appointment={arrival} />
+              )}
             </li>
           ))}
         </ul>

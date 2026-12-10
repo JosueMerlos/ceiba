@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Estado | aceptada |
+| Estado | aceptada (enmendada el 2026-12-09: consentimiento declarado al confirmar, M3.01) |
 | Fecha | 2026-11-23 |
 | Origen | Hito [M2.03](../milestones/F2-agenda-interna/M2.03-clientes-e-importacion-csv.md); decisiones del desarrollador del 2026-11-18 (D1–D4) y del 2026-11-23 (D5–D11) |
 
@@ -28,7 +28,7 @@ privacidad, autorización y tenancy.
    (decisión delegada).
 3. **Consentimiento (D1).** La importación no registra consentimiento para recordatorios: todos los clientes entran sin él.
    Si el archivo trae una columna de consentimiento, la previsualización avisa (`consent_not_recorded`). M3.01 añade la
-   columna con su fuente.
+   columna con su fuente. **Enmienda (2026-12-09, M3.01):** ver «Consentimiento declarado» abajo.
 4. **Permiso propio (D2).** Importar clientes exige `platform.customer.import` (company_manager y branch_manager) además de
    `platform.customer.read`, en la sucursal desde la que se actúa. Servicios y profesionales piden
    `appointments.service.manage` y `appointments.professional.manage` en la empresa.
@@ -86,3 +86,40 @@ privacidad, autorización y tenancy.
 
 Si hacen falta archivos de más de 5000 filas o 5 MB, otros formatos (XLSX), importar citas, o si M3.01 define cómo se
 registra el consentimiento importado.
+
+## Enmienda: consentimiento declarado (2026-12-09, M3.01)
+
+Decisión del desarrollador (opción A de la decisión 3 de M3.01), concretada en
+[ADR-0045](0045-pack-de-notificaciones-y-consentimientos.md):
+
+- La plantilla de clientes trae `consentimiento_recordatorios` (`whatsapp`, `correo` o `ambos`) y
+  `fuente_consentimiento`, que es obligatoria si hay consentimiento y tiene como mucho 200 caracteres.
+- **Al previsualizar**, un valor que no es ninguno de los tres es un error de la fila, como lo es pedir correo sin correo
+  en la fila o traer consentimiento sin fuente. Así se ve antes de confirmar.
+- **Al confirmar**, si el lote avisa `consent_not_recorded`, quien confirma puede marcar «Declaro que tengo la evidencia
+  del consentimiento de estos clientes» (`consent_declared` en el cuerpo).
+  - La marca se guarda en `import_batches.consent_declared_at`, una columna nueva, nula y sin valor por defecto. Quien
+    declara es quien confirma: `confirmed_by_id`.
+  - En un lote sin esas columnas la marca se ignora.
+  - La auditoría `import.confirmed` lleva `consent_declared`.
+- **Sin la marca** no cambia nada: los clientes entran sin consentimiento.
+- **Con la marca**, cada fila creada, actualizada o restaurada registra el consentimiento por canal con fuente `import`.
+  - La evidencia es `import_batch_id`, `actor_id` (quien confirmó) y `declared_source` (la celda de la fuente).
+  - Una fila omitida (modo `skip`) no registra nada: el cliente existente queda intacto, y la fila lleva el aviso
+    `not_recorded_skipped` para que el reporte lo diga.
+  - El canal de correo se decide con el correo con que queda el cliente (en `update`, el que ya tenía si la fila no
+    trae uno). Si queda sin correo, se registran los demás canales y la fila lleva el aviso `email_missing` en `correo`; la
+    previsualización ya no la rechaza por eso. Una fila puede llevar los dos avisos a la vez.
+  - En modo `update`, una fila sin otros cambios que gana un consentimiento cuenta como actualizada.
+- **Cómo se registra.** `customers` no puede depender de `notifications`, que guarda los consentimientos. Por eso el
+  importador llama a un registrador que `notifications` inscribe al arrancar:
+  `Customers::Importer.record_consent_with(Notifications::ImportConsent)`.
+
+Ajustes del desarrollador (2026-12-10):
+
+- Declarar la evidencia exige `platform.customer.update` además de `platform.customer.import` (403 si falta; el panel no
+  muestra la casilla).
+- Un archivo no vuelve a otorgar un canal cuyo último consentimiento se retiró, salvo que el retiro fuera por archivar: la
+  fila se escribe y queda con el aviso `previously_withdrawn` en `import_rows.error_codes`.
+- `fuente_consentimiento` sigue como texto libre y se trata como PII ([13](../architecture/13-privacy-ley-787.md)).
+

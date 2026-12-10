@@ -35,6 +35,7 @@
 | [`11-security`](architecture/11-security.md) | Credenciales, sesiones, CSRF, rate limiting en dos capas, cabeceras |
 | [`12-testing-strategy`](architecture/12-testing-strategy.md) | Pirámide y las 6 suites de plataforma |
 | [`13-privacy-ley-787`](architecture/13-privacy-ley-787.md) | Ley 787: consentimientos, derechos, checklist legal |
+| [`14-notifications`](architecture/14-notifications.md) | Pack de notificaciones: `deliver`, consentimientos, canales, plantillas y entregas |
 | **Dominio** | [glosario](domain/glossary.md) · [citas](domain/appointments.md) |
 | **Playbooks** | [agregar un módulo](playbooks/add-a-module.md) · [dar de alta una organización](playbooks/onboard-an-organization.md) |
 | **Decisiones** | [30 ADRs](adr/README.md) |

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "platform.notification_requested.v1",
+  "description": "Pide enviar una entrega pendiente (Notifications.deliver, M3.01). Interno del pack de notificaciones: su único suscriptor es notifications.send.",
+  "type": "object",
+  "required": ["delivery_id"],
+  "properties": {
+    "delivery_id": { "type": "string", "format": "uuid" }
+  },
+  "additionalProperties": false
+}

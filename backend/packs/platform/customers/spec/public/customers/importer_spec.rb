@@ -40,6 +40,54 @@ RSpec.describe Customers::Importer do
     end
   end
 
+  describe "#validate con las columnas de consentimiento" do
+    def consent(value, source = "Formulario de mostrador 2025", **overrides)
+      validate(consentimiento_recordatorios: value, fuente_consentimiento: source, **overrides)
+    end
+
+    it "lee los canales y la fuente, aparte de los datos del cliente", :aggregate_failures do
+      attributes, errors = consent(" WhatsApp ")
+
+      expect(errors).to eq({})
+      expect(attributes[:consent]).to eq(channels: [ "whatsapp" ], source: "Formulario de mostrador 2025")
+      expect(attributes.except(:consent).keys).to eq(%i[full_name phone_e164 email notes])
+    end
+
+    it "acepta el espacio duro que dejan las hojas de cálculo alrededor de las celdas" do
+      attributes, errors = consent("Ambos\u00A0", "\u00A0Formulario\u00A0", correo: "ana@ejemplo.com")
+
+      expect([ errors, attributes[:consent] ]).to eq([ {}, { channels: %w[whatsapp email], source: "Formulario" } ])
+    end
+
+    it "«ambos» con correo son los dos canales" do
+      expect(consent("ambos", correo: "ana@ejemplo.com").first[:consent][:channels]).to eq(%w[whatsapp email])
+    end
+
+    it "sin valor de consentimiento la fila no lleva consentimiento, aunque traiga fuente" do
+      attributes, errors = consent(nil)
+
+      expect([ attributes.key?(:consent), errors ]).to eq([ false, {} ])
+    end
+
+    it "señala un valor que no es whatsapp, correo ni ambos" do
+      expect(consent("si").last).to eq("consentimiento_recordatorios" => "invalid")
+    end
+
+    it "consentimiento por correo sin correo en la fila no la rechaza: el cliente existente puede tenerlo" do
+      attributes, errors = consent("correo")
+
+      expect([ attributes[:consent][:channels], errors ]).to eq([ %w[email], {} ])
+    end
+
+    it "consentimiento sin fuente es un error de la fila" do
+      expect(consent("whatsapp", " ").last).to eq("fuente_consentimiento" => "blank")
+    end
+
+    it "una fuente de más de 200 caracteres es demasiado larga" do
+      expect(consent("whatsapp", "f" * 201).last).to eq("fuente_consentimiento" => "too_long")
+    end
+  end
+
   describe "#warnings" do
     it "avisa que el consentimiento declarado en el archivo no se registra" do
       expect(importer.warnings(%w[nombre telefono consentimiento_recordatorios fuente_consentimiento])).to eq([ "consent_not_recorded" ])
