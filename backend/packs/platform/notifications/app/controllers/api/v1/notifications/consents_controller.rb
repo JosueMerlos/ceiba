@@ -34,10 +34,10 @@ module Api
 
         private
 
-        # Only whether the customer is of this company: the endpoints never need their contact data.
+        # Only whether the customer is of this company (archived included, 404 otherwise): the endpoints never need their
+        # contact data, and this lookup returns none.
         def load_customer
-          raise ActiveRecord::RecordNotFound unless ::Customers::Lookup.exists_id?(id: params[:customer_id], company:)
-
+          ::Customers::Lookup.history_start!(id: params[:customer_id], company:)
           @customer_id = params[:customer_id]
         end
 
