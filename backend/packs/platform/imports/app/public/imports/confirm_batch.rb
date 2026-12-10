@@ -16,7 +16,7 @@ module Imports
       raise DuplicateModeNotAllowed.new(allowed:) unless allowed.include?(duplicate_mode)
       raise NothingToImport if batch.ready_count.zero?
 
-      declared_at = Time.current if consent_declared && batch.warnings.include?(Importer::CONSENT_WARNING)
+      declared_at = Time.current if consent_declared && batch.brings_consent?
       queue(batch, duplicate_mode, confirmed_by_id, declared_at)
       ProcessChunk.request(batch)
       Audit.record(action: "import.confirmed", subject: batch,

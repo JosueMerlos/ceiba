@@ -1070,6 +1070,9 @@ components:
           format: date-time
           nullable: true
           type: string
+        consent_declarable:
+          description: Si quien consulta puede declarar al confirmar la evidencia del consentimiento que trae el archivo
+          type: boolean
         consent_declared_at:
           description: UTC; cuando quien confirmó declaró tener la evidencia del consentimiento
           format: date-time
@@ -1169,6 +1172,7 @@ components:
       - failed_count
       - expires_at
       - confirmed_at
+      - consent_declarable
       - consent_declared_at
       - finished_at
       - created_at
@@ -6803,7 +6807,7 @@ paths:
                 required:
                 - data
                 type: object
-          description: el lote
+          description: con consentimiento en el archivo, no declarable sin `platform.customer.update`
         '404':
           content:
             application/problem+json:

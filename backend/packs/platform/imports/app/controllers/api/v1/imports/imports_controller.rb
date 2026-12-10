@@ -36,9 +36,10 @@ module Api
         def confirm
           authorize_batch(:create?)
           values = typed_params(duplicate_mode: String, consent_declared: :boolean)
-          consent_declared = values[:consent_declared] == true
           # Only a batch that brings consent asks the kind's policy: elsewhere the declaration is ignored.
-          authorize_batch(:declare_consent?) if consent_declared && batch.warnings.include?(::Imports::Importer::CONSENT_WARNING)
+          consent_declared = values[:consent_declared] == true && batch.brings_consent?
+          raise Pundit::NotAuthorizedError, "declare_consent? not allowed" if consent_declared && !consent_declarable?(batch)
+
           ::Imports::ConfirmBatch.call(batch:, duplicate_mode: values[:duplicate_mode], confirmed_by_id: Current.context.principal.id,
                                        consent_declared:)
           render_batch(batch, status: :accepted)
@@ -82,12 +83,21 @@ module Api
 
           scope = batch.rows.unscope(:order)
           scope = scope.where(status:) if status
-          notices == "true" ? scope.where(status: ::Imports::Row::APPLIED).where.not(error_codes: {}) : scope
+          notices == "true" ? scope.with_notices : scope
+        end
+
+        # A kind whose policy has no `declare_consent?` never accepts the declaration.
+        def consent_declarable?(batch)
+          return false unless batch.brings_consent?
+
+          policy = registry_entry(batch.kind).policy_class.new(pundit_user, batch)
+          policy.respond_to?(:declare_consent?) && policy.declare_consent?
         end
 
         def render_batch(batch, status: :ok)
           preview = ::Imports::RowSerializer.new(batch.rows.limit(PREVIEW_ROWS), params: { values: batch.confirmable? }).serializable_hash
-          data = ::Imports::BatchSerializer.new(batch).serializable_hash.merge(preview:)
+          data = ::Imports::BatchSerializer.new(batch, params: { consent_declarable: consent_declarable?(batch) })
+                                           .serializable_hash.merge(preview:)
           render json: { data: }, status:
         end
       end

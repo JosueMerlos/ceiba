@@ -5428,7 +5428,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description el lote */
+                /** @description con consentimiento en el archivo, no declarable sin `platform.customer.update` */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6723,6 +6723,8 @@ export interface components {
             columns: string[];
             /** Format: date-time */
             confirmed_at: string | null;
+            /** @description Si quien consulta puede declarar al confirmar la evidencia del consentimiento que trae el archivo */
+            consent_declarable: boolean;
             /**
              * Format: date-time
              * @description UTC; cuando quien confirmó declaró tener la evidencia del consentimiento

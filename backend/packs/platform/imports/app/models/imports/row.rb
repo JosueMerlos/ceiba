@@ -18,6 +18,8 @@ module Imports
     validates :row_number, numericality: { only_integer: true, greater_than: 0 }
     validates :status, inclusion: { in: STATUSES }
 
+    scope :with_notices, -> { where(status: APPLIED).where.not(error_codes: {}) }
+
     def cells = payload ? JSON.parse(payload) : {}
   end
 end

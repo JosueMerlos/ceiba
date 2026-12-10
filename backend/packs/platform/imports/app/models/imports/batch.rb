@@ -30,6 +30,9 @@ module Imports
       ConsentDeclaration.new(import_batch_id: id, declared_by_id: confirmed_by_id) if consent_declared_at
     end
 
+    # The file brings consent, which is only recorded if the confirmer declares holding its evidence.
+    def brings_consent? = warnings.include?(Importer::CONSENT_WARNING)
+
     def previewed? = status == "previewed"
     def running? = RUNNING.include?(status)
     def confirmable?(now: Time.current) = previewed? && expires_at > now
