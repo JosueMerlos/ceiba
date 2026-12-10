@@ -222,13 +222,14 @@ function SubmitArea({ booking, onSubmit }: { booking: NewAppointment; onSubmit()
       {outcome?.kind === "rejected" ? (
         <FormAlert messages={apiErrorMessages(outcome.error, t)} />
       ) : null}
-      {ready ? null : (
-        <span className="text-xs text-muted-foreground md:text-[0.8125rem]">
-          {t("agenda.booking.missing.text", {
-            parts: missing.map((part) => t(`agenda.booking.missing.${part}`)).join(", "),
-          })}
-        </span>
-      )}
+      {/* Always in the page: a live region announces changes, not its own arrival. */}
+      <span role="status" className="text-xs text-muted-foreground empty:hidden md:text-[0.8125rem]">
+        {ready
+          ? null
+          : t("agenda.booking.missing.text", {
+              parts: missing.map((part) => t(`agenda.booking.missing.${part}`)).join(", "),
+            })}
+      </span>
       <Button
         type="button"
         aria-disabled={!ready}
