@@ -115,7 +115,9 @@ export function DayRow({
         : t("catalog.schedule.list.errors.overlap", { ranges: problem.ranges }),
   );
   if (adjust.mustClip) messages.push(t("catalog.schedule.list.mustClip"));
-  messages.push(...serverMessages.map((message) => t("catalog.schedule.errors.server", { message })));
+  messages.push(
+    ...serverMessages.map((message) => t("catalog.schedule.errors.server", { message })),
+  );
 
   return (
     <div

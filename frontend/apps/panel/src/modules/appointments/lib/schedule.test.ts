@@ -411,7 +411,11 @@ describe("scheduleErrorsByDay", () => {
   });
 
   it("un fallo que no es 422 no se reparte por días", () => {
-    const result = scheduleErrorsByDay(new ApiError(500, "internal.error", "Error"), payload, general);
+    const result = scheduleErrorsByDay(
+      new ApiError(500, "internal.error", "Error"),
+      payload,
+      general,
+    );
 
     expect(result).toEqual({ byDay: new Map(), general: ["genérico"] });
   });

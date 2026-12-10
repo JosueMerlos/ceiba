@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useCustomerQuery } from "../../../platform/customers/api";
 import type { AgendaProfessional } from "../api/agenda";
 import { useAgendaBranchSchedule, useFreeSlots } from "../api/agenda-availability";
@@ -44,6 +44,12 @@ export interface PickedCustomer {
 }
 
 /** The customer of the booking: the one picked here or, until someone touches it, the one whose file opened the modal. */
+type Listed = ReturnType<typeof effectiveServices>[number];
+
+/** Every service ever listed here, latest values first, so a chosen one keeps its card after it leaves the catalog. */
+const byIdOf = (known: ReadonlyMap<string, Listed>, listed: readonly Listed[]) =>
+  new Map([...known, ...listed.map((item) => [item.id, item] as const)]);
+
 function useBookingCustomer(branchId: string, customerId: string | null) {
   const [picked, setPicked] = useState<PickedCustomer | null | undefined>(undefined);
   const fromFile = useCustomerQuery(branchId, customerId ?? "", {
@@ -111,21 +117,20 @@ export function useNewAppointment({
   const branchValuesUnknown = overrides.data === undefined && overrides.errorUpdateCount > 0;
   // The base price and duration are not the branch's: nothing is listed until both are known.
   const servicesLoading =
-    catalog.isPending ||
-    (!catalog.isLoadingError && overrides.isPending && !branchValuesUnknown);
+    catalog.isPending || (!catalog.isLoadingError && overrides.isPending && !branchValuesUnknown);
   const active = useMemo(
     () => (servicesLoading ? [] : effectiveServices(catalog.data ?? [], overrides.data ?? [])),
     [servicesLoading, catalog.data, overrides.data],
   );
   // A chosen service archived meanwhile leaves the catalog but not the selection: it stays listed, to be unmarked.
-  const seen = useRef(new Map<string, (typeof active)[number]>());
-  for (const item of active) seen.current.set(item.id, item);
+  const [seen, setSeen] = useState(() => ({ from: active, byId: byIdOf(new Map(), active) }));
+  if (seen.from !== active) setSeen({ from: active, byId: byIdOf(seen.byId, active) });
   const services = useMemo(() => {
     const gone = serviceIds.flatMap((id) =>
-      active.some((item) => item.id === id) ? [] : (seen.current.get(id) ?? []),
+      active.some((item) => item.id === id) ? [] : (seen.byId.get(id) ?? []),
     );
     return gone.length > 0 ? [...active, ...gone] : active;
-  }, [active, serviceIds]);
+  }, [active, serviceIds, seen.byId]);
   const chosenServices = serviceIds.flatMap((id) => services.find((item) => item.id === id) ?? []);
 
   const professional = professionals.find((person) => person.id === choice) ?? null;
@@ -182,7 +187,9 @@ export function useNewAppointment({
   const meta = hasServices && canAttend ? availability.data?.meta : undefined;
   const sum = (field: "duration_minutes" | "price_minor") =>
     branchValuesUnknown ? null : chosenServices.reduce((total, item) => total + item[field], 0);
-  const currency = meta?.price.currency ?? chosenServices[0]?.currency;
+  // The answer prices the services as they are now; the catalog's currency is only a fallback.
+  const priced = meta?.price.currency;
+  const currency = priced === "NIO" || priced === "USD" ? priced : chosenServices[0]?.currency;
   const total =
     hasServices && currency
       ? {

@@ -238,7 +238,9 @@ describe("sucursales y horario", () => {
 
   it("guardar el horario de la sucursal deja viejo el de sus profesionales, que se recorta con él, y no el de otra sucursal", async () => {
     server.use(
-      http.put(`${BASE}/appointments/branches/${ids.branchA}/schedule`, () => HttpResponse.json({ data: [] })),
+      http.put(`${BASE}/appointments/branches/${ids.branchA}/schedule`, () =>
+        HttpResponse.json({ data: [] }),
+      ),
     );
     const { queryClient, wrapper } = setup();
     const here = professionalKeys.schedule(ids.orgA, ids.companyA, ids.branchA, "p1");

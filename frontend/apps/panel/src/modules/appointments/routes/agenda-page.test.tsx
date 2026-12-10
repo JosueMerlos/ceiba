@@ -330,7 +330,9 @@ describe("Agenda: profesional", () => {
       appointments: [agendaAppointment()],
       professionalsForbidden: true,
       profiles: { p1: "Rosa Martínez" },
-      professionalSchedules: { p1: [{ id: "s", weekday: 3, starts_at_local: "10:00", ends_at_local: "12:00" }] },
+      professionalSchedules: {
+        p1: [{ id: "s", weekday: 3, starts_at_local: "10:00", ends_at_local: "12:00" }],
+      },
       professionalMeta: {
         p1: {
           effective: [{ weekday: 3, starts_at_local: "11:00", ends_at_local: "12:00" }],
@@ -355,11 +357,15 @@ describe("Agenda: profesional", () => {
       appointments: [agendaAppointment()],
       professionalsForbidden: true,
       profiles: { p1: "Rosa Martínez" },
-      professionalSchedules: { p1: [{ id: "s", weekday: 3, starts_at_local: "10:00", ends_at_local: "12:00" }] },
+      professionalSchedules: {
+        p1: [{ id: "s", weekday: 3, starts_at_local: "10:00", ends_at_local: "12:00" }],
+      },
     });
     await renderApp({ route });
 
-    await waitFor(() => expect(document.querySelector(".agenda-band[data-reason=owner]")).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector(".agenda-band[data-reason=owner]")).not.toBeNull(),
+    );
     expect(document.querySelector(".agenda-band[data-reason=branch]")).toBeNull();
   });
 

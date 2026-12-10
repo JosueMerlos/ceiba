@@ -31,7 +31,8 @@ const NOT_PROCESSED = new Set([401, 403, 408, 429]);
 const leftUnprocessed = (error: unknown) => isApiError(error) && NOT_PROCESSED.has(error.status);
 
 function outcomeOf(error: unknown, body: AppointmentInput, retrying: boolean): BookingOutcome {
-  if (isUncertain(error) || (retrying && leftUnprocessed(error))) return { kind: "uncertain", body };
+  if (isUncertain(error) || (retrying && leftUnprocessed(error)))
+    return { kind: "uncertain", body };
   if (isSlotTaken(error)) return { kind: "conflict", startsAt: body.starts_at, cause: "taken" };
   if (isStartInPast(error)) return { kind: "conflict", startsAt: body.starts_at, cause: "past" };
   return { kind: "rejected", error };

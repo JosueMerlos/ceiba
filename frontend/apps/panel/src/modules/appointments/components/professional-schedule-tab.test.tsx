@@ -307,9 +307,13 @@ describe("Sucursal y horario: horario efectivo", () => {
 
     const tuesday = within(dialog).getByRole("group", { name: "Martes" });
     expect(
-      await within(tuesday).findByText(/el martes de 07:30 a 12:00 queda fuera del horario de la sucursal/),
+      await within(tuesday).findByText(
+        /el martes de 07:30 a 12:00 queda fuera del horario de la sucursal/,
+      ),
     ).toBeTruthy();
-    expect(within(within(dialog).getByRole("group", { name: "Lunes" })).queryByText(/queda fuera/)).toBeNull();
+    expect(
+      within(within(dialog).getByRole("group", { name: "Lunes" })).queryByText(/queda fuera/),
+    ).toBeNull();
     expect(within(dialog).getAllByText(/queda fuera del horario de la sucursal/)).toHaveLength(1);
   });
 

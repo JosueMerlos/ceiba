@@ -47,7 +47,11 @@ describe("Nueva cita: la hora entre semanas", () => {
     await hour(dialog, /^9:00/);
     expect(within(dialog).queryByRole("radio", { name: /^10:00/ })).toBeNull();
 
-    state.availability = [nine, { ...nine, starts_at: "2026-11-18T16:00:00.000Z", ends_at: "2026-11-18T16:45:00.000Z" }, two];
+    state.availability = [
+      nine,
+      { ...nine, starts_at: "2026-11-18T16:00:00.000Z", ends_at: "2026-11-18T16:45:00.000Z" },
+      two,
+    ];
     await act(() => app.queryClient.invalidateQueries({ queryKey: ["agenda", "availability"] }));
     expect((await hour(dialog, /^10:00/)).getAttribute("aria-checked")).toBe("false");
   });

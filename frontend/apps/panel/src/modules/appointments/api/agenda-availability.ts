@@ -61,7 +61,13 @@ export function useOwnerAvailability(
   const schedules = useQueries({
     queries: ownerIds.map((ownerId) => ({
       ...queries.schedule(client, scope, branchId, ownerId),
-      select: ({ data, meta }: { data: WeeklySlot[]; meta?: { branch_closed: ScheduleSpan[] } }) => ({
+      select: ({
+        data,
+        meta,
+      }: {
+        data: WeeklySlot[];
+        meta?: { branch_closed: ScheduleSpan[] };
+      }) => ({
         ownerId,
         value: { slots: data, branchClosed: meta?.branch_closed ?? null },
       }),

@@ -149,7 +149,11 @@ export const branchOpenAround = (
   subtract(
     [0, 24 * 60],
     rangesOn(
-      branchClosed.map(({ weekday: day, starts_at_local: start, ends_at_local: end }) => ({ weekday: day, start, end })),
+      branchClosed.map(({ weekday: day, starts_at_local: start, ends_at_local: end }) => ({
+        weekday: day,
+        start,
+        end,
+      })),
       weekday,
     ),
   );

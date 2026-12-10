@@ -41,7 +41,8 @@ export function OwnerScheduleTab({
   onSaved?(): void;
 }) {
   const { t } = useTranslation(["appointments", "common", "errors"]);
-  const [serverErrors, setServerErrors] = useState<ReturnType<typeof scheduleErrorsByDay>>(NO_ERRORS);
+  const [serverErrors, setServerErrors] =
+    useState<ReturnType<typeof scheduleErrorsByDay>>(NO_ERRORS);
   const fetchBranchSchedule = useFetchBranchSchedule();
   const editable = formId !== undefined;
   // The same cached query as the agenda and the branch page: the editor limits hours to what the branch opens.
@@ -69,7 +70,9 @@ export function OwnerScheduleTab({
               ? async (payload) => {
                   await writes.saveSchedule.mutateAsync(payload).catch((error: unknown) => {
                     setServerErrors(
-                      scheduleErrorsByDay(error, payload, (failure) => apiErrorMessages(failure, t)),
+                      scheduleErrorsByDay(error, payload, (failure) =>
+                        apiErrorMessages(failure, t),
+                      ),
                     );
                     throw error;
                   });

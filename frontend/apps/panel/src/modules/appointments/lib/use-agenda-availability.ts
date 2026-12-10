@@ -76,7 +76,9 @@ export function useAgendaAvailability({
           if (!owner) return [];
           // A professional without the branch's week still learns from the server what the branch closes of their hours.
           const aroundClosures = (weekday: number) =>
-            !branchSlots && owner.branchClosed ? branchOpenAround(owner.branchClosed, weekday) : null;
+            !branchSlots && owner.branchClosed
+              ? branchOpenAround(owner.branchClosed, weekday)
+              : null;
           return {
             id,
             timeOffs: owner.timeOffs,

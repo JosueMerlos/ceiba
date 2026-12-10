@@ -223,7 +223,10 @@ function SubmitArea({ booking, onSubmit }: { booking: NewAppointment; onSubmit()
         <FormAlert messages={apiErrorMessages(outcome.error, t)} />
       ) : null}
       {/* Always in the page: a live region announces changes, not its own arrival. */}
-      <span role="status" className="text-xs text-muted-foreground empty:hidden md:text-[0.8125rem]">
+      <span
+        role="status"
+        className="text-xs text-muted-foreground empty:hidden md:text-[0.8125rem]"
+      >
         {ready
           ? null
           : t("agenda.booking.missing.text", {

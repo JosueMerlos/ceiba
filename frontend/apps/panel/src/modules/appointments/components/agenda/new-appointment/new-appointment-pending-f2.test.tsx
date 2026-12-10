@@ -48,7 +48,9 @@ describe("Nueva cita: pendientes de la primera versión", () => {
     const archived = await service(dialog, /Corte de dama/);
     expect(archived.getAttribute("aria-checked")).toBe("true");
     await user.click(archived);
-    await waitFor(() => expect(within(dialog).queryByRole("checkbox", { name: /Corte de dama/ })).toBeNull());
+    await waitFor(() =>
+      expect(within(dialog).queryByRole("checkbox", { name: /Corte de dama/ })).toBeNull(),
+    );
     expect(state.writes).toHaveLength(0);
   });
 

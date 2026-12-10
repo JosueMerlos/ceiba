@@ -356,7 +356,10 @@ export function agendaBackend({
     http.get(`${BRANCH(branchId)}/professionals/:id/schedule`, ({ params }) => {
       state.scheduleOwners.push(String(params.id));
       const meta = professionalMeta[String(params.id)];
-      return HttpResponse.json({ data: professionalSchedules[String(params.id)] ?? [], ...(meta ? { meta } : {}) });
+      return HttpResponse.json({
+        data: professionalSchedules[String(params.id)] ?? [],
+        ...(meta ? { meta } : {}),
+      });
     }),
     http.get(`${BRANCH(branchId)}/resources/:id/schedule`, ({ params }) =>
       HttpResponse.json({ data: resourceSchedules[String(params.id)] ?? [] }),
