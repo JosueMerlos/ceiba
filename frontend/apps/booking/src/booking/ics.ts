@@ -3,9 +3,9 @@ const stamp = (instant: string) =>
     .toISOString()
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}/, "");
-// RFC 5545 text: backslash, comma and semicolon are escaped and a newline is written as \n.
+// RFC 5545 text: backslash, comma and semicolon are escaped and any line break (CRLF, CR or LF) is written as \n.
 const text = (value: string) =>
-  value.replace(/[\\,;]/g, (match) => `\\${match}`).replace(/\n/g, "\\n");
+  value.replace(/[\\,;]/g, (match) => `\\${match}`).replace(/\r\n|\r|\n/g, "\\n");
 
 export interface CalendarEvent {
   id: string;
