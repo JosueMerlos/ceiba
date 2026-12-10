@@ -84,7 +84,8 @@ test.describe("branding por empresa", () => {
     page,
   }, testInfo) => {
     await page.goto("/c/clinica-sonrisa");
-    await expect(page.locator("main svg")).toBeVisible();
+    // The booking page is up once its first step shows; the palette is read from :root after that.
+    await expect(page.getByRole("heading", { name: "¿Qué se quiere hacer?" })).toBeVisible();
 
     const result = await page.evaluate(() => {
       const root = document.documentElement;

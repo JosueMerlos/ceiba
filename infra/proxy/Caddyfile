@@ -37,7 +37,11 @@
 	redir /c /c/ 308
 
 	# Includes Vite's HMR websocket: Caddy upgrades the connection automatically.
+	# Booking's CSP is the strict one production enforces (no 'unsafe-inline', only its own origin), in REPORT-ONLY mode here:
+	# Vite in development injects an inline react-refresh preamble and <style> tags, which the strict policy would block.
+	# The production build is checked against the ENFORCED policy by the booking UI QA smoke.
 	handle /c/* {
+		header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		reverse_proxy booking:5174
 	}
 

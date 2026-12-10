@@ -19,7 +19,7 @@ module Notifications
       channels.each do |channel|
         consent = latest[channel]
         next if consent&.current?
-        next refused << channel if consent && consent.revoke_source != ArchiveHook::SOURCE
+        next refused << channel if consent&.withdrawn_by_choice?
 
         Consent.grant(company:, customer: customer_id, purpose: PURPOSE, channel:, source: "import", evidence:)
         granted << channel

@@ -4,5 +4,8 @@ module Notifications
     def self.from(consent) = new(**consent.attributes.symbolize_keys.slice(*members))
 
     def current? = revoked_at.nil?
+
+    # Withdrawn by the customer or the staff: archiving is the business's decision, not a withdrawal of the person's will.
+    def withdrawn_by_choice? = !current? && revoke_source != ArchiveHook::SOURCE
   end
 end

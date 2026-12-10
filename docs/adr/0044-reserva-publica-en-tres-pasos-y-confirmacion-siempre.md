@@ -39,10 +39,19 @@ distinto» y «Después de reservar»), con estas reglas:
 4. **Paso 3, sus datos.** Se piden nombre y teléfono (+505 fijo y 8 dígitos), un **correo opcional** y una nota opcional
    que se abre a pedido. No se crea una cuenta. Junto al teléfono se avisa: «Le enviaremos la confirmación por WhatsApp a
    este número». Los campos usan 16 px (sin zoom en iOS) y `autocomplete`.
+   **Un teléfono que ya es cliente** (decisión del desarrollador, M3.02): el cliente se busca por teléfono y nunca se
+   revela si existía; su nombre no cambia y su correo **nunca se sobrescribe**. Si no tenía correo, se guarda el escrito;
+   si tenía otro, la reserva no registra consentimiento por correo y la pantalla dice «el correo registrado» sin
+   mostrarlo. Un cliente **archivado** con ese teléfono vuelve con los datos de la reserva y sin el correo ni las notas
+   anteriores (el número puede ser ya de otra persona).
 5. **Recordatorios opcionales, por canal.** Hay una casilla «Recordarme por WhatsApp» y, solo si se escribió un correo,
    otra «Recordarme por correo». Las dos empiezan **sin marcar**, y cada una registra el consentimiento de
-   `appointment_reminders` para su canal con `source = public_booking`. Bajo las casillas, el enlace al aviso de privacidad
-   abre un resumen en una hoja inferior.
+   `appointment_reminders` para su canal con `source = public_booking`, con la IP y el navegador como evidencia. Bajo las
+   casillas, el enlace al aviso de privacidad abre un resumen en una hoja inferior. **Una casilla no vuelve a otorgar un
+   canal que el cliente o el staff retiraron** (decisión del desarrollador, M3.02): basta conocer un teléfono para
+   reservar con él, así que un tercero no puede deshacer un retiro. Es la misma regla de la importación: un retiro por
+   archivar al cliente no cuenta, y el cliente vuelve a activar el canal desde su enlace o en el mostrador. La respuesta
+   es la misma en todos los casos.
 6. **La confirmación de la reserva se envía siempre** (decisión del desarrollador). Es parte del servicio que el cliente
    acaba de pedir, no un recordatorio: lleva la finalidad `appointment_confirmation`, que no exige consentimiento, y queda
    en el registro de entregas como cualquier envío. Va por WhatsApp al teléfono y, si dejó correo, también al correo.
@@ -97,6 +106,10 @@ distinto» y «Después de reservar»), con estas reglas:
   - Una finalidad nueva sin consentimiento (`appointment_confirmation`), cuya base legal (ejecución del servicio pedido)
     hay que confirmar con el abogado.
   - El correo es un dato personal más.
+  - Quien conoce el teléfono de un cliente **sin correo** puede dejarle el suyo con una reserva, y desde entonces los
+    correos de ese cliente le llegan a él. Se acepta porque completar el correo es la forma en que un cliente de
+    WhatsApp lo agrega; el negocio ve y corrige el correo en la ficha, y la confirmación por WhatsApp sigue yendo al
+    teléfono. Del mismo modo, reservar con el teléfono de un cliente archivado lo restaura con los datos nuevos.
   - La pantalla del paso 2 se desplaza en 360 px.
 - **Qué obliga a hacer:**
   - **M3.01:** `Notifications.deliver` distingue las finalidades que exigen consentimiento (`appointment_reminders`) de

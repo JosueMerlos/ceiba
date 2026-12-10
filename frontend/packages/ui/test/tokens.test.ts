@@ -133,6 +133,7 @@ describe("contraste WCAG AA (4.5:1) de los pares por defecto", () => {
     ["--sidebar-primary-foreground", "--sidebar-primary"],
     ["--muted-foreground", "--sidebar"],
     ["--override-foreground", "--override"],
+    ["--warning-foreground", "--warning"],
   ];
 
   it.each(pairs)("%s sobre %s", (foreground, background) => {
@@ -228,6 +229,17 @@ describe("valor propio de una sucursal: --override", () => {
     const theme = readFileSync(join(import.meta.dirname, "../src/styles/theme.css"), "utf8");
     expect(theme).toContain("--color-override: var(--override);");
     expect(theme).toContain("--color-override-foreground: var(--override-foreground);");
+  });
+});
+
+describe("aviso que pide atención sin ser un error: --warning", () => {
+  it("lee de la paleta y theme.css expone bg-warning y text-warning-foreground", () => {
+    const theme = readFileSync(join(import.meta.dirname, "../src/styles/theme.css"), "utf8");
+    for (const name of ["--warning", "--warning-foreground"]) {
+      expect(declarations.get(name), name).toMatch(/^var\(--palette-/);
+    }
+    expect(theme).toContain("--color-warning: var(--warning);");
+    expect(theme).toContain("--color-warning-foreground: var(--warning-foreground);");
   });
 });
 

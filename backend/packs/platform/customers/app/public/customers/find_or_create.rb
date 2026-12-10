@@ -1,6 +1,7 @@
 module Customers
   # The customer of a company with this phone, created if there is none. Meant for flows that must not reveal whether the
-  # person already existed (public booking, imports): an existing active customer is returned untouched.
+  # person already existed (public booking, imports): an existing active customer keeps its name and email; the only thing it
+  # takes from the call is an email when it had none (never overwritten, so a caller who knows the phone cannot redirect mail).
   #
   # An ARCHIVED customer with the same phone comes back to life (a person stays one customer per phone), with the name
   # and email of the call (the previous email and notes are cleared). Two concurrent calls race on the unique index: the loser re-reads the winner's row.
@@ -33,9 +34,16 @@ module Customers
     end
 
     def revive(customer)
-      return customer unless customer.archived?
+      return fill_missing_email(customer) unless customer.archived?
 
       Restore.call(customer, full_name: @full_name, email: @email)
+    end
+
+    def fill_missing_email(customer)
+      return customer if customer.email.present? || @email.blank?
+
+      customer.email = @email
+      Persist.call(customer, action: "customer.updated")
     end
   end
 end

@@ -17,6 +17,24 @@ module Appointments
 
     def self.call(...) = new(...).call
 
+    # The errors of a request whoever the customer is, so a caller can decide them before it looks the customer up.
+    def self.request_errors(starts_at:, notes:, professional:, now:)
+      errors = []
+      errors << { field: :notes, code: :too_long } if notes.present? && notes.length > Appointment::NOTES_MAX_LENGTH
+      errors.concat(starts_at_errors(starts_at, now))
+      errors << { field: :professional_id, code: :any_not_allowed } if professional.any?
+      errors
+    end
+
+    # A past start is one error here, before the engine's own range check could report it as a different one.
+    def self.starts_at_errors(starts_at, now)
+      return [ { field: :starts_at, code: :blank } ] unless starts_at.is_a?(Time)
+      return [ { field: :starts_at, code: :in_the_past } ] if starts_at < now
+
+      starts_at.sec.zero? && starts_at.subsec.zero? ? [] : [ { field: :starts_at, code: :not_on_minute } ]
+    end
+    private_class_method :starts_at_errors
+
     def initialize(company:, branch:, customer_id:, services:, professional:, starts_at:, source:, notes: nil, actor: Current.principal,
                    now: Time.current, rescheduled_from: nil)
       @company = company
@@ -72,18 +90,8 @@ module Appointments
       errors = []
       errors << { field: :customer_id, code: :invalid } unless Customers::Lookup.active_id?(id: @customer_id, company: @company)
       errors << { field: :source, code: :invalid } unless Appointment::SOURCES.include?(@source)
-      errors << { field: :notes, code: :too_long } if @notes && @notes.length > Appointment::NOTES_MAX_LENGTH
-      errors.concat(starts_at_errors)
-      errors << { field: :professional_id, code: :any_not_allowed } if @choice.any?
+      errors.concat(self.class.request_errors(starts_at: @starts_at, notes: @notes, professional: @choice, now: @now))
       raise InvalidBooking, errors if errors.any?
-    end
-
-    # A past start is one error here, before the engine's own range check could report it as a different one.
-    def starts_at_errors
-      return [ { field: :starts_at, code: :blank } ] unless @starts_at.is_a?(Time)
-      return [ { field: :starts_at, code: :in_the_past } ] if @starts_at < @now
-
-      @starts_at.sec.zero? && @starts_at.subsec.zero? ? [] : [ { field: :starts_at, code: :not_on_minute } ]
     end
 
     # Always in this order (person, then resource), so two bookings can never wait on each other. The lock is held until the

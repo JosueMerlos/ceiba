@@ -4,6 +4,52 @@
  */
 
 export interface paths {
+    "/api/public/v1/c/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slug público de la empresa */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Página de reserva de una empresa
+         * @description Anónimo. Todo lo que los tres pasos de la reserva necesitan en una sola petición: empresa, marca, sucursales con su horario semanal y sus overrides, servicios reservables y profesionales con los servicios que hacen. Con la reserva pública apagada responde la empresa y sus sucursales (para llamar), sin servicios ni profesionales. Revalida con ETag; la limita Rack::Attack (regla 5).
+         */
+        get: operations["getPublicBookingPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/c/{slug}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slug público de la empresa */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reserva una cita desde la página pública
+         * @description Anónimo. Busca o crea el cliente por teléfono sin revelar si ya existía ni cambiar su nombre o su correo (solo completa un correo vacío), y reserva con `source = public_booking` el profesional concreto del hueco elegido. Exige `Idempotency-Key`. Toda puerta cerrada o dato del catálogo que no aplica responde el mismo 404. Límite: 5 por 10 minutos por IP y empresa.
+         */
+        post: operations["createPublicAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/v1/c/{slug}/availability": {
         parameters: {
             query?: never;
@@ -7033,6 +7079,121 @@ export interface components {
         ProfessionalServicesInput: {
             service_ids: string[];
         };
+        /** @description La cita reservada desde la página pública. Nunca incluye datos del cliente. */
+        PublicAppointment: {
+            branch: {
+                address: string | null;
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /**
+             * Format: date-time
+             * @description UTC
+             */
+            ends_at: string;
+            /** Format: uuid */
+            id: string;
+            professional: {
+                display_name: string;
+                /** Format: uuid */
+                id: string;
+            };
+            services: {
+                duration_minutes: number;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** Format: int64 */
+                price_minor: number;
+            }[];
+            /**
+             * Format: date-time
+             * @description UTC
+             */
+            starts_at: string;
+            total: components["schemas"]["AvailabilityPrice"];
+        };
+        /** @description Reserva desde la página pública. `professional_id` es el profesional concreto del hueco elegido (también con «Cualquiera»). `customer.phone` es el número nacional (8 dígitos en Nicaragua). `reminders` es el consentimiento para recordatorios por canal: nunca marcado por defecto; `email` solo con un correo escrito (si no, 422 `reminders.email` `email_required`). Cada canal marcado queda como consentimiento con origen `public_booking`, la IP y el navegador; el de correo, solo si el cliente no tenía otro correo. Nunca vuelve a otorgar un canal que el cliente o el staff retiraron. */
+        PublicAppointmentInput: {
+            /** Format: uuid */
+            branch_id: string;
+            customer: {
+                email?: string | null;
+                full_name: string;
+                /** @example 88772210 */
+                phone: string;
+            };
+            /** @description Nota para el negocio */
+            notes?: string | null;
+            /** Format: uuid */
+            professional_id: string;
+            reminders?: {
+                /** @default false */
+                email: boolean;
+                /** @default false */
+                whatsapp: boolean;
+            };
+            /** @description En el orden en que se harán */
+            service_ids: string[];
+            /**
+             * Format: date-time
+             * @description Inicio del hueco elegido, con desplazamiento
+             */
+            starts_at: string;
+        };
+        /** @description La página pública de reserva de una empresa. Con `company.booking_enabled = false` trae la empresa y sus sucursales (para llamar) y listas vacías de servicios y profesionales. */
+        PublicBookingPage: {
+            branches: {
+                address: string | null;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                phone_e164: string | null;
+                /** @description Duración y precio propios de la sucursal; null = el del servicio */
+                service_overrides: {
+                    duration_minutes: number | null;
+                    /** Format: int64 */
+                    price_minor: number | null;
+                    /** Format: uuid */
+                    service_id: string;
+                }[];
+                time_zone: string;
+                /** @description Horario semanal de la sucursal (hora local); un día sin franjas está cerrado */
+                weekly_hours: {
+                    /** @example 18:00 */
+                    closes_at: string;
+                    /** @example 08:00 */
+                    opens_at: string;
+                    /** @description 0 = domingo */
+                    weekday: number;
+                }[];
+            }[];
+            branding: components["schemas"]["Branding"];
+            company: {
+                booking_enabled: boolean;
+                /** @enum {string} */
+                currency: "NIO" | "USD";
+                name: string;
+                slug: string;
+            };
+            professionals: {
+                branch_ids: string[];
+                display_name: string;
+                /** Format: uuid */
+                id: string;
+                service_ids: string[];
+            }[];
+            services: {
+                category: string | null;
+                duration_minutes: number;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** Format: int64 */
+                price_minor: number;
+            }[];
+        };
         /** @description Recurso físico de una sucursal (sillón, sala, equipo). */
         Resource: {
             active: boolean;
@@ -7347,4 +7508,141 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    getPublicBookingPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slug público de la empresa */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description página de reserva */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PublicBookingPage"];
+                    };
+                };
+            };
+            /** @description slug desconocido o puerta cerrada: siempre el mismo cuerpo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description más de 60 peticiones por minuto desde la misma IP para la misma empresa, contando la disponibilidad (rate_limit.exceeded) */
+            429: {
+                headers: {
+                    /** @description Peticiones permitidas por ventana */
+                    "RateLimit-Limit"?: number;
+                    /** @description Peticiones restantes en la ventana (0) */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Segundos hasta el reinicio de la ventana */
+                    "RateLimit-Reset"?: number;
+                    /** @description Segundos hasta que se abre la ventana siguiente */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createPublicAppointment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID creado al entrar al paso de datos */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Slug público de la empresa */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicAppointmentInput"];
+            };
+        };
+        responses: {
+            /** @description cita reservada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PublicAppointment"];
+                    };
+                };
+            };
+            /** @description petición mal formada: Idempotency-Key ausente o que no es un UUID (idempotency.key_required, idempotency.key_invalid), un campo obligatorio ausente, `service_ids` que no es una lista o repite servicios, o claves desconocidas (request.invalid, request.bad_request) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description slug desconocido, puerta cerrada o dato del catálogo que no aplica: siempre el mismo cuerpo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description la hora acaba de ocuparse */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description datos del visitante inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description más de 5 reservas en 10 minutos desde la misma IP para la misma empresa (rate_limit.exceeded) */
+            429: {
+                headers: {
+                    /** @description Peticiones permitidas por ventana */
+                    "RateLimit-Limit"?: number;
+                    /** @description Peticiones restantes en la ventana (0) */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Segundos hasta el reinicio de la ventana */
+                    "RateLimit-Reset"?: number;
+                    /** @description Segundos hasta que se abre la ventana siguiente */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+}

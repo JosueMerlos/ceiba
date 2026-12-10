@@ -367,8 +367,67 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
       expect_rate_limited(retry_after: 59, limit: 3)
     end
 
+    it "la página de reserva de la empresa (`GET /c/:slug`) cuenta en el mismo contador" do
+      30.times { availability }
+      30.times { |n| get "/api/public/v1/c/mi-barberia#{n.even? ? '' : '/'}", headers: { "REMOTE_ADDR" => ip } }
+
+      get "/api/public/v1/c/Mi-Barberia", headers: { "REMOTE_ADDR" => ip }
+
+      expect_rate_limited(retry_after: 59, limit: 60)
+    end
+
     it "toda regla tiene límite en desarrollo (si no, `limit` lanza KeyError)" do
       expect(RateLimiting::DEVELOPMENT_LIMITS.keys).to match_array(RateLimiting::RULES.keys)
+    end
+  end
+
+  describe "regla 6: crear una reserva pública por IP y empresa (5 / 10 min)" do
+    def reserve(slug: "mi-barberia", from: ip, suffix: "")
+      post "/api/public/v1/c/#{slug}/appointments#{suffix}", params: { branch_id: "x" }, headers: { "REMOTE_ADDR" => from }, as: :json
+    end
+
+    it "la sexta reserva del mismo IP y la misma empresa en 10 minutos responde 429 con Retry-After y RateLimit-*" do
+      5.times { reserve }
+      expect(response).not_to have_http_status(:too_many_requests)
+
+      reserve
+
+      expect_rate_limited(retry_after: 599, limit: 5)
+    end
+
+    it "otra empresa u otra IP no comparten el contador", :aggregate_failures do
+      6.times { reserve }
+
+      reserve(slug: "otra-barberia")
+      expect(response).not_to have_http_status(:too_many_requests)
+      reserve(from: "203.0.113.11")
+      expect(response).not_to have_http_status(:too_many_requests)
+    end
+
+    it "las variantes de la ruta (mayúsculas, barra final, codificada) comparten el contador" do
+      slugs = [ "mi-barberia", "MI-Barberia", "mi%2Dbarberia", "%20mi-barberia" ]
+      5.times { |n| reserve(slug: slugs[n % 4], suffix: n.even? ? "" : "/") }
+
+      reserve(slug: "Mi-BARBERIA", suffix: "/")
+
+      expect_rate_limited(retry_after: 599, limit: 5)
+    end
+
+    it "consultar la disponibilidad no gasta reservas" do
+      10.times { get "/api/public/v1/c/mi-barberia/availability", params: { branch_id: "x" }, headers: { "REMOTE_ADDR" => ip } }
+
+      reserve
+
+      expect(response).not_to have_http_status(:too_many_requests)
+    end
+
+    it "RATE_LIMIT_PUBLIC_BOOKING sustituye el valor por defecto" do
+      stub_const("ENV", ENV.to_h.merge("RATE_LIMIT_PUBLIC_BOOKING" => "2"))
+      2.times { reserve }
+
+      reserve
+
+      expect_rate_limited(retry_after: 599, limit: 2)
     end
   end
 

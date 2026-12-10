@@ -58,6 +58,9 @@
 | `GET /api/health`, `GET /api/ready` | Sondas de Docker/proxy; no heredan de `Api::BaseController` y no devuelven datos |
 | `POST /api/v1/auth/login` | Es la puerta de entrada. Protegida por la validación de Origin y por el rate limit de Rack::Attack (reglas 2 y 3, M0.13) |
 | `GET /api/public/v1/c/:slug/branding` | Marca pública de la empresa (colores, textos y URLs de imágenes): la ve la página de reserva. Anónima por diseño, 404 uniforme (slug inexistente, organización suspendida, empresa inactiva), `ETag` y `Cache-Control: public, no-cache`. La limita Rack::Attack (catch-all) |
+| `GET /api/public/v1/c/:slug` | Página de reserva (M3.02): empresa, marca, sucursales con horario y overrides, servicios y profesionales reservables, sin datos de clientes ni contactos de profesionales. Con la reserva pública apagada responde la empresa y sus sucursales (para llamar). 404 uniforme, `ETag` por digest del cuerpo. Regla 5 |
+| `GET /api/public/v1/c/:slug/availability` | Huecos libres (M1.04), sin nombres ni datos de citas; 404 uniforme para toda puerta cerrada. Regla 5 |
+| `POST /api/public/v1/c/:slug/appointments` | Reserva pública (M3.02): `Idempotency-Key` obligatoria; busca o crea el cliente por teléfono sin revelar si existía (valida los datos ANTES de buscarlo y la respuesta no lleva ningún dato del cliente); todo error que describa el catálogo es el 404 uniforme. Se registra con el actor `system` y `source = public_booking`. Regla 6 |
 | `GET /api/storage/representations/proxy/…` | Variantes ya renderizadas de las imágenes de la marca ([ADR-0039](../adr/0039-archivos-de-branding-y-rutas-de-activestorage.md)). La URL firmada es la capacidad; nunca procesa ni escribe; no hay ruta para el original. Limitada a 300/min por IP |
 | `/api/docs` | Swagger UI y contrato; solo existen en desarrollo, test y staging (`Api::Docs.enabled?`) |
 
@@ -175,11 +178,12 @@ api_keys
 | 1 catch-all por IP, 600 / 5 min (las sondas `/api/health` y `/api/ready` no cuentan) | `RATE_LIMIT_CATCH_ALL` | `rate_limit.exceeded` |
 | 2 login por IP, 5 / 15 min | `RATE_LIMIT_LOGIN_IP` | `rate_limit.exceeded` |
 | 3 login por correo normalizado, 10 / 15 min | `RATE_LIMIT_LOGIN_EMAIL` | `rate_limit.exceeded` |
-| 5 disponibilidad pública por IP + slug, 60 / 1 min (M1.04; la ruta se compara decodificada, sin distinguir mayúsculas y con o sin barra final, para que una variante no abra otro contador) | `RATE_LIMIT_PUBLIC_AVAILABILITY` | `rate_limit.exceeded` |
+| 5 página de reserva (`GET /c/:slug`, M3.02) y disponibilidad pública por IP + slug, un mismo contador, 60 / 1 min (M1.04; la ruta se compara decodificada, sin distinguir mayúsculas y con o sin barra final, para que una variante no abra otro contador) | `RATE_LIMIT_PUBLIC_AVAILABILITY` | `rate_limit.exceeded` |
+| 6 crear una reserva pública (`POST /c/:slug/appointments`) por IP + slug, 5 / 10 min (M3.02). Cuenta todo `POST`, también los 422 y las repeticiones con la misma clave: la página valida antes de enviar | `RATE_LIMIT_PUBLIC_BOOKING` | `rate_limit.exceeded` |
 | 10 archivos de marca (`/api/storage`) por IP, 300 / 1 min (M2.04) | `RATE_LIMIT_STORAGE` | `rate_limit.exceeded` |
 | 8 cuenta por IP las respuestas de **ruta inexistente** (404/405): a las 10 en 5 min, bloqueo de 1 h | `RATE_LIMIT_NOT_FOUND` | `rate_limit.blocked` |
 
-Las reglas 4, 6, 7 y 9 y la capa 2 llegan con M4.02 y los módulos que las usan.
+Las reglas 4, 7 y 9 y la capa 2 llegan con M4.02 y los módulos que las usan.
 
 - **Store:** Redis, `RedisCacheStore` con namespace `ratelimit` (claves `ratelimit:rack::attack:...`). En test la URL ya fuerza la base 15 (`config/initializers/redis.rb`). **Falla abierto:** si Redis no responde el límite no se aplica (se registra `rate_limit.store_error`); preferimos dejar pasar a cerrar el login.
 - **Posición:** justo después de `ActionDispatch::RemoteIp` (la clave es `request.env["action_dispatch.remote_ip"]`, la IP del cliente tras los proxies de confianza, no `Rack::Request#ip`) y de `RequestId` (el 429 lleva el `request_id`).
@@ -197,7 +201,7 @@ Las reglas 4, 6, 7 y 9 y la capa 2 llegan con M4.02 y los módulos que las usan.
 - Solo HTTPS; HSTS con `preload`.
 - **Sin CORS**: todo es del mismo origen. Si algún día existen integradores desde navegador, se agrega una lista explícita de orígenes, nunca `*`.
 - En todas las respuestas (M0.13, middleware `SecurityHeaders`, el primero de la pila, así que también cubre los 4xx que responden otros middlewares: `ApiRequestGuard`, Rack::Attack, `HostAuthorization`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'` y `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`. **HSTS** (`max-age=63072000; includeSubDomains; preload`) **solo en producción** (`Rails.env.production?`), pisando el valor que emite `force_ssl`. La CSP de la API es solo `frame-ancestors` porque una CSP más estricta rompería Swagger UI (scripts en línea en desarrollo, test y staging).
-- **CSP:** estricta en booking (`default-src 'self'`, imágenes del bucket propio, sin `unsafe-inline`); en el panel, CSP con nonces o hashes. **Estado (M0.13):** el panel recibe una CSP inicial en modo reporte (`Content-Security-Policy-Report-Only`) desde el proxy; no bloquea y se endurece con el build de producción (M4.04). Booking, sin CSP todavía (se añade con M3.02).
+- **CSP:** estricta en booking (`default-src 'self'`, imágenes del bucket propio, sin `unsafe-inline`); en el panel, CSP con nonces o hashes. **Estado (M0.13):** el panel recibe una CSP inicial en modo reporte (`Content-Security-Policy-Report-Only`) desde el proxy; no bloquea y se endurece con el build de producción (M4.04). Booking (M3.02): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, sin `unsafe-inline` (por eso las hojas inferiores usan `<dialog>` nativo: los diálogos de Radix inyectan `<style>` en tiempo de ejecución, y la página arranca su única petición con `prefetch.js`, un archivo propio y no un script en línea). En desarrollo el proxy la envía en modo reporte con `connect-src` abierto a `ws:`/`wss:`, porque el servidor de Vite mete un script en línea y un websocket; aplicada de verdad se prueba contra el build de producción en el smoke `m3.02-reserva.spec.ts`, que falla ante cualquier `securitypolicyviolation`. La cabecera en producción la pone el front que sirva el build (M4.04).
 - Uploads (branding): PNG, JPG y WebP; **sin SVG** en el MVP; validación del tipo real (magic bytes) y límites de tamaño.
 
 ## Webhooks de WhatsApp

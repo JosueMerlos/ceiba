@@ -73,6 +73,26 @@ module Appointments
       raise ActionController::BadRequest, "#{name} must be a valid date as YYYY-MM-DD"
     end
 
+    # The services of one appointment: at most `max`, none repeated.
+    def bounded_distinct!(ids, name, max:)
+      raise ActionController::BadRequest, "#{name} must have at most #{max} items" if ids.size > max
+      raise ActionController::BadRequest, "#{name} must not repeat" if ids.uniq.size != ids.size
+
+      ids
+    end
+
+    # A body object with only `keys`, each value passing the block and free of NUL bytes; symbol keys.
+    def strict_object(raw, keys, name:)
+      unknown = raw.keys - keys
+      raise ActionController::BadRequest, "#{name} has unknown keys: #{unknown.join(', ')}" if unknown.any?
+
+      values = raw.slice(*keys)
+      bad = values.reject { |_key, value| yield(value) && !value.to_s.include?("\u0000") }.keys
+      raise ActionController::BadRequest, "#{name} has invalid values: #{bad.join(', ')}" if bad.any?
+
+      values.symbolize_keys
+    end
+
     def checked_string(value, name)
       raise ActionController::BadRequest, "#{name} is too long" if value.length > MAX_LIST_ITEMS * UUID_WITH_SEPARATOR_LENGTH
 
