@@ -36,7 +36,8 @@ module Api
         end
 
         def history(scope_name)
-          scope = ::Appointments::Appointment.of_customer_at(Current.context.branch, params[:customer_id]).includes(:services_snapshot)
+          since = ::Customers::Lookup.restored_at(id: params[:customer_id], company: Current.context.company)
+          scope = ::Appointments::Appointment.of_customer_at(Current.context.branch, params[:customer_id], since:).includes(:services_snapshot)
           scope_name ? scope.public_send(scope_name, Time.current) : scope
         end
 

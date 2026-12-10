@@ -29,8 +29,12 @@ module Appointments
     scope :blocking, -> { where.not(status: RELEASING_STATUSES) }
     # Half-open: a blocking interval that ends exactly at `from`, or starts exactly at `to`, does not overlap.
     scope :overlapping, ->(from, to) { where("blocks_from < ? AND blocks_to > ?", to, from) }
-    # A customer's appointments at ONE branch: what the profile's history and figures read.
-    scope :of_customer_at, ->(branch, customer_id) { where(company_id: branch.company_id, branch_id: branch.id, customer_id:) }
+    # A customer's appointments at ONE branch: what the profile's history and figures read. `since` hides what was booked
+    # before the customer was restored: the phone number may have belonged to someone else.
+    scope :of_customer_at, ->(branch, customer_id, since: nil) {
+      scope = where(company_id: branch.company_id, branch_id: branch.id, customer_id:)
+      since ? scope.where(created_at: since..) : scope
+    }
     # The ONE rule for "upcoming" and "past", as conditions, so the customer's lists and figures can never disagree. They
     # split the non-rescheduled appointments (the new one already counts) and an appointment starting exactly at `now` is past.
     # Arel nodes rather than SQL strings: the figures reuse them inside `COUNT(*) FILTER (WHERE …)`.

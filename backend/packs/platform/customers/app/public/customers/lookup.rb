@@ -20,6 +20,9 @@ module Customers
       Customer.exists?(id:, company_id: company.id)
     end
 
+    # When the company's customer `id` was last restored from the archive, or nil: their visible history starts there.
+    def restored_at(id:, company:) = Customer.where(id:, company_id: company.id).pick(:restored_at)
+
     # { customer id => full name } of the company's customers among `ids`. Archived ones are included: their appointments remain.
     def full_names(ids:, company:)
       return {} if ids.empty?

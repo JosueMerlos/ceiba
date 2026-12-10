@@ -38,9 +38,10 @@ module AppointmentsPilotSeeds
 
   def create_salon(company, branch, professional_user_id)
     services = create_services(company)
+    # The branch's hours first: a professional's hours must fit inside them.
+    Appointments::Staff::ReplaceSchedule.call(owner: branch, branch_id: branch.id, slots: slots)
     people = create_professionals(company, branch, services, professional_user_id)
     create_chairs(company, branch, services)
-    Appointments::Staff::ReplaceSchedule.call(owner: branch, branch_id: branch.id, slots: slots)
     [ services, people ]
   end
 

@@ -13,7 +13,8 @@ module Api
           authorize Current.context.branch, :customer_history?, policy_class: ::Appointments::AppointmentPolicy
           raise ActiveRecord::RecordNotFound unless ::Customers::Lookup.exists_id?(id: params[:customer_id], company: Current.context.company)
 
-          figures = ::Appointments::CustomerStats.call(branch: Current.context.branch, customer_id: params[:customer_id])
+          since = ::Customers::Lookup.restored_at(id: params[:customer_id], company: Current.context.company)
+          figures = ::Appointments::CustomerStats.call(branch: Current.context.branch, customer_id: params[:customer_id], since:)
           render json: { data: { **figures.to_h, last_visit_at: figures.last_visit_at&.utc&.iso8601(3) } }
         end
       end

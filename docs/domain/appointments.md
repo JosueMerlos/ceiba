@@ -61,6 +61,15 @@ Todas son tablas tenant (`create_tenant_table`) con FKs compuestas hacia sus pad
 - **Franjas de minuto entero y sin cruzar la medianoche.** CHECKs: `weekday` entre 0 y 6, `starts_at_local < ends_at_local` y precisión de minuto (sin ella, una franja de menos de un minuto da un rango vacío y escapa a la exclusión).
 - **Sin solapes, garantizado por la BD.** Tres exclusion constraints parciales sobre `int4range` de minutos del día, semiabierto `[)` (9–13 y 13–15 no solapan): por sucursal (`owner_type = 'branch'`), por profesional (en **todas** sus sucursales: una persona no está en dos sitios a la vez) y por recurso. El modelo da el mismo error como `slots: overlap` (`422`) antes de llegar a la BD.
 - **El `PUT` del horario reemplaza todas las franjas del dueño en esa sucursal** en una transacción, serializada por dueño con un candado consultivo.
+- **El horario de un profesional o de un recurso cabe en el de la sucursal** (M3.05). El `PUT` rechaza con `422
+  appointments.schedule_outside_branch_hours` cada franja que el horario de la sucursal de ese día no cubre entera (las franjas
+  contiguas de la sucursal cuentan como una; su almuerzo no): un error `outside_branch_hours` por franja, con `field: slots[i]`
+  (índice en el cuerpo) y un mensaje con el día y las horas. Se mide después de validar las franjas y no se guarda nada. Lo
+  guardado antes no se revisa ni se toca (se lee igual), las ausencias no entran en la regla y el horario de la sucursal no se
+  compara consigo. Reducir el de la sucursal no ajusta el de sus dueños: el panel lo avisa.
+- **El `GET` del horario de un profesional añade `meta.effective` y `meta.branch_closed`** (M3.05): lo que la sucursal cubre de
+  sus franjas y lo que les cierra. Así el rol `professional`, que solo tiene `schedule.read_own`, ve los cierres de la sucursal
+  en su agenda sin leer el horario completo de la sucursal (la matriz de `04-access-control` no cambia).
 - **Ausencias solapadas del mismo dueño se permiten**: el motor resta la unión.
 - **Sucursal sin horario = cerrada.** `on_enable` del módulo (`Appointments::Lifecycle::OnEnable`) da lunes a sábado de 08:00 a 18:00 a las sucursales que existen **al activar** y que no tienen horario; una sucursal creada después empieza sin horario (cerrada para el motor) hasta que el gerente lo configura (M2.01).
 
