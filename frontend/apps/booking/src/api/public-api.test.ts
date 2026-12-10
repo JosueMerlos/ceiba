@@ -11,7 +11,12 @@ afterEach(() => delete win.__bookingPage);
 describe("fetchBookingPage", () => {
   it("usa la respuesta que el arranque ya pidió para esta misma URL, sin otra petición", async () => {
     let requests = 0;
-    server.use(http.get("*/api/public/v1/c/estetica-rosa", () => (requests++, HttpResponse.json({ data: page }))));
+    server.use(
+      http.get(
+        "*/api/public/v1/c/estetica-rosa",
+        () => (requests++, HttpResponse.json({ data: page })),
+      ),
+    );
     win.__bookingPage = {
       url: "/api/public/v1/c/estetica-rosa",
       response: Promise.resolve(Response.json({ data: page })),
@@ -25,15 +30,25 @@ describe("fetchBookingPage", () => {
   });
 
   it("si lo pedido al arranque es de otra empresa, pide la suya", async () => {
-    server.use(http.get("*/api/public/v1/c/estetica-rosa", () => HttpResponse.json({ data: page })));
-    win.__bookingPage = { url: "/api/public/v1/c/otra", response: Promise.resolve(Response.json({}, { status: 404 })) };
+    server.use(
+      http.get("*/api/public/v1/c/estetica-rosa", () => HttpResponse.json({ data: page })),
+    );
+    win.__bookingPage = {
+      url: "/api/public/v1/c/otra",
+      response: Promise.resolve(Response.json({}, { status: 404 })),
+    };
 
     expect(await fetchBookingPage("estetica-rosa")).toEqual({ status: "ready", page });
   });
 
   it("si lo pedido al arranque falló por la red, lo pide de nuevo", async () => {
-    server.use(http.get("*/api/public/v1/c/estetica-rosa", () => HttpResponse.json({ data: page })));
-    win.__bookingPage = { url: "/api/public/v1/c/estetica-rosa", response: Promise.reject(new TypeError("offline")) };
+    server.use(
+      http.get("*/api/public/v1/c/estetica-rosa", () => HttpResponse.json({ data: page })),
+    );
+    win.__bookingPage = {
+      url: "/api/public/v1/c/estetica-rosa",
+      response: Promise.reject(new TypeError("offline")),
+    };
 
     expect(await fetchBookingPage("estetica-rosa")).toEqual({ status: "ready", page });
   });

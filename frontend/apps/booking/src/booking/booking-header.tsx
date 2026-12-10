@@ -43,25 +43,40 @@ export function FullHeader({ flow }: { flow: BookingFlow }) {
           </button>
         )}
       </div>
-      <button
-        type="button"
-        onClick={() => flow.set({ sheet: "branches" })}
-        disabled={page.branches.length < 2}
-        aria-label={t("header.branchAria", { name: branch.name })}
-        className="flex min-h-14 w-full items-center gap-2.5 rounded-xl border border-border bg-background px-3 py-2 text-left text-foreground disabled:cursor-default"
-      >
-        <span className="text-muted-foreground">
-          <PinIcon />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">{branch.name}</span>
-          {branch.address && <span className={`truncate ${ui.hint}`}>{branch.address}</span>}
-        </span>
-        {page.branches.length > 1 && (
+      {page.branches.length > 1 ? (
+        <button
+          type="button"
+          onClick={() => flow.set({ sheet: "branches" })}
+          aria-label={t("header.branchAria", { name: branch.name })}
+          className={BRANCH_BOX}
+        >
+          <BranchLines branch={branch} />
           <span className="shrink-0 text-sm font-bold text-primary">{t("header.change")}</span>
-        )}
-      </button>
+        </button>
+      ) : (
+        // A single branch is information, not a choice.
+        <div className={BRANCH_BOX}>
+          <BranchLines branch={branch} />
+        </div>
+      )}
     </header>
+  );
+}
+
+const BRANCH_BOX =
+  "flex min-h-14 w-full items-center gap-2.5 rounded-xl border border-border bg-background px-3 py-2 text-left text-foreground";
+
+function BranchLines({ branch }: { branch: Branch }) {
+  return (
+    <>
+      <span className="text-muted-foreground">
+        <PinIcon />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-px">
+        <span className="text-sm font-semibold">{branch.name}</span>
+        {branch.address && <span className={`truncate ${ui.hint}`}>{branch.address}</span>}
+      </span>
+    </>
   );
 }
 

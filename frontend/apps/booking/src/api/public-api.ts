@@ -11,9 +11,22 @@ const JSON_HEADERS = { Accept: "application/json" };
 export type PageResult =
   { status: "ready"; page: BookingPage } | { status: "not-found" } | { status: "error" };
 
+/** The request public/prefetch.js started before the app's JS arrived, taken once and only for the same URL. */
+function takePrefetched(url: string): Promise<Response> | null {
+  const holder = window as unknown as {
+    __bookingPage?: { url: string; response: Promise<Response> };
+  };
+  const prefetched = holder.__bookingPage;
+  delete holder.__bookingPage;
+  return prefetched?.url === url
+    ? prefetched.response.catch(() => fetch(url, { headers: JSON_HEADERS }))
+    : null;
+}
+
 export async function fetchBookingPage(slug: string, signal?: AbortSignal): Promise<PageResult> {
   try {
-    const response = await fetch(base(slug), { headers: JSON_HEADERS, signal });
+    const url = base(slug);
+    const response = await (takePrefetched(url) ?? fetch(url, { headers: JSON_HEADERS, signal }));
     if (response.status === 404) return { status: "not-found" };
     if (!response.ok) return { status: "error" };
     const { data } = (await response.json()) as { data: BookingPage };
