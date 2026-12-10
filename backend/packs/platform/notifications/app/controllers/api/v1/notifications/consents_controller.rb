@@ -8,25 +8,25 @@ module Api
         before_action :load_customer
 
         def index
-          authorize @customer, :index?, policy_class: ::Notifications::ConsentPolicy
-          render json: { data: ::Notifications::Consent.history(company:, customer: @customer.id).map { |consent| serialize(consent) } }
+          authorize :consent, :index?, policy_class: ::Notifications::ConsentPolicy
+          render json: { data: ::Notifications::Consent.history(company:, customer: @customer_id).map { |consent| serialize(consent) } }
         end
 
         def create
-          authorize @customer, :create?, policy_class: ::Notifications::ConsentPolicy
+          authorize :consent, :create?, policy_class: ::Notifications::ConsentPolicy
           attributes = consent_params
-          existing = ::Notifications::Consent.current(company:, customer: @customer.id, **attributes)
-          consent = ::Notifications::Consent.grant(company:, customer: @customer.id, **attributes, source: "staff_entry", evidence:)
+          existing = ::Notifications::Consent.current(company:, customer: @customer_id, **attributes)
+          consent = ::Notifications::Consent.grant(company:, customer: @customer_id, **attributes, source: "staff_entry", evidence:)
           render json: { data: serialize(consent) }, status: existing ? :ok : :created
         end
 
         def destroy
-          authorize @customer, :destroy?, policy_class: ::Notifications::ConsentPolicy
-          consent = ::Notifications::Consent.history(company:, customer: @customer.id).find { |record| record.id == params[:id] }
+          authorize :consent, :destroy?, policy_class: ::Notifications::ConsentPolicy
+          consent = ::Notifications::Consent.history(company:, customer: @customer_id).find { |record| record.id == params[:id] }
           raise ActiveRecord::RecordNotFound unless consent
 
           if consent.current?
-            ::Notifications::Consent.revoke(company:, customer: @customer.id, purpose: consent.purpose, channel: consent.channel,
+            ::Notifications::Consent.revoke(company:, customer: @customer_id, purpose: consent.purpose, channel: consent.channel,
                                             source: "staff_entry", evidence:)
           end
           head :no_content
@@ -34,8 +34,11 @@ module Api
 
         private
 
+        # Only whether the customer is of this company: the endpoints never need their contact data.
         def load_customer
-          @customer = ::Customers::Contact.find(id: params[:customer_id], company:) || raise(ActiveRecord::RecordNotFound)
+          raise ActiveRecord::RecordNotFound unless ::Customers::Lookup.exists_id?(id: params[:customer_id], company:)
+
+          @customer_id = params[:customer_id]
         end
 
         def company = Current.context.company

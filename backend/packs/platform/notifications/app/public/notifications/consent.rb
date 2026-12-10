@@ -33,8 +33,10 @@ module Notifications
       end
       ConsentRecord.from(consent)
     rescue ActiveRecord::RecordNotUnique
-      # A concurrent grant won the unique index on current consents: the result is the same consent.
-      ConsentRecord.from(current_row(company, contact.id, purpose, channel))
+      # A concurrent grant won the unique index on current consents: the result is the same consent (or, if it was
+      # revoked in between, a fresh grant).
+      winner = current_row(company, contact.id, purpose, channel)
+      winner ? ConsentRecord.from(winner) : grant(company:, customer:, purpose:, channel:, source:, evidence:, notice_version:)
     end
 
     # Revokes the current consent and returns it, or nil (and does nothing) when there is none.

@@ -70,17 +70,20 @@ module Customers
     # { channels:, source: } for a row that grants consent, nil for one that does not or whose consent is malformed (its
     # error goes into `errors`).
     def consent_of(cells, attributes, errors)
-      value = cells["consentimiento_recordatorios"].to_s.strip.downcase
+      value = squish(cells["consentimiento_recordatorios"]).downcase
       return if value.empty?
 
       channels = CONSENT_VALUES[value]
-      source = cells["fuente_consentimiento"].to_s.strip
+      source = squish(cells["fuente_consentimiento"])
       error = consent_error(channels, source, attributes)
       return { channels:, source: } unless error
 
       errors.store(*error)
       nil
     end
+
+    # Spreadsheets pad cells with non-breaking spaces, which String#strip keeps.
+    def squish(cell) = cell.to_s.gsub(/\A[[:space:]]+|[[:space:]]+\z/, "")
 
     def consent_error(channels, source, attributes)
       return [ "consentimiento_recordatorios", "invalid" ] unless channels
@@ -117,7 +120,7 @@ module Customers
 
     def recorder
       name = Rails.configuration.x.customers.import_consent_recorder
-      raise ArgumentError, "no hay quien registre el consentimiento de una importación" if name.blank?
+      raise ArgumentError, "no recorder is registered for imported consent" if name.blank?
 
       name.constantize
     end
