@@ -5499,7 +5499,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description encolado */
+                /** @description declarado por quien puede editar clientes */
                 202: {
                     headers: {
                         [name: string]: unknown;
@@ -5508,6 +5508,15 @@ export interface paths {
                         "application/json": {
                             data: components["schemas"]["ImportBatch"];
                         };
+                    };
+                };
+                /** @description declarar la evidencia exige también `platform.customer.update` */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
                 /** @description ya confirmado */

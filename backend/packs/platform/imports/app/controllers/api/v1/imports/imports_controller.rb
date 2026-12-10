@@ -36,8 +36,11 @@ module Api
         def confirm
           authorize_batch(:create?)
           values = typed_params(duplicate_mode: String, consent_declared: :boolean)
+          consent_declared = values[:consent_declared] == true
+          # Only a batch that brings consent asks the kind's policy: elsewhere the declaration is ignored.
+          authorize_batch(:declare_consent?) if consent_declared && batch.warnings.include?(::Imports::Importer::CONSENT_WARNING)
           ::Imports::ConfirmBatch.call(batch:, duplicate_mode: values[:duplicate_mode], confirmed_by_id: Current.context.principal.id,
-                                       consent_declared: values[:consent_declared] == true)
+                                       consent_declared:)
           render_batch(batch, status: :accepted)
         end
 

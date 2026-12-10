@@ -6848,7 +6848,13 @@ paths:
                 required:
                 - data
                 type: object
-          description: encolado
+          description: declarado por quien puede editar clientes
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: declarar la evidencia exige también `platform.customer.update`
         '409':
           content:
             application/problem+json:
