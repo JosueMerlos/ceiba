@@ -59,7 +59,7 @@ RSpec.describe Appointments::SendConfirmation do
   it "criterio 7: y ningún recordatorio, aunque el escáner pase por su ventana" do
     appointment = book_publicly
     deliver_events
-    travel_to(Time.utc(2026, 11, 15, 16)) { Appointments::ScheduleReminders.call(company:, now: Time.current) }
+    Appointments::ScheduleReminders.call(company:, now: Time.utc(2026, 11, 15, 16))
 
     expect(Notifications::Delivery.where(template_key: "appointment_reminder", status: %w[pending sent]).count).to eq(0)
     expect(Appointments::ReminderDispatch.where(appointment_id: appointment.id).pluck(:kind)).to contain_exactly("confirmation", "reminder:24h")

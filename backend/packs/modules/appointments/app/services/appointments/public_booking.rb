@@ -39,6 +39,7 @@ module Appointments
         appointment = Book.call(company: @company, branch: @branch, customer_id: customer.id, services: @services, professional: @professional,
                                 starts_at: @starts_at, notes: @notes, source: "public_booking", actor: nil, now: @now)
         grant_reminders(customer)
+        SendConfirmation.record(appointment, email_given: email_given?(customer))
         appointment
       end
     end
@@ -75,6 +76,10 @@ module Appointments
       # Only some customers could make it fail: answer as a closed door, like the customer lookup.
       raise PublicAvailability::Closed
     end
+
+    # The confirmation may use the customer's email only if the visitor typed that same address (the stored email is
+    # downcased on save): a known phone must not send a booking email to an address its typer may not know.
+    def email_given?(customer) = !@email.nil? && customer.email.to_s.casecmp?(@email)
 
     def reminders_error
       { field: :"reminders.email", code: :email_required } if @reminders.include?(:email) && @email.nil?
