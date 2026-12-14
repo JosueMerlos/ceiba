@@ -91,3 +91,8 @@ group :development, :test do
   gem "brakeman", "~> 8.1", require: false
   gem "bundler-audit", "~> 0.9", require: false
 end
+
+group :test do
+  # Stubs the WhatsApp (Meta) HTTP API and fails any real network call from the suite.
+  gem "webmock", "5.1.0"
+end
