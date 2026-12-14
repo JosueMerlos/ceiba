@@ -20,7 +20,7 @@ module Appointments
     end
 
     def current?(appointment)
-      return false unless Appointment::UPCOMING_STATUSES.include?(appointment.status) && appointment.starts_at > Time.current
+      return false unless appointment.upcoming_at?(Time.current)
 
       company = Tenancy::Directory.company!(appointment.company_id)
       since = Customers::Lookup.active_history_starts(ids: [ appointment.customer_id ], company:)[appointment.customer_id]

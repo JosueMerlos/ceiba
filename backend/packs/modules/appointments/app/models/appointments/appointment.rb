@@ -51,6 +51,9 @@ module Appointments
     # { id => when its booking was made (the origin of its reschedule chain) } for the given appointments.
     def self.booked_at_by_id(ids) = ids.empty? ? {} : where(id: ids).pluck(:id, Arel.sql(BOOKED_AT)).to_h
 
+    # Still going to happen: an upcoming status and not started yet.
+    def upcoming_at?(now) = UPCOMING_STATUSES.include?(status) && starts_at > now
+
     # Booked (origin of the chain) before the customer's history restarted: it may belong to whoever had the phone before.
     def self.before_history?(booked_at, since) = since.present? && booked_at < since
 

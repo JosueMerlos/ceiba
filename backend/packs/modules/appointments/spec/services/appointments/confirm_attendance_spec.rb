@@ -73,7 +73,8 @@ RSpec.describe Appointments::ConfirmAttendance do
   end
 
   it "una cita que ya empezó no se confirma" do
-    travel_to(starts_at + 1.minute) { reply! }
+    travel_to(starts_at + 1.minute)
+    reply!
 
     expect([ appointment.reload.status, thanks.count ]).to eq([ "scheduled", 0 ])
   end
