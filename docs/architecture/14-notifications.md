@@ -105,7 +105,7 @@ Rails.application.config.to_prepare { Notifications::Channels.register("whatsapp
 | Finalidad | ¿Exige consentimiento? | Uso |
 | --- | --- | --- |
 | `appointment_reminders` | Sí, por canal | Recordatorios de cita (M3.03) |
-| `appointment_confirmation` | No: es transaccional, parte del servicio pedido (base legal pendiente de verificación legal, ver [13](13-privacy-ley-787.md)) | Confirmación de una reserva (M3.03) |
+| `appointment_confirmation` | No: es transaccional, parte del servicio pedido (base legal verificada por el abogado, ver [13](13-privacy-ley-787.md)) | Confirmación de una reserva (M3.03) |
 
 ## Plantillas
 

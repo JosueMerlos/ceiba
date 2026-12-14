@@ -56,10 +56,10 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
   el consentimiento, porque es parte del servicio que el cliente pidió
   ([ADR-0044](../adr/0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md)). Queda en el registro de entregas
   como todo envío.
-  - **Base legal propuesta:** la excepción del art. 6 de la Ley 787 para el tratamiento necesario para ejecutar el servicio
-    que el titular solicitó.
-  - **Estado: pendiente de verificación legal.** Lo cierra el desarrollador con el abogado. Si el abogado concluye que hace
-    falta consentimiento, se revisa ADR-0044.
+  - **Base legal:** la excepción del art. 6 de la Ley 787 para el tratamiento necesario para ejecutar el servicio que el
+    titular solicitó.
+  - **Estado: verificada por el abogado (2026-12-14).** La confirmación se envía sin consentimiento, como finalidad
+    transaccional.
 - Los recordatorios de cita son la finalidad `appointment_reminders`. El marketing, si llega a existir, es una finalidad
   **separada** que nunca se infiere de la otra.
 - Cuando el staff registra en el panel que el cliente aceptó, la fila queda con `source = staff_entry` y el usuario en la
@@ -132,7 +132,7 @@ Cada solicitud queda registrada (`data_subject_requests`) con la fecha de recepc
 - [ ] Revisión legal del aviso de privacidad y del acuerdo de tratamiento de datos.
 - [ ] Confirmar si se requiere inscripción o registro de archivos ante la autoridad competente.
 - [x] Consentimiento por finalidad funcionando y bloqueando envíos (M3.01).
-- [ ] Verificar con el abogado la base legal de `appointment_confirmation` (ejecución del servicio pedido), marcada como pendiente arriba.
+- [x] Verificar con el abogado la base legal de `appointment_confirmation` (ejecución del servicio pedido): verificada el 2026-12-14.
 - [ ] Revocación con 1 clic y por "STOP" (M3.03).
 - [ ] Exportación y anonimización de cliente (M4.05).
 - [ ] Inventario de datos personales y finalidades publicado en `docs/`.
