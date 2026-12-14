@@ -9,12 +9,16 @@ RSpec.describe Notifications::SendDelivery do
 
   around { |example| with_tenant(organization) { example.run } }
 
-  before do
-    ActionMailer::Base.deliveries.clear
+  # The registry is global: the modules' own guards come back after each example.
+  around do |example|
+    registered = Notifications::SendGuards.registered
     Notifications::SendGuards.reset!
+    example.run
+  ensure
+    Notifications::SendGuards.reset!(registered)
   end
 
-  after { Notifications::SendGuards.reset! }
+  before { ActionMailer::Base.deliveries.clear }
 
   def request_confirmation(key = "appointment:1:confirmation")
     Notifications.deliver(template: "appointment_confirmation", company:, customer: customer.id, data:, purpose: "appointment_confirmation",

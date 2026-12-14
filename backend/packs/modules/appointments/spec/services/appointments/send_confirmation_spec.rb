@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# rubocop:disable RSpec/MultipleMemoizedHelpers
 RSpec.describe Appointments::SendConfirmation do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -119,3 +120,4 @@ RSpec.describe Appointments::SendConfirmation do
     expect(confirmations.map(&:last).uniq).to eq([ "skipped_obsolete" ])
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers

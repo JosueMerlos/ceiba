@@ -11,7 +11,7 @@ class CreateReminderDispatches < ActiveRecord::Migration[8.1]
       t.string :kind, null: false
       t.string :idempotency_key, null: false
       t.boolean :email_given, null: false, default: false
-      t.datetime :created_at, null: false
+      t.timestamps
 
       t.foreign_key :appointments, column: %i[organization_id company_id appointment_id], primary_key: %i[organization_id company_id id],
         name: "fk_reminder_dispatches_appointment", on_delete: :cascade

@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# rubocop:disable RSpec/MultipleMemoizedHelpers
 RSpec.describe Notifications::WhatsappChannel do
   let(:organization) { create(:organization) }
   let(:company) { create_in(organization, :company, name: "Estética Rosa") }
@@ -107,3 +108,4 @@ RSpec.describe Notifications::WhatsappChannel do
     end
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers

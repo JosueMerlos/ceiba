@@ -13,11 +13,13 @@ module Notifications
 
     def render(company:, key:, data:) = WhatsappTemplates.render(company:, key:, data:, settings: @settings)
 
+    # Records which tenant sent the accepted message, so the webhook can route its statuses and replies.
     def deliver(delivery:, contact:, message:)
       to = address_for(contact)
-      return @client.send_text(to:, body: message.text) unless message.name
-
-      @client.send_template(to:, name: message.name, language: message.language, params: message.params, buttons: message.buttons)
+      message_id = message.name ? @client.send_template(to:, name: message.name, language: message.language, params: message.params, buttons: message.buttons) : @client.send_text(to:, body: message.text)
+      WhatsappMessageRoute.create!(provider_message_id: message_id, organization_id: delivery.organization_id, company_id: delivery.company_id,
+                                   delivery_id: delivery.id, recipient_digest: RecipientDigest.call(to), sent_at: Time.current)
+      message_id
     end
   end
 end

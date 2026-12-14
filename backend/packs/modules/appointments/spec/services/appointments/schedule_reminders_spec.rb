@@ -1,5 +1,6 @@
 require "rails_helper"
 
+# rubocop:disable RSpec/MultipleMemoizedHelpers
 RSpec.describe Appointments::ScheduleReminders do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -211,3 +212,4 @@ RSpec.describe Appointments::ScheduleReminders do
     expect(with_tenant(other) { Appointments::ReminderDispatch.count }).to eq(0)
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers

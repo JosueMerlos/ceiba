@@ -18,7 +18,7 @@ module Notifications
 
     def registered = STORE.send_guards || {}
 
-    # Tests only: forgets every guard (registration is global).
-    def reset! = STORE.send_guards = {}.freeze
+    # Tests only (registration is global): forgets every guard, or puts back a set saved from `registered`.
+    def reset!(guards = {}) = STORE.send_guards = guards.freeze
   end
 end
