@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "platform.notification_reply_received.v1",
+  "description": "El cliente respondió a una entrega con un botón (por ahora solo «Confirmo mi asistencia» en WhatsApp). Solo ids, la plantilla y la clave de la entrega: el dueño del aviso la reconoce por su clave. Sin teléfono ni texto.",
+  "type": "object",
+  "required": ["delivery_id", "company_id", "customer_id", "template_key", "idempotency_key", "reply"],
+  "properties": {
+    "delivery_id": { "type": "string", "format": "uuid" },
+    "company_id": { "type": "string", "format": "uuid" },
+    "customer_id": { "type": "string", "format": "uuid" },
+    "template_key": { "type": "string" },
+    "idempotency_key": { "type": "string" },
+    "reply": { "enum": ["confirm_attendance"] }
+  },
+  "additionalProperties": false
+}
