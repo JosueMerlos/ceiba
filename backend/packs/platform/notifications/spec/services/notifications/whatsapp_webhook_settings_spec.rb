@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Notifications::WhatsappSettings, "secretos del webhook" do # rubocop:disable RSpec/SpecFilePathFormat
+RSpec.describe Notifications::WhatsappSettings, "#app_secret y #verify_token" do # rubocop:disable RSpec/SpecFilePathFormat
   it "fuera de producción usa valores de desarrollo si no están configurados", :aggregate_failures do
     settings = described_class.from({}, production: false)
 

@@ -15,6 +15,8 @@ RSpec.describe "Autorización obligatoria por defecto (allowlist de skip_authori
       "Api::Public::V1::Appointments::AvailabilityController#show" => "endpoint anónimo: no hay principal; solo expone huecos libres (sin PII) de una empresa con la reserva pública activa",
       "Api::Public::V1::Appointments::AppointmentsController#create" => "endpoint anónimo: no hay principal; reserva una cita de una empresa con la reserva pública activa y no devuelve datos del cliente",
       "Api::Public::V1::Tenancy::BrandingsController#show" => "endpoint anónimo: no hay principal; solo expone colores, textos y URLs de imágenes de la marca de una empresa activa",
+      "Notifications::Webhooks::WhatsappController#show" => "webhook de Meta: no hay principal; el POST exige la firma HMAC del cuerpo con el app secret y el GET el verify token",
+      "Notifications::Webhooks::WhatsappController#create" => "webhook de Meta: no hay principal; el POST exige la firma HMAC del cuerpo con el app secret y el GET el verify token",
       "Api::V1::Modules::MeController#show" => "devuelve el contexto y los permisos del propio principal; el contexto se resuelve con Access.with_context (membership validado)"
     }
   end

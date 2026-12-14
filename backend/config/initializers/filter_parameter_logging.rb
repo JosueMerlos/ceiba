@@ -23,5 +23,7 @@ Rails.application.config.filter_parameters += [
   # An uploaded CSV, base64-encoded: a whole list of customers
   :content_base64,
   # Session and CSRF
-  :csrf, :authorization, :cookie
+  :csrf, :authorization, :cookie,
+  # The WhatsApp webhook body: the customer's number, profile name and message text (exact keys: they are generic words)
+  :wa_id, :recipient_id, :profile, /\Afrom\z/, /\Abody\z/, /\Atext\z/
 ]
