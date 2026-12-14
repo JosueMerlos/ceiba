@@ -35,7 +35,7 @@ Ambas son tablas tenant: todo evento pertenece a una organización, el suscripto
 1. **Publicar:** `Events.publish("appointments.appointment_booked.v1", { appointment_id: ... })` (o con argumentos con nombre) **solo inserta** en `outbox_events`, dentro de la transacción del caso de uso y con la organización del contexto. Valida el payload contra su esquema (siempre, no solo en test): sin esquema `Events::UnknownEvent`, payload inválido `Events::InvalidPayload` con el detalle; fuera de una transacción `Events::NotInTransaction`. Tras el `COMMIT` dispara un `RelayJob` (optimización, `Events::RelayKick`): **uno solo por transacción** aunque se publiquen varios eventos, y si Redis falla se registra un aviso y se hace una pausa de 5 s sin reintentar (así un Redis caído no añade la espera del timeout a cada COMMIT); el cron es la red de seguridad. `metadata:` se mezcla con la empresa y sucursal del contexto; el actor y el `request_id` llegarán con la sesión (M0.07).
 2. **Relay:** `Events::RelayJob` (sidekiq-cron cada ~5 s) llama a `Events::Relay`: por lote de 100, en una transacción, `SELECT … ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`, encola un `Events::DeliverJob` por (evento, suscriptor) con `push_bulk` agrupado por organización y cola, y marca `published_at`. Si Redis falla la transacción se revierte, el evento sigue pendiente y se anotan `attempts` y `last_error`; el job reporta el error al *error reporter* de Rails y no reintenta (lo hace el cron en 5 s).
 3. **Entregar:** `DeliverJob(event_id, subscriber)` se ejecuta con el `organization_id` en su payload, o sea dentro de `Tenancy.with_context` (middleware de [03](03-multi-tenancy.md)), carga el evento (`find` acotado al tenant: un evento de otra organización es `RecordNotFound`), inserta la marca en `processed_events` **antes** de invocar al suscriptor y en la misma transacción. Si la marca ya existe (`RecordNotUnique`) sale sin hacer nada (**idempotencia**, también con dos workers simultáneos: el segundo espera al `COMMIT` del primero). Si el suscriptor lanza, se revierte todo —marca incluida— y Sidekiq reintenta. **Pendiente de M0.09:** verificar que el módulo del suscriptor esté activo para la empresa del evento.
-4. **Reintentos:** los de Sidekiq con backoff exponencial; tras agotarlos, a la cola muerta con alerta en Sentry. Los errores que reintentar no arregla van **directo a la cola muerta**, sin los ~21 días de reintentos: un job sin `organization_id` (middleware, de inmediato); un job de una organización inexistente, tras 3 reintentos con el backoff por defecto de Sidekiq; y un suscriptor no registrado (`Events::UnknownSubscriber`, `sidekiq_retry_in` → `:kill`).
+4. **Reintentos:** los de Sidekiq con backoff exponencial; tras agotarlos, a la cola muerta con alerta en Sentry. Los errores que reintentar no arregla van **directo a la cola muerta**, sin los ~21 días de reintentos: un job sin `organization_id` (middleware, de inmediato); un job de una organización inexistente, tras 3 reintentos con el backoff por defecto de Sidekiq; y un suscriptor no registrado (`Events::UnknownSubscriber`, `sidekiq_retry_in` → `:kill`). Un suscriptor puede declarar `on_exhausted:` en `Events.subscribe` (M3.03): al agotarse los reintentos, `Events::Exhausted` lo llama con el evento dentro del tenant de la organización del job (las notificaciones dejan la entrega `failed` / `retries_exhausted`); en el camino `:kill` no hay suscripción y no hace nada.
 
 **No se encolan jobs de Sidekiq dentro de una transacción.** Un job encolado antes del `COMMIT` puede ejecutarse antes de que sus datos (o la organización recién creada) sean visibles, o procesar algo que luego hace rollback. Para eso está el outbox: se publica un evento y el relay lo encola después del commit. El reintento corto por organización inexistente es solo una red de seguridad.
 
@@ -100,18 +100,31 @@ Eventos de plataforma:
 
 Los recordatorios **no** se programan como jobs con días de anticipación (`perform_at(cita - 24h)`). Si la cita se reprograma o se cancela, ese job queda huérfano y envía un recordatorio falso.
 
-En su lugar, un **escáner periódico** (sidekiq-cron, cada 5 min):
+En su lugar, un **escáner periódico** (sidekiq-cron, cada 5 min; M3.03, [ADR-0046](../adr/0046-recordatorios-por-escaner-y-whatsapp-enrutado-por-huella.md)):
 
 ```
-Appointments::ReminderScanJob
-  para cada organización con el módulo activo:
-    citas con starts_at en (ahora + ventana) y status ∈ (scheduled, confirmed)
-    sin un reminder_dispatch para (appointment_id, kind)
-  → crea reminder_dispatches(appointment_id, kind, idempotency_key) y llama a Notifications.deliver
+Appointments::ReminderScanJob                      (sistema, sin tenant)
+  para cada organización activa (Tenancy::Directory.active_organization_ids, solo la tabla raíz):
+    ReminderScanOrganizationJob(ahora)             (en el tenant de la organización)
+      para cada empresa con el módulo de citas activo, para cada setting reminders[] = { kind, offset_minutes }:
+        Appointments::ScheduleReminders: citas de sus sucursales con starts_at en ahora + offset ± 5 min, futuras,
+        status ∈ (scheduled, confirmed), de un cliente activo, reservadas (origen de la cadena) después de su
+        restauración y sin despacho "reminder:<kind>"
+        → en un savepoint: reminder_dispatches(appointment_id, kind, idempotency_key) + Notifications.deliver
 ```
 
-- El estado actual de la cita **siempre** se consulta al momento de enviar.
-- `UNIQUE (appointment_id, kind)` en `reminder_dispatches` impide los duplicados aunque dos escáneres se solapen.
+- Todos los `ReminderScanOrganizationJob` reciben el mismo instante: una cola lenta no corre las ventanas.
+- `UNIQUE (organization_id, company_id, appointment_id, kind)` en `reminder_dispatches` impide los duplicados aunque dos
+  escáneres se solapen: el choque único revierte el savepoint y esa cita se salta. Un setting que repite `kind` deja un
+  solo despacho.
+- Con el cron cada 5 min y la ventana de ± 5 min, cada cita cae en dos corridas; el `UNIQUE` evita el doble envío.
+- El estado de la cita **siempre** se vuelve a consultar al enviar (`Appointments::NotificationGuard`, una guarda de
+  `Notifications::SendGuards`): si ya no está por venir, empezó o es anterior a la restauración del cliente, la entrega
+  queda `skipped_obsolete`.
+- **Sin recuperación:** si Sidekiq cae más de ~5-10 min, los recordatorios de esa ventana no salen (un recordatorio tardío
+  vale menos que ninguno).
+- La confirmación de la reserva pública no la pide el escáner: la pide el suscriptor `appointments.booking_confirmation`
+  (de `appointments.appointment_booked.v1` con `source = public_booking`), con un despacho `confirmation`.
 
 Otros escáneres: limpieza de sesiones expiradas.
 
@@ -131,6 +144,20 @@ Se registran en `Events::Schedule` al arrancar Sidekiq (`config/initializers/sid
 | Job | Cuándo | Cola | Qué hace |
 | --- | --- | --- | --- |
 | `Imports::PurgeExpiredJob` | minuto 23 de cada hora | low | Sin tenant: lee con `Imports::CrossTenant` qué lotes están vencidos o atascados y encola un `Imports::PurgeBatchJob` por lote, en el tenant de su organización y en su propia transacción. Ese job bloquea el lote, vuelve a comprobar que sigue vencido y marca `expired` el que nadie confirmó en 24 h (borrando sus filas y conservando sus conteos) o `failed` el que lleva más de 24 h corriendo (borrando su contenido). Ver [ADR-0042](../adr/0042-importacion-csv.md) |
+
+### Tareas del módulo `appointments` (M3.03)
+
+| Job | Cron | Cola | Qué hace |
+| --- | --- | --- | --- |
+| `Appointments::ReminderScanJob` | `*/5 * * * *` | default | Encola un `ReminderScanOrganizationJob` por organización activa (ver arriba) |
+
+### Tareas del pack `notifications` (M3.03)
+
+| Job | Cron | Cola | Qué hace |
+| --- | --- | --- | --- |
+| `Notifications::WhatsappPurgeJob` | 03:20 UTC | default | Borra las rutas de mensajes de WhatsApp de más de 60 días y los eventos entrantes de más de 30, por lotes |
+
+Cada pack registra su cron en su propio `config/initializers/sidekiq_cron.rb` (`<Pack>::Schedule.load!` al arrancar Sidekiq).
 
 El cron de segundos exige un poll de sidekiq-cron menor que el intervalo (`cron_poll_interval = 1`, el defecto es 30): medido con el worker real, el relay arranca cada 4-6 s.
 

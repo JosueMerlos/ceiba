@@ -431,7 +431,7 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     end
   end
 
-  describe "regla 11: webhook de WhatsApp por IP (600 / 1 min)" do
+  describe "regla 7: webhook de WhatsApp por IP (600 / 1 min)" do
     def webhook(from: ip) = post "/api/webhooks/whatsapp", params: "{}", headers: { "REMOTE_ADDR" => from, "CONTENT_TYPE" => "application/json" }
 
     it "la petición 601 en un minuto responde 429" do

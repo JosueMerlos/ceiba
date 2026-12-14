@@ -152,7 +152,7 @@ api_keys
 | 4 | Reset de contraseña | IP y email | 3 / 1 h |
 | 5 | Disponibilidad pública | IP + slug | 60 / 1 min |
 | 6 | Crear reserva pública | IP + slug | 5 / 10 min |
-| 7 | Webhook de WhatsApp | IP de origen | 600 / 1 min (HMAC verificado en el controlador) |
+| 7 | Webhook de WhatsApp | IP de origen | 600 / 1 min (HMAC verificado en el controlador). Fuera del catch-all y del bloqueo por 404 (Meta envía ráfagas desde pocas IPs); `RATE_LIMIT_WHATSAPP_WEBHOOK` (M3.03) |
 | 8 | 404/405 repetidos | IP | 10 / 5 min → bloqueo de 1 h |
 | 9 | User agent vacío o en la lista de bloqueo | — | bloquear |
 | 10 | Archivos de marca (`GET /api/storage/…`) | IP | 300 / 1 min |
@@ -206,9 +206,20 @@ Las reglas 4, 7 y 9 y la capa 2 llegan con M4.02 y los módulos que las usan.
 
 ## Webhooks de WhatsApp
 
-- Se verifica `X-Hub-Signature-256` (HMAC-SHA256 con el app secret) sobre el body crudo, antes de parsear.
-- Comparación en tiempo constante; un fallo de firma da `401` y queda en el log.
-- Procesamiento asíncrono: el controlador solo guarda el evento entrante y responde `200`; un job lo procesa de forma idempotente por `message_id`.
+Implementado en M3.03 (`Notifications::Webhooks::WhatsappController`, `/api/webhooks/whatsapp`; [ADR-0046](../adr/0046-recordatorios-por-escaner-y-whatsapp-enrutado-por-huella.md)).
+
+- Se verifica `X-Hub-Signature-256` (HMAC-SHA256 con `WHATSAPP_APP_SECRET`) sobre el body crudo (`request.raw_post`), antes de parsear.
+- Comparación en tiempo constante (`ActiveSupport::SecurityUtils.secure_compare`); un fallo de firma da `401` problem+json
+  (`notifications.webhook_signature_invalid`) y queda en el log con el `request_id`, nunca con el cuerpo.
+- La verificación de la suscripción (`GET`) compara `hub.verify_token` con `WHATSAPP_VERIFY_TOKEN` en tiempo constante; si
+  no coincide, `403`.
+- Los dos secretos son obligatorios en producción (`KeyError` con el nombre de la variable); fuera de producción hay valores
+  de desarrollo fijos y públicos, nunca uno real.
+- Procesamiento asíncrono: el controlador solo guarda el evento entrante (contenido cifrado) y responde `200`; un job lo
+  procesa de forma idempotente por su clave (`<id>` del mensaje, o `<id>:<estado>`: Meta repite el id en cada estado).
+- Anónimo por diseño: está en las allowlists de autenticación y autorización con su motivo.
+- El cuerpo trae el teléfono, el nombre de perfil y el texto del cliente: `wa_id`, `recipient_id`, `profile`, `from`,
+  `body` y `text` están en `filter_parameters`.
 
 ## JWT: receta si llega la app móvil
 
@@ -225,7 +236,7 @@ Access token de 15 min con algoritmo asimétrico (EdDSA o RS256) y `kid` para ro
 - [x] Deny by default con allowlist explícita: autenticación (M0.07, spec que recorre todas las rutas) y autorización (M0.08: `verify_authorized`/`verify_policy_scoped` globales; `skip_authorization!` con motivo y allowlist)
 - [x] Sesiones en BD revocables y cookies con sus flags (M0.07)
 - [x] CSRF funcional en el panel: token + Origin en el backend (M0.07) y envío automático desde el cliente (M0.12)
-- [ ] `Idempotency-Key` en la creación de citas y en el envío de recordatorios (M0.11, M1.05, M3.03)
+- [ ] `Idempotency-Key` en la creación de citas y en el envío de recordatorios (M0.11, M1.05, M3.03). Recordatorios (M3.03 ✅): clave por despacho `appointment:<id>:reminder:<tipo>`, única por empresa en `reminder_dispatches` y en `deliveries`
 - [ ] Rack::Attack y `rate_limit` con la IP real verificada: Rack::Attack con la IP real tras el proxy de desarrollo (M0.13 ✅); `rate_limit` por usuario y repetir tras el proxy de producción (M4.02, M4.04)
 - [ ] 2FA obligatorio para `org_owner`, `org_admin` y `PlatformStaff` (M4.02)
 - [x] Principal `User` pasando por Pundit (M0.08); `ApiKey` y `PublicToken` existen como interfaz que niega todo hasta M4.02 / M3.04

@@ -1,7 +1,7 @@
 # 14 — Notificaciones y consentimientos
 
 > Decisiones: [ADR-0023](../adr/0023-notificaciones-como-plataforma.md), [ADR-0044](../adr/0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md),
-> [ADR-0045](../adr/0045-pack-de-notificaciones-y-consentimientos.md). Hitos: M3.01 (pack, correo, consentimiento), M3.02
+> [ADR-0045](../adr/0045-pack-de-notificaciones-y-consentimientos.md), [ADR-0046](../adr/0046-recordatorios-por-escaner-y-whatsapp-enrutado-por-huella.md). Hitos: M3.01 (pack, correo, consentimiento), M3.02
 > (consentimiento desde la reserva pública), M3.03 (WhatsApp, recordatorios), M4.05 (aviso versionado).
 
 El pack `platform/notifications` es la única puerta para mandar un mensaje a un cliente. La Ley 787 se cumple aquí: ningún
@@ -22,7 +22,8 @@ ApplicationRecord.transaction do
     company:, customer: appointment.customer_id,
     data: { "when_short" => "jueves 10 de diciembre, 10:15 a. m.", "details" => [["Cuándo", "..."]], "action" => { "label" => "Ver o cambiar mi cita", "url" => "..." } },
     purpose: "appointment_confirmation",           # ver Finalidades
-    idempotency_key: "appointment:#{appointment.id}:confirmation"
+    idempotency_key: "appointment:#{appointment.id}:confirmation",
+    channels: nil                                  # opcional: restringe los canales de la plantilla (p. ej. %w[whatsapp])
   )
   # => [Notifications::DeliveryResult(id:, channel: "email", status: "pending" | "skipped_no_consent" | "skipped_no_address")]
 end
@@ -30,7 +31,16 @@ end
 
 - **Exige una transacción abierta** (`Notifications::NotInTransaction`): publica la petición en el outbox junto con el cambio
   del llamador. El envío ocurre después del `COMMIT`, en el suscriptor `notifications.send` (cola `notifications`).
-- Crea **una entrega por canal** registrado que tenga la plantilla (la de la empresa o la de la plataforma). Sin ninguna:
+- **Canales según la plantilla** (`Notifications::Templates::KINDS`): cada plantilla declara su finalidad, sus canales en
+  orden y su política. La finalidad pasada debe ser la de la plantilla (si no, `ArgumentError`).
+
+  | Plantilla | Finalidad | Canales | Política |
+  | --- | --- | --- | --- |
+  | `appointment_confirmation` | `appointment_confirmation` | WhatsApp, correo | `:every`: una entrega por canal |
+  | `appointment_reminder` | `appointment_reminders` | WhatsApp, correo | `:first_consented`: la primera con consentimiento; las anteriores quedan `skipped_no_consent` |
+  | `appointment_attendance_confirmed` | `appointment_reminders` | WhatsApp | `:every` |
+
+  Solo cuentan los canales registrados que tienen la plantilla (la de la empresa o la de la plataforma). Sin ninguno:
   `Notifications::UnknownTemplate`.
 - **Idempotencia:** la clave es única por empresa y canal. Repetirla devuelve las entregas existentes y no envía nada más;
   repetirla con otro cliente, plantilla o finalidad lanza `Notifications::IdempotencyKeyReused`.
@@ -82,23 +92,38 @@ Notifications::Consent.find(company:, customer:, id:)                           
   - Cada cambio real publica `platform.customer_consent_changed.v1` y se audita por id, en la transacción del llamador.
 - `notice_version` vale `"draft-1"` hasta M4.05.
 
-### `Notifications::Channel` (para M3.03)
+### `Notifications::Channel`
 
 ```ruby
 class Notifications::WhatsappChannel < Notifications::Channel
   def key = "whatsapp"
   def provider = "meta"
-  def address_for(contact) = contact.phone_e164                       # nil si no se le puede escribir
+  def address_for(contact) = contact.phone_e164.presence              # nil si no se le puede escribir
+  def render(company:, key:, data:) = ...                              # => el mensaje del canal
   def deliver(delivery:, contact:, message:) = ...                     # => id del mensaje del proveedor
 end
-Rails.application.config.to_prepare { Notifications::Channels.register("whatsapp", "Notifications::WhatsappChannel") }
 ```
 
-- `message` es un `Notifications::Message` con estos campos: `subject`, `title`, `intro`, `footer_reason`, `details`,
-  `action`, `note`, `unsubscribe_url` y `contact_line`.
+- Canales registrados: `whatsapp` (antes) y `email`, en `config/initializers/notifications.rb`.
+- `render` construye el mensaje del canal: el correo usa `Notifications::Templates` (un `Notifications::Message`) y
+  WhatsApp, `Notifications::WhatsappTemplates` (un `Notifications::WhatsappMessage`: plantilla de Meta, idioma,
+  parámetros y botones, o un texto libre).
 - **Rechazo permanente:** se lanza `Notifications::DeliveryFailed.new("<código>")` y la entrega queda `failed`.
-- **Cualquier otro error** se reintenta (Sidekiq).
-- `deliver` corre dentro de la transacción de la entrega, como último paso: no escribe en la base.
+- **Cualquier otro error** se reintenta (Sidekiq). Agotados los reintentos, la entrega queda `failed` /
+  `retries_exhausted`.
+- `deliver` corre dentro de la transacción de la entrega, como último paso. WhatsApp solo escribe, tras aceptar Meta el
+  mensaje, su ruta en `whatsapp_message_routes` (ver [Webhook de WhatsApp](#webhook-de-whatsapp)).
+
+### `Notifications::SendGuards`
+
+```ruby
+Notifications::SendGuards.register("appointment_reminder", ->(info) { ... })   # info: Notifications::DeliveryInfo
+```
+
+El dueño de un aviso puede vetarlo al enviarlo, cuando su motivo ya no existe. La guarda recibe `id`, `company_id`,
+`customer_id`, `template_key` e `idempotency_key`, corre dentro de la transacción del envío justo antes del proveedor y,
+si devuelve `false`, la entrega queda `skipped_obsolete`. El módulo de citas registra una para la confirmación y el
+recordatorio: la cita debe seguir por venir y no haber empezado, y no ser anterior a la restauración del cliente.
 
 ## Finalidades
 
@@ -109,8 +134,21 @@ Rails.application.config.to_prepare { Notifications::Channels.register("whatsapp
 
 ## Plantillas
 
-- Hay dos plantillas de plataforma, ambas de correo: `appointment_confirmation` y `appointment_reminder`. Sus textos están
-  en `packs/platform/notifications/config/locales/es-NI.yml`.
+- **Correo:** dos plantillas de plataforma, `appointment_confirmation` y `appointment_reminder`. Sus textos están en
+  `packs/platform/notifications/config/locales/es-NI.yml`.
+- **WhatsApp** (`Notifications::WhatsappTemplates`): las plantillas viven aprobadas en Meta; Ceiba solo guarda el nombre y
+  el orden de los parámetros, como el tablero [RP-WhatsApp](https://claude.ai/artifact/WtdEAxnNRBqKiYPFLY2P4N#artboard-RP-WhatsApp):
+
+  | Clave | Plantilla de Meta | Parámetros |
+  | --- | --- | --- |
+  | `appointment_confirmation` | `ceiba_cita_reservada` | nombre, empresa, cuándo, servicios, profesional, sucursal |
+  | `appointment_reminder` | `ceiba_recordatorio` o, con `WHATSAPP_REMINDER_CONFIRM_BUTTON=true`, `ceiba_recordatorio_confirmar` (botón «Confirmo mi asistencia») | día, fecha y hora, empresa, sucursal, profesional |
+  | `appointment_attendance_confirmed` | texto libre (dentro de la ventana de 24 h de Meta) | «¡Gracias, X! Su asistencia quedó confirmada. Le esperamos mañana.» |
+
+  Los textos para someter a Meta están en el [runbook de WhatsApp](../playbooks/whatsapp.md). Un parámetro que falta deja
+  la entrega `failed` (`template_data_missing`) en vez de enviar un hueco.
+- **Modo sandbox** (por defecto fuera de producción, `WHATSAPP_MODE=sandbox`): nada sale del proceso; el envío se registra
+  en el log (`notifications.whatsapp.sandbox`) y devuelve un id `sandbox-…`.
 - La provisión de una organización copia esas plantillas en su empresa (`notification_templates`, editable más adelante).
 - Una empresa sin copia usa el texto de la plataforma.
 - El correo usa tablas y estilos en línea, como el tablero
@@ -127,13 +165,36 @@ Rails.application.config.to_prepare { Notifications::Channels.register("whatsapp
 | --- | --- |
 | `pending` | Pedida; espera al suscriptor. Única con `payload` (cifrado) |
 | `sent` | Entregada al proveedor (`provider`, `provider_message_id`, `sent_at`) |
-| `failed` | Rechazo permanente del proveedor o plantilla sin sus datos (`error_code`) |
+| `failed` | Rechazo permanente del proveedor, plantilla sin sus datos, reintentos agotados (`retries_exhausted`) o un `failed` posterior de Meta (`whatsapp_<código>`) |
 | `skipped_no_consent` | La finalidad exige consentimiento y el canal no lo tiene |
 | `skipped_no_address` | El cliente no tiene dirección en ese canal |
+| `skipped_obsolete` | La guarda del dueño del aviso lo vetó al enviar (p. ej. la cita se canceló) |
+
+- `delivered_at` y `read_at` llegan por el webhook de WhatsApp, con la hora de Meta, sin depender del orden de llegada.
 
 - **Garantía: al menos una vez.** Solo un fallo del `COMMIT` después de que el proveedor aceptó el mensaje lo repite.
 - **Duplicados:** una doble entrega del evento no reenvía.
 - **Concurrencia:** dos `deliver` simultáneos con la misma clave dejan una sola fila.
+
+## Webhook de WhatsApp
+
+`GET` y `POST /api/webhooks/whatsapp` (fuera de `/api/v1`: su contrato es el de Meta). Detalles de seguridad en
+[11 §Webhooks](11-security.md#webhooks-de-whatsapp).
+
+- **`GET`:** la verificación de la suscripción de Meta devuelve `hub.challenge` solo con `WHATSAPP_VERIFY_TOKEN`; si no, 403.
+- **`POST`:** exige la firma del cuerpo con `WHATSAPP_APP_SECRET` (401 si falta o no coincide). Guarda cada mensaje y cada
+  estado en `whatsapp_inbound_events`, con el contenido cifrado y clave única (`<id>` o `<id>:<estado>`), y responde 200.
+  Un `Notifications::WhatsappInboundJob` procesa cada evento una vez y borra su contenido:
+  - **estado** `delivered` / `read` / `failed` → la entrega del mensaje enviado;
+  - **texto** «BAJA» o «STOP» (sin importar mayúsculas, tildes, espacios ni puntuación; «Bajar la cita» no cuenta) → retira
+    los consentimientos de WhatsApp del cliente con `source: "whatsapp_reply"` y el id del mensaje como evidencia: en la
+    empresa del mensaje citado o, si no cita ninguno, en cada empresa que le escribió a ese número en los últimos 60 días;
+  - **botón** `confirm_attendance` → publica `platform.notification_reply_received.v1` (ids, plantilla y clave de la
+    entrega) en el tenant de la entrega citada; el módulo de citas confirma la cita y agradece.
+- **Enrutamiento:** `whatsapp_message_routes` (global) asocia cada mensaje enviado con su organización, empresa y entrega, y
+  guarda el destinatario solo como `Notifications::RecipientDigest` (HMAC-SHA256 de los dígitos, clave derivada de
+  `secret_key_base`). Cada efecto corre en el tenant de la ruta.
+- **Purga** (`Notifications::WhatsappPurgeJob`, diaria): rutas de más de 60 días y eventos de más de 30.
 
 ## Endpoints del panel
 

@@ -85,6 +85,13 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
   - Los datos del mensaje (`payload`) van cifrados y solo viven mientras la entrega está `pending`: se borran al
     enviarla o al fallar (lo exige un CHECK), y una entrega omitida nunca los tuvo.
   - **Pendiente (M4.x):** política de retención del registro de entregas.
+- **WhatsApp entrante (M3.03, [ADR-0046](../adr/0046-recordatorios-por-escaner-y-whatsapp-enrutado-por-huella.md)):**
+  - `whatsapp_message_routes` (global) dice qué empresa escribió a qué destinatario, pero el teléfono solo queda como huella
+    HMAC con clave, no reversible sin ella; se purga a los 60 días.
+  - `whatsapp_inbound_events` (global) guarda el mensaje o estado de Meta (teléfono y texto) cifrado, solo hasta procesarlo:
+    el proceso borra el contenido y la fila se purga a los 30 días.
+  - Responder «BAJA» o «STOP» retira el consentimiento de WhatsApp con `source = whatsapp_reply` y el id del mensaje como
+    evidencia; sin un mensaje citado, en cada empresa que le escribió a ese número en los últimos 60 días.
 
 ### Aviso de privacidad (M4.05)
 
