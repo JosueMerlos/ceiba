@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Appointments::ReminderScanJob do
+  include ActiveSupport::Testing::TimeHelpers
+
   it "es un job del sistema (sin organización) en la cola default" do
     expect(described_class.get_sidekiq_options).to include("queue" => "default", "tenant" => false)
   end

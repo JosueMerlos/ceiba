@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Appointments::ScheduleReminders do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:organization) { create(:organization) }
   let(:company) { create_in(organization, :company, name: "Estética Rosa") }
   let(:branch) { create_in(organization, :branch, company:, name: "Sucursal Centro", time_zone: "America/Managua") }
@@ -110,7 +112,7 @@ RSpec.describe Appointments::ScheduleReminders do
     grant("email")
     book(at: Time.utc(2026, 12, 10, 15))
     scan(Time.utc(2026, 12, 9, 15))
-    drain
+    travel_to(Time.utc(2026, 12, 9, 15, 1)) { drain }
 
     expect(reminders.order(:channel).pluck(:channel, :status)).to eq([ %w[email sent], %w[whatsapp skipped_no_consent] ])
     expect(ActionMailer::Base.deliveries.sole.subject).to eq("Recordatorio: mañana a las 9:00 a. m. en Estética Rosa")
@@ -119,7 +121,7 @@ RSpec.describe Appointments::ScheduleReminders do
   it "sin ningún consentimiento no se envía ningún recordatorio" do
     book
     scan(Time.utc(2026, 12, 9, 21))
-    drain
+    travel_to(Time.utc(2026, 12, 9, 21, 1)) { drain }
 
     expect(reminders.pluck(:status).uniq).to eq([ "skipped_no_consent" ])
   end

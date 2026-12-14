@@ -681,7 +681,7 @@ CREATE TABLE public.reminder_dispatches (
     email_given boolean DEFAULT false NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT chk_reminder_dispatches_idempotency_key_length CHECK (((length((idempotency_key)::text) >= 1) AND (length((idempotency_key)::text) <= 200))),
-    CONSTRAINT chk_reminder_dispatches_kind_length CHECK (((length((kind)::text) >= 1) AND (length((kind)::text) <= 30)))
+    CONSTRAINT chk_reminder_dispatches_kind_length CHECK (((length((kind)::text) >= 1) AND (length((kind)::text) <= 40)))
 );
 
 

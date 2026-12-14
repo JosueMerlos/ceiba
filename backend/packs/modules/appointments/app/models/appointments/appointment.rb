@@ -48,6 +48,12 @@ module Appointments
       scope = where(company_id: branch.company_id, branch_id: branch.id, customer_id:)
       since ? scope.where("#{BOOKED_AT} >= ?", since) : scope
     }
+    # { id => when its booking was made (the origin of its reschedule chain) } for the given appointments.
+    def self.booked_at_by_id(ids) = ids.empty? ? {} : where(id: ids).pluck(:id, Arel.sql(BOOKED_AT)).to_h
+
+    # Booked (origin of the chain) before the customer's history restarted: it may belong to whoever had the phone before.
+    def self.before_history?(booked_at, since) = since.present? && booked_at < since
+
     # The ONE rule for "upcoming" and "past", as conditions, so the customer's lists and figures can never disagree. They
     # split the non-rescheduled appointments (the new one already counts) and an appointment starting exactly at `now` is past.
     # Arel nodes rather than SQL strings: the figures reuse them inside `COUNT(*) FILTER (WHERE …)`.

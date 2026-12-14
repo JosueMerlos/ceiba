@@ -1,5 +1,5 @@
 # reminder_dispatches: one row per notice requested for an appointment (its booking confirmation, each reminder kind of
-# the company's settings). The unique (appointment, kind) is what keeps two overlapping scanners, or a redelivered event,
+# the company's settings, stored as "reminder:<kind>" so a setting can never collide with "confirmation"). The unique (appointment, kind) is what keeps two overlapping scanners, or a redelivered event,
 # from asking twice; the idempotency key is the one handed to Notifications.deliver, unique per company so the send guard
 # can find the appointment back from a delivery. `email_given` records whether the public visitor typed the customer's
 # email, which decides if the confirmation may use it. Tenant table.
@@ -16,7 +16,7 @@ class CreateReminderDispatches < ActiveRecord::Migration[8.1]
       t.foreign_key :appointments, column: %i[organization_id company_id appointment_id], primary_key: %i[organization_id company_id id],
         name: "fk_reminder_dispatches_appointment", on_delete: :cascade
 
-      t.check_constraint "length(kind) BETWEEN 1 AND 30", name: "chk_reminder_dispatches_kind_length"
+      t.check_constraint "length(kind) BETWEEN 1 AND 40", name: "chk_reminder_dispatches_kind_length"
       t.check_constraint "length(idempotency_key) BETWEEN 1 AND 200", name: "chk_reminder_dispatches_idempotency_key_length"
 
       # Also serves the appointment side of the composite FK.
