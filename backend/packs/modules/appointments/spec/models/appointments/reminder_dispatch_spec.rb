@@ -6,8 +6,11 @@ RSpec.describe Appointments::ReminderDispatch do
 
   around { |example| with_tenant(organization) { example.run } }
 
+  # Its own savepoint: a violated constraint must not abort the example's transaction.
+  def insert!(**attributes) = described_class.transaction(requires_new: true) { described_class.create!(**attributes) }
+
   def dispatch!(kind, key: "appointment:#{appointment.id}:#{kind}")
-    described_class.create!(company_id: appointment.company_id, appointment_id: appointment.id, kind:, idempotency_key: key)
+    insert!(company_id: appointment.company_id, appointment_id: appointment.id, kind:, idempotency_key: key)
   end
 
   it "un aviso por (cita, tipo): el segundo choca con la restricción única", :aggregate_failures do
@@ -21,14 +24,14 @@ RSpec.describe Appointments::ReminderDispatch do
     dispatch!("24h", key: "k")
     other = create_in(organization, :appointment, professional: create(:professional, company: Tenancy::Directory.company!(appointment.company_id)))
 
-    expect { described_class.create!(company_id: other.company_id, appointment_id: other.id, kind: "2h", idempotency_key: "k") }
+    expect { insert!(company_id: other.company_id, appointment_id: other.id, kind: "2h", idempotency_key: "k") }
       .to raise_error(ActiveRecord::RecordNotUnique)
   end
 
   it "la cita debe ser de la misma empresa (FK compuesta)" do
     foreign_company = create(:company)
 
-    expect { described_class.create!(company_id: foreign_company.id, appointment_id: appointment.id, kind: "24h", idempotency_key: "x") }
+    expect { insert!(company_id: foreign_company.id, appointment_id: appointment.id, kind: "24h", idempotency_key: "x") }
       .to raise_error(ActiveRecord::InvalidForeignKey)
   end
 

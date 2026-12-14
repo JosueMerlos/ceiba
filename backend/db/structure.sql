@@ -668,6 +668,24 @@ CREATE TABLE public.professionals (
 
 
 --
+-- Name: reminder_dispatches; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reminder_dispatches (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    appointment_id uuid NOT NULL,
+    kind character varying NOT NULL,
+    idempotency_key character varying NOT NULL,
+    email_given boolean DEFAULT false NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_reminder_dispatches_idempotency_key_length CHECK (((length((idempotency_key)::text) >= 1) AND (length((idempotency_key)::text) <= 200))),
+    CONSTRAINT chk_reminder_dispatches_kind_length CHECK (((length((kind)::text) >= 1) AND (length((kind)::text) <= 30)))
+);
+
+
+--
 -- Name: resources; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1129,6 +1147,14 @@ ALTER TABLE ONLY public.professionals
 
 
 --
+-- Name: reminder_dispatches reminder_dispatches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT reminder_dispatches_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: resources resources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1382,6 +1408,14 @@ ALTER TABLE ONLY public.professional_services
 
 ALTER TABLE ONLY public.professionals
     ADD CONSTRAINT uq_professionals_organization_id_id UNIQUE (organization_id, id);
+
+
+--
+-- Name: reminder_dispatches uq_reminder_dispatches_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT uq_reminder_dispatches_organization_id_id UNIQUE (organization_id, id);
 
 
 --
@@ -1959,6 +1993,20 @@ CREATE UNIQUE INDEX uq_ps_professional_service ON public.professional_services U
 
 
 --
+-- Name: uq_reminder_dispatches_appointment_kind; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_reminder_dispatches_appointment_kind ON public.reminder_dispatches USING btree (organization_id, company_id, appointment_id, kind);
+
+
+--
+-- Name: uq_reminder_dispatches_idempotency_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_reminder_dispatches_idempotency_key ON public.reminder_dispatches USING btree (organization_id, company_id, idempotency_key);
+
+
+--
 -- Name: uq_resources_org_branch_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2525,6 +2573,30 @@ ALTER TABLE ONLY public.active_storage_attachments
 
 
 --
+-- Name: reminder_dispatches fk_reminder_dispatches_appointment; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT fk_reminder_dispatches_appointment FOREIGN KEY (organization_id, company_id, appointment_id) REFERENCES public.appointments(organization_id, company_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: reminder_dispatches fk_reminder_dispatches_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT fk_reminder_dispatches_company FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: reminder_dispatches fk_reminder_dispatches_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT fk_reminder_dispatches_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: resources fk_resources_branch; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2824,6 +2896,13 @@ CREATE POLICY tenant_isolation ON public.professionals USING ((organization_id =
 
 
 --
+-- Name: reminder_dispatches tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.reminder_dispatches USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: resources tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -2865,6 +2944,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214194528'),
 ('20261214193813'),
 ('20261210120000'),
 ('20261210010231'),

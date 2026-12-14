@@ -23,6 +23,14 @@ module Customers
       found.last
     end
 
+    # { customer id => history start (restored_at, or nil) } of the company's ACTIVE customers among `ids`: who may still be
+    # notified, and from when their appointments count as theirs.
+    def active_history_starts(ids:, company:)
+      return {} if ids.empty?
+
+      Customer.active.where(id: ids, company_id: company.id).pluck(:id, :restored_at).to_h
+    end
+
     # { customer id => full name } of the company's customers among `ids`. Archived ones are included: their appointments remain.
     def full_names(ids:, company:)
       return {} if ids.empty?

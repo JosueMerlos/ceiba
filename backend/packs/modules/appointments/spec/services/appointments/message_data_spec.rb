@@ -9,15 +9,16 @@ RSpec.describe Appointments::MessageData do
   end
   let(:professional) { create_in(organization, :professional, company:, display_name: "Rosa Martínez") }
   # Thursday 10 Dec 2026, 10:15 a. m. in Managua (UTC-6) = 16:15Z.
-  let(:appointment) do
-    create(:appointment, professional:, branch:, starts_at: Time.utc(2026, 12, 10, 16, 15), ends_at: Time.utc(2026, 12, 10, 18, 30))
-  end
+  let(:starts_at) { Time.utc(2026, 12, 10, 16, 15) }
+  let(:appointment) { create(:appointment, professional:, branch:, starts_at:, ends_at: starts_at + 135.minutes) }
+  let(:prices) { [ 50_000, 105_000 ] }
+  let(:currency) { "NIO" }
 
   around { |example| with_tenant(organization) { example.run } }
 
   before do
-    create(:appointment_service, appointment:, service: create(:service, company:, name: "Corte de dama"), position: 0, price_minor: 50_000)
-    create(:appointment_service, appointment:, service: create(:service, company:, name: "Tinte completo"), position: 1, price_minor: 105_000)
+    create(:appointment_service, appointment:, service: create(:service, company:, name: "Corte de dama"), position: 0, price_minor: prices[0], currency:)
+    create(:appointment_service, appointment:, service: create(:service, company:, name: "Tinte completo"), position: 1, price_minor: prices[1], currency:)
   end
 
   def data(kind, now:) = described_class.call(appointment:, kind:, now:)
@@ -58,11 +59,14 @@ RSpec.describe Appointments::MessageData do
     expect(data(:reminder, now: Time.utc(2026, 12, 10, 5, 30))["day_label"]).to eq("mañana")
   end
 
-  it "en una zona con horario de verano la hora local es la de esa fecha" do
-    branch.update!(time_zone: "America/New_York")
-    appointment.update!(starts_at: Time.utc(2026, 7, 2, 14), ends_at: Time.utc(2026, 7, 2, 15))
+  context "con una sucursal en una zona con horario de verano" do
+    let(:starts_at) { Time.utc(2026, 7, 2, 14) }
 
-    expect(data(:confirmation, now: Time.utc(2026, 6, 30))["when_long"]).to eq("Jueves 2 de julio, 10:00 a. m.")
+    before { branch.update!(time_zone: "America/New_York") }
+
+    it "la hora local es la de esa fecha (EDT, UTC-4)" do
+      expect(data(:confirmation, now: Time.utc(2026, 6, 30))["when_long"]).to eq("Jueves 2 de julio, 10:00 a. m.")
+    end
   end
 
   it "sin dirección ni teléfono de la sucursal no inventa enlaces ni teléfonos", :aggregate_failures do
@@ -74,9 +78,12 @@ RSpec.describe Appointments::MessageData do
     expect(result["contact_line"]).to eq("Estética Rosa")
   end
 
-  it "un total con centavos y en dólares usa US$ y dos decimales" do
-    Appointments::AppointmentService.where(appointment_id: appointment.id).find_each { it.update!(currency: "USD", price_minor: 2_025) }
+  context "con precios en dólares y centavos" do
+    let(:prices) { [ 2_025, 2_025 ] }
+    let(:currency) { "USD" }
 
-    expect(data(:confirmation, now: Time.utc(2026, 12, 8))["note"]).to end_with("Total US$ 40.50, se paga en el local.")
+    it "usa US$ y dos decimales" do
+      expect(data(:confirmation, now: Time.utc(2026, 12, 8))["note"]).to end_with("Total US$ 40.50, se paga en el local.")
+    end
   end
 end
