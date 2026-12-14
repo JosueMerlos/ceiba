@@ -90,7 +90,7 @@ RSpec.describe Notifications::WhatsappChannel do
       stub_request(:post, "https://graph.facebook.com/v26.0/1234567890/messages").to_return(status: 200, body: { messages: [ { id: "wamid.3" } ] }.to_json)
       message = channel.render(company:, key: "appointment_reminder", data: reminder_data)
 
-      channel.deliver(delivery:, contact:, message:)
+      channel.after_sent(delivery:, contact:, message_id: channel.deliver(delivery:, contact:, message:))
 
       route = Notifications::WhatsappMessageRoute.find_by!(provider_message_id: "wamid.3")
       expect(route).to have_attributes(organization_id: organization.id, company_id: company.id, delivery_id: delivery.id,
@@ -98,7 +98,7 @@ RSpec.describe Notifications::WhatsappChannel do
       expect(route.attributes.values.join).not_to include("88001234")
     end
 
-    it "un rechazo de Meta no anota nada" do
+    it "un rechazo de Meta no llega a anotar nada (el envío lanza antes)" do
       stub_request(:post, "https://graph.facebook.com/v26.0/1234567890/messages")
         .to_return(status: 400, body: { error: { code: 131_026, message: "undeliverable" } }.to_json)
       message = channel.render(company:, key: "appointment_reminder", data: reminder_data)

@@ -22,8 +22,6 @@ module Notifications
     def kind!(key) = KINDS.fetch(key.to_s) { raise UnknownTemplate, key }
 
     def available?(company:, key:, channel:)
-      return WhatsappTemplates.defined?(key) if channel == "whatsapp"
-
       default?(key, channel) || Template.exists?(company_id: company.id, key:, channel:)
     end
 

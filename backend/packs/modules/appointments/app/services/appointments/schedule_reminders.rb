@@ -18,7 +18,7 @@ module Appointments
 
     def call
       reminders = Modules.settings_for(:appointments, company: @company).fetch("reminders")
-      reminders.each { |reminder| due(reminder).each { request(it, "reminder:#{reminder['kind']}") } }
+      reminders.each { |reminder| due(reminder).each { request(it, ReminderDispatch.reminder_kind(reminder["kind"])) } }
     end
 
     private
@@ -28,7 +28,7 @@ module Appointments
       candidates = Appointment.where(company_id: @company.id, branch_id: branch_ids, status: Appointment::UPCOMING_STATUSES,
                                      starts_at: (center - WINDOW)..(center + WINDOW))
                               .where(Appointment.arel_table[:starts_at].gt(@now))
-                              .where.not(id: ReminderDispatch.where(company_id: @company.id, kind: "reminder:#{reminder['kind']}").select(:appointment_id))
+                              .where.not(id: ReminderDispatch.where(company_id: @company.id, kind: ReminderDispatch.reminder_kind(reminder["kind"])).select(:appointment_id))
                               .to_a
       reachable(candidates)
     end

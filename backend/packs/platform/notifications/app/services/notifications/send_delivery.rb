@@ -25,6 +25,7 @@ module Notifications
 
       message = channel.render(company:, key: delivery.template_key, data: data_for(delivery, contact))
       message_id = channel.deliver(delivery:, contact:, message:)
+      channel.after_sent(delivery:, contact:, message_id:)
       finish(delivery, "sent", provider: channel.provider, provider_message_id: message_id, sent_at: Time.current)
     rescue TemplateDataMissing
       finish(delivery, "failed", error_code: "template_data_missing")

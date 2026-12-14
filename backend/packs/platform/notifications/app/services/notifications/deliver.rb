@@ -38,7 +38,7 @@ module Notifications
     def channels_for(kind)
       keys = kind.channels & Channels.registered.keys
       keys &= @only if @only
-      keys.map { Channels.fetch(it) }.select { Templates.available?(company: @company, key: @template, channel: it.key) }
+      keys.map { Channels.fetch(it) }.select { it.available?(company: @company, key: @template) }
     end
 
     # The first channel that can carry it gets the message; the ones before it record why they could not, and the ones

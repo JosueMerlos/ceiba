@@ -39,7 +39,7 @@ module Appointments
         appointment = Book.call(company: @company, branch: @branch, customer_id: customer.id, services: @services, professional: @professional,
                                 starts_at: @starts_at, notes: @notes, source: "public_booking", actor: nil, now: @now)
         grant_reminders(customer)
-        SendConfirmation.record(appointment, email_given: email_given?(customer))
+        ReminderDispatch.record_confirmation!(appointment, email_given: email_given?(customer))
         appointment
       end
     end

@@ -99,8 +99,10 @@ class Notifications::WhatsappChannel < Notifications::Channel
   def key = "whatsapp"
   def provider = "meta"
   def address_for(contact) = contact.phone_e164.presence              # nil si no se le puede escribir
+  def available?(company:, key:) = ...                                 # ¿tiene este canal la plantilla?
   def render(company:, key:, data:) = ...                              # => el mensaje del canal
   def deliver(delivery:, contact:, message:) = ...                     # => id del mensaje del proveedor
+  def after_sent(delivery:, contact:, message_id:) = ...               # opcional: anotar el mensaje aceptado
 end
 ```
 
@@ -111,8 +113,9 @@ end
 - **Rechazo permanente:** se lanza `Notifications::DeliveryFailed.new("<código>")` y la entrega queda `failed`.
 - **Cualquier otro error** se reintenta (Sidekiq). Agotados los reintentos, la entrega queda `failed` /
   `retries_exhausted`.
-- `deliver` corre dentro de la transacción de la entrega, como último paso. WhatsApp solo escribe, tras aceptar Meta el
-  mensaje, su ruta en `whatsapp_message_routes` (ver [Webhook de WhatsApp](#webhook-de-whatsapp)).
+- `deliver` corre dentro de la transacción de la entrega, como último paso, y no escribe en la base. `after_sent` corre en
+  la misma transacción que marca la entrega `sent`: WhatsApp anota ahí la ruta del mensaje en `whatsapp_message_routes`
+  (ver [Webhook de WhatsApp](#webhook-de-whatsapp)).
 
 ### `Notifications::SendGuards`
 

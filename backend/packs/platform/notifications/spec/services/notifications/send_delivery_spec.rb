@@ -33,6 +33,18 @@ RSpec.describe Notifications::SendDelivery do
 
   def delivery = Notifications::Delivery.find_by!(customer_id: customer.id)
 
+  it "un WhatsApp aceptado queda anotado en las rutas del webhook (en sandbox, con su id simulado)", :aggregate_failures do
+    customer.update!(phone_e164: "+50588001234")
+    Notifications.deliver(template: "appointment_confirmation", company:, customer: customer.id, purpose: "appointment_confirmation",
+                          idempotency_key: "appointment:1:confirmation", channels: %w[whatsapp],
+                          data: data.merge("when_long" => "Jueves 10 de diciembre, 10:15 a. m.", "services" => "Corte", "professional_name" => "Rosa", "branch_name" => "Centro"))
+    drain
+
+    sent = Notifications::Delivery.find_by!(channel: "whatsapp")
+    expect(sent.status).to eq("sent")
+    expect(Notifications::WhatsappMessageRoute.find_by!(provider_message_id: sent.provider_message_id)).to have_attributes(delivery_id: sent.id, organization_id: organization.id)
+  end
+
   it "una guarda que dice que el aviso ya no vale deja la entrega skipped_obsolete, sin enviar ni guardar datos", :aggregate_failures do
     Notifications::SendGuards.register("appointment_confirmation", ->(_info) { false })
     request_confirmation
