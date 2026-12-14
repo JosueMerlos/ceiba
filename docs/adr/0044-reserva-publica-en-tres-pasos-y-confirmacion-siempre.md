@@ -104,7 +104,7 @@ distinto» y «Después de reservar»), con estas reglas:
     a mano.
 - **Negativas / costos aceptados:**
   - Una finalidad nueva sin consentimiento (`appointment_confirmation`), cuya base legal (ejecución del servicio pedido)
-    hay que confirmar con el abogado.
+    verificó el abogado el 2026-12-14 (ver [13](../architecture/13-privacy-ley-787.md)).
   - El correo es un dato personal más.
   - Quien conoce el teléfono de un cliente **sin correo** puede dejarle el suyo con una reserva, y desde entonces los
     correos de ese cliente le llegan a él. Se acepta porque completar el correo es la forma en que un cliente de
