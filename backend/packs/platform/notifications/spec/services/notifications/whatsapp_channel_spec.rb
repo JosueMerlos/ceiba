@@ -63,7 +63,9 @@ RSpec.describe Notifications::WhatsappChannel do
   end
 
   describe "#deliver" do
-    let(:contact) { Customers::Contact::Data.new(id: "x", company_id: company.id, full_name: "Mariela", phone_e164: "+50588001234", email: nil, archived: false) }
+    let(:customer) { create_in(organization, :customer, company:, phone_e164: "+50588001234") }
+    let(:contact) { Customers::Contact::Data.new(id: customer.id, company_id: company.id, full_name: "Mariela", phone_e164: "+50588001234", email: nil, archived: false) }
+    let(:delivery) { create(:delivery, customer:, channel: "whatsapp", template_key: "appointment_reminder", purpose: "appointment_reminders", status: "pending") }
 
     it "envía la plantilla al teléfono y devuelve el id de Meta" do
       stub_request(:post, "https://graph.facebook.com/v26.0/1234567890/messages")
@@ -71,7 +73,7 @@ RSpec.describe Notifications::WhatsappChannel do
         .to_return(status: 200, body: { messages: [ { id: "wamid.1" } ] }.to_json)
       message = channel.render(company:, key: "appointment_reminder", data: reminder_data)
 
-      expect(channel.deliver(delivery: nil, contact:, message:)).to eq("wamid.1")
+      expect(channel.deliver(delivery:, contact:, message:)).to eq("wamid.1")
     end
 
     it "envía un texto libre cuando el mensaje no es una plantilla" do
@@ -80,7 +82,28 @@ RSpec.describe Notifications::WhatsappChannel do
         .to_return(status: 200, body: { messages: [ { id: "wamid.2" } ] }.to_json)
       message = channel.render(company:, key: "appointment_attendance_confirmed", data: { "customer_first_name" => "Mariela", "day_label" => "hoy" })
 
-      expect(channel.deliver(delivery: nil, contact:, message:)).to eq("wamid.2")
+      expect(channel.deliver(delivery:, contact:, message:)).to eq("wamid.2")
+    end
+
+    it "anota a qué organización, empresa y entrega pertenece el mensaje, con el teléfono solo como huella", :aggregate_failures do
+      stub_request(:post, "https://graph.facebook.com/v26.0/1234567890/messages").to_return(status: 200, body: { messages: [ { id: "wamid.3" } ] }.to_json)
+      message = channel.render(company:, key: "appointment_reminder", data: reminder_data)
+
+      channel.deliver(delivery:, contact:, message:)
+
+      route = Notifications::WhatsappMessageRoute.find_by!(provider_message_id: "wamid.3")
+      expect(route).to have_attributes(organization_id: organization.id, company_id: company.id, delivery_id: delivery.id,
+                                       recipient_digest: Notifications::RecipientDigest.call("50588001234"))
+      expect(route.attributes.values.join).not_to include("88001234")
+    end
+
+    it "un rechazo de Meta no anota nada" do
+      stub_request(:post, "https://graph.facebook.com/v26.0/1234567890/messages")
+        .to_return(status: 400, body: { error: { code: 131_026, message: "undeliverable" } }.to_json)
+      message = channel.render(company:, key: "appointment_reminder", data: reminder_data)
+
+      expect { channel.deliver(delivery:, contact:, message:) }.to raise_error(Notifications::DeliveryFailed)
+      expect(Notifications::WhatsappMessageRoute.count).to eq(0)
     end
   end
 end
