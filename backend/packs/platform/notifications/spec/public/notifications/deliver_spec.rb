@@ -14,6 +14,8 @@ RSpec.describe Notifications, ".deliver" do
   end
 
   def deliveries = Notifications::Delivery.where(customer_id: customer.id)
+  def on(channel) = deliveries.find_by!(channel:)
+  def statuses = deliveries.order(:channel).pluck(:channel, :status)
   def requests = Events::OutboxEvent.where(name: "platform.notification_requested.v1").order(:id)
 
   # Runs the send subscriber for every pending request, as the relay would after the commit.
@@ -25,25 +27,68 @@ RSpec.describe Notifications, ".deliver" do
     Notifications::Consent.grant(company:, customer: customer.id, purpose: "appointment_reminders", channel:, source: "staff_entry")
   end
 
-  it "sin consentimiento para recordatorios no envía nada y la entrega queda skipped_no_consent", :aggregate_failures do
+  it "sin consentimiento para recordatorios no envía nada y cada canal queda skipped_no_consent", :aggregate_failures do
     results = deliver(purpose: "appointment_reminders", template: "appointment_reminder", key: "appointment:1:reminder:24h")
     drain
 
-    expect(results.map(&:to_h)).to eq([ { id: deliveries.sole.id, channel: "email", status: "skipped_no_consent" } ])
-    expect(deliveries.sole).to have_attributes(purpose: "appointment_reminders", payload: nil)
+    expect(results.map(&:to_h)).to eq([ { id: on("whatsapp").id, channel: "whatsapp", status: "skipped_no_consent" },
+                                        { id: on("email").id, channel: "email", status: "skipped_no_consent" } ])
+    expect(deliveries.pluck(:purpose, :payload).uniq).to eq([ [ "appointment_reminders", nil ] ])
     expect(requests).to be_empty
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
-  it "sin ningún consentimiento, la confirmación se envía y queda registrada con su finalidad", :aggregate_failures do
+  it "sin ningún consentimiento, la confirmación sale por WhatsApp y por correo y queda registrada con su finalidad", :aggregate_failures do
     deliver
-    expect(deliveries.sole.status).to eq("pending")
+    expect(statuses).to eq([ %w[email pending], %w[whatsapp pending] ])
 
     drain
 
     expect(ActionMailer::Base.deliveries.map(&:to)).to eq([ [ "mariela@correo.com" ] ])
-    expect(deliveries.sole).to have_attributes(status: "sent", purpose: "appointment_confirmation", provider: "smtp", payload: nil)
-    expect(deliveries.sole.provider_message_id).to eq(ActionMailer::Base.deliveries.sole.message_id)
+    expect(on("email")).to have_attributes(status: "sent", purpose: "appointment_confirmation", provider: "smtp", payload: nil)
+    expect(on("email").provider_message_id).to eq(ActionMailer::Base.deliveries.sole.message_id)
+    expect(on("whatsapp")).to have_attributes(status: "sent", purpose: "appointment_confirmation", provider: "meta", payload: nil)
+    expect(on("whatsapp").provider_message_id).to start_with("sandbox-")
+  end
+
+  it "channels: limita la confirmación a los canales pedidos" do
+    deliver(channels: %w[whatsapp])
+
+    expect(statuses).to eq([ %w[whatsapp pending] ])
+  end
+
+  it "con consentimiento de WhatsApp y de correo, el recordatorio sale SOLO por WhatsApp", :aggregate_failures do
+    grant_reminders("whatsapp")
+    grant_reminders("email")
+    results = deliver(purpose: "appointment_reminders", template: "appointment_reminder")
+
+    expect(results.map(&:channel)).to eq(%w[whatsapp])
+    expect(statuses).to eq([ %w[whatsapp pending] ])
+  end
+
+  it "sin consentimiento de WhatsApp pero con el de correo, el recordatorio sale por correo" do
+    grant_reminders("email")
+    deliver(purpose: "appointment_reminders", template: "appointment_reminder")
+
+    expect(statuses).to eq([ %w[email pending], %w[whatsapp skipped_no_consent] ])
+  end
+
+  it "repetir la clave tras cambiar el consentimiento devuelve las mismas entregas y no abre otro canal", :aggregate_failures do
+    grant_reminders("whatsapp")
+    grant_reminders("email")
+    first = deliver(purpose: "appointment_reminders", template: "appointment_reminder")
+    Notifications::Consent.revoke(company:, customer: customer.id, purpose: "appointment_reminders", channel: "whatsapp", source: "whatsapp_reply")
+
+    second = deliver(purpose: "appointment_reminders", template: "appointment_reminder")
+
+    expect(second.map(&:id)).to eq(first.map(&:id))
+    expect(statuses).to eq([ %w[whatsapp pending] ])
+  end
+
+  it "una finalidad que no es la de la plantilla falla sin crear nada", :aggregate_failures do
+    expect { deliver(purpose: "appointment_confirmation", template: "appointment_reminder") }.to raise_error(ArgumentError, /appointment_reminders/)
+    expect { deliver(purpose: "appointment_reminders", template: "appointment_confirmation") }.to raise_error(ArgumentError)
+    expect(deliveries).to be_empty
   end
 
   it "dos llamadas con la misma clave dejan una sola entrega y un solo correo", :aggregate_failures do
@@ -52,13 +97,14 @@ RSpec.describe Notifications, ".deliver" do
     drain
 
     expect(second.map(&:id)).to eq(first.map(&:id))
-    expect([ deliveries.count, requests.count, ActionMailer::Base.deliveries.size ]).to eq([ 1, 1, 1 ])
+    expect([ deliveries.count, requests.count, ActionMailer::Base.deliveries.size ]).to eq([ 2, 2, 1 ])
   end
 
-  it "el consentimiento es por canal: aceptar WhatsApp no habilita el correo" do
-    grant_reminders("whatsapp")
+  it "el consentimiento es por canal: aceptar el correo no habilita WhatsApp" do
+    grant_reminders("email")
 
-    expect(deliver(purpose: "appointment_reminders", template: "appointment_reminder").map(&:status)).to eq([ "skipped_no_consent" ])
+    expect(deliver(purpose: "appointment_reminders", template: "appointment_reminder").map { [ it.channel, it.status ] })
+      .to eq([ %w[whatsapp skipped_no_consent], %w[email pending] ])
   end
 
   it "con consentimiento de correo, el recordatorio se envía" do
@@ -66,25 +112,25 @@ RSpec.describe Notifications, ".deliver" do
     deliver(purpose: "appointment_reminders", template: "appointment_reminder")
     drain
 
-    expect(deliveries.sole.status).to eq("sent")
+    expect(on("email").status).to eq("sent")
   end
 
   it "un cliente sin correo queda skipped_no_address, sin datos guardados" do
     customer.update!(email: nil)
 
-    expect(deliver.map(&:status)).to eq([ "skipped_no_address" ])
-    expect(deliveries.sole.payload).to be_nil
+    expect(deliver.map(&:status)).to eq(%w[pending skipped_no_address])
+    expect(on("email").payload).to be_nil
   end
 
   it "guarda los datos cifrados mientras la entrega espera y los borra al enviarla", :aggregate_failures do
     deliver
-    raw = ApplicationRecord.connection.select_value("SELECT payload FROM deliveries WHERE id = #{ApplicationRecord.connection.quote(deliveries.sole.id)}")
+    raw = ApplicationRecord.connection.select_value("SELECT payload FROM deliveries WHERE id = #{ApplicationRecord.connection.quote(on("email").id)}")
     expect(raw).not_to include("jueves")
-    expect(deliveries.sole.payload).to include("jueves")
+    expect(on("email").payload).to include("jueves")
 
     drain
 
-    expect(deliveries.sole.reload.payload).to be_nil
+    expect(deliveries.pluck(:payload)).to eq([ nil, nil ])
   end
 
   it "si el consentimiento se revoca entre la petición y el envío, no envía", :aggregate_failures do
@@ -94,7 +140,7 @@ RSpec.describe Notifications, ".deliver" do
 
     drain
 
-    expect(deliveries.sole).to have_attributes(status: "skipped_no_consent", payload: nil)
+    expect(on("email")).to have_attributes(status: "skipped_no_consent", payload: nil)
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
@@ -103,7 +149,7 @@ RSpec.describe Notifications, ".deliver" do
                             idempotency_key: "appointment:2:confirmation")
     drain
 
-    expect(deliveries.sole).to have_attributes(status: "failed", error_code: "template_data_missing", payload: nil)
+    expect(deliveries.pluck(:status, :error_code, :payload).uniq).to eq([ [ "failed", "template_data_missing", nil ] ])
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
@@ -142,7 +188,7 @@ RSpec.describe Notifications, ".deliver" do
   end
 
   it "el suscriptor entregado dos veces no reenvía" do
-    deliver
+    deliver(channels: %w[email])
     event = requests.sole
     2.times { Events::DeliverJob.new.perform(event.id, "notifications.send") }
 
