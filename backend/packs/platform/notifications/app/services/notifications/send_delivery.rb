@@ -22,7 +22,7 @@ module Notifications
       return finish(delivery, "skipped_no_consent") if Purposes.requires_consent?(delivery.purpose) && !consented?(delivery, company)
       return finish(delivery, "skipped_no_address") if contact.nil? || contact.archived || channel.address_for(contact).blank?
 
-      message = Templates.render(company:, key: delivery.template_key, channel: channel.key, data: data_for(delivery, contact))
+      message = channel.render(company:, key: delivery.template_key, data: data_for(delivery, contact))
       message_id = channel.deliver(delivery:, contact:, message:)
       finish(delivery, "sent", provider: channel.provider, provider_message_id: message_id, sent_at: Time.current)
     rescue TemplateDataMissing

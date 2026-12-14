@@ -1,5 +1,6 @@
 # Idempotent registrations (by key), so every development reload can run them again.
 Rails.application.config.to_prepare do
+  Notifications::Channels.register("whatsapp", "Notifications::WhatsappChannel")
   Notifications::Channels.register("email", "Notifications::EmailChannel")
   Notifications::ProvisioningHook.register
   Notifications::ArchiveHook.register

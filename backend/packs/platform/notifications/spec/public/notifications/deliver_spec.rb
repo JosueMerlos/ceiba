@@ -4,7 +4,11 @@ RSpec.describe Notifications, ".deliver" do
   let(:organization) { create(:organization) }
   let(:company) { create_in(organization, :company, name: "Estética Rosa") }
   let(:customer) { create_in(organization, :customer, company:, full_name: "Mariela Pérez", email: "mariela@correo.com") }
-  let(:data) { { "when_short" => "jueves 10 de diciembre, 10:15 a. m.", "day_label" => "mañana" } }
+  let(:data) do
+    { "when_short" => "jueves 10 de diciembre, 10:15 a. m.", "day_label" => "mañana", "day_title" => "Mañana",
+      "when_long" => "Jueves 10 de diciembre, 10:15 a. m.", "when_at" => "jueves 10 de diciembre a las 10:15 a. m.",
+      "services" => "Corte de dama", "professional_name" => "Rosa Martínez", "branch_name" => "Sucursal Centro" }
+  end
 
   around { |example| with_tenant(organization) { example.run } }
   before { ActionMailer::Base.deliveries.clear }
@@ -184,7 +188,7 @@ RSpec.describe Notifications, ".deliver" do
     other = create(:customer, company: sibling, email: "otro@correo.com")
 
     expect { described_class.deliver(template: "appointment_confirmation", company: sibling, customer: other.id, data:, purpose: "appointment_confirmation", idempotency_key: "appointment:1:confirmation") }
-      .to change(Notifications::Delivery, :count).by(1)
+      .to change(Notifications::Delivery, :count).by(2)
   end
 
   it "el suscriptor entregado dos veces no reenvía" do
