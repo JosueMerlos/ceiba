@@ -403,11 +403,13 @@ CREATE TABLE public.deliveries (
     sent_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    delivered_at timestamp(6) without time zone,
+    read_at timestamp(6) without time zone,
     CONSTRAINT chk_deliveries_channel CHECK ((((channel)::text = 'email'::text) OR ((channel)::text = 'whatsapp'::text))),
     CONSTRAINT chk_deliveries_idempotency_key_length CHECK (((length((idempotency_key)::text) >= 1) AND (length((idempotency_key)::text) <= 200))),
     CONSTRAINT chk_deliveries_payload_only_pending CHECK ((((status)::text = 'pending'::text) OR (payload IS NULL))),
     CONSTRAINT chk_deliveries_purpose CHECK ((((purpose)::text = 'appointment_reminders'::text) OR ((purpose)::text = 'appointment_confirmation'::text))),
-    CONSTRAINT chk_deliveries_status CHECK ((((status)::text = 'pending'::text) OR ((status)::text = 'sent'::text) OR ((status)::text = 'failed'::text) OR ((status)::text = 'skipped_no_consent'::text) OR ((status)::text = 'skipped_no_address'::text)))
+    CONSTRAINT chk_deliveries_status CHECK ((((status)::text = 'pending'::text) OR ((status)::text = 'sent'::text) OR ((status)::text = 'failed'::text) OR ((status)::text = 'skipped_no_consent'::text) OR ((status)::text = 'skipped_no_address'::text) OR ((status)::text = 'skipped_obsolete'::text)))
 );
 
 
@@ -2863,6 +2865,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214193813'),
 ('20261210120000'),
 ('20261210010231'),
 ('20261209200814'),

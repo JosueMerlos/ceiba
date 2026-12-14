@@ -6,5 +6,6 @@ Rails.application.config.to_prepare do
   Notifications::ArchiveHook.register
   Customers::Importer.record_consent_with(Notifications::ImportConsent)
   Events.subscribe("platform.notification_requested.v1", as: "notifications.send", queue: "notifications",
-                   handler: ->(event) { Notifications::SendDelivery.call(event) })
+                   handler: ->(event) { Notifications::SendDelivery.call(event) },
+                   on_exhausted: ->(event) { Notifications::ExhaustedDelivery.call(event) })
 end
