@@ -12,6 +12,8 @@ module Notifications
     ROUTE_GRACE = 10.minutes
     class RouteNotYetKnown < StandardError; end
 
+    # "sent" changes nothing (the delivery is already sent): it must not wait for the route.
+    RECEIPTS = %w[delivered read failed].freeze
     OPT_OUT_WORDS = %w[BAJA STOP].freeze
     REPLY_EVENT = "platform.notification_reply_received.v1".freeze
     REPLIES = [ WhatsappTemplates::CONFIRM_ATTENDANCE ].freeze
@@ -28,6 +30,8 @@ module Notifications
     end
 
     def status(payload, event)
+      return unless RECEIPTS.include?(payload["status"])
+
       route = route_for(payload["id"], event)
       return unless route
 
