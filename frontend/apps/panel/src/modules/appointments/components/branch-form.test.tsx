@@ -4,10 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithI18n } from "../../../test/render-with-i18n";
 import { BranchForm } from "./branch-form";
 
-async function renderForm(props: Partial<React.ComponentProps<typeof BranchForm>> = {}) {
+async function renderForm(
+  props: { defaultTimeZone?: string; onSubmit?: (...args: never[]) => Promise<unknown> } = {},
+) {
   const onSubmit = vi.fn().mockResolvedValue(undefined);
   const view = await renderWithI18n(
-    <BranchForm defaultTimeZone="America/Managua" onSubmit={onSubmit} {...props} />,
+    <BranchForm mode="create" defaultTimeZone="America/Managua" onSubmit={onSubmit} {...props} />,
   );
   return { onSubmit, ...view };
 }

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BRANCH_MANAGER_PERMISSIONS,
   CATALOG,
@@ -17,6 +17,7 @@ import {
   validationProblem,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { phoneScreen } from "../../../test/screen-size";
 import { server, signedInBackend } from "../../../test/server";
 
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
@@ -26,18 +27,43 @@ function branchesBackend({
   schedules = {} as Record<string, unknown[]>,
   forbiddenSchedule = [] as string[],
 } = {}) {
-  const state = { created: [] as unknown[], branches: [centro, norte] };
+  const state = {
+    created: [] as unknown[],
+    patched: [] as Array<{ id: string; body: unknown }>,
+    schedulePuts: [] as Array<{ id: string; body: unknown }>,
+    branches: [centro, norte],
+  };
   server.use(
     http.get(`${CATALOG}/branches`, () => HttpResponse.json(page(state.branches))),
     http.post(`${CATALOG}/branches`, async ({ request }) => {
-      const body = (await request.json()) as { name: string; time_zone: string };
+      const body = (await request.json()) as {
+        name: string;
+        time_zone: string;
+        address?: string;
+        phone_e164?: string;
+      };
       state.created.push(body);
       const created = {
         ...branch("0198f0a0-0000-7000-8000-00000000ab01", ids.companyA, body.name),
         time_zone: body.time_zone,
+        address: body.address ?? null,
+        phone_e164: body.phone_e164 ?? null,
       };
       state.branches = [...state.branches, created];
       return HttpResponse.json({ data: created }, { status: 201 });
+    }),
+    http.patch(`${CATALOG}/branches/:id`, async ({ request, params }) => {
+      const id = String(params.id);
+      const body = (await request.json()) as Record<string, string | null>;
+      state.patched.push({ id, body });
+      state.branches = state.branches.map((item) => (item.id === id ? { ...item, ...body } : item));
+      return HttpResponse.json({ data: state.branches.find((item) => item.id === id) });
+    }),
+    http.put(`${CATALOG}/appointments/branches/:branchId/schedule`, async ({ request, params }) => {
+      const body = (await request.json()) as { slots: unknown[] };
+      state.schedulePuts.push({ id: String(params.branchId), body });
+      schedules[String(params.branchId)] = body.slots;
+      return HttpResponse.json({ data: body.slots });
     }),
     http.get(`${CATALOG}/appointments/branches/:branchId/schedule`, ({ params }) => {
       const id = String(params.branchId);
@@ -169,6 +195,208 @@ describe("Sucursales", () => {
 
     expect(await screen.findByText("ya existe una sucursal con ese nombre")).toBeTruthy();
     expect(app.router.state.location.pathname).toBe("/branches");
+  });
+});
+
+const EDITOR_PERMISSIONS = [...MANAGER_PERMISSIONS, "platform.branch.update"];
+const centroFull = {
+  ...centro,
+  address: "De la Rotonda El Güegüense, 2 c. al sur",
+  phone_e164: "+50522701234",
+};
+// Monday to Friday 9:00–13:00 and 14:00–18:00, Saturday morning.
+const centroWeek = [
+  ...[1, 2, 3, 4, 5].flatMap((day) => [
+    scheduleSlot(`m${day}`, day, "09:00", "13:00"),
+    scheduleSlot(`a${day}`, day, "14:00", "18:00"),
+  ]),
+  scheduleSlot("s6", 6, "09:00", "13:00"),
+];
+
+function editorBackend(permissions = EDITOR_PERMISSIONS) {
+  signedInBackend({
+    me: meFixture({ role: "company_manager", permissions }),
+    branches: [centroFull, norte],
+  });
+  const backend = branchesBackend({ schedules: { [ids.branchA]: centroWeek } });
+  backend.branches = [centroFull, norte];
+  return backend;
+}
+
+describe("Sucursales en el celular (360 px)", () => {
+  // Monday 2026-11-16, 10:00 a. m. in Managua.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-16T16:00:00.000Z") });
+    phoneScreen();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("tarjetas con nombre, estado, dirección y horario de hoy; sin tabla", async () => {
+    editorBackend();
+    await renderApp({ route: "/branches" });
+
+    const list = await screen.findByRole("list", { name: "Sucursales" });
+    expect(screen.queryByRole("table")).toBeNull();
+    const centroCard = within(list).getByRole("button", { name: /^Sucursal Centro/ });
+    await waitFor(() => expect(within(centroCard).getByText("Abierta")).toBeTruthy());
+    expect(within(centroCard).getByText("De la Rotonda El Güegüense, 2 c. al sur")).toBeTruthy();
+    expect(within(centroCard).getByText(/^Hoy de 9:00/)).toBeTruthy();
+    const norteCard = within(list).getByRole("button", { name: /^Sucursal Norte/ });
+    expect(within(norteCard).getByText("Cerrada")).toBeTruthy();
+    expect(within(norteCard).getByText("Sin dirección")).toBeTruthy();
+    expect(within(norteCard).getByText("Sin horario: no recibe citas")).toBeTruthy();
+  });
+
+  it("la tarjeta abre el detalle en /branches/:id con horario, contacto y el «Atrás» vuelve", async () => {
+    editorBackend();
+    const { user, app } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: /^Sucursal Centro/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sucursal Centro" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe(`/branches/${ids.branchA}`);
+    expect(await screen.findByText("Abierta ahora · cierra a las 1:00 p. m.")).toBeTruthy();
+    const hours = screen.getByRole("region", { name: "Horario de atención" });
+    expect(within(hours).getByText("6 días · 44 h")).toBeTruthy();
+    const contact = screen.getByRole("region", { name: "Contacto" });
+    expect(within(contact).getByText("+505 2270 1234")).toBeTruthy();
+
+    await app.router.navigate(-1);
+    expect(await screen.findByRole("list", { name: "Sucursales" })).toBeTruthy();
+  });
+
+  it("alta en dos pasos: crea con dirección y teléfono y guarda el horario del atajo", async () => {
+    const backend = editorBackend();
+    const { user, app } = await renderApp({ route: "/branches" });
+
+    const fab = await screen.findByRole("button", { name: "Nueva sucursal" });
+    expect(fab.getAttribute("data-slot")).toBe("catalog-fab");
+    await user.click(fab);
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    expect(within(form).getByText("Paso 1 de 2")).toBeTruthy();
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.type(within(form).getByLabelText(/^Dirección/), "Calle La Calzada");
+    await user.type(within(form).getByLabelText(/^Teléfono/), "2270 1234");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+
+    await waitFor(() =>
+      expect(backend.created).toEqual([
+        {
+          name: "Granada",
+          time_zone: "America/Managua",
+          address: "Calle La Calzada",
+          phone_e164: "+50522701234",
+        },
+      ]),
+    );
+    const step2 = await screen.findByText("Paso 2 de 2");
+    const dialog = step2.closest<HTMLElement>("[role=dialog]")!;
+    await user.click(within(dialog).getByRole("button", { name: "Lun–vie 9:00 – 6:00" }));
+    expect(within(dialog).getByText("5 días · 45 h por semana")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Guardar horario" }));
+
+    await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
+    expect(backend.schedulePuts[0]!.body).toEqual({
+      slots: [1, 2, 3, 4, 5].map((weekday) => ({
+        weekday,
+        starts_at_local: "09:00",
+        ends_at_local: "18:00",
+      })),
+    });
+    await waitFor(() =>
+      expect(app.router.state.location.pathname).toBe(
+        "/branches/0198f0a0-0000-7000-8000-00000000ab01",
+      ),
+    );
+  });
+
+  it("un teléfono inválido se marca en su campo y no envía nada", async () => {
+    const backend = editorBackend();
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.type(within(form).getByLabelText(/^Teléfono/), "12");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+
+    expect(await within(form).findByText("Escriba un teléfono de 8 dígitos.")).toBeTruthy();
+    expect(backend.created).toEqual([]);
+  });
+
+  it("«Editar datos» envía el PATCH con nombre, dirección y teléfono", async () => {
+    const backend = editorBackend();
+    const { user } = await renderApp({ route: `/branches/${ids.branchA}` });
+
+    await user.click(await screen.findByRole("button", { name: "Editar datos" }));
+    const form = await screen.findByRole("dialog", { name: "Datos de la sucursal" });
+    expect(form.getAttribute("data-slot")).toBe("form-screen");
+    expect(within(form).queryByRole("combobox", { name: "Zona horaria" })).toBeNull();
+    const phone = within(form).getByLabelText(/^Teléfono/);
+    await user.clear(phone);
+    await user.type(phone, "8888 7777");
+    await user.clear(within(form).getByLabelText(/^Dirección/));
+    await user.click(within(form).getByRole("button", { name: "Guardar datos" }));
+
+    await waitFor(() =>
+      expect(backend.patched).toEqual([
+        {
+          id: ids.branchA,
+          body: { name: "Sucursal Centro", address: null, phone_e164: "+50588887777" },
+        },
+      ]),
+    );
+  });
+
+  it("sin platform.branch.update el detalle no ofrece «Editar datos»", async () => {
+    editorBackend(MANAGER_PERMISSIONS);
+    await renderApp({ route: `/branches/${ids.branchA}` });
+
+    await screen.findByRole("heading", { level: 1, name: "Sucursal Centro" });
+    expect(screen.queryByRole("button", { name: "Editar datos" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Editar horario" })).toBeTruthy();
+  });
+});
+
+describe("Sucursales en la computadora (1280 px)", () => {
+  it("la tabla no cambia; el nombre abre la tarjeta flotante y «Editar datos» el modal", async () => {
+    const backend = editorBackend();
+    const { user, app } = await renderApp({ route: "/branches" });
+
+    const row = await screen.findByRole("row", { name: /Sucursal Centro/ });
+    await user.click(within(row).getByRole("button", { name: "Ver Sucursal Centro" }));
+    const card = await screen.findByRole("complementary", { name: "Sucursal Centro" });
+    expect(app.router.state.location.pathname).toBe(`/branches/${ids.branchA}`);
+    expect(within(card).getByRole("region", { name: "Contacto" })).toBeTruthy();
+
+    await user.click(within(card).getByRole("button", { name: "Editar datos" }));
+    const form = await screen.findByRole("dialog", { name: "Datos de la sucursal" });
+    expect(form.getAttribute("data-slot")).not.toBe("form-screen");
+    await user.clear(within(form).getByLabelText("Nombre"));
+    await user.type(within(form).getByLabelText("Nombre"), "Centro Histórico");
+    await user.click(within(form).getByRole("button", { name: "Guardar datos" }));
+
+    await waitFor(() => expect(backend.patched).toHaveLength(1));
+    expect(backend.patched[0]!.body).toMatchObject({ name: "Centro Histórico" });
+  });
+
+  it("el alta del panel lateral pide dirección y teléfono opcionales", async () => {
+    const backend = editorBackend();
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const panel = await screen.findByRole("complementary", { name: "Nueva sucursal" });
+    await user.type(within(panel).getByLabelText("Nombre"), "León");
+    await user.type(within(panel).getByLabelText(/^Teléfono/), "+50688887777");
+    await user.click(within(panel).getByRole("button", { name: "Crear sucursal" }));
+
+    await waitFor(() =>
+      expect(backend.created).toEqual([
+        { name: "León", time_zone: "America/Managua", phone_e164: "+50688887777" },
+      ]),
+    );
   });
 });
 
