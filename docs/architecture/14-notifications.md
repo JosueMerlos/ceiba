@@ -191,9 +191,14 @@ recordatorio: la cita debe seguir por venir y no haber empezado, y no ser anteri
   - **estado** `delivered` / `read` / `failed` → la entrega del mensaje enviado;
   - **texto** «BAJA» o «STOP» (sin importar mayúsculas, tildes, espacios ni puntuación; «Bajar la cita» no cuenta) → retira
     los consentimientos de WhatsApp del cliente con `source: "whatsapp_reply"` y el id del mensaje como evidencia: en la
-    empresa del mensaje citado o, si no cita ninguno, en cada empresa que le escribió a ese número en los últimos 60 días;
+    empresa del mensaje citado o, si no cita ninguno, en cada empresa que le escribió a ese número en los últimos 60 días.
+    Solo al cliente cuyo teléfono **actual** es ese número: un número reasignado no da de baja a su antiguo dueño;
   - **botón** `confirm_attendance` → publica `platform.notification_reply_received.v1` (ids, plantilla y clave de la
     entrega) en el tenant de la entrega citada; el módulo de citas confirma la cita y agradece.
+- **Sin ruta todavía:** Meta puede informar de un mensaje antes de que confirme la transacción que lo envió. Un estado
+  (`delivered` / `read` / `failed`) o un botón sin ruta se reintenta mientras el evento tiene menos de 10 minutos; pasado
+  ese margen se procesa sin efecto. `sent` no tiene efecto y no espera. Un evento repetido que sigue sin procesar (su
+  encolado falló) se vuelve a encolar.
 - **Enrutamiento:** `whatsapp_message_routes` (global) asocia cada mensaje enviado con su organización, empresa y entrega, y
   guarda el destinatario solo como `Notifications::RecipientDigest` (HMAC-SHA256 de los dígitos, clave derivada de
   `secret_key_base`). Cada efecto corre en el tenant de la ruta.

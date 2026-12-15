@@ -103,6 +103,8 @@ curl -i -X POST http://localhost:8091/api/webhooks/whatsapp -H 'Content-Type: ap
 2. Si no lo está, comprobar que el webhook recibe mensajes (paso 3 de la sección 3) y que el texto era exactamente «BAJA» o
    «STOP» (otras frases no cuentan).
 3. Un BAJA a un número que ninguna empresa le escribió en los últimos 60 días no revoca nada: retirarlo desde el panel.
+4. Solo se revoca al cliente cuyo teléfono actual es el que escribió: si el personal cambió su teléfono, o si otro cliente
+   de la empresa comparte ese número y no recibió el mensaje, retirarlo desde el panel.
 
 ## 5. Rotar secretos
 

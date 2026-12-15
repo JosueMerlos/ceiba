@@ -33,7 +33,8 @@
    `provider_message_id`, organización, empresa, entrega y una **huella** del destinatario: HMAC-SHA256 de los dígitos del
    teléfono, con una clave derivada de `secret_key_base`. Nunca guarda el teléfono. Estados y botón se enrutan por el id
    del mensaje; un BAJA que cita un mensaje revoca en la empresa que lo envió, y uno sin cita revoca en **cada empresa que
-   escribió a ese número en los últimos 60 días**. Las rutas se purgan a los 60 días.
+   escribió a ese número en los últimos 60 días**, siempre al cliente cuyo teléfono actual es ese número. Las rutas se
+   purgan a los 60 días.
 5. **Evento entrante guardado y cifrado.** `whatsapp_inbound_events` (global) guarda cada mensaje y cada estado firmados,
    con el contenido cifrado (Active Record Encryption). La clave única es el id del mensaje, o `<id>:<estado>` para un
    estado, porque Meta repite el id del mensaje enviado en `sent`, `delivered`, `read` y `failed`. El proceso borra el
