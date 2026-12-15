@@ -18,10 +18,15 @@ export type BranchScheduleStatus = "configured" | "closed" | null;
 export function BranchesTable({
   branches,
   scheduleStatuses,
+  selectedId,
+  onSelect,
 }: {
   branches: readonly Branch[];
   /** One entry per branch, in the same order. */
   scheduleStatuses: readonly BranchScheduleStatus[];
+  /** The branch whose card is open. */
+  selectedId: string | null;
+  onSelect(id: string): void;
 }) {
   const { t } = useTranslation("appointments");
   return (
@@ -40,8 +45,21 @@ export function BranchesTable({
         {branches.map((branch, index) => {
           const status = scheduleStatuses[index];
           return (
-            <TableRow key={branch.id}>
-              <TableCell className="font-medium">{branch.name}</TableCell>
+            <TableRow
+              key={branch.id}
+              aria-current={branch.id === selectedId ? "true" : undefined}
+              data-state={branch.id === selectedId ? "selected" : undefined}
+            >
+              <TableCell className="font-medium">
+                <button
+                  type="button"
+                  onClick={() => onSelect(branch.id)}
+                  aria-label={t("catalog.branches.viewLabel", { name: branch.name })}
+                  className="rounded-sm text-left hover:underline focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
+                >
+                  {branch.name}
+                </button>
+              </TableCell>
               <TableCell className="text-muted-foreground">{branch.time_zone}</TableCell>
               <TableCell>
                 {status ? (

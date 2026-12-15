@@ -28,6 +28,10 @@ interface CatalogDetailPanelProps {
   listTitle: string;
   /** A round avatar (people) instead of a square one (things). */
   round?: boolean;
+  /** Without an avatar on the phone: the name stands alone. */
+  noAvatar?: boolean;
+  /** The phone's top-bar action, next to Back; the computer's card has only its footer. */
+  headerAction?: ReactNode;
 }
 
 /**
@@ -44,6 +48,8 @@ export function CatalogDetailPanel({
   children,
   listTitle,
   round,
+  noAvatar = false,
+  headerAction,
 }: CatalogDetailPanelProps) {
   const compact = useCompactScreen();
   if (compact) {
@@ -52,11 +58,12 @@ export function CatalogDetailPanel({
         listTitle={listTitle}
         title={title}
         subtitle={subtitle}
-        avatar={initials(title)}
+        avatar={noAvatar ? undefined : initials(title)}
         round={round}
+        headerAction={headerAction}
         details={details}
         action={footer}
-        readOnly={footer === undefined}
+        readOnly={footer === undefined && headerAction === undefined}
         onBack={onClose}
       >
         {children}

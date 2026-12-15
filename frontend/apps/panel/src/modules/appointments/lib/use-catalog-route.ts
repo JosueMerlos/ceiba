@@ -88,6 +88,11 @@ export function useCatalogRoute<T extends { id: string }>(
     onOpenChange: (open: boolean) => {
       if (!open) closeForm();
     },
+    /** The form finished elsewhere (a created record): replaces the form's entry without asking. */
+    leaveTo: (path: string) => {
+      leaving.current = true;
+      void navigate(path, { replace: true });
+    },
     /** The open form reports whether it has unsaved changes, so Back asks first. */
     setFormDirty: (next: boolean) => {
       dirty.current = next;

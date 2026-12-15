@@ -8,14 +8,16 @@ import {
 import { analyzeBranding, readSurfaces } from "@ceiba/branding";
 import { loadBrandFont } from "@ceiba/branding/react";
 import { translator, useTranslation } from "@ceiba/i18n";
-import { Button, ContextPanel, Form, LoadingState, PageHeader, toast } from "@ceiba/ui";
-import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import { Button, ContextPanel, Form, FormScreen, LoadingState, PageHeader, toast } from "@ceiba/ui";
+import { Paintbrush, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { describeError } from "../errors/global-errors";
 import { ForbiddenPage, NotFoundPage } from "../errors/status-pages";
 import { useCan } from "../permissions/can";
 import { AsidePortal } from "../shell/aside-slot";
+import { useCompactScreen } from "../ui/use-compact-screen";
+import { useFormDialogLabels } from "../ui/use-form-dialog-labels";
 import { useMe } from "../me/me-provider";
 import { BrandingEditPanel } from "./branding-edit-panel";
 import {
@@ -66,7 +68,10 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   const form = useForm<BrandingFormValues>({ defaultValues: toFormValues(saved) });
   const files = useBrandingFiles();
   const update = useUpdateBrandingMutation(target);
-  const [expanded, setExpanded] = useState(true);
+  const compact = useCompactScreen();
+  const labels = useFormDialogLabels();
+  // A phone shows the preview first: the fields take the whole screen only when asked for.
+  const [expanded, setExpanded] = useState(() => !compact);
   const [unmapped, setUnmapped] = useState<unknown>(null);
 
   const values = useWatch({ control: form.control });
@@ -101,6 +106,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
         form.reset(toFormValues(response.data));
         files.reset();
         toast.success(t("branding:actions.saved"));
+        if (compact) setExpanded(false);
       },
       onError: (error) => showServerErrors(error),
     });
@@ -146,6 +152,29 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   }
 
   const name = (values.brandName ?? "").trim() || companyName;
+  const dirty =
+    form.formState.isDirty || Object.keys(files.files).length > 0 || files.removed.length > 0;
+
+  // Leaving the phone's full screen drops what was not saved (it asked first when there was something).
+  function closeScreen() {
+    form.reset();
+    files.reset();
+    setUnmapped(null);
+    setExpanded(false);
+  }
+
+  const fields = (
+    // Native form so Enter in a field saves; Form above is only the react-hook-form context.
+    <form id={FORM_ID} onSubmit={onSubmit} noValidate>
+      {/* A form with several text fields only submits on Enter when it has a submit button. */}
+      <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only" />
+      <BrandingEditPanel
+        previews={previews}
+        onSelectFile={(name, file) => files.select(name, file)}
+        onRemoveFile={files.remove}
+      />
+    </form>
+  );
   const roles = analysis.notices.darkText;
 
   return (
@@ -154,26 +183,33 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
         title={t("branding:title")}
         description={t("branding:description", { company: companyName })}
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              aria-expanded={expanded}
-              aria-controls={PANEL_ID}
-              onClick={() => setExpanded((current) => !current)}
-            >
-              {expanded ? (
-                <PanelRightClose aria-hidden="true" />
-              ) : (
-                <PanelRightOpen aria-hidden="true" />
-              )}
-              {expanded ? t("branding:panel.collapse") : t("branding:panel.expand")}
+          compact ? (
+            <Button type="button" onClick={() => setExpanded(true)}>
+              <Paintbrush aria-hidden="true" />
+              {t("branding:panel.edit")}
             </Button>
-            {/* The fields live in the aside, outside this DOM subtree, so the button calls the submit itself. */}
-            <Button type="button" loading={update.isPending} onClick={onSubmit}>
-              {update.isPending ? t("branding:actions.saving") : t("branding:actions.save")}
-            </Button>
-          </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                aria-expanded={expanded}
+                aria-controls={PANEL_ID}
+                onClick={() => setExpanded((current) => !current)}
+              >
+                {expanded ? (
+                  <PanelRightClose aria-hidden="true" />
+                ) : (
+                  <PanelRightOpen aria-hidden="true" />
+                )}
+                {expanded ? t("branding:panel.collapse") : t("branding:panel.expand")}
+              </Button>
+              {/* The fields live in the aside, outside this DOM subtree, so the button calls the submit itself. */}
+              <Button type="button" loading={update.isPending} onClick={onSubmit}>
+                {update.isPending ? t("branding:actions.saving") : t("branding:actions.save")}
+              </Button>
+            </div>
+          )
         }
       />
 
@@ -221,7 +257,28 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
       </div>
 
       {/* Unmounted when closed: values and errors live in the form and the files in `files`, so reopening restores them. */}
-      {expanded ? (
+      {compact ? (
+        <FormScreen
+          open={expanded}
+          onOpenChange={(open) => (open ? setExpanded(true) : closeScreen())}
+          {...labels.plain}
+          screenLabels={labels.screen}
+          dirty={dirty}
+          title={t("branding:panel.title")}
+          footer={
+            <Button type="submit" form={FORM_ID} loading={update.isPending}>
+              {update.isPending ? t("branding:actions.saving") : t("branding:actions.save")}
+            </Button>
+          }
+        >
+          {fields}
+          {unmapped ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {describeError(unmapped, t)}
+            </p>
+          ) : null}
+        </FormScreen>
+      ) : expanded ? (
         <AsidePortal>
           <ContextPanel
             id={PANEL_ID}
@@ -231,16 +288,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
             title={t("branding:panel.title")}
             closeLabel={t("branding:panel.close")}
           >
-            {/* Native form so Enter in a field saves; Form above is only the react-hook-form context. */}
-            <form id={FORM_ID} onSubmit={onSubmit} noValidate>
-              {/* A form with several text fields only submits on Enter when it has a submit button. */}
-              <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only" />
-              <BrandingEditPanel
-                previews={previews}
-                onSelectFile={(name, file) => files.select(name, file)}
-                onRemoveFile={files.remove}
-              />
-            </form>
+            {fields}
           </ContextPanel>
         </AsidePortal>
       ) : null}

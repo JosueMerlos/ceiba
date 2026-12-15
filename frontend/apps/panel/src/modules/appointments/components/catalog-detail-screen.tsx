@@ -20,13 +20,17 @@ export function CatalogDetailScreen({
   action,
   readOnly,
   onBack,
+  headerAction,
   children,
 }: {
   listTitle: string;
   title: string;
   subtitle?: ReactNode;
-  avatar: string;
+  /** Absent: the name stands alone (a branch has no avatar). */
+  avatar?: string;
   round?: boolean;
+  /** A secondary action in the top bar, next to Back (a branch's «Editar datos»). */
+  headerAction?: ReactNode;
   details: readonly CatalogDetail[];
   /** The fixed bottom button (edit, restore); absent for whoever only reads. */
   action?: ReactNode;
@@ -53,20 +57,23 @@ export function CatalogDetailScreen({
           <ChevronLeft className="size-[22px]" aria-hidden="true" />
         </button>
         <span className="flex-1 text-sm text-muted-foreground">{listTitle}</span>
+        {headerAction}
       </header>
       <div className="flex flex-1 flex-col gap-[18px] overflow-y-auto px-4 pt-4 pb-24">
         <div className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className={cn(
-              "grid size-14 shrink-0 place-items-center text-lg font-bold",
-              round
-                ? "rounded-full bg-primary text-primary-foreground"
-                : "rounded-[14px] bg-accent text-accent-foreground",
-            )}
-          >
-            {avatar}
-          </span>
+          {avatar !== undefined ? (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "grid size-14 shrink-0 place-items-center text-lg font-bold",
+                round
+                  ? "rounded-full bg-primary text-primary-foreground"
+                  : "rounded-[14px] bg-accent text-accent-foreground",
+              )}
+            >
+              {avatar}
+            </span>
+          ) : null}
           <div className="min-w-0 flex-1">
             <h1
               ref={heading}

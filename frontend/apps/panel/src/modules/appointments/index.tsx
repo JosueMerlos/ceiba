@@ -44,7 +44,7 @@ export const appointments: ModuleManifest = {
       element: lazyPage(load, "ResourcesPage", namespaces),
     },
     {
-      path: "branches",
+      path: "branches/:id?",
       permissions: ["appointments.schedule.read"],
       element: lazyPage(load, "BranchesPage", namespaces),
     },
