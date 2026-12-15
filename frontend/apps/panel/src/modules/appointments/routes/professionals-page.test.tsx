@@ -1,6 +1,6 @@
 import { formatClock } from "@ceiba/i18n";
 import { getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { delay, http, HttpResponse } from "msw";
 import { CATALOG, servicesBackend } from "../../../test/catalog-backend";
 import {
@@ -14,6 +14,7 @@ import {
   timeOff,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { phoneScreen } from "../../../test/screen-size";
 import { fillWallClock } from "../../../test/date-time-fields";
 import { rangeName } from "../../../test/schedule-blocks";
 import { server, signedInBackend } from "../../../test/server";
@@ -1134,5 +1135,81 @@ describe("Profesionales: detalle compacto", () => {
     expect(within(panel).getByRole("button", { name: "Editar profesional" }).className).toMatch(
       /\bw-full\b/,
     );
+  });
+});
+
+describe("Profesionales en el celular (360 px)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("filas con sucursales y servicios, sin tabla; la fila abre el detalle en /professionals/:id", async () => {
+    phoneScreen();
+    asCompanyManager();
+    servicesBackend({ services: [corte, barba] });
+    staffBackend({ professionals: [efrain, { ...sandra, active: false }] });
+    const { user, app } = await openProfessionals();
+
+    const list = await screen.findByRole("list", { name: "Profesionales" });
+    expect(screen.queryByRole("table")).toBeNull();
+    const row = within(list).getByRole("button", { name: "Ver Don Efraín" });
+    expect(row.textContent).toContain("Sucursal Centro · 1 servicio");
+    expect(within(list).getByRole("button", { name: "Ver Sandra Gómez" }).textContent).toContain(
+      "Pausado",
+    );
+
+    await user.click(row);
+    expect(await screen.findByRole("heading", { level: 1, name: "Don Efraín" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/professionals/p1");
+  });
+
+  it("«Editar profesional» abre las pestañas a pantalla completa", async () => {
+    phoneScreen();
+    asCompanyManager();
+    servicesBackend({ services: [corte] });
+    staffBackend({ professionals: [efrain] });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    await user.click(await screen.findByRole("button", { name: "Editar profesional" }));
+    const form = await screen.findByRole("dialog", { name: "Don Efraín" });
+    expect(form.getAttribute("data-slot")).toBe("form-screen");
+    expect(within(form).getByRole("tablist", { name: "Secciones" })).toBeTruthy();
+  });
+
+  it("«Nuevo profesional» es el botón flotante y abre los pasos a pantalla completa", async () => {
+    phoneScreen();
+    asCompanyManager();
+    servicesBackend();
+    staffBackend({ professionals: [efrain] });
+    const { user } = await openProfessionals();
+
+    const fab = await screen.findByRole("button", { name: "Nuevo profesional" });
+    expect(fab.getAttribute("data-slot")).toBe("catalog-fab");
+    await user.click(fab);
+    const form = await screen.findByRole("dialog", { name: "Nuevo profesional" });
+    expect(form.getAttribute("data-slot")).toBe("form-screen");
+    expect(within(form).getByText("Paso 1 de 4")).toBeTruthy();
+  });
+
+  it("recepción: detalle con el aviso de solo lectura y sin botón flotante", async () => {
+    phoneScreen();
+    signedInBackend({
+      me: meFixture({
+        role: "receptionist",
+        permissions: STAFF_READER_PERMISSIONS,
+        branch: centro,
+      }),
+      branches: [centro],
+    });
+    servicesBackend({ services: [corte] });
+    staffBackend({ professionals: [efrain] });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    await screen.findByRole("heading", { level: 1, name: "Don Efraín" });
+    expect(
+      screen.getByText("Solo lectura: quien administra la empresa puede cambiarlo."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar profesional" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Nuevo profesional" })).toBeNull();
   });
 });

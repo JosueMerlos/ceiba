@@ -46,7 +46,7 @@ describe("registro de módulos del front", () => {
     const me = meFixture({ role: "professional" }).data;
 
     expect(navigationFor(me).map((item) => item.key)).toEqual(["agenda", "services"]);
-    expect(routesFor(me).map((route) => route.path)).toEqual(["agenda", "services"]);
+    expect(routesFor(me).map((route) => route.path)).toEqual(["agenda", "services/:id?"]);
   });
 
   it("exige que el backend también ofrezca el ítem (navigation de /me)", () => {

@@ -1,7 +1,8 @@
 import { formatCurrency } from "@ceiba/i18n";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BRANCH_MANAGER_PERMISSIONS,
   CATALOG,
@@ -18,6 +19,7 @@ import {
   serviceOverride,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { phoneScreen } from "../../../test/screen-size";
 import { server, signedInBackend } from "../../../test/server";
 import { staffBackend } from "../../../test/staff-backend";
 
@@ -717,5 +719,234 @@ describe("Servicios: detalle compacto", () => {
     await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
     await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
     expect(row.getAttribute("aria-current")).toBeNull();
+  });
+});
+
+describe("Servicios en el celular (360 px)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const asReception = () =>
+    signedInBackend({ me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS }) });
+
+  it("AC1: lista en filas con nombre, duración y precio y el estado de los pausados; sin tabla", async () => {
+    phoneScreen();
+    asManager();
+    servicesBackend({
+      services: [corte, tinte, service("s4", "Afeitado clásico", { category: "Barba" })],
+    });
+    await openServices();
+
+    const list = await screen.findByRole("list", { name: "Servicios" });
+    expect(screen.queryByRole("table")).toBeNull();
+    const row = within(list).getByRole("button", { name: "Ver Corte clásico" });
+    expect(row.textContent).toContain(`30 min · ${money(200)}`);
+    expect(
+      within(list).getByRole("button", { name: "Ver Afeitado clásico" }).textContent,
+    ).toContain("Barba ·");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Pausados" }));
+    const paused = await screen.findByRole("button", { name: "Ver Tinte" });
+    expect(within(paused).getByText("Pausado")).toBeTruthy();
+  });
+
+  it("la búsqueda filtra por nombre sin importar acentos ni mayúsculas", async () => {
+    phoneScreen();
+    asManager();
+    servicesBackend({ services: [corte, service("s4", "Afeitado clásico")] });
+    const { user } = await openServices();
+
+    await user.type(
+      await screen.findByRole("searchbox", { name: "Buscar un servicio" }),
+      "CLASICO afe",
+    );
+    expect(screen.queryByRole("button", { name: "Ver Corte clásico" })).toBeNull();
+    await user.clear(screen.getByRole("searchbox", { name: "Buscar un servicio" }));
+    await user.type(screen.getByRole("searchbox", { name: "Buscar un servicio" }), "afei");
+    expect(screen.getByRole("button", { name: "Ver Afeitado clásico" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ver Corte clásico" })).toBeNull();
+    await user.type(screen.getByRole("searchbox", { name: "Buscar un servicio" }), "zzz");
+    expect(await screen.findByText("Ningún servicio coincide con la búsqueda.")).toBeTruthy();
+  });
+
+  it("AC2: tocar una fila abre el detalle a pantalla completa en /services/:id y «Atrás» vuelve a la lista con su filtro", async () => {
+    phoneScreen();
+    asManager();
+    servicesBackend({ services: [corte, tinte] });
+    const { user, app } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Pausados" }));
+    await user.click(await screen.findByRole("button", { name: "Ver Tinte" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Tinte" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/services/s2");
+    expect(screen.queryByRole("list", { name: "Servicios" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Tinte" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Volver a la lista" }));
+    expect(await screen.findByRole("list", { name: "Servicios" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/services");
+    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Ver Tinte" }));
+    await screen.findByRole("heading", { level: 1, name: "Tinte" });
+    await app.router.navigate(-1);
+    expect(await screen.findByRole("list", { name: "Servicios" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/services");
+  });
+
+  it("un enlace compartido /services/:id abre el detalle; un id que no está muestra la lista", async () => {
+    phoneScreen();
+    asManager();
+    servicesBackend({ services: [corte] });
+    renderApp({ route: "/services/s1" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Corte clásico" })).toBeTruthy();
+    cleanup();
+
+    phoneScreen();
+    renderApp({ route: "/services/no-existe" });
+    expect(await screen.findByRole("list", { name: "Servicios" })).toBeTruthy();
+  });
+
+  it("AC3: editar a pantalla completa marca «Sin guardar»; «Cerrar» pide confirmar y «Seguir editando» conserva el cambio", async () => {
+    phoneScreen();
+    asManager();
+    const backend = servicesBackend({ services: [corte] });
+    const { user, app } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
+    const form = await screen.findByRole("dialog", { name: "Editar servicio" });
+    expect(form.getAttribute("data-slot")).toBe("form-screen");
+    expect(app.router.state.location.search).toBe("?form=edit");
+    expect(within(form).queryByText("Sin guardar")).toBeNull();
+
+    const price = within(form).getByLabelText("Precio (NIO)");
+    await user.clear(price);
+    await user.type(price, "250");
+    expect(within(form).getByText("Sin guardar")).toBeTruthy();
+
+    await user.click(within(form).getByRole("button", { name: "Cerrar" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" });
+    await user.click(within(confirm).getByRole("button", { name: "Seguir editando" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(
+      within(screen.getByRole("dialog", { name: "Editar servicio" })).getByLabelText(
+        "Precio (NIO)",
+      ),
+    ).toHaveProperty("value", "250");
+
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Editar servicio" })).getByRole("button", {
+        name: "Cancelar",
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Salir sin guardar",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Editar servicio" })).toBeNull(),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Corte clásico" })).toBeTruthy();
+    expect(backend.patched).toEqual([]);
+  });
+
+  it("guardar desde la barra fija envía el PATCH y vuelve al detalle", async () => {
+    phoneScreen();
+    asManager();
+    const backend = servicesBackend({ services: [corte] });
+    const { user, app } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
+    const form = await screen.findByRole("dialog", { name: "Editar servicio" });
+    const price = within(form).getByLabelText("Precio (NIO)");
+    await user.clear(price);
+    await user.type(price, "250");
+    await user.click(within(form).getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(backend.patched).toHaveLength(1));
+    expect(backend.patched[0]?.body).toMatchObject({ price_minor: 25000 });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Editar servicio" })).toBeNull(),
+    );
+    expect(app.router.state.location.pathname).toBe("/services/s1");
+    expect(app.router.state.location.search).toBe("");
+  });
+
+  it("con cambios sin guardar, el «Atrás» del navegador pide confirmar en vez de salir", async () => {
+    phoneScreen();
+    asManager();
+    servicesBackend({ services: [corte] });
+    const { user, app } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
+    const form = await screen.findByRole("dialog", { name: "Editar servicio" });
+    await user.type(within(form).getByLabelText("Nombre"), " premium");
+
+    await app.router.navigate(-1);
+    expect(await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" })).toBeTruthy();
+    expect(app.router.state.location.search).toBe("?form=edit");
+    await user.click(screen.getByRole("button", { name: "Salir sin guardar" }));
+    await waitFor(() => expect(app.router.state.location.search).toBe(""));
+  });
+
+  it("«Nuevo servicio» es un botón flotante que abre el alta a pantalla completa", async () => {
+    phoneScreen();
+    asManager();
+    servicesBackend({ services: [corte] });
+    const { user, app } = await openServices();
+
+    const fab = await screen.findByRole("button", { name: "Nuevo servicio" });
+    expect(fab.getAttribute("data-slot")).toBe("catalog-fab");
+    await user.click(fab);
+    const form = await screen.findByRole("dialog", { name: "Nuevo servicio" });
+    expect(form.getAttribute("data-slot")).toBe("form-screen");
+    expect(app.router.state.location.search).toBe("?form=new");
+  });
+
+  it("AC5: recepción ve el detalle con el aviso de solo lectura, sin acciones ni botón flotante", async () => {
+    phoneScreen();
+    asReception();
+    servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+
+    expect(await screen.findByRole("list", { name: "Servicios" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nuevo servicio" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
+
+    await screen.findByRole("heading", { level: 1, name: "Corte clásico" });
+    expect(
+      screen.getByText("Solo lectura: quien administra la empresa puede cambiarlo."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Editar servicio" })).toBeNull();
+  });
+
+  it("recepción con un enlace ?form=edit ve el detalle de solo lectura, sin formulario", async () => {
+    phoneScreen();
+    asReception();
+    servicesBackend({ services: [corte] });
+    renderApp({ route: "/services/s1?form=edit" });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Corte clásico" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Editar servicio" })).toBeNull();
+  });
+
+  it("a 1280 px sigue la tabla, sin botón flotante, y el detalle es la tarjeta flotante en /services/:id", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    const { user, app } = await openServices();
+
+    expect(await screen.findByRole("table")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Servicios" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Nuevo servicio" }).getAttribute("data-slot"),
+    ).not.toBe("catalog-fab");
+    await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
+    expect(await screen.findByRole("complementary", { name: "Corte clásico" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/services/s1");
   });
 });
