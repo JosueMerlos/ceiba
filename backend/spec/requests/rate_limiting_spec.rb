@@ -431,6 +431,38 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     end
   end
 
+  describe "regla 7: webhook de WhatsApp por IP (600 / 1 min)" do
+    def webhook(from: ip) = post "/api/webhooks/whatsapp", params: "{}", headers: { "REMOTE_ADDR" => from, "CONTENT_TYPE" => "application/json" }
+
+    it "la petición 601 en un minuto responde 429" do
+      600.times { webhook }
+      expect(response).to have_http_status(:unauthorized)
+
+      webhook
+
+      expect_rate_limited(retry_after: 59, limit: 600)
+    end
+
+    it "no cuenta en el catch-all ni lo frena el catch-all: Meta envía ráfagas desde pocas IPs", :aggregate_failures do
+      600.times { get "/api/v1/auth/session", headers: { "REMOTE_ADDR" => ip } }
+      webhook
+      expect(response).to have_http_status(:unauthorized)
+
+      Rack::Attack.reset!
+      600.times { webhook }
+      get "/api/v1/auth/session", headers: { "REMOTE_ADDR" => ip }
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "una IP bloqueada por 404 repetidos sigue llegando al webhook" do
+      10.times { get "/api/v1/no-existe", headers: { "REMOTE_ADDR" => ip } }
+
+      webhook
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
   describe "límites por variable de entorno" do
     it "RATE_LIMIT_LOGIN_IP sustituye el valor por defecto" do
       stub_const("ENV", ENV.to_h.merge("RATE_LIMIT_LOGIN_IP" => "2"))

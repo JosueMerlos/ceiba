@@ -15,6 +15,10 @@ module Events
     # immediately.
     sidekiq_retry_in { |_count, exception| exception.is_a?(UnknownSubscriber) ? :kill : :default }
 
+    # Runs outside the tenant middleware: the context is opened here from the job's organization_id. Also reached from the
+    # :kill path above, where the subscription does not exist.
+    sidekiq_retries_exhausted { |job, _exception| Exhausted.call(job) }
+
     def perform(event_id, subscriber)
       record = OutboxEvent.find(event_id)
       subscription = Subscriptions.find(record.name, subscriber) || raise(UnknownSubscriber.new(record.name, subscriber))

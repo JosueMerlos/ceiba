@@ -6,6 +6,7 @@
 #   public booking page and availability   60 / 1 min    per IP + slug (the slug is lowercased and the path decoded: variants share the counter)
 #   public booking (POST) per IP + slug     5 / 10 min   (every POST counts, 422s and replays too: the page validates before sending)
 #   branding files (/api/storage) per IP  300 / 1 min
+#   WhatsApp webhook per IP                600 / 1 min   (outside the catch-all and the 404 ban: Meta's bursts)
 #   404/405 on a NONEXISTENT ROUTE          10 / 5 min -> 1 h block (business 404s do not count)
 #   login with a body > 4 KB                413 (closes the padding that would dodge the per-email rule)
 #   The per-IP key groups IPv6 by /64.
@@ -34,10 +35,14 @@ Rack::Attack.cache.store = ActiveSupport::Cache::RedisCacheStore.new(
 )
 
 Rack::Attack.blocklist("login/oversized") { |request| RateLimiting.oversized_login?(request) }
-Rack::Attack.blocklist("not-found/ip") { |request| RateLimiting.banned?(request) }
+Rack::Attack.blocklist("not-found/ip") { |request| !RateLimiting.whatsapp_webhook?(request) && RateLimiting.banned?(request) }
 
 Rack::Attack.throttle("catch-all/ip", limit: ->(_request) { RateLimiting.limit(:catch_all) }, period: RateLimiting.period(:catch_all)) do |request|
-  RateLimiting.client_key(request) unless RateLimiting.probe?(request)
+  RateLimiting.client_key(request) unless RateLimiting.probe?(request) || RateLimiting.whatsapp_webhook?(request)
+end
+
+Rack::Attack.throttle("webhook-whatsapp/ip", limit: ->(_request) { RateLimiting.limit(:whatsapp_webhook) }, period: RateLimiting.period(:whatsapp_webhook)) do |request|
+  RateLimiting.client_key(request) if RateLimiting.whatsapp_webhook?(request)
 end
 
 Rack::Attack.throttle("login/ip", limit: ->(_request) { RateLimiting.limit(:login_ip) }, period: RateLimiting.period(:login_ip)) do |request|

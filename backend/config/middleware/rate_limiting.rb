@@ -17,6 +17,9 @@ module RateLimiting
   # Branding files served by Tenancy::Storage::RepresentationsController (matched on the decoded, slash-squeezed path).
   STORAGE_PATH = %r{\A/api/storage/}
   PROBE_PATHS = %w[/api/health /api/ready].freeze
+  # The WhatsApp webhook: Meta posts bursts from a few IPs, so it has its own limit instead of the catch-all, and the
+  # nonexistent-route ban (driven by other traffic from a shared IP) must not cut it off. Exact path, as the router has it.
+  WHATSAPP_WEBHOOK_PATH = %r{\A/api/webhooks/whatsapp/?\z}i
   MAX_LOGIN_BODY_BYTES = 4096
 
   # limit: requests per window; period: window seconds; ban: block seconds (only the nonexistent-route rule).
@@ -27,10 +30,11 @@ module RateLimiting
     public_availability: { limit: 60, period: 1.minute.to_i },
     public_booking: { limit: 5, period: 10.minutes.to_i },
     storage: { limit: 300, period: 1.minute.to_i },
+    whatsapp_webhook: { limit: 600, period: 1.minute.to_i },
     not_found: { limit: 10, period: 5.minutes.to_i, ban: 1.hour.to_i }
   }.freeze
   # Relaxed in development (a developer mistypes the password more than 5 times); test is not limited.
-  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, public_availability: 100_000, public_booking: 100_000, storage: 100_000, not_found: 100_000 }.freeze
+  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, public_availability: 100_000, public_booking: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
 
   module_function
 
@@ -66,6 +70,8 @@ module RateLimiting
   end
 
   def probe?(request) = PROBE_PATHS.include?(request.path)
+
+  def whatsapp_webhook?(request) = WHATSAPP_WEBHOOK_PATH.match?(request.path)
 
   # The company slug of an anonymous booking page or availability request, normalized as Tenancy::PublicDirectory does (strip
   # and downcase), or nil for any other path. HEAD counts too: Rails routes it to the GET endpoint.

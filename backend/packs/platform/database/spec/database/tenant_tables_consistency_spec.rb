@@ -2,7 +2,11 @@ require "rails_helper"
 
 # A plain create_table plus organization_id would have no RLS or composite FK; this guard catches it.
 RSpec.describe Database::TenantTables, :tenant_schema do
-  let(:exempt) { {} } # table => reason; empty: no table is exempt
+  # table => reason. An exemption needs a written reason and review.
+  let(:exempt) do
+    { "whatsapp_message_routes" => "global por diseño: el webhook de WhatsApp la lee para SABER a qué tenant va un estado o una respuesta; " \
+                                   "organization_id es el dato de enrutamiento, no un aislamiento" }
+  end
 
   it "el esquema real es consistente: organization_id <=> tabla registrada" do
     problems = described_class.inconsistencies(ActiveRecord::Base.connection, exempt: exempt.keys)
@@ -33,7 +37,7 @@ RSpec.describe Database::TenantTables, :tenant_schema do
       owner.execute("CREATE TABLE sneaky_ungranted (organization_id uuid)")
       owner.execute("REVOKE ALL ON sneaky_ungranted FROM app_user")
       begin
-        expect(described_class.inconsistencies(ActiveRecord::Base.connection)).to include(unregistered: [ "sneaky_ungranted" ])
+        expect(described_class.inconsistencies(ActiveRecord::Base.connection, exempt: exempt.keys)).to include(unregistered: [ "sneaky_ungranted" ])
       ensure
         owner.execute("DROP TABLE IF EXISTS sneaky_ungranted")
       end

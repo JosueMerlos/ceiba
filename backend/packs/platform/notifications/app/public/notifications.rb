@@ -13,13 +13,15 @@ module Notifications
   # - Needs a tenant context and an open transaction (Notifications::NotInTransaction otherwise).
   # - `company:` the company (responds to `id`); `customer:` the customer's id, which must be an active customer of it
   #   (Notifications::UnknownCustomer otherwise).
-  # - `purpose:` one of Notifications::Purposes; when it requires consent and the channel has none, that channel's delivery is
-  #   `skipped_no_consent`. A customer with no address on a channel gets `skipped_no_address` there.
+  # - `purpose:` the template's own purpose (ArgumentError otherwise); when it requires consent and the channel has none, that
+  #   channel's delivery is `skipped_no_consent`. A customer with no address on a channel gets `skipped_no_address` there.
+  # - The template decides the channels: a confirmation goes out on every channel that reaches the customer; a reminder only
+  #   on the first one (WhatsApp, then email) with consent and an address. `channels:` narrows them further (e.g. %w[whatsapp]).
   # - `idempotency_key:` unique per company and channel: calling again returns the existing deliveries and sends nothing new.
   #   The same key for another customer, template or purpose raises Notifications::IdempotencyKeyReused.
   # - `data:` the template's {{variables}} (string keys) plus the optional blocks "details", "action", "note",
   #   "unsubscribe_url" and "contact_line". The platform adds "company_name" and "customer_first_name".
-  def self.deliver(template:, company:, customer:, data:, purpose:, idempotency_key:)
-    Deliver.call(template:, company:, customer:, data:, purpose:, idempotency_key:)
+  def self.deliver(template:, company:, customer:, data:, purpose:, idempotency_key:, channels: nil)
+    Deliver.call(template:, company:, customer:, data:, purpose:, idempotency_key:, channels:)
   end
 end

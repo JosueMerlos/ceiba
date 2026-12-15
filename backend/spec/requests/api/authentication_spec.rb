@@ -14,6 +14,8 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
       "POST /api/public/v1/c/:slug/appointments" => "reserva pública: anónima por diseño, exige Idempotency-Key, no devuelve datos del cliente; el módulo, la empresa y la reserva pública se comprueban en el controlador y la limita Rack::Attack (regla 6)",
       "GET /api/public/v1/c/:slug/branding" => "marca pública de la empresa para la página de reserva: anónima por diseño, solo colores, textos y URLs de imágenes; revalida con ETag y la limita Rack::Attack",
       "GET /api/storage/representations/proxy/:signed_blob_id/:variation_key/*filename" => "variantes de imagen de la marca ya procesadas: públicas por diseño (las ve la página de reserva); URL firmada, nunca procesa ni escribe, y es la única ruta de archivos",
+      "GET /api/webhooks/whatsapp" => "verificación de la suscripción de Meta: anónima por diseño, solo devuelve el desafío con el verify token correcto",
+      "POST /api/webhooks/whatsapp" => "webhook de Meta: anónimo por diseño, exige la firma HMAC del cuerpo con el app secret (401 sin ella) y la limita Rack::Attack (regla 7)",
       "POST /api/v1/auth/login" => "es la puerta de entrada: aún no hay sesión; protegido por Origin y, en M0.13, por rate limit",
       # Rswag mounts TWO engines at /api/docs (UI and contract) and their subroutes (/api/docs/v1.yaml, assets) do not
       # appear in the app's route table, so this spec does not walk them: public by design and only present where
@@ -57,13 +59,15 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
     expect(public_routes.keys - existing).to be_empty
   end
 
-  it "cada ruta pública responde sin sesión (no 401)" do
+  # A provider webhook answers 401 on a bad signature, but never the missing-session 401.
+  it "cada ruta pública responde sin sesión (nunca el 401 de falta de sesión)" do
     public_routes.each_key do |entry|
       verb, path = entry.split(" ", 2)
       next if path == "/api/docs" # engine-mounted route: docs_spec covers it
 
       process(verb.downcase, path, params: (verb == "POST" ? {} : nil), as: :json)
-      expect(response.status).not_to eq(401), "#{entry} respondió 401"
+      session_denied = response.status == 401 && response.parsed_body["code"] == "auth.unauthenticated"
+      expect(session_denied).to be(false), "#{entry} respondió 401 por falta de sesión"
     end
   end
 

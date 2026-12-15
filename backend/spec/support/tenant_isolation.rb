@@ -17,6 +17,10 @@ module TenantIsolation
   # APPEND_ONLY_TABLES (that list is exactly the tables with the audit trigger).
   IMMUTABLE_TABLES = %w[appointment_services].freeze
 
+  # table => reason. Tables with organization_id that are NOT tenant tables (no tenant_isolation policy): the same exemption,
+  # with the same reason, as in the tenant-table guard.
+  GLOBAL_TABLES = { "whatsapp_message_routes" => "enrutamiento global del webhook de WhatsApp: se lee antes de conocer el tenant" }.freeze
+
   class MissingFactory < StandardError; end
 
   module_function
@@ -34,7 +38,7 @@ module TenantIsolation
   def tenant_model?(model)
     return false if model.abstract_class? || model.name.blank? || !model.name.safe_constantize.equal?(model)
 
-    model.table_exists? && model.column_names.include?("organization_id")
+    model.table_exists? && model.column_names.include?("organization_id") && !GLOBAL_TABLES.key?(model.table_name)
   end
 
   # The factory registered for the model (the one that builds that model), or nil.

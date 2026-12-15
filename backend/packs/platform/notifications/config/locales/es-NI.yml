@@ -3,6 +3,9 @@ es-NI:
     email:
       unsubscribe: "Dejar de recibir recordatorios"
       sent_by: "Enviado con Ceiba en nombre de %{company}."
+    whatsapp:
+      # Free text reply to «Confirmo mi asistencia» (inside the customer's 24 h window, so no Meta template).
+      attendance_confirmed: "¡Gracias, {{customer_first_name}}! Su asistencia quedó confirmada. Le esperamos {{day_label}}."
     # Platform defaults; each company gets an editable copy when it is provisioned. {{company_name}} and
     # {{customer_first_name}} come from the platform, the rest from the caller's data.
     templates:

@@ -8,9 +8,11 @@ module Events
     STORE = Rails.application.config.x.events
 
     class << self
-      def register(event_name:, subscriber:, handler:, queue: DEFAULT_QUEUE)
+      def register(event_name:, subscriber:, handler:, queue: DEFAULT_QUEUE, on_exhausted: nil)
         validate!(event_name, subscriber, handler, queue)
-        subscription = Subscription.new(event_name: event_name.to_s, subscriber: subscriber.to_s, handler:, queue: queue.to_s)
+        raise ArgumentError, "on_exhausted debe responder a call" if on_exhausted && !on_exhausted.respond_to?(:call)
+
+        subscription = Subscription.new(event_name: event_name.to_s, subscriber: subscriber.to_s, handler:, queue: queue.to_s, on_exhausted:)
         update do |all|
           index = all.index { |entry| entry.event_name == subscription.event_name && entry.subscriber == subscription.subscriber }
           index ? all.dup.tap { |copy| copy[index] = subscription } : all + [ subscription ]

@@ -28,6 +28,11 @@ Rails.application.routes.draw do
       draw(:appointments_public)
     end
 
+    # Provider webhooks (anonymous, signed by the provider).
+    scope path: "webhooks" do
+      draw(:notifications_webhooks)
+    end
+
     # Files: only the proxy of a rendered branding variant, under /api so the proxy reaches Rails.
     scope path: "storage" do
       draw(:tenancy_storage)

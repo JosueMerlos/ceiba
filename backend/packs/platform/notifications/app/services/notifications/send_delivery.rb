@@ -21,9 +21,11 @@ module Notifications
     def send_with(delivery, company, contact, channel)
       return finish(delivery, "skipped_no_consent") if Purposes.requires_consent?(delivery.purpose) && !consented?(delivery, company)
       return finish(delivery, "skipped_no_address") if contact.nil? || contact.archived || channel.address_for(contact).blank?
+      return finish(delivery, "skipped_obsolete") unless SendGuards.allow?(info(delivery))
 
-      message = Templates.render(company:, key: delivery.template_key, channel: channel.key, data: data_for(delivery, contact))
+      message = channel.render(company:, key: delivery.template_key, data: data_for(delivery, contact))
       message_id = channel.deliver(delivery:, contact:, message:)
+      channel.after_sent(delivery:, contact:, message_id:)
       finish(delivery, "sent", provider: channel.provider, provider_message_id: message_id, sent_at: Time.current)
     rescue TemplateDataMissing
       finish(delivery, "failed", error_code: "template_data_missing")
@@ -35,9 +37,14 @@ module Notifications
       Consent.current(company:, customer: delivery.customer_id, purpose: delivery.purpose, channel: delivery.channel).present?
     end
 
+    def info(delivery)
+      DeliveryInfo.new(id: delivery.id, company_id: delivery.company_id, customer_id: delivery.customer_id, template_key: delivery.template_key,
+                       idempotency_key: delivery.idempotency_key)
+    end
+
     def data_for(delivery, contact) = delivery.data.merge("customer_first_name" => contact.full_name.split.first.to_s)
 
     def finish(delivery, status, **attributes) = delivery.update!(status:, payload: nil, **attributes)
-    private_class_method :send_with, :consented?, :data_for, :finish
+    private_class_method :send_with, :consented?, :info, :data_for, :finish
   end
 end

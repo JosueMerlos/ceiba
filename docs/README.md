@@ -37,7 +37,7 @@
 | [`13-privacy-ley-787`](architecture/13-privacy-ley-787.md) | Ley 787: consentimientos, derechos, checklist legal |
 | [`14-notifications`](architecture/14-notifications.md) | Pack de notificaciones: `deliver`, consentimientos, canales, plantillas y entregas |
 | **Dominio** | [glosario](domain/glossary.md) · [citas](domain/appointments.md) |
-| **Playbooks** | [agregar un módulo](playbooks/add-a-module.md) · [dar de alta una organización](playbooks/onboard-an-organization.md) |
+| **Playbooks** | [agregar un módulo](playbooks/add-a-module.md) · [dar de alta una organización](playbooks/onboard-an-organization.md) · [WhatsApp y recordatorios](playbooks/whatsapp.md) |
 | **Decisiones** | [30 ADRs](adr/README.md) |
 | **Hoja de ruta** | [roadmap](roadmap/README.md): 5 fases y 33 hitos detallados (F0–F4) |
 | **Plantillas** | [hito](templates/milestone.md) · [ADR](templates/adr.md) |

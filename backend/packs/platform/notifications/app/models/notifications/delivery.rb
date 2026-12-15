@@ -4,7 +4,7 @@ module Notifications
   class Delivery < ApplicationRecord
     self.table_name = "deliveries"
 
-    STATUSES = %w[pending sent failed skipped_no_consent skipped_no_address].freeze
+    STATUSES = %w[pending sent failed skipped_no_consent skipped_no_address skipped_obsolete].freeze
 
     acts_as_tenant :organization, class_name: "Tenancy::Organization"
 

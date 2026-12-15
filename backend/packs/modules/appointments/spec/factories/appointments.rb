@@ -172,4 +172,14 @@ FactoryBot.define do
     price_minor { 20_000 }
     currency { "NIO" }
   end
+
+  factory :reminder_dispatch, class: "Appointments::ReminderDispatch" do
+    transient { appointment { association(:appointment, strategy: :create) } }
+
+    appointment_id { appointment.id }
+    company_id { appointment.company_id }
+    organization { appointment.organization }
+    sequence(:kind) { |n| "k#{n}" }
+    idempotency_key { "appointment:#{appointment_id}:#{kind}" }
+  end
 end

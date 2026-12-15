@@ -3,11 +3,23 @@ module Notifications
   # (texts in the pack's locale). Every {{variable}} must be in the data: a missing one raises TemplateDataMissing instead
   # of sending a message with a hole.
   module Templates
+    # What each template is for, which channels can carry it (in order of preference) and how many of them it uses:
+    # `:every` channel that can reach the customer, or only the `:first_consented` one. The purpose is the template's,
+    # never the caller's choice, so a reminder can never go out as a consent-free confirmation.
+    Kind = Data.define(:key, :purpose, :channels, :policy)
+    KINDS = [
+      Kind.new(key: "appointment_confirmation", purpose: "appointment_confirmation", channels: %w[whatsapp email], policy: :every),
+      Kind.new(key: "appointment_reminder", purpose: "appointment_reminders", channels: %w[whatsapp email], policy: :first_consented),
+      Kind.new(key: "appointment_attendance_confirmed", purpose: "appointment_reminders", channels: %w[whatsapp], policy: :every)
+    ].index_by(&:key).freeze
+    # Platform email texts (the pack's locale), copied into every new company. WhatsApp templates are Meta's and are not copied.
     DEFAULTS = { "appointment_confirmation" => %w[email], "appointment_reminder" => %w[email] }.freeze
     TEXT_FIELDS = %w[subject title intro footer_reason].freeze
     PLACEHOLDER = /\{\{\s*([a-z0-9_]+)\s*\}\}/
 
     module_function
+
+    def kind!(key) = KINDS.fetch(key.to_s) { raise UnknownTemplate, key }
 
     def available?(company:, key:, channel:)
       default?(key, channel) || Template.exists?(company_id: company.id, key:, channel:)

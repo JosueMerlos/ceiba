@@ -27,7 +27,10 @@ module Events
   #   Events.subscribe("platform.organization_provisioned.v1", as: "notifications.welcome", queue: "notifications") do |event|
   #     ...
   #   end
-  def self.subscribe(event_name, as:, queue: Subscriptions::DEFAULT_QUEUE, handler: nil, &block)
-    Subscriptions.register(event_name:, subscriber: as, handler: handler || block, queue:)
+  #
+  # `on_exhausted:` (optional) is called with the event, in its tenant context, when Sidekiq gives up on the delivery, so
+  # the subscriber can leave its own state final instead of waiting forever.
+  def self.subscribe(event_name, as:, queue: Subscriptions::DEFAULT_QUEUE, handler: nil, on_exhausted: nil, &block)
+    Subscriptions.register(event_name:, subscriber: as, handler: handler || block, queue:, on_exhausted:)
   end
 end

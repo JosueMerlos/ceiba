@@ -403,11 +403,13 @@ CREATE TABLE public.deliveries (
     sent_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    delivered_at timestamp(6) without time zone,
+    read_at timestamp(6) without time zone,
     CONSTRAINT chk_deliveries_channel CHECK ((((channel)::text = 'email'::text) OR ((channel)::text = 'whatsapp'::text))),
     CONSTRAINT chk_deliveries_idempotency_key_length CHECK (((length((idempotency_key)::text) >= 1) AND (length((idempotency_key)::text) <= 200))),
     CONSTRAINT chk_deliveries_payload_only_pending CHECK ((((status)::text = 'pending'::text) OR (payload IS NULL))),
     CONSTRAINT chk_deliveries_purpose CHECK ((((purpose)::text = 'appointment_reminders'::text) OR ((purpose)::text = 'appointment_confirmation'::text))),
-    CONSTRAINT chk_deliveries_status CHECK ((((status)::text = 'pending'::text) OR ((status)::text = 'sent'::text) OR ((status)::text = 'failed'::text) OR ((status)::text = 'skipped_no_consent'::text) OR ((status)::text = 'skipped_no_address'::text)))
+    CONSTRAINT chk_deliveries_status CHECK ((((status)::text = 'pending'::text) OR ((status)::text = 'sent'::text) OR ((status)::text = 'failed'::text) OR ((status)::text = 'skipped_no_consent'::text) OR ((status)::text = 'skipped_no_address'::text) OR ((status)::text = 'skipped_obsolete'::text)))
 );
 
 
@@ -666,6 +668,25 @@ CREATE TABLE public.professionals (
 
 
 --
+-- Name: reminder_dispatches; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reminder_dispatches (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    appointment_id uuid NOT NULL,
+    kind character varying NOT NULL,
+    idempotency_key character varying NOT NULL,
+    email_given boolean DEFAULT false NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_reminder_dispatches_idempotency_key_length CHECK (((length((idempotency_key)::text) >= 1) AND (length((idempotency_key)::text) <= 200))),
+    CONSTRAINT chk_reminder_dispatches_kind_length CHECK (((length((kind)::text) >= 1) AND (length((kind)::text) <= 40)))
+);
+
+
+--
 -- Name: resources; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -843,6 +864,39 @@ CREATE TABLE public.weekly_schedules (
     CONSTRAINT chk_ws_owner_type CHECK ((((owner_type)::text = 'branch'::text) OR ((owner_type)::text = 'professional'::text) OR ((owner_type)::text = 'resource'::text))),
     CONSTRAINT chk_ws_range CHECK ((starts_at_local < ends_at_local)),
     CONSTRAINT chk_ws_weekday CHECK (((weekday >= 0) AND (weekday <= 6)))
+);
+
+
+--
+-- Name: whatsapp_inbound_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.whatsapp_inbound_events (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    event_key character varying NOT NULL,
+    kind character varying NOT NULL,
+    payload text,
+    received_at timestamp(6) without time zone NOT NULL,
+    processed_at timestamp(6) without time zone,
+    CONSTRAINT chk_whatsapp_inbound_events_event_key CHECK (((length((event_key)::text) >= 1) AND (length((event_key)::text) <= 300))),
+    CONSTRAINT chk_whatsapp_inbound_events_kind CHECK ((((kind)::text = 'message'::text) OR ((kind)::text = 'status'::text)))
+);
+
+
+--
+-- Name: whatsapp_message_routes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.whatsapp_message_routes (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    provider_message_id character varying NOT NULL,
+    organization_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    delivery_id uuid NOT NULL,
+    recipient_digest character varying NOT NULL,
+    sent_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_whatsapp_message_routes_provider_message_id CHECK (((length((provider_message_id)::text) >= 1) AND (length((provider_message_id)::text) <= 255))),
+    CONSTRAINT chk_whatsapp_message_routes_recipient_digest CHECK ((length((recipient_digest)::text) = 64))
 );
 
 
@@ -1127,6 +1181,14 @@ ALTER TABLE ONLY public.professionals
 
 
 --
+-- Name: reminder_dispatches reminder_dispatches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT reminder_dispatches_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: resources resources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1383,6 +1445,14 @@ ALTER TABLE ONLY public.professionals
 
 
 --
+-- Name: reminder_dispatches uq_reminder_dispatches_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT uq_reminder_dispatches_organization_id_id UNIQUE (organization_id, id);
+
+
+--
 -- Name: resources uq_resources_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1436,6 +1506,22 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.weekly_schedules
     ADD CONSTRAINT weekly_schedules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: whatsapp_inbound_events whatsapp_inbound_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_inbound_events
+    ADD CONSTRAINT whatsapp_inbound_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: whatsapp_message_routes whatsapp_message_routes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_message_routes
+    ADD CONSTRAINT whatsapp_message_routes_pkey PRIMARY KEY (id);
 
 
 --
@@ -1681,6 +1767,27 @@ CREATE INDEX idx_time_offs_professional_ends ON public.time_offs USING btree (or
 --
 
 CREATE INDEX idx_time_offs_resource_ends ON public.time_offs USING btree (organization_id, resource_id, ends_at) WHERE (resource_id IS NOT NULL);
+
+
+--
+-- Name: idx_whatsapp_inbound_events_received_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_whatsapp_inbound_events_received_at ON public.whatsapp_inbound_events USING btree (received_at);
+
+
+--
+-- Name: idx_whatsapp_message_routes_recipient; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_whatsapp_message_routes_recipient ON public.whatsapp_message_routes USING btree (recipient_digest, sent_at);
+
+
+--
+-- Name: idx_whatsapp_message_routes_sent_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_whatsapp_message_routes_sent_at ON public.whatsapp_message_routes USING btree (sent_at);
 
 
 --
@@ -1957,6 +2064,20 @@ CREATE UNIQUE INDEX uq_ps_professional_service ON public.professional_services U
 
 
 --
+-- Name: uq_reminder_dispatches_appointment_kind; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_reminder_dispatches_appointment_kind ON public.reminder_dispatches USING btree (organization_id, company_id, appointment_id, kind);
+
+
+--
+-- Name: uq_reminder_dispatches_idempotency_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_reminder_dispatches_idempotency_key ON public.reminder_dispatches USING btree (organization_id, company_id, idempotency_key);
+
+
+--
 -- Name: uq_resources_org_branch_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2003,6 +2124,20 @@ CREATE UNIQUE INDEX uq_services_organization_id_company_id_id ON public.services
 --
 
 CREATE UNIQUE INDEX uq_srr_service_kind ON public.service_resource_requirements USING btree (service_id, kind);
+
+
+--
+-- Name: uq_whatsapp_inbound_events_event_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_whatsapp_inbound_events_event_key ON public.whatsapp_inbound_events USING btree (event_key);
+
+
+--
+-- Name: uq_whatsapp_message_routes_provider_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_whatsapp_message_routes_provider_message_id ON public.whatsapp_message_routes USING btree (provider_message_id);
 
 
 --
@@ -2523,6 +2658,30 @@ ALTER TABLE ONLY public.active_storage_attachments
 
 
 --
+-- Name: reminder_dispatches fk_reminder_dispatches_appointment; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT fk_reminder_dispatches_appointment FOREIGN KEY (organization_id, company_id, appointment_id) REFERENCES public.appointments(organization_id, company_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: reminder_dispatches fk_reminder_dispatches_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT fk_reminder_dispatches_company FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: reminder_dispatches fk_reminder_dispatches_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reminder_dispatches
+    ADD CONSTRAINT fk_reminder_dispatches_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: resources fk_resources_branch; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2648,6 +2807,14 @@ ALTER TABLE ONLY public.weekly_schedules
 
 ALTER TABLE ONLY public.weekly_schedules
     ADD CONSTRAINT fk_weekly_schedules_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: whatsapp_message_routes fk_whatsapp_message_routes_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_message_routes
+    ADD CONSTRAINT fk_whatsapp_message_routes_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
 
 
 --
@@ -2822,6 +2989,13 @@ CREATE POLICY tenant_isolation ON public.professionals USING ((organization_id =
 
 
 --
+-- Name: reminder_dispatches tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.reminder_dispatches USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: resources tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -2863,6 +3037,9 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214200000'),
+('20261214194528'),
+('20261214193813'),
 ('20261210120000'),
 ('20261210010231'),
 ('20261209200814'),
