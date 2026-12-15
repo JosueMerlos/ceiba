@@ -62,12 +62,22 @@ RSpec.describe "Webhook de WhatsApp" do
       end
     end
 
-    it "el mismo evento entregado dos veces se guarda y se procesa una sola vez", :aggregate_failures do
-      2.times { deliver }
+    it "el mismo evento entregado dos veces, ya procesado, se guarda y se procesa una sola vez", :aggregate_failures do
+      deliver
+      Notifications::WhatsappInboundJob.drain
+      deliver
 
       expect(response).to have_http_status(:ok)
       expect(events.count).to eq(2)
-      expect(Notifications::WhatsappInboundJob.jobs.size).to eq(2)
+      expect(Notifications::WhatsappInboundJob.jobs).to be_empty
+    end
+
+    it "un evento repetido que sigue sin procesar (su encolado falló) se vuelve a encolar" do
+      deliver
+      Notifications::WhatsappInboundJob.clear
+      deliver
+
+      expect(Notifications::WhatsappInboundJob.jobs.map { it["args"] }).to match_array(events.map { [ it.id ] })
     end
 
     it "los estados sucesivos de un mismo mensaje (entregado, leído) son eventos distintos" do

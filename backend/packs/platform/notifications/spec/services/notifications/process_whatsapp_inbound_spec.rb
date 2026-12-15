@@ -30,8 +30,8 @@ RSpec.describe Notifications::ProcessWhatsappInbound do
     end
   end
 
-  def process!(kind, key, payload)
-    event = Notifications::WhatsappInboundEvent.create!(event_key: key, kind:, payload:, received_at: Time.current)
+  def process!(kind, key, payload, received_at: Time.current)
+    event = Notifications::WhatsappInboundEvent.create!(event_key: key, kind:, payload:, received_at:)
     described_class.call(event.id)
     event.reload
   end
@@ -48,10 +48,10 @@ RSpec.describe Notifications::ProcessWhatsappInbound do
     process!("message", payload["id"], payload)
   end
 
-  def button!(context:, payload: "confirm_attendance")
+  def button!(context:, payload: "confirm_attendance", received_at: Time.current)
     message = { "from" => "50588001234", "id" => "wamid.IN#{SecureRandom.hex(4)}", "timestamp" => Time.current.to_i.to_s, "type" => "button",
                 "context" => { "from" => "15550001111", "id" => context }, "button" => { "payload" => payload, "text" => "Confirmo mi asistencia" } }
-    process!("message", message["id"], message)
+    process!("message", message["id"], message, received_at:)
   end
 
   it "procesa un evento una sola vez y borra su contenido", :aggregate_failures do
@@ -86,8 +86,17 @@ RSpec.describe Notifications::ProcessWhatsappInbound do
       expect(with_tenant(organization) { delivery.reload }).to have_attributes(status: "failed", error_code: "whatsapp_131047")
     end
 
-    it "el estado de un mensaje que nadie anotó se procesa sin efecto" do
-      event = process!("status", "wamid.UNKNOWN:delivered", { "id" => "wamid.UNKNOWN", "status" => "delivered", "timestamp" => "1765314060" })
+    it "el estado de un mensaje recién recibido sin ruta todavía se reintenta: su envío aún no ha confirmado", :aggregate_failures do
+      event = Notifications::WhatsappInboundEvent.create!(event_key: "wamid.EARLY:failed", kind: "status", received_at: Time.current,
+                                                          payload: { "id" => "wamid.EARLY", "status" => "failed", "timestamp" => "1765314060" })
+
+      expect { described_class.call(event.id) }.to raise_error(Notifications::ProcessWhatsappInbound::RouteNotYetKnown)
+      expect(event.reload).to have_attributes(processed_at: nil, payload: include("id" => "wamid.EARLY"))
+    end
+
+    it "el estado de un mensaje que nadie anotó, pasado el margen, se procesa sin efecto" do
+      event = process!("status", "wamid.UNKNOWN:delivered", { "id" => "wamid.UNKNOWN", "status" => "delivered", "timestamp" => "1765314060" },
+                       received_at: 11.minutes.ago)
 
       expect(event.processed_at).to be_present
     end
@@ -168,6 +177,16 @@ RSpec.describe Notifications::ProcessWhatsappInbound do
       expect([ whatsapp_consent.present?, whatsapp_consent(org: other, to: other_customer).present? ]).to eq([ true, false ])
     end
 
+    it "el cliente que ya no tiene ese número conserva su consentimiento (citando o no el mensaje)", :aggregate_failures do
+      quoted = sent!
+      with_tenant(organization) { customer.update!(phone_e164: "+50577009999") }
+
+      text!("BAJA")
+      text!("BAJA", context: quoted.provider_message_id)
+
+      expect(whatsapp_consent).to be_present
+    end
+
     it "un número al que nadie escribió se procesa sin efecto" do
       payload = { "from" => "50599999999", "id" => "wamid.NOBODY", "timestamp" => "1765314060", "type" => "text", "text" => { "body" => "BAJA" } }
 
@@ -193,10 +212,14 @@ RSpec.describe Notifications::ProcessWhatsappInbound do
                                   "idempotency_key" => delivery.idempotency_key, "reply" => "confirm_attendance")
     end
 
+    it "un botón recién recibido que cita un mensaje aún sin ruta se reintenta" do
+      expect { button!(context: "wamid.EARLY") }.to raise_error(Notifications::ProcessWhatsappInbound::RouteNotYetKnown)
+    end
+
     it "un botón de otra respuesta o sin mensaje citado conocido no publica nada" do
       delivery = sent!
       button!(context: delivery.provider_message_id, payload: "otra_cosa")
-      button!(context: "wamid.UNKNOWN")
+      button!(context: "wamid.UNKNOWN", received_at: 11.minutes.ago)
 
       expect(with_tenant(organization) { Events::OutboxEvent.where(name: "platform.notification_reply_received.v1").count }).to eq(0)
     end
