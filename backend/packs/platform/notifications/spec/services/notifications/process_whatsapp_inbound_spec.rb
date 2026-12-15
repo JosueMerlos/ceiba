@@ -94,6 +94,12 @@ RSpec.describe Notifications::ProcessWhatsappInbound do
       expect(event.reload).to have_attributes(processed_at: nil, payload: include("id" => "wamid.EARLY"))
     end
 
+    it "un estado «sent» recién recibido no espera a la ruta: no tiene efecto" do
+      event = process!("status", "wamid.EARLY:sent", { "id" => "wamid.EARLY", "status" => "sent", "timestamp" => "1765314060" })
+
+      expect(event.processed_at).to be_present
+    end
+
     it "el estado de un mensaje que nadie anotó, pasado el margen, se procesa sin efecto" do
       event = process!("status", "wamid.UNKNOWN:delivered", { "id" => "wamid.UNKNOWN", "status" => "delivered", "timestamp" => "1765314060" },
                        received_at: 11.minutes.ago)
