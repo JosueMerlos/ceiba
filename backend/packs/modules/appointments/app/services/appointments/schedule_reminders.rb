@@ -28,9 +28,15 @@ module Appointments
       candidates = Appointment.where(company_id: @company.id, branch_id: branch_ids, status: Appointment::UPCOMING_STATUSES,
                                      starts_at: (center - WINDOW)..(center + WINDOW))
                               .where(Appointment.arel_table[:starts_at].gt(@now))
-                              .where.not(id: ReminderDispatch.where(company_id: @company.id, kind: ReminderDispatch.reminder_kind(reminder["kind"])).select(:appointment_id))
+                              .where.not(already_dispatched(ReminderDispatch.reminder_kind(reminder["kind"])).arel.exists)
                               .to_a
       reachable(candidates)
+    end
+
+    # Correlated per candidate, so it rides the (appointment, kind) unique index instead of the company's whole history.
+    def already_dispatched(kind)
+      dispatches = ReminderDispatch.arel_table
+      ReminderDispatch.where(company_id: @company.id, kind:).where(dispatches[:appointment_id].eq(Appointment.arel_table[:id])).select(1)
     end
 
     def reachable(candidates)

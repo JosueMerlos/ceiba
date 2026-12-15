@@ -26,7 +26,9 @@ module Notifications
       end
       WhatsappInboundJob.perform_async(event.id)
     rescue ActiveRecord::RecordNotUnique
-      nil
+      # A redelivery of an event whose enqueue failed (Meta retried because we answered 500) must not be lost.
+      pending = WhatsappInboundEvent.find_by(event_key: key, processed_at: nil)
+      WhatsappInboundJob.perform_async(pending.id) if pending
     end
     private_class_method :changes, :record
   end

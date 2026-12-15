@@ -7,6 +7,11 @@ module Notifications
   #   - the «Confirmo mi asistencia» button publishes platform.notification_reply_received.v1 for the quoted delivery.
   # Every effect is idempotent, so a retried job repeats nothing.
   module ProcessWhatsappInbound
+    # Meta can report on a message before the transaction that sent it commits its route: a young event without a route
+    # is retried; past this margin the message is simply not ours.
+    ROUTE_GRACE = 10.minutes
+    class RouteNotYetKnown < StandardError; end
+
     OPT_OUT_WORDS = %w[BAJA STOP].freeze
     REPLY_EVENT = "platform.notification_reply_received.v1".freeze
     REPLIES = [ WhatsappTemplates::CONFIRM_ATTENDANCE ].freeze
@@ -18,12 +23,12 @@ module Notifications
       return if event.nil? || event.processed_at
 
       payload = event.payload.to_h
-      event.kind == "status" ? status(payload) : message(payload, event.event_key)
+      event.kind == "status" ? status(payload, event) : message(payload, event)
       event.update!(processed_at: Time.current, payload: nil)
     end
 
-    def status(payload)
-      route = WhatsappMessageRoute.find_by(provider_message_id: payload["id"])
+    def status(payload, event)
+      route = route_for(payload["id"], event)
       return unless route
 
       within(route) do
@@ -43,32 +48,42 @@ module Notifications
       end
     end
 
-    def message(payload, key)
+    def message(payload, event)
       case payload["type"]
-      when "text" then opt_out(payload, key) if opt_out?(payload.dig("text", "body"))
-      when "button" then reply(payload) if REPLIES.include?(payload.dig("button", "payload"))
+      when "text" then opt_out(payload, event.event_key) if opt_out?(payload.dig("text", "body"))
+      when "button" then reply(payload, event) if REPLIES.include?(payload.dig("button", "payload"))
       end
+    end
+
+    def route_for(message_id, event)
+      route = WhatsappMessageRoute.find_by(provider_message_id: message_id) if message_id
+      raise RouteNotYetKnown if route.nil? && message_id && event.received_at > ROUTE_GRACE.ago
+
+      route
     end
 
     def opt_out?(text) = OPT_OUT_WORDS.include?(I18n.transliterate(text.to_s).upcase.gsub(/[^A-Z]/, ""))
 
+    # Only a customer who still has the sender's number: a number given to someone else does not opt out its old owner.
     def opt_out(payload, key)
-      opt_out_routes(payload).group_by(&:organization_id).each_value do |routes|
+      sender = RecipientDigest.call(payload["from"])
+      return unless sender
+
+      opt_out_routes(payload, sender).group_by(&:organization_id).each_value do |routes|
         within(routes.first) do
           Delivery.where(id: routes.map(&:delivery_id)).distinct.pluck(:company_id, :customer_id).each do |company_id, customer_id|
-            revoke(Tenancy::Directory.company!(company_id), customer_id, key)
+            company = Tenancy::Directory.company!(company_id)
+            contact = Customers::Contact.find(id: customer_id, company:)
+            revoke(company, customer_id, key) if contact && RecipientDigest.call(contact.phone_e164) == sender
           end
         end
       end
     end
 
     # The quoted message's route if known; otherwise every company that wrote to that number within the route retention.
-    def opt_out_routes(payload)
+    def opt_out_routes(payload, sender)
       quoted = WhatsappMessageRoute.find_by(provider_message_id: payload.dig("context", "id")) if payload.dig("context", "id")
-      return [ quoted ] if quoted
-
-      digest = RecipientDigest.call(payload["from"])
-      digest ? WhatsappMessageRoute.recent_for(digest).to_a : []
+      quoted ? [ quoted ] : WhatsappMessageRoute.recent_for(sender).to_a
     end
 
     def revoke(company, customer_id, message_id)
@@ -80,8 +95,8 @@ module Notifications
       nil
     end
 
-    def reply(payload)
-      route = WhatsappMessageRoute.find_by(provider_message_id: payload.dig("context", "id"))
+    def reply(payload, event)
+      route = route_for(payload.dig("context", "id"), event)
       return unless route
 
       within(route) do
@@ -99,6 +114,6 @@ module Notifications
     end
 
     def timestamp(payload) = Time.zone.at(Integer(payload["timestamp"], exception: false) || Time.current.to_i)
-    private_class_method :status, :receipt, :message, :opt_out?, :opt_out, :opt_out_routes, :revoke, :reply, :within, :timestamp
+    private_class_method :status, :receipt, :message, :route_for, :opt_out?, :opt_out, :opt_out_routes, :revoke, :reply, :within, :timestamp
   end
 end

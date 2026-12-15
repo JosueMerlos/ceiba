@@ -64,6 +64,8 @@ RSpec.describe "Webhook de WhatsApp" do
 
     it "el mismo evento entregado dos veces, ya procesado, se guarda y se procesa una sola vez", :aggregate_failures do
       deliver
+      # Past the route grace period: the status of an unknown message is then processed without effect.
+      events.update_all(received_at: 11.minutes.ago)
       Notifications::WhatsappInboundJob.drain
       deliver
 
