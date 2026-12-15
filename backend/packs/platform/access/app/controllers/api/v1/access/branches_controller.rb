@@ -34,6 +34,14 @@ module Api
           render json: { data: ::Tenancy::BranchSerializer.new(branch).serializable_hash }
         end
 
+        # Name, address and phone only. `time_zone` is read just so that sending it is refused instead of silently dropped.
+        def update
+          branch = Current.context.branch
+          authorize branch, :update?, policy_class: ::Access::BranchPolicy
+          branch = ::Access::UpdateBranch.call(branch:, attributes: update_params)
+          render json: { data: ::Tenancy::BranchSerializer.new(branch).serializable_hash }
+        end
+
         private
 
         # The permission is asked on the branch as it would be created, before anything is written.
@@ -42,6 +50,13 @@ module Api
         end
 
         # time_zone is required: an omitted key is validated as nil (422) instead of silently taking the column default.
+        # An empty address or phone clears it: a blank string is never a valid stored value.
+        def update_params
+          typed_params(name: String, time_zone: String, address: String, phone_e164: String).to_h do |key, value|
+            [ key, %i[address phone_e164].include?(key) ? value.presence : value ]
+          end
+        end
+
         def branch_params = { time_zone: nil }.merge(typed_params(name: String, time_zone: String, address: String, phone_e164: String))
       end
     end

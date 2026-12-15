@@ -132,5 +132,15 @@ OpenapiComponents.register(
     },
     required: %i[name time_zone],
     additionalProperties: false
+  },
+  BranchUpdate: {
+    type: :object,
+    description: "Edición de una sucursal: solo cambia lo enviado. La zona horaria no se cambia (se elige al crear).",
+    properties: {
+      name: { type: :string },
+      address: { type: :string, nullable: true, description: "Vacío o null la borra" },
+      phone_e164: { type: :string, nullable: true, example: "+50588887777", description: "E.164; vacío o null lo borra" }
+    },
+    additionalProperties: false
   }
 )

@@ -5798,7 +5798,80 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edita el nombre, la dirección y el teléfono de una sucursal
+         * @description Exige `platform.branch.update` en la sucursal. Solo cambia lo enviado: `name`, `address` y `phone_e164` (E.164); `address` o `phone_e164` vacíos o `null` los borran. La zona horaria solo se elige al crear: enviar `time_zone` responde 422 con el campo `time_zone`. Un nombre vacío o un teléfono que no es E.164 responden 422 con su campo.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `csrf_token` de la sesión (login o GET /auth/session) */
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    /** @description ID de la sucursal */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BranchUpdate"];
+                };
+            };
+            responses: {
+                /** @description el org_admin edita la sucursal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Branch"];
+                        };
+                    };
+                };
+                /** @description sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description el professional de esa sucursal no puede editarla y nada cambia */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description una sucursal de otra organización */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description la zona horaria no se cambia: error en time_zone y nada cambia */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/organizations/{organization_id}/companies/{company_id}/branding": {
@@ -6535,6 +6608,17 @@ export interface components {
              * @example America/Managua
              */
             time_zone: string;
+        };
+        /** @description Edición de una sucursal: solo cambia lo enviado. La zona horaria no se cambia (se elige al crear). */
+        BranchUpdate: {
+            /** @description Vacío o null la borra */
+            address?: string | null;
+            name?: string;
+            /**
+             * @description E.164; vacío o null lo borra
+             * @example +50588887777
+             */
+            phone_e164?: string | null;
         };
         /** @description Marca de una empresa. Todo valor es null mientras no se personalice: aplica la paleta de la plataforma. */
         Branding: {

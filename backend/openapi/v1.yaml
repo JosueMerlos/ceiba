@@ -620,6 +620,22 @@ components:
       - name
       - time_zone
       type: object
+    BranchUpdate:
+      additionalProperties: false
+      description: 'Edición de una sucursal: solo cambia lo enviado. La zona horaria no se cambia (se elige al crear).'
+      properties:
+        address:
+          description: Vacío o null la borra
+          nullable: true
+          type: string
+        name:
+          type: string
+        phone_e164:
+          description: E.164; vacío o null lo borra
+          example: "+50588887777"
+          nullable: true
+          type: string
+      type: object
     Branding:
       additionalProperties: false
       description: 'Marca de una empresa. Todo valor es null mientras no se personalice: aplica la paleta de la plataforma.'
@@ -7573,6 +7589,63 @@ paths:
       schema:
         format: uuid
         type: string
+    patch:
+      description: 'Exige `platform.branch.update` en la sucursal. Solo cambia lo enviado: `name`, `address` y `phone_e164` (E.164); `address` o `phone_e164` vacíos o `null` los borran. La zona horaria solo se elige al crear: enviar `time_zone` responde 422 con el campo `time_zone`. Un nombre vacío o un teléfono que no es E.164 responden 422 con su campo.'
+      parameters:
+      - description: "`csrf_token` de la sesión (login o GET /auth/session)"
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/BranchUpdate"
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Branch"
+                required:
+                - data
+                type: object
+          description: el org_admin edita la sucursal
+        '401':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin sesión válida
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: el professional de esa sucursal no puede editarla y nada cambia
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: una sucursal de otra organización
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/ValidationProblem"
+          description: 'la zona horaria no se cambia: error en time_zone y nada cambia'
+      security:
+      - cookieAuth: []
+      summary: Edita el nombre, la dirección y el teléfono de una sucursal
+      tags:
+      - Sucursales
   "/api/v1/organizations/{organization_id}/companies/{company_id}/branding":
     get:
       description: 'Exige `platform.branding.update` (org_admin y company_manager de la empresa). Una empresa fuera del alcance del usuario responde 404; una visible sin el permiso, 403. Los campos sin personalizar son `null`: se usa la paleta de la plataforma.'
