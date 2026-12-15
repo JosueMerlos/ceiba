@@ -1,6 +1,9 @@
 import { Button, cn } from "@ceiba/ui";
 import type { ComponentProps, ReactNode } from "react";
+import { initials } from "../../../platform/shell/initials";
+import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { CatalogAside } from "./catalog-aside";
+import { CatalogDetailScreen } from "./catalog-detail-screen";
 
 export interface CatalogDetail {
   label: string;
@@ -21,9 +24,16 @@ interface CatalogDetailPanelProps {
   footer?: ReactNode;
   /** Sections below the facts: who provides it, hours, absences, the branch's own values. */
   children?: ReactNode;
+  /** The page title, shown next to the phone's Back. */
+  listTitle: string;
+  /** A round avatar (people) instead of a square one (things). */
+  round?: boolean;
 }
 
-/** Floating read view of one catalog row. Editing never happens here: it opens the entity's modal. */
+/**
+ * Read view of one catalog row: a floating card on a computer, the whole screen on a phone. Editing never happens here:
+ * it opens the entity's form. Without a footer action the phone says it is read only.
+ */
 export function CatalogDetailPanel({
   id,
   title,
@@ -32,7 +42,27 @@ export function CatalogDetailPanel({
   details,
   footer,
   children,
+  listTitle,
+  round,
 }: CatalogDetailPanelProps) {
+  const compact = useCompactScreen();
+  if (compact) {
+    return (
+      <CatalogDetailScreen
+        listTitle={listTitle}
+        title={title}
+        subtitle={subtitle}
+        avatar={initials(title)}
+        round={round}
+        details={details}
+        action={footer}
+        readOnly={footer === undefined}
+        onBack={onClose}
+      >
+        {children}
+      </CatalogDetailScreen>
+    );
+  }
   return (
     <CatalogAside id={id} title={title} subtitle={subtitle} onClose={onClose} footer={footer}>
       {details.length > 0 ? (
@@ -53,14 +83,15 @@ export function CatalogDetailPanel({
   );
 }
 
-/** The card's single footer action, as wide as the card. */
+/** The detail's single action: as wide as the card, or the phone's main button fixed at the bottom. */
 export function CatalogPanelAction(props: Omit<ComponentProps<typeof Button>, "variant" | "type">) {
+  const compact = useCompactScreen();
   return (
     <Button
       {...props}
       type="button"
-      variant="outline"
-      className={cn("h-9 w-full rounded-[10px] font-semibold", props.className)}
+      variant={compact ? "default" : "outline"}
+      className={cn(!compact && "h-9 w-full rounded-[10px] font-semibold", props.className)}
     />
   );
 }

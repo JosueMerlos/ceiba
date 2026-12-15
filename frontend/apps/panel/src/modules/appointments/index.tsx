@@ -29,17 +29,17 @@ export const appointments: ModuleManifest = {
       element: lazyPage(load, "SummaryPage", namespaces),
     },
     {
-      path: "services",
+      path: "services/:id?",
       permissions: ["appointments.service.read"],
       element: lazyPage(load, "ServicesPage", namespaces),
     },
     {
-      path: "professionals",
+      path: "professionals/:id?",
       permissions: ["appointments.professional.read"],
       element: lazyPage(load, "ProfessionalsPage", namespaces),
     },
     {
-      path: "resources",
+      path: "resources/:id?",
       permissions: ["appointments.resource.read"],
       element: lazyPage(load, "ResourcesPage", namespaces),
     },

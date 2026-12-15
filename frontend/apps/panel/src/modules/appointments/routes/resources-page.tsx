@@ -1,5 +1,7 @@
 import { useTranslation } from "@ceiba/i18n";
 import { PageHeader, toast } from "@ceiba/ui";
+import { initials } from "../../../platform/shell/initials";
+import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { ContextBranchGate } from "../../../platform/context/context-branch-gate";
 import { useCan } from "../../../platform/permissions/can";
 import type { Branch } from "../api/catalog";
@@ -9,15 +11,16 @@ import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-de
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { OwnerBranchReadSections } from "../components/owner-sections";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
-import { CatalogHeaderActions } from "../components/catalog-header-actions";
+import { CatalogPageHeader } from "../components/catalog-header-actions";
+import { CatalogRowList } from "../components/catalog-row-list";
+import { LeaveConfirm } from "../components/leave-confirm";
 import {
   EditResourceDialog,
   NewResourceDialog,
   useResourceSections,
 } from "../components/resource-dialog";
 import { ResourcesTable } from "../components/resources-table";
-import { useEditingDialog } from "../lib/use-editing-dialog";
-import { useEntityPanel } from "../lib/use-entity-panel";
+import { useCatalogRoute } from "../lib/use-catalog-route";
 
 /** Resources belong to a branch: under "All branches" (several of them) the page asks to pick one up top. */
 export function ResourcesPage() {
@@ -44,65 +47,89 @@ function BranchResources({ branch }: { branch: Branch }) {
 
   const resources = useResourcesQuery(branch.id);
   const archive = useArchiveResource(branch.id);
-  const list = resources.data?.data ?? [];
-  const panel = useEntityPanel(list);
-  const { selected } = panel;
-  const dialog = useEditingDialog(list);
+  const compact = useCompactScreen();
+  const route = useCatalogRoute(resources.data?.data, {
+    base: "/resources",
+    canCreate: canManage,
+    canEdit,
+  });
+  const { selected } = route;
+  // On a phone the detail takes the whole screen: the list behind it is not rendered.
+  const listHidden = compact && selected !== undefined;
 
   return (
     <>
-      <PageHeader
-        title={t("catalog.resources.title")}
-        description={t("catalog.resources.description")}
-        actions={
-          <CatalogHeaderActions
-            canManage={canManage}
-            canEdit={canEdit}
-            newLabel={t("catalog.resources.new")}
-            onNew={dialog.openNew}
-          />
-        }
-      />
+      {listHidden ? null : (
+        <CatalogPageHeader
+          title={t("catalog.resources.title")}
+          description={t("catalog.resources.description")}
+          canManage={canManage}
+          canEdit={canEdit}
+          newLabel={t("catalog.resources.new")}
+          onNew={route.openNew}
+        />
+      )}
 
-      <QueryBoundary
-        query={resources}
-        isEmpty={(result) => result.data.length === 0}
-        empty={
-          <EmptyState
-            title={t("catalog.resources.empty.title")}
-            description={
-              canManage
-                ? t("catalog.resources.empty.description")
-                : t("catalog.resources.empty.readOnlyDescription")
-            }
-            action={
-              canManage
-                ? { label: t("catalog.resources.empty.action"), onClick: dialog.openNew }
-                : undefined
-            }
-          />
-        }
-      >
-        {(result) => (
-          <ResourcesTable
-            resources={result.data}
-            selectedId={selected?.id ?? null}
-            canManage={canManage}
-            onSelect={panel.select}
-            onArchive={(resource: Resource) =>
-              archive.mutate(resource.id, {
-                onSuccess: () => toast.success(t("catalog.resources.archived")),
-              })
-            }
-          />
-        )}
-      </QueryBoundary>
+      {listHidden ? null : (
+        <QueryBoundary
+          query={resources}
+          isEmpty={(result) => result.data.length === 0}
+          empty={
+            <EmptyState
+              title={t("catalog.resources.empty.title")}
+              description={
+                canManage
+                  ? t("catalog.resources.empty.description")
+                  : t("catalog.resources.empty.readOnlyDescription")
+              }
+              action={
+                canManage
+                  ? { label: t("catalog.resources.empty.action"), onClick: route.openNew }
+                  : undefined
+              }
+            />
+          }
+        >
+          {(result) =>
+            compact ? (
+              <CatalogRowList
+                label={t("catalog.resources.title")}
+                rows={result.data.map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  meta: t(`catalog.resources.kinds.${item.kind}`),
+                  badge: item.active ? undefined : t("catalog.resources.status.paused"),
+                }))}
+                searchLabel={t("catalog.resources.search")}
+                noun={t("catalog.resources.one")}
+                initialsOf={initials}
+                onSelect={route.select}
+                newLabel={canManage ? t("catalog.resources.new") : undefined}
+                onNew={route.openNew}
+              />
+            ) : (
+              <ResourcesTable
+                resources={result.data}
+                selectedId={selected?.id ?? null}
+                canManage={canManage}
+                onSelect={route.select}
+                onArchive={(resource: Resource) =>
+                  archive.mutate(resource.id, {
+                    onSuccess: () => toast.success(t("catalog.resources.archived")),
+                  })
+                }
+              />
+            )
+          }
+        </QueryBoundary>
+      )}
 
       {selected ? (
         <CatalogDetailPanel
           id="resource-panel"
           title={selected.name}
-          onClose={panel.close}
+          listTitle={t("catalog.resources.title")}
+          onClose={route.close}
           subtitle={t(`catalog.resources.kinds.${selected.kind}`)}
           details={
             selected.active
@@ -116,7 +143,7 @@ function BranchResources({ branch }: { branch: Branch }) {
           }
           footer={
             canEdit ? (
-              <CatalogPanelAction onClick={() => dialog.openEdit(selected)}>
+              <CatalogPanelAction onClick={() => route.openEdit(selected)}>
                 {t("catalog.resources.edit")}
               </CatalogPanelAction>
             ) : undefined
@@ -132,16 +159,22 @@ function BranchResources({ branch }: { branch: Branch }) {
         </CatalogDetailPanel>
       ) : null}
 
-      {dialog.creating ? (
-        <NewResourceDialog branch={branch} onOpenChange={dialog.onOpenChange} />
-      ) : null}
-      {dialog.edited ? (
-        <EditResourceDialog
+      {route.creating ? (
+        <NewResourceDialog
           branch={branch}
-          resource={dialog.edited}
-          onOpenChange={dialog.onOpenChange}
+          onOpenChange={route.onOpenChange}
+          onDirtyChange={route.setFormDirty}
         />
       ) : null}
+      {route.edited ? (
+        <EditResourceDialog
+          branch={branch}
+          resource={route.edited}
+          onOpenChange={route.onOpenChange}
+          onDirtyChange={route.setFormDirty}
+        />
+      ) : null}
+      <LeaveConfirm blocker={route.blocker} />
     </>
   );
 }

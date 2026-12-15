@@ -276,6 +276,12 @@ export const appointments = {
     readOnly: "Solo puede consultar esta información.",
     readOnlyBadge: "Solo lectura",
     loadError: "No se pudo cargar la información.",
+    mobile: {
+      backToList: "Volver a la lista",
+      open: "Ver {{name}}",
+      readOnlyNotice: "Solo lectura: quien administra la empresa puede cambiarlo.",
+      noMatches: "Ningún {{one}} coincide con la búsqueda.",
+    },
     branchScope: {
       resources: "los recursos de una sucursal",
       agenda: "la agenda de una sucursal",
@@ -287,6 +293,8 @@ export const appointments = {
       title: "Servicios",
       description: "Lo que sus clientes pueden reservar: duración, precio y tiempo de preparación.",
       new: "Nuevo servicio",
+      one: "servicio",
+      search: "Buscar un servicio",
       filtersLabel: "Estado de los servicios",
       filters: { active: "Activos", paused: "Pausados", archived: "Archivados" },
       empty: {
@@ -465,6 +473,11 @@ export const appointments = {
         to: "Hasta",
         done: "Listo",
       },
+      sheet: {
+        title: "Franja del {{day}}",
+        add: "Franja",
+        slotLabel: "Editar la franja del {{day}}: {{range}}",
+      },
       slotRange: "{{start}} – {{end}}",
       declared: "Declarado: {{week}}",
       summaryLine: "{{days}} {{hours}}",
@@ -555,6 +568,8 @@ export const appointments = {
     },
     professionals: {
       title: "Profesionales",
+      one: "profesional",
+      search: "Buscar un profesional",
       description:
         "Quienes atienden a sus clientes: los servicios que prestan, sus sucursales y su horario.",
       new: "Nuevo profesional",
@@ -636,6 +651,8 @@ export const appointments = {
     },
     resources: {
       title: "Recursos",
+      one: "recurso",
+      search: "Buscar un recurso",
       description: "Sillones, salas y equipos de la sucursal que se reservan junto con la cita.",
       new: "Nuevo recurso",
       empty: {

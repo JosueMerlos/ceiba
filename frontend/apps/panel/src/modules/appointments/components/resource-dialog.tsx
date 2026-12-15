@@ -1,9 +1,10 @@
 import { useTranslation } from "@ceiba/i18n";
-import { FormDialog, toast } from "@ceiba/ui";
+import { toast } from "@ceiba/ui";
 import { Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useCan } from "../../../platform/permissions/can";
 import { initials } from "../../../platform/shell/initials";
+import { ResponsiveFormDialog } from "../../../platform/ui/responsive-form-dialog";
 import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";
 import type { Branch } from "../api/catalog";
 import { resourceOwnerApi, useOwnerReads, useOwnerWrites } from "../api/owners";
@@ -30,18 +31,21 @@ export function useResourceSections(): Section[] {
 interface ResourceDialogProps {
   branch: Branch;
   onOpenChange(open: boolean): void;
+  /** Whether the open section has unsaved changes (the page holds the browser's Back while it does). */
+  onDirtyChange?(dirty: boolean): void;
 }
 
 /**
  * Creating a resource: the data creates it and the weekly hours follow as an optional step (absences are added later,
  * when editing). Going back and continuing again updates the resource already created, never a second one.
  */
-export function NewResourceDialog({ branch, onOpenChange }: ResourceDialogProps) {
+export function NewResourceDialog({ branch, onOpenChange, onDirtyChange }: ResourceDialogProps) {
   const { t } = useTranslation(["appointments", "common"]);
   const labels = useFormDialogLabels();
   const steps = useResourceSections().filter((id) => id !== "timeOffs");
   const formId = useId();
   const flow = useCreationSteps<Section, Resource>(steps, () => onOpenChange(false));
+  useEffect(() => onDirtyChange?.(flow.dirty), [flow.dirty, onDirtyChange]);
   const { step, created } = flow;
 
   const create = useCreateResource(branch.id);
@@ -59,7 +63,7 @@ export function NewResourceDialog({ branch, onOpenChange }: ResourceDialogProps)
     });
 
   return (
-    <FormDialog
+    <ResponsiveFormDialog
       open
       onOpenChange={onOpenChange}
       {...labels.steps}
@@ -101,7 +105,7 @@ export function NewResourceDialog({ branch, onOpenChange }: ResourceDialogProps)
           onSaved={flow.next}
         />
       ) : null}
-    </FormDialog>
+    </ResponsiveFormDialog>
   );
 }
 
@@ -110,6 +114,7 @@ export function EditResourceDialog({
   branch,
   resource,
   onOpenChange,
+  onDirtyChange,
 }: ResourceDialogProps & { resource: Resource }) {
   const { t } = useTranslation(["appointments", "common"]);
   const labels = useFormDialogLabels();
@@ -117,6 +122,7 @@ export function EditResourceDialog({
   const formId = useId();
   const [tab, setTab] = useState<Section>(sections[0] ?? "data");
   const [dirty, setDirty] = useState(false);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const update = useUpdateResource(branch.id);
   const reads = useOwnerReads(resourceOwnerApi, branch.id, resource.id, {
@@ -139,7 +145,7 @@ export function EditResourceDialog({
   const label = (id: Section) => t(`catalog.resources.sections.${id}`);
 
   return (
-    <FormDialog
+    <ResponsiveFormDialog
       open
       onOpenChange={onOpenChange}
       {...labels.tabs}
@@ -185,6 +191,6 @@ export function EditResourceDialog({
           onDirtyChange={setDirty}
         />
       ) : null}
-    </FormDialog>
+    </ResponsiveFormDialog>
   );
 }

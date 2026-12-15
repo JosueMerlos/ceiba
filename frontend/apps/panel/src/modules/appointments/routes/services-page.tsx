@@ -5,7 +5,7 @@ import {
   useTranslation,
   type TFunction,
 } from "@ceiba/i18n";
-import { PageHeader, ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
+import { ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
 import { useMemo, useState } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
@@ -23,12 +23,15 @@ import { useEveryProfessionalQuery } from "../api/professionals";
 import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
-import { CatalogHeaderActions } from "../components/catalog-header-actions";
+import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { ServiceDialog } from "../components/service-dialog";
 import { ServiceVariationDialog } from "../components/service-variation-dialog";
 import { ServicesTable } from "../components/services-table";
-import { useEditingDialog } from "../lib/use-editing-dialog";
-import { useEntityPanel } from "../lib/use-entity-panel";
+import { CatalogRowList } from "../components/catalog-row-list";
+import { LeaveConfirm } from "../components/leave-confirm";
+import { useCatalogRoute } from "../lib/use-catalog-route";
+import { initials } from "../../../platform/shell/initials";
+import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { ServiceOverrideSection } from "./service-override-section";
 
 const FILTERS: readonly ServiceFilter[] = ["active", "paused", "archived"];
@@ -59,9 +62,13 @@ export function ServicesPage() {
   const [variation, setVariation] = useState<Service | null>(null);
 
   const list = services.data?.data;
-  const panel = useEntityPanel(list ?? []);
-  const dialog = useEditingDialog(list ?? []);
-  const { selected } = panel;
+  const compact = useCompactScreen();
+  const route = useCatalogRoute(list, {
+    base: "/services",
+    canCreate: canManage,
+    canEdit: canManage,
+  });
+  const { selected } = route;
   // Only to name who provides the open service: asked once a service is open, and never by whoever cannot read
   // professionals. Every page, so a large team is not cut at the first one.
   const professionals = useEveryProfessionalQuery({
@@ -92,7 +99,7 @@ export function ServicesPage() {
 
   const changeFilter = (next: string) => {
     setFilter(next as ServiceFilter);
-    panel.close();
+    if (selected) route.close();
   };
 
   const archiveService = (service: Service) =>
@@ -100,55 +107,94 @@ export function ServicesPage() {
   const restoreService = (service: Service) =>
     restore.mutate(service.id, { onSuccess: () => toast.success(t("catalog.services.restored")) });
 
+  const filterChips = (
+    <ToggleGroup
+      value={filter}
+      onValueChange={changeFilter}
+      aria-label={t("catalog.services.filtersLabel")}
+      className={compact ? "flex-nowrap overflow-x-auto" : "mb-4"}
+    >
+      {filters.map((item) => (
+        <ToggleGroupItem key={item} value={item}>
+          {t(`catalog.services.filters.${item}`)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+  // On a phone the detail takes the whole screen: the list behind it is not rendered.
+  const listHidden = compact && selected !== undefined;
+
   return (
     <>
-      <PageHeader
-        title={t("catalog.services.title")}
-        description={t("catalog.services.description")}
-        actions={
-          <CatalogHeaderActions
-            canManage={canManage}
-            canEdit={canManage}
-            newLabel={t("catalog.services.new")}
-            onNew={dialog.openNew}
-          />
-        }
-      />
+      {listHidden ? null : (
+        <CatalogPageHeader
+          title={t("catalog.services.title")}
+          description={t("catalog.services.description")}
+          canManage={canManage}
+          canEdit={canManage}
+          newLabel={t("catalog.services.new")}
+          onNew={route.openNew}
+        />
+      )}
 
-      <ToggleGroup
-        value={filter}
-        onValueChange={changeFilter}
-        aria-label={t("catalog.services.filtersLabel")}
-        className="mb-4"
-      >
-        {filters.map((item) => (
-          <ToggleGroupItem key={item} value={item}>
-            {t(`catalog.services.filters.${item}`)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      {compact || listHidden ? null : filterChips}
 
-      <QueryBoundary
-        query={services}
-        isEmpty={(result) => result.data.length === 0}
-        empty={<ServicesEmpty filter={filter} canManage={canManage} onAdd={dialog.openNew} />}
-      >
-        {(result) => (
-          <ServicesTable
-            services={result.data}
-            selectedId={selected?.id ?? null}
-            canManage={canManage}
-            variations={
-              allBranches && companyOverrides.data
-                ? { byService: companyOverrides.data, onShow: setVariation }
-                : undefined
-            }
-            onSelect={panel.select}
-            onArchive={archiveService}
-            onRestore={restoreService}
-          />
-        )}
-      </QueryBoundary>
+      {listHidden ? null : (
+        <QueryBoundary
+          query={services}
+          isEmpty={(result) => result.data.length === 0}
+          empty={
+            <>
+              {compact ? <div className="mb-3">{filterChips}</div> : null}
+              <ServicesEmpty filter={filter} canManage={canManage} onAdd={route.openNew} />
+            </>
+          }
+        >
+          {(result) =>
+            compact ? (
+              <CatalogRowList
+                label={t("catalog.services.title")}
+                rows={result.data.map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  meta: [
+                    item.category,
+                    formatDuration(item.duration_minutes),
+                    formatMinor(item.price_minor, item.currency),
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  badge:
+                    statusOf(item) === "active"
+                      ? undefined
+                      : t(`catalog.services.status.${statusOf(item)}`),
+                }))}
+                searchLabel={t("catalog.services.search")}
+                noun={t("catalog.services.one")}
+                filters={filterChips}
+                initialsOf={initials}
+                onSelect={route.select}
+                newLabel={canManage ? t("catalog.services.new") : undefined}
+                onNew={route.openNew}
+              />
+            ) : (
+              <ServicesTable
+                services={result.data}
+                selectedId={selected?.id ?? null}
+                canManage={canManage}
+                variations={
+                  allBranches && companyOverrides.data
+                    ? { byService: companyOverrides.data, onShow: setVariation }
+                    : undefined
+                }
+                onSelect={route.select}
+                onArchive={archiveService}
+                onRestore={restoreService}
+              />
+            )
+          }
+        </QueryBoundary>
+      )}
 
       {allBranches ? (
         <ServiceVariationDialog
@@ -166,7 +212,8 @@ export function ServicesPage() {
           id="service-panel"
           title={selected.name}
           subtitle={selected.category ?? t("catalog.services.detail.noCategory")}
-          onClose={panel.close}
+          onClose={route.close}
+          listTitle={t("catalog.services.title")}
           details={serviceDetails(selected, t)}
           footer={
             !canManage ? undefined : archivedSelected ? (
@@ -177,7 +224,7 @@ export function ServicesPage() {
                 {t("catalog.services.restore")}
               </CatalogPanelAction>
             ) : (
-              <CatalogPanelAction onClick={() => dialog.openEdit(selected)}>
+              <CatalogPanelAction onClick={() => route.openEdit(selected)}>
                 {t("catalog.services.edit")}
               </CatalogPanelAction>
             )
@@ -198,13 +245,15 @@ export function ServicesPage() {
 
       {canManage ? (
         <ServiceDialog
-          open={dialog.creating || dialog.edited !== undefined}
-          onOpenChange={dialog.onOpenChange}
-          service={dialog.edited}
+          open={route.creating || route.edited !== undefined}
+          onOpenChange={route.onOpenChange}
+          service={route.edited}
           currency={currency}
           categories={categories}
+          onDirtyChange={route.setFormDirty}
         />
       ) : null}
+      <LeaveConfirm blocker={route.blocker} />
     </>
   );
 }

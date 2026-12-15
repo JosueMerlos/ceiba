@@ -356,10 +356,13 @@ export function useUpdateBranch() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: BranchUpdate }) =>
       unwrap(
-        client.PATCH("/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{id}", {
-          params: { path: { ...path, id }, header: CSRF },
-          body,
-        }),
+        client.PATCH(
+          "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{id}",
+          {
+            params: { path: { ...path, id }, header: CSRF },
+            body,
+          },
+        ),
       ),
     meta: { silent: true },
     // The same key prefix feeds the context selector, so a new name shows there too.

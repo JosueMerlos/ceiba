@@ -68,6 +68,7 @@ export function DayRow({
   branch,
   adjust,
   ownerKind,
+  compact = false,
 }: {
   weekday: number;
   name: string;
@@ -80,6 +81,8 @@ export function DayRow({
   branch: BranchDayView;
   adjust: DayAdjust;
   ownerKind: OwnerKind;
+  /** On a phone each slot is a button that opens its sheet (the editor's `open` action), not inline fields. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation("appointments");
   const errorId = useId();
@@ -143,7 +146,31 @@ export function DayRow({
       {open ? (
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {slots.map((slot) =>
-            editable ? (
+            editable && compact ? (
+              <button
+                key={slot.key}
+                type="button"
+                data-invalid={problems.has(slot.key) || isBlocking(outsideOf(slot)) || undefined}
+                aria-label={t("catalog.schedule.sheet.slotLabel", {
+                  day,
+                  range: formatCompactClockRange(slot.start, slot.end),
+                })}
+                aria-describedby={messages.length > 0 ? errorId : undefined}
+                onClick={(event) =>
+                  dispatch({
+                    type: "open",
+                    key: slot.key,
+                    anchor: event.currentTarget.getBoundingClientRect(),
+                  })
+                }
+                className="inline-flex h-10 items-center rounded-full border border-input bg-card px-3 text-sm font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-ring data-invalid:border-destructive data-invalid:bg-(--appointment-missed-bg)"
+              >
+                {t("catalog.schedule.slotRange", {
+                  start: formatClock(slot.start),
+                  end: formatClock(slot.end),
+                })}
+              </button>
+            ) : editable ? (
               <SlotPill
                 key={slot.key}
                 slot={slot}
@@ -172,9 +199,14 @@ export function DayRow({
               aria-label={t("catalog.schedule.addSlot")}
               title={t("catalog.schedule.addSlot")}
               onClick={() => dispatch({ type: "add", weekday, bounds })}
-              className="grid size-[30px] place-items-center rounded-lg border border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary/35 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className={
+                compact
+                  ? "inline-flex h-10 items-center gap-1 rounded-full border border-dashed border-muted-foreground/60 px-2.5 text-sm font-bold text-primary focus-visible:outline-2 focus-visible:outline-ring"
+                  : "grid size-[30px] place-items-center rounded-lg border border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary/35 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              }
             >
-              <Plus className="size-3.5" aria-hidden="true" />
+              <Plus className={compact ? "size-4" : "size-3.5"} aria-hidden="true" />
+              {compact ? t("catalog.schedule.sheet.add") : null}
             </button>
           ) : null}
           {adjustButton}

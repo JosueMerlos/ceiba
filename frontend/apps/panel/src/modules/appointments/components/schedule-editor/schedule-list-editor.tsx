@@ -28,8 +28,15 @@ import {
 } from "../../lib/schedule";
 import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import { FormAlert } from "../form-alert";
-import { canUndoDay, editorReducer, initialEditorState } from "./schedule-editor-state";
+import {
+  canUndoDay,
+  draftsWithPopover,
+  editorReducer,
+  initialEditorState,
+  popoverProblem,
+} from "./schedule-editor-state";
 import { DayRow } from "./schedule-list-day";
+import { SlotSheet } from "./slot-sheet";
 
 type WeeklyScheduleSlot = components["schemas"]["WeeklyScheduleSlot"];
 
@@ -55,6 +62,8 @@ export interface ScheduleListEditorProps {
   branchWeek?: BranchWeek;
   /** A resource without hours of its own follows the branch; a professional without hours is closed. */
   ownerKind?: OwnerKind;
+  /** A phone: slots open a bottom sheet instead of being edited inline. */
+  compact?: boolean;
 }
 
 const byStart = (a: SlotDraft, b: SlotDraft) => a.start.localeCompare(b.start);
@@ -77,13 +86,19 @@ export function ScheduleListEditor({
   loadBranchSchedule,
   branchWeek,
   ownerKind = "professional",
+  compact = false,
 }: ScheduleListEditorProps) {
   const { t } = useTranslation(["appointments", "common"]);
   const editable = onSave !== undefined;
   const [state, dispatch] = useReducer(editorReducer, undefined, () =>
     initialEditorState(toDrafts(slots), "edit"),
   );
-  const { drafts, attempted } = state;
+  // A time changed in the open sheet already counts: it is dirty and a save sends it.
+  const drafts = useMemo(
+    () => draftsWithPopover(state.drafts, state.popover),
+    [state.drafts, state.popover],
+  );
+  const { attempted, popover } = state;
   // The branch week arrives after an await; whether to ask first depends on the week by then, not when it was asked.
   const latestDrafts = useRef(drafts);
   useEffect(() => {
@@ -110,6 +125,9 @@ export function ScheduleListEditor({
     }));
   }, [branchSlots, drafts]);
   const blocking = days.some(({ branch }) => branch.blocking);
+  const sheetWeekday = popover
+    ? state.drafts.find((slot) => slot.key === popover.key)?.weekday
+    : undefined;
 
   const copyWeek = (week: readonly WeeklyScheduleSlot[]) =>
     dispatch({ type: "replace", slots: toRanges(week) });
@@ -238,6 +256,7 @@ export function ScheduleListEditor({
               dispatch={dispatch}
               branch={branch}
               ownerKind={ownerKind}
+              compact={compact}
               adjust={{
                 available: branch.outsideBySlot.size > 0 || canUndo,
                 canUndo,
@@ -249,6 +268,18 @@ export function ScheduleListEditor({
           );
         })}
       </div>
+
+      {compact ? (
+        <SlotSheet
+          popover={popover}
+          day={(dayLabels[sheetWeekday ?? 0] ?? "").toLocaleLowerCase("es")}
+          problem={popoverProblem(popover)}
+          onChange={(range) => dispatch({ type: "popoverChange", ...range })}
+          onDone={() => dispatch({ type: "popoverCommit" })}
+          onRemove={() => dispatch({ type: "popoverRemove" })}
+          onClose={() => dispatch({ type: "popoverClose" })}
+        />
+      ) : null}
 
       <FormAlert
         messages={serverMessages.map((message) => t("catalog.schedule.errors.server", { message }))}
