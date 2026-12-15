@@ -18,13 +18,13 @@
 | **F0 — Cimientos** | Plataforma multi-tenant y modular sin funcionalidad de negocio | 13 | ~143 | 12–14 | _Walking skeleton_: login, contexto org/empresa/sucursal, módulos activables, eventos, auditoría, API tipada y panel vacío pero real |
 | **F1 — Citas: dominio** | Modelo de citas y motor de disponibilidad, solo backend | 6 | ~77 | 7 | Se puede reservar, reprogramar y cancelar vía API sin dobles reservas |
 | **F2 — Agenda interna** | El staff opera su agenda desde el panel | 12 | ~154 | 12–13 | Piloto interno con datos de prueba; panel rediseñado tras probarlo con datos reales ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)) |
-| **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios; se paga la deuda de F2 | 5 | ~68 | 6 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
-| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787 | 6 | ~74 | 6–7 | Producción y staging listos para 2–3 negocios reales |
+| **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios; se paga la deuda de F2 y el panel se usa desde el celular | 8 | ~97 | 6 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
+| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787 | 6 | ~78 | 6–7 | Producción y staging listos para 2–3 negocios reales |
 | F5 — Pilotos | 2–3 negocios en Nicaragua, 3 meses | — | operativo | 12 | Uso diario medido, feedback priorizado |
 | F6 — Producto vendible | Planes, entitlements y cobro | — | por definir | — | Primer cliente pagando |
 | F7 — Segundo módulo | Validar el playbook de módulos de punta a punta | — | por definir | — | Un módulo nuevo sin tocar `platform/` (o con cambios justificados) |
 
-**Total F0–F4: ~516 h, unos 9–10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
+**Total F0–F4: ~553 h, unos 9–10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
 
 > F5–F7 se detallan en hitos **cuando F4 cierre**. Planificarlos hoy sería planificar sobre suposiciones que los pilotos van a corregir.
 
@@ -89,6 +89,9 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M3.03](../milestones/F3-reserva-publica/M3.03-recordatorios-correo-y-whatsapp.md) | Recordatorios por correo y WhatsApp | 15 | M3.01, M1.06 | ✅ |
 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | Autogestión del cliente (cancelar/reprogramar con enlace firmado) | 10 | M3.02, M3.03 | ⬜ |
 | [M3.05](../milestones/F3-reserva-publica/M3.05-deuda-de-f2.md) | Deuda de F2: horario validado en el servidor, agenda del profesional y pendientes de la nueva cita | 14 | M2.11, M2.12 | ✅ |
+| [M3.06](../milestones/F3-reserva-publica/M3.06-reserva-en-la-computadora.md) | Reserva pública en la computadora: «Su cita» fija al costado | 8 | M3.02 | ⬜ |
+| [M3.07](../milestones/F3-reserva-publica/M3.07-catalogos-y-sucursales-en-el-celular.md) | Catálogos y sucursales en el celular: detalle y edición a pantalla completa | 16 | M2.10, M3.05 | ⬜ |
+| [M3.08](../milestones/F3-reserva-publica/M3.08-estilos-de-marca-sugeridos.md) | Marca: tres estilos sugeridos y «Personalizado» | 5 | M2.04 | ⬜ |
 
 ### F4 — Preparación de pilotos
 
@@ -99,7 +102,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md) | Activación de RLS y pruebas de bypass | 10 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | ⬜ |
 | [M4.04](../milestones/F4-preparacion-pilotos/M4.04-produccion-y-staging.md) | Producción y staging (Kamal, WAL-G/PITR, simulacro) | 15 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md) | ⬜ _adelantable_ |
 | [M4.05](../milestones/F4-preparacion-pilotos/M4.05-privacidad-ley-787.md) | Privacidad Ley 787 (aviso, exportación, borrado) | 12 | [M3.01](../milestones/F3-reserva-publica/M3.01-notificaciones-y-consentimiento.md) | ⬜ |
-| [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md) | Métricas de producto | 8 | [M1.06](../milestones/F1-citas-dominio/M1.06-ciclo-de-vida-de-la-cita.md) | ⬜ |
+| [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md) | Métricas de producto | 12 | [M1.06](../milestones/F1-citas-dominio/M1.06-ciclo-de-vida-de-la-cita.md) | ⬜ |
 
 **Recomendación:** adelantar **M4.04** (staging) al cierre de F2. Tener una URL real para enseñar la agenda ayuda a conseguir los pilotos, y desplegar temprano saca a la luz problemas de infraestructura cuando todavía son baratos.
 
@@ -161,6 +164,9 @@ flowchart LR
     M302[M3.02 Booking /c/:slug] --> M304[M3.04 Autogestión]
     M303 --> M304
     M305[M3.05 Deuda de F2]
+    M302 --> M306[M3.06 Reserva en la computadora]
+    M305 --> M307[M3.07 Panel en el celular]
+    M308[M3.08 Estilos de marca]
   end
   M010 --> M301
   M101 --> M301

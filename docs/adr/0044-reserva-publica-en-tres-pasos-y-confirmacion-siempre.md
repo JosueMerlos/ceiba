@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | aceptada |
-| Fecha | 2026-12-09 |
+| Fecha | 2026-12-09 (enmendada el 2026-12-15: decisión 13, la reserva en la computadora) |
 | Origen | Revisión de diseño previa a F3 en el lienzo del rediseño ([fila «Reserva pública en el celular»](https://claude.ai/artifact/WtdEAxnNRBqKiYPFLY2P4N#artboard-RP-Reserva)), con las respuestas del desarrollador del 2026-12-09 |
 
 ## Contexto
@@ -83,7 +83,23 @@ distinto» y «Después de reservar»), con estas reglas:
       contacto.
     - **Recordatorios:** «Dejar de recibirlos» revoca el consentimiento en un toque.
 12. **Celular primero.** Se diseña a 360 px. La acción principal va fija abajo, con una línea de resumen viva
-    (`aria-live`), y las filas deslizables (categorías, profesionales y días) no muestran barra de desplazamiento.
+    (`aria-live`), y las filas deslizables (categorías, profesionales y días) no muestran barra de desplazamiento. Por
+    debajo de 1024 px de ancho, esto es todo lo que hay: la computadora se rige por la decisión 13.
+13. **En la computadora, «Su cita» fija al costado** (enmienda del 2026-12-15, opción A del lienzo, elegida por el
+    desarrollador). Desde 1024 px de ancho la reserva deja de ser la columna del celular centrada con márgenes vacíos:
+    - **Distribución:** una cabecera de ancho completo con la empresa, el horario de hoy, la sucursal y el teléfono;
+      debajo, un indicador de los tres pasos con su nombre, que permite volver a un paso ya cumplido. El contenido va a
+      la izquierda y la tarjeta «Su cita» a la derecha, en un contenedor de hasta 1160 px.
+    - **«Su cita»:** se queda fija al desplazar y muestra los servicios con su precio, con quién, cuándo y el total («se
+      paga en el local»). Lleva el botón principal del paso («Continuar» o «Confirmar reserva») y la línea de lo que
+      falta, que es la región viva (`aria-live`) de la decisión 12: no hay barra inferior ni un segundo resumen vivo.
+    - **Cada paso aprovecha el ancho:** los servicios en una rejilla; los días de la semana en una fila de siete, con
+      flechas para pasar a la siguiente (siguen siendo 14 días); las horas en una rejilla; los datos en dos columnas.
+    - **Cita reservada, estados y Mi cita** (decisiones 8 y 11): una sola columna centrada de hasta 760 px, sin tarjeta
+      lateral.
+    - **Lo que no cambia:** el celular, los tres pasos, los textos, las reglas de las decisiones 1 a 11 y los objetivos
+      de 44 px. Son los mismos componentes reacomodados con CSS en un punto de quiebre, sin una segunda aplicación ni
+      dependencias nuevas, dentro del presupuesto de JS de [ADR-0015](0015-reserva-publica-app-separada.md).
 
 ## Alternativas consideradas
 
@@ -94,6 +110,10 @@ distinto» y «Después de reservar»), con estas reglas:
 | Una sola pantalla, como la nueva cita del panel (ADR-0043, elección 16) | Ningún cambio de pantalla | En 360 px queda demasiado densa para alguien que reserva por primera vez; el panel lo usa personal entrenado |
 | Enviar la confirmación solo con consentimiento | Una única regla de consentimiento para todo | Quien no marca recordatorios se queda sin comprobante ni enlace para cambiar la cita. **Descartada por el desarrollador** |
 | Sin correo en la reserva (solo nombre y teléfono, como decía M3.02) | Un dato personal menos | El correo es el canal de respaldo de M3.03; sin él, quien no usa WhatsApp no recibe nada. **Se pide opcional, por decisión del desarrollador** |
+| En la computadora: la columna del celular centrada (lo que entregó M3.02) | Nada que hacer | Márgenes vacíos, botón de 600 px pegado al borde inferior lejos del contenido y una semana partida en una fila deslizable |
+| **En la computadora: contenido a la izquierda y «Su cita» fija a la derecha** | El botón vive junto a lo elegido; mismo patrón que la nueva cita del panel; conserva los tres pasos | Dos distribuciones que probar (360 y 1280 px). **Elegida por el desarrollador** (decisión 13) |
+| En la computadora: el negocio en un panel a la izquierda y los pasos a la derecha | Más presencia de la marca | El flujo queda más angosto; la API pública no trae descripción ni WhatsApp del negocio para llenar el panel |
+| En la computadora: los tres pasos a la vista en columnas | Lo más rápido | Contradice la decisión 1 y obliga a rehacer los E2E del paso a paso |
 | Casilla de consentimiento marcada por defecto | Más recordatorios enviados | Contraria a la Ley 787 (consentimiento expreso) y a M3.02 |
 
 ## Consecuencias
@@ -118,7 +138,8 @@ distinto» y «Después de reservar»), con estas reglas:
   - **M3.02:** se dibuja como el lienzo, con el correo opcional y una casilla por canal.
   - **M3.03:** envía la confirmación de las reservas públicas y define las dos plantillas de Meta.
   - **M3.04:** la vista «Mi cita» como el lienzo.
-  - **Pruebas:** los E2E de F3 corren en un viewport de 360 px.
+  - **Pruebas:** los E2E de F3 corren en un viewport de 360 px, y el de la reserva también a 1280 px.
+  - **M3.06:** la reserva en la computadora (decisión 13), y Mi cita (M3.04) nace con la columna centrada.
 
 ## Cuándo revisarla
 
