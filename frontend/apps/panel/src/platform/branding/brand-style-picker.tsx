@@ -18,11 +18,12 @@ type StyleId = BrandPresetId | "custom";
 /** Primary, secondary and accent, in that order. */
 type BrandColors = readonly [string, string, string];
 
-// Empty or half-typed colors show the brand currently on screen, the one that would stay if they were saved empty.
-const CURRENT_BRAND: BrandColors = [
-  "var(--brand-primary)",
-  "var(--brand-secondary)",
-  "var(--brand-accent)",
+// An empty or half-typed color falls back to the platform palette, as the preview shows and as saving it empty would.
+// Not --brand-*: on the page root those hold the saved brand.
+const PLATFORM_BRAND: BrandColors = [
+  "var(--palette-canopy-600)",
+  "var(--palette-kapok-100)",
+  "var(--palette-sacuanjoche-400)",
 ];
 
 const presetColors = (preset: BrandPreset): BrandColors => [
@@ -64,7 +65,7 @@ export function BrandStylePicker() {
   };
 
   const shown = (value: string, index: 0 | 1 | 2) =>
-    isHexColor(value) ? value : CURRENT_BRAND[index];
+    isHexColor(value) ? value : PLATFORM_BRAND[index];
   const current: BrandColors = [
     shown(primaryColor, 0),
     shown(secondaryColor, 1),
@@ -88,10 +89,12 @@ export function BrandStylePicker() {
             sampleFont={FONT_FAMILIES[preset.fontChoice]}
           />
         ))}
-        {/* Choosing it changes nothing: it becomes checked when a value stops matching every preset. */}
+        {/* It is only ever deduced (a value stops matching every preset), so it cannot be chosen: disabled, arrow keys
+            skip it and a screen reader is not offered a choice that does nothing. */}
         <StyleOption
           id="custom"
           checked={active === "custom"}
+          disabled={active !== "custom"}
           onSelect={() => {}}
           colors={current}
           sampleFont={null}
@@ -104,19 +107,22 @@ export function BrandStylePicker() {
 interface StyleOptionProps {
   id: StyleId;
   checked: boolean;
+  disabled?: boolean;
   onSelect: () => void;
   colors: BrandColors;
   /** The face of a preset's sample; null draws the dashed, colorless mark of "custom". */
   sampleFont: string | null;
 }
 
-function StyleOption({ id, checked, onSelect, colors, sampleFont }: StyleOptionProps) {
+function StyleOption({ id, checked, disabled, onSelect, colors, sampleFont }: StyleOptionProps) {
   const { t } = useTranslation("branding");
   const [primary, secondary] = colors;
+  const nameId = `branding-style-${id}-name`;
+  const descriptionId = `branding-style-${id}-description`;
   return (
     <label
       className={cn(
-        "relative flex min-h-33 cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors",
+        "relative flex min-h-33 cursor-pointer flex-col has-disabled:cursor-default overflow-hidden rounded-xl border bg-card text-left transition-colors",
         "has-checked:border-primary has-checked:ring-1 has-checked:ring-primary has-checked:ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
       )}
     >
@@ -125,7 +131,10 @@ function StyleOption({ id, checked, onSelect, colors, sampleFont }: StyleOptionP
         name="brandStyle"
         value={id}
         checked={checked}
+        disabled={disabled}
         onChange={onSelect}
+        aria-labelledby={nameId}
+        aria-describedby={descriptionId}
         className="sr-only"
       />
       {sampleFont === null ? (
@@ -155,14 +164,19 @@ function StyleOption({ id, checked, onSelect, colors, sampleFont }: StyleOptionP
         </span>
       )}
       <span className="flex items-center gap-2 px-3 pt-2.5">
-        <span className="flex-1 text-[0.9375rem] font-bold">{t(`style.presets.${id}.name`)}</span>
+        <span id={nameId} className="flex-1 text-[0.9375rem] font-bold">
+          {t(`style.presets.${id}.name`)}
+        </span>
         {checked ? (
           <span className="grid size-5.5 place-items-center rounded-full bg-primary text-primary-foreground">
             <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />
           </span>
         ) : null}
       </span>
-      <span className="px-3 pt-0.5 pb-3 text-[0.8125rem] leading-snug text-muted-foreground">
+      <span
+        id={descriptionId}
+        className="px-3 pt-0.5 pb-3 text-[0.8125rem] leading-snug text-muted-foreground"
+      >
         {t(`style.presets.${id}.description`)}
       </span>
     </label>
