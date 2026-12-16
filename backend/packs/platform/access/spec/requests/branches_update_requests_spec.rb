@@ -52,6 +52,13 @@ RSpec.describe "Edición de sucursales" do
     expect([ event.before, event.after, event.metadata ].to_json).not_to include("Otra dirección", "88887777", "Frente al parque", "22701234")
   end
 
+  it "una edición que no cambia nada responde 200 y no deja auditoría", :aggregate_failures do
+    update_branch(name: stored.name, address: "Frente al parque")
+
+    expect(response).to have_http_status(:ok)
+    expect(audit_events).to be_empty
+  end
+
   it "una edición rechazada no deja auditoría" do
     update_branch(phone_e164: "2270 1234")
 
