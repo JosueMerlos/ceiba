@@ -40,6 +40,12 @@ export function NewBranchScreen({
   const create = useCreateBranch();
   const update = useUpdateBranch();
   const putSchedule = usePutBranchSchedule(created?.id ?? "");
+  // Unsaved changes of the step on screen: closing with none leaves without asking.
+  const [dirty, setDirty] = useState(false);
+  const reportDirty = (next: boolean) => {
+    setDirty(next);
+    onDirtyChange?.(next);
+  };
 
   async function saveData(values: BranchCreateValues, idempotencyKey: string) {
     if (created) {
@@ -54,6 +60,7 @@ export function NewBranchScreen({
       setCreated(data);
       toast.success(t("catalog.branches.dialog.created"));
     }
+    reportDirty(false);
     setStep("schedule");
   }
 
@@ -80,9 +87,12 @@ export function NewBranchScreen({
         optional: id === "schedule",
       }))}
       step={step}
-      onBack={() => setStep("data")}
+      onBack={() => {
+        reportDirty(false);
+        setStep("data");
+      }}
       formId={formId}
-      dirty
+      dirty={dirty}
       continueLabel={t("catalog.branches.dialog.createAndContinue")}
       finishLabel={t("catalog.branches.dialog.saveSchedule")}
       pending={step === "data" ? create.isPending || update.isPending : putSchedule.isPending}
@@ -94,7 +104,7 @@ export function NewBranchScreen({
           mode="create"
           defaultTimeZone={created?.time_zone ?? defaultTimeZone}
           onSubmit={saveData}
-          onDirtyChange={onDirtyChange}
+          onDirtyChange={reportDirty}
         />
       ) : null}
       {step === "schedule" && created ? (
@@ -102,7 +112,7 @@ export function NewBranchScreen({
           slots={[]}
           formId={formId}
           onSave={saveSchedule}
-          onDirtyChange={onDirtyChange}
+          onDirtyChange={reportDirty}
           branchName={created.name}
           timeZone={created.time_zone}
           ownerKind="professional"
