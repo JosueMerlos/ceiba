@@ -5,6 +5,8 @@ module Tenancy
     ORGANIZATION = %i[name legal_name country_code].freeze
     COMPANY = %i[name slug business_type currency locale].freeze
     BRANCH = %i[name time_zone address phone_e164].freeze
+    # The zone is set once: stored hours and appointments are read in it.
+    BRANCH_EDITABLE = (BRANCH - %i[time_zone]).freeze
 
     module_function
 

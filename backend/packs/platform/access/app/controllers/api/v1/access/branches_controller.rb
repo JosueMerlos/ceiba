@@ -49,15 +49,17 @@ module Api
           authorize ::Tenancy::Directory.branches.new(company: Current.context.company), :create?, policy_class: ::Access::BranchPolicy
         end
 
-        # time_zone is required: an omitted key is validated as nil (422) instead of silently taking the column default.
+        BRANCH_FIELDS = { name: String, time_zone: String, address: String, phone_e164: String }.freeze
+
         # An empty address or phone clears it: a blank string is never a valid stored value.
         def update_params
-          typed_params(name: String, time_zone: String, address: String, phone_e164: String).to_h do |key, value|
+          typed_params(BRANCH_FIELDS).to_h do |key, value|
             [ key, %i[address phone_e164].include?(key) ? value.presence : value ]
           end
         end
 
-        def branch_params = { time_zone: nil }.merge(typed_params(name: String, time_zone: String, address: String, phone_e164: String))
+        # time_zone is required: an omitted key is validated as nil (422) instead of silently taking the column default.
+        def branch_params = { time_zone: nil }.merge(typed_params(BRANCH_FIELDS))
       end
     end
   end
