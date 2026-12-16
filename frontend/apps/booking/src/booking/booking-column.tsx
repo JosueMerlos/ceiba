@@ -4,6 +4,10 @@ import type { ReactNode } from "react";
 // From 1024 px, the same column centered and up to 760 px wide, with no side card: a page about one appointment.
 const WIDTH = "mx-auto w-full max-w-md lg:max-w-[760px]";
 
+/** One screen tall: whatever sits above and below the scrolling content stays put. */
+export const FRAME =
+  "booking-shell flex h-dvh w-full flex-col overflow-hidden bg-background text-[15px] text-foreground";
+
 /**
  * The page frame shared by the booking page's single-column screens. `header` and `footer` stay put while `children`
  * scroll; the rules around them span the window, the content keeps the column's width.
@@ -20,9 +24,7 @@ export function BookingColumn({
   className?: string;
 }) {
   return (
-    <div
-      className={`booking-shell flex h-dvh w-full flex-col overflow-hidden bg-background text-[15px] text-foreground ${className}`}
-    >
+    <div className={`${FRAME} ${className}`}>
       <div className="shrink-0 border-b border-border">
         <div className={WIDTH}>{header}</div>
       </div>

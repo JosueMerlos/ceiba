@@ -103,3 +103,15 @@ export const LinkOffIcon = () => (
     <path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0M15 9l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0M4 4l16 16" />
   </Icon>
 );
+
+export const ChevronIcon = ({ direction }: { direction: "left" | "right" | "down" }) => (
+  <Icon size={direction === "down" ? 14 : 18}>
+    <path d={{ left: "m15 18-6-6 6-6", right: "m9 18 6-6-6-6", down: "m6 9 6 6 6-6" }[direction]} />
+  </Icon>
+);
+
+export const CalendarIcon = () => (
+  <Icon size={17}>
+    <path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
+  </Icon>
+);

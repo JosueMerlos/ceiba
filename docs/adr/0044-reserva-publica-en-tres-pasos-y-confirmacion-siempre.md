@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | aceptada |
-| Fecha | 2026-12-09 (enmendada el 2026-12-15: decisión 13, la reserva en la computadora) |
+| Fecha | 2026-12-09 (enmendada el 2026-12-15: decisión 13, la reserva en la computadora; y el 2026-12-16: estados dentro de un paso, teléfono y diálogos de la decisión 13) |
 | Origen | Revisión de diseño previa a F3 en el lienzo del rediseño ([fila «Reserva pública en el celular»](https://claude.ai/artifact/WtdEAxnNRBqKiYPFLY2P4N#artboard-RP-Reserva)), con las respuestas del desarrollador del 2026-12-09 |
 
 ## Contexto
@@ -90,7 +90,8 @@ distinto» y «Después de reservar»), con estas reglas:
     debajo de 1024 px de ancho, esto es todo lo que hay: la computadora se rige por la decisión 13.
 13. **En la computadora, «Su cita» fija al costado** (enmienda del 2026-12-15, opción A del lienzo, elegida por el
     desarrollador). Desde 1024 px de ancho la reserva deja de ser la columna del celular centrada con márgenes vacíos:
-    - **Distribución:** una cabecera de ancho completo con la empresa, el horario de hoy, la sucursal y el teléfono;
+    - **Distribución:** una cabecera de ancho completo con la empresa, el horario de hoy, la sucursal y el teléfono (un
+      botón que abre el contacto: llamar o WhatsApp);
       debajo, un indicador de los tres pasos con su nombre, que permite volver a un paso ya cumplido. El contenido va a
       la izquierda y la tarjeta «Su cita» a la derecha, en un contenedor de hasta 1160 px.
     - **«Su cita»:** se queda fija al desplazar y muestra los servicios con su precio, con quién, cuándo y el total («se
@@ -98,8 +99,12 @@ distinto» y «Después de reservar»), con estas reglas:
       falta, que es la región viva (`aria-live`) de la decisión 12: no hay barra inferior ni un segundo resumen vivo.
     - **Cada paso aprovecha el ancho:** los servicios en una rejilla; los días de la semana en una fila de siete, con
       flechas para pasar a la siguiente (siguen siendo 14 días); las horas en una rejilla; los datos en dos columnas.
-    - **Cita reservada, estados y Mi cita** (decisiones 8 y 11): una sola columna centrada de hasta 760 px, sin tarjeta
-      lateral.
+    - **Cita reservada, estados de página completa y Mi cita** (decisiones 8 y 11): una sola columna centrada de hasta
+      760 px, sin tarjeta lateral. Los estados de página completa son cargando, reservas apagadas, no encontrado y error
+      de carga. El `409`, sin horas y el `429` son avisos dentro de su paso, que conserva la tarjeta y su botón: el `409`
+      vuelve al paso 2 (enmienda del 2026-12-16, decisión del desarrollador).
+    - **Hojas:** las hojas inferiores del celular (sucursal, contacto, aviso de privacidad y cancelar de Mi cita) se abren
+      como diálogo centrado, el mismo componente con el mismo foco atrapado y cierre con Escape.
     - **Lo que no cambia:** el celular, los tres pasos, los textos, las reglas de las decisiones 1 a 11 y los objetivos
       de 44 px. Son los mismos componentes reacomodados con CSS en un punto de quiebre, sin una segunda aplicación ni
       dependencias nuevas, dentro del presupuesto de JS de [ADR-0015](0015-reserva-publica-app-separada.md).

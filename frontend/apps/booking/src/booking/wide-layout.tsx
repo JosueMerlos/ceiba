@@ -1,0 +1,67 @@
+import type { ReactNode, RefObject } from "react";
+import type { BookingFlow } from "../flow/use-booking-flow";
+import { FRAME } from "./booking-column";
+import { StepNav } from "./step-nav";
+import { SummaryCard } from "./summary-card";
+import { WideHeader } from "./wide-header";
+
+// The header and the steps share one width, so nothing jumps between the steps and the booked page.
+const WIDE_PAGE = "mx-auto w-full max-w-[1160px] px-8";
+
+/** A computer's page: an optional header (the page's banner) across the window and, below it, the content that scrolls. */
+function WideFrame({
+  header,
+  mainRef,
+  children,
+}: {
+  header?: ReactNode;
+  mainRef?: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
+  return (
+    <div className={FRAME}>
+      {header && (
+        <header className="shrink-0 border-b border-border">
+          <div className={WIDE_PAGE}>{header}</div>
+        </header>
+      )}
+      <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+/** A page that is not one of the three steps: one centered column up to 760 px, with no side card. */
+export function WideColumn({ header, children }: { header?: ReactNode; children: ReactNode }) {
+  return (
+    <WideFrame header={header}>
+      <div data-testid="booking-column" className="mx-auto w-full max-w-[760px] px-4 py-6">
+        {children}
+      </div>
+    </WideFrame>
+  );
+}
+
+/** The three steps: the step indicator above, the step on the left and «Su cita» fixed on the right. */
+export function WideSteps({
+  flow,
+  mainRef,
+  children,
+}: {
+  flow: BookingFlow;
+  mainRef: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
+  return (
+    <WideFrame header={<WideHeader flow={flow} />} mainRef={mainRef}>
+      <div className={`${WIDE_PAGE} flex flex-col gap-6 pt-5 pb-12`}>
+        <StepNav flow={flow} />
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(320px,380px)] items-start gap-10">
+          <div className="min-w-0">{children}</div>
+          <SummaryCard flow={flow} />
+        </div>
+      </div>
+    </WideFrame>
+  );
+}

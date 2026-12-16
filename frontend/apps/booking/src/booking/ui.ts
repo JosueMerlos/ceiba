@@ -19,3 +19,9 @@ export const ui = {
   heading: "m-0 font-display text-2xl font-semibold tracking-tight",
   section: "m-0 text-base font-bold",
 } as const;
+
+// The booking steps grow on a computer; Mi cita shares the base classes and keeps them.
+export const step = {
+  heading: `${ui.heading} lg:text-[30px] lg:leading-tight`,
+  section: `${ui.section} lg:text-[17px]`,
+} as const;

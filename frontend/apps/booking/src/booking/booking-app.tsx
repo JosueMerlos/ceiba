@@ -7,21 +7,25 @@ import { fetchBookingPage, type PageResult } from "../api/public-api";
 import type { BookingPage } from "../flow/model";
 import { useBookingFlow } from "../flow/use-booking-flow";
 import { BookedScreen } from "./booked-screen";
+import { FRAME } from "./booking-column";
 import { CompactHeader, FullHeader } from "./booking-header";
 import { BookingSheets } from "./booking-sheets";
-import { ClosedScreen } from "./closed-screen";
+import { ClosedBody, ClosedHeader, ClosedScreen } from "./closed-screen";
 import { DetailsStep } from "./details-step";
 import { LoadingSkeleton } from "./loading-skeleton";
 import { ScheduleStep } from "./schedule-step";
 import { ServicesStep } from "./services-step";
 import { SummaryFooter } from "./summary-footer";
 import { ui } from "./ui";
+import { useWideScreen } from "./use-wide-screen";
+import { WideHeader } from "./wide-header";
+import { WideColumn, WideSteps } from "./wide-layout";
 
-const SHELL =
-  "booking-shell mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-background text-[15px] text-foreground";
+const SHELL = `${FRAME} mx-auto max-w-md`;
 
 /** The public booking page of one company: one request for the whole catalog, then the flow on the phone. */
 export function BookingApp({ slug, now = new Date() }: { slug: string; now?: Date }) {
+  const wide = useWideScreen();
   const [round, setRound] = useState(0);
   const [result, setResult] = useState<{ slug: string; round: number; value: PageResult } | null>(
     null,
@@ -42,19 +46,46 @@ export function BookingApp({ slug, now = new Date() }: { slug: string; now?: Dat
     page?.branding.assets.favicon?.icon32,
   );
 
-  if (!current) return <LoadingSkeleton className={SHELL} />;
+  if (!current)
+    return wide ? (
+      <WideColumn>
+        <LoadingSkeleton className="flex flex-col" />
+      </WideColumn>
+    ) : (
+      <LoadingSkeleton className={SHELL} />
+    );
   if (current.status === "not-found") return <NotFound />;
   if (current.status === "error")
     return <LoadError onRetry={() => setRound((value) => value + 1)} />;
   // Nothing to book (booking off, no branch takes it, or no service anyone does) reads the same: call the business.
   const { company, branches, services } = current.page;
   if (!company.booking_enabled || branches.length === 0 || services.length === 0) {
-    return <ClosedScreen page={current.page} className={SHELL} />;
+    return <Closed page={current.page} wide={wide} />;
   }
-  return <BookingFlowView page={current.page} slug={slug} now={now} />;
+  return <BookingFlowView page={current.page} slug={slug} now={now} wide={wide} />;
 }
 
-function BookingFlowView({ page, slug, now }: { page: BookingPage; slug: string; now: Date }) {
+function Closed({ page, wide }: { page: BookingPage; wide: boolean }) {
+  return wide ? (
+    <WideColumn header={<ClosedHeader page={page} />}>
+      <ClosedBody page={page} />
+    </WideColumn>
+  ) : (
+    <ClosedScreen page={page} className={SHELL} />
+  );
+}
+
+function BookingFlowView({
+  page,
+  slug,
+  now,
+  wide,
+}: {
+  page: BookingPage;
+  slug: string;
+  now: Date;
+  wide: boolean;
+}) {
   const { t } = useTranslation("booking");
   const flow = useBookingFlow(page, slug, now);
   const { step, booked, submission } = flow.state;
@@ -64,7 +95,24 @@ function BookingFlowView({ page, slug, now }: { page: BookingPage; slug: string;
     if (main.current) main.current.scrollTop = 0;
   }, [step]);
 
-  if (submission.status === "closed") return <ClosedScreen page={page} className={SHELL} />;
+  if (submission.status === "closed") return <Closed page={page} wide={wide} />;
+  if (wide) {
+    if (step === 4 && booked)
+      return (
+        <WideColumn header={<WideHeader flow={flow} />}>
+          <BookedScreen flow={flow} appointment={booked} />
+          <BookingSheets flow={flow} />
+        </WideColumn>
+      );
+    return (
+      <WideSteps flow={flow} mainRef={main}>
+        {step === 1 && <ServicesStep flow={flow} />}
+        {step === 2 && <ScheduleStep flow={flow} wide />}
+        {step === 3 && <DetailsStep flow={flow} wide />}
+        <BookingSheets flow={flow} />
+      </WideSteps>
+    );
+  }
   return (
     <div className={SHELL}>
       {step === 1 && <FullHeader flow={flow} />}
