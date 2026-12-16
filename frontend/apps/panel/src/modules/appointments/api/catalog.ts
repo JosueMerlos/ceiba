@@ -365,9 +365,12 @@ export function useUpdateBranch() {
         ),
       ),
     meta: { silent: true },
-    // The same key prefix feeds the context selector, so a new name shows there too.
+    // The branch lists feed the context selector's options; `/me` carries the name of the branch in use.
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.branches(organizationId, companyId) }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.branches(organizationId, companyId) }),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]),
   });
 }
 
