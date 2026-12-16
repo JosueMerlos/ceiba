@@ -359,7 +359,22 @@ describe("marca en el celular (360 px)", () => {
     ).toBe(before);
   });
 
-  it("el «Atrás» del navegador con cambios sin guardar pide confirmar antes de salir de Marca", async () => {
+  it("el «Atrás» del navegador cierra la edición sin salir de Marca", async () => {
+    phoneScreen();
+    manager();
+    stubBranding();
+    const { user, app } = await renderApp({ route: ROUTE });
+
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+    await screen.findByRole("dialog", { name: "Personalizar" });
+    await app.router.navigate(-1);
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personalizar" })).toBeNull());
+    expect(app.router.state.location.pathname).toBe(ROUTE);
+    expect(screen.getByRole("region", { name: "Vista previa de la marca" })).toBeTruthy();
+  });
+
+  it("con cambios sin guardar, el «Atrás» pide confirmar y al salir descarta y se queda en Marca", async () => {
     phoneScreen();
     manager();
     stubBranding();
@@ -367,10 +382,23 @@ describe("marca en el celular (360 px)", () => {
 
     await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
     const form = await screen.findByRole("dialog", { name: "Personalizar" });
-    await user.type(within(form).getByRole("textbox", { name: "Nombre comercial" }), " Express");
-    await app.router.navigate("/services");
+    const field = within(form).getByRole("textbox", { name: "Nombre comercial" });
+    const before = (field as HTMLInputElement).value;
+    await user.type(field, " Express");
+    await app.router.navigate(-1);
 
-    expect(await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" })).toBeTruthy();
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" });
+    await user.click(within(confirm).getByRole("button", { name: "Salir sin guardar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personalizar" })).toBeNull());
     expect(app.router.state.location.pathname).toBe(ROUTE);
+
+    await user.click(screen.getByRole("button", { name: "Editar la marca" }));
+    expect(
+      (
+        within(await screen.findByRole("dialog", { name: "Personalizar" })).getByRole("textbox", {
+          name: "Nombre comercial",
+        }) as HTMLInputElement
+      ).value,
+    ).toBe(before);
   });
 });
