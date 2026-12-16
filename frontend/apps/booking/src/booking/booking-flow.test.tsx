@@ -68,6 +68,7 @@ function serve({
             ],
             total: { amount_minor: 35_000, currency: "NIO" },
           },
+          manage_token: "tok_booking_abcdefghijklmnopqrstuvwxyz0123456",
         },
         { status: 201 },
       );
@@ -227,6 +228,17 @@ describe("flujo de reserva", () => {
       reminders: { whatsapp: false, email: true },
     });
     expect(screen.getByText(/y al correo registrado/)).toBeTruthy();
+  });
+
+  test("la cita reservada abre Mi cita con el enlace de la respuesta", async () => {
+    await toDetails();
+
+    fireEvent.click(footerButton());
+
+    const link = await screen.findByRole("link", { name: "Ver o cambiar mi cita" });
+    expect(link.getAttribute("href")).toBe(
+      "/c/estetica-rosa/manage/tok_booking_abcdefghijklmnopqrstuvwxyz0123456",
+    );
   });
 
   test("sin los datos completos dice qué falta y no envía", async () => {
