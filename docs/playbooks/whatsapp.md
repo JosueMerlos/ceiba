@@ -15,6 +15,7 @@
 | `WHATSAPP_API_VERSION` | Versión de la Graph API, fijada | `v26.0` |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | Idioma de las plantillas aprobadas | `es` |
 | `WHATSAPP_REMINDER_CONFIRM_BUTTON` | `true` usa la plantilla del recordatorio con el botón «Confirmo mi asistencia» | `false` |
+| `WHATSAPP_MANAGE_LINK_BUTTON` | `true` usa las plantillas `*_enlace`, con el botón de URL «Ver o cambiar mi cita» (sección 2) | `false` |
 | `RATE_LIMIT_WHATSAPP_WEBHOOK` | Límite del webhook por IP y minuto | `600` |
 
 Los secretos van en los secretos del despliegue (Kamal), nunca en el repositorio. La huella del teléfono de las rutas usa
@@ -36,7 +37,7 @@ Con {{5}} · {{6}}
 ```
 
 Ejemplo: Mariela · Estética Rosa · Jueves 10 de diciembre, 10:15 a. m. · Corte de dama + Tinte completo · Rosa Martínez ·
-Sucursal Centro. Cuando exista el enlace de autogestión (M3.04) se somete una versión con el botón «Ver mi cita».
+Sucursal Centro.
 
 **`ceiba_recordatorio`** (sin botones) y **`ceiba_recordatorio_confirmar`** (botón de respuesta rápida «Confirmo mi
 asistencia», con payload `confirm_attendance`)
@@ -51,6 +52,29 @@ Ejemplo: Mañana · jueves 10 de diciembre a las 10:15 a. m. · Estética Rosa �
 
 El agradecimiento al botón («¡Gracias, X! Su asistencia quedó confirmada. Le esperamos mañana.») es texto libre: Meta lo
 admite sin plantilla porque va dentro de las 24 h siguientes a la respuesta del cliente.
+
+### Versiones con el enlace a «Mi cita» (M3.04)
+
+Mismo cuerpo y mismos parámetros que la plantilla de la que salen, más un **botón de URL dinámica** «Ver o cambiar mi
+cita» con la URL `https://<dominio público>/{{1}}`, donde `<dominio público>` es el de `PUBLIC_BASE_URL` del entorno
+(una plantilla por dominio: Meta fija la parte estática). El sufijo que envía Ceiba es `c/<slug>/manage/<token>`.
+
+| Plantilla nueva | Sale de | Botones |
+| --- | --- | --- |
+| `ceiba_cita_reservada_enlace` | `ceiba_cita_reservada` | URL «Ver o cambiar mi cita» |
+| `ceiba_recordatorio_enlace` | `ceiba_recordatorio` | URL «Ver o cambiar mi cita» |
+| `ceiba_recordatorio_confirmar_enlace` | `ceiba_recordatorio_confirmar` | respuesta rápida «Confirmo mi asistencia» (payload `confirm_attendance`) **y después** URL «Ver o cambiar mi cita» |
+
+Ejemplo de sufijo: `c/estetica-rosa/manage/Q2xhc2UtZGUtZWplbXBsby1kZS00My1jYXJhY3RlcmVz`.
+
+**Orden de activación** (tarea externa, a cargo del desarrollador):
+
+1. Someter las tres plantillas en Meta Business Manager y esperar la aprobación de **las tres**.
+2. Con las tres aprobadas, poner `WHATSAPP_MANAGE_LINK_BUTTON=true` en los secretos del despliegue y redesplegar.
+3. Verificar en staging (sección 6) que la confirmación y un recordatorio llegan con el botón y que abre «Mi cita».
+
+Mientras la variable esté en `false` se usan las plantillas de siempre: el enlace sigue llegando por correo y el texto
+de WhatsApp no cambia. Encenderla antes de la aprobación hace que Meta rechace cada envío (plantilla inexistente).
 
 ## 3. Conectar el webhook
 

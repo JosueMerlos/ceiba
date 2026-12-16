@@ -183,7 +183,9 @@ Pack `platform/access` (depende de `tenancy` e `identity`). Lo que existe y cóm
 
 ### Principal y permisos efectivos
 
-- `Access::Principal` es la interfaz (`can?(key, scope)` y `kind`): `User` (memberships), `System` (todo permiso registrado), y `ApiKey` / `PublicToken` **solo como interfaz que niega todo** hasta M4.02 / M3.04.
+- `Access::Principal` es la interfaz (`can?(key, scope)` y `kind`): `User` (memberships), `System` (todo permiso registrado), y `ApiKey` **solo como interfaz que niega todo** hasta M4.02. `PublicToken(id, appointment_id)` (M3.04) también niega todo
+  permiso: las rutas de Mi cita no consultan la matriz, el enlace firmado es la capacidad y su alcance es una sola cita
+  (ver [11 §Enlaces firmados](11-security.md#enlaces-firmados-cliente-final)).
 - `Access::Scope` (organización | empresa | sucursal, con sus ids) es lo que las policies pasan a `can?`; los modelos de otros packs son privados, así que se pasan ids.
 - `Principal::User#activate!(organization_id)` hace **la única consulta de permisos de la request** (un `LEFT JOIN` de `memberships` con `role_permissions`, acotado por el tenant) y deja los datos en un `Access::Grants` inmutable. Después `can?`, `reach`, `member?`, `sees_company?` no tocan la base (`principal_user_spec`: 1 consulta al activar, 0 en 250 `can?`).
 - **Lectura ascendente (`from_descendants: true`):** un permiso de lectura de un alcance superior puede declararse así para que un membership de **sucursal** lo ejerza también sobre la **empresa** de su sucursal (hoy `platform.company.read`, decisión de producto de M0.08). `Grants` lo guarda aparte (`@upward_company_keys`): no hace *visibles* las sucursales hermanas ni da ningún otro permiso de empresa.
