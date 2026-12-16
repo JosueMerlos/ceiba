@@ -23,6 +23,7 @@ import {
   useCompanyBranchesQuery,
   useCompanyServiceOverridesQuery,
   useCreateBranch,
+  useUpdateBranch,
   useDeleteServiceOverride,
   usePutBranchSchedule,
   usePutServiceOverride,
@@ -213,6 +214,38 @@ describe("sucursales y horario", () => {
 
     expect(bodies).toEqual([{ name: "Granada", time_zone: "America/Managua" }]);
     expect(created.data.id).toBe("nueva");
+    await waitFor(() => expect(lists).toBe(2));
+  });
+
+  it("editar sucursal hace PATCH a su id con el cuerpo y refresca la lista de sucursales", async () => {
+    const bodies: unknown[] = [];
+    let lists = 0;
+    server.use(
+      http.get(`${BASE}/branches`, () => {
+        lists += 1;
+        return HttpResponse.json(page([]));
+      }),
+      http.patch(`${BASE}/branches/centro`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ data: branch("centro", ids.companyA, "Centro Norte") });
+      }),
+    );
+    const { wrapper } = setup();
+    const { result } = renderHook(
+      () => ({ update: useUpdateBranch(), list: useCompanyBranchesQuery() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+    const updated = await act(() =>
+      result.current.update.mutateAsync({
+        id: "centro",
+        body: { name: "Centro Norte", address: null, phone_e164: "+50522701234" },
+      }),
+    );
+
+    expect(bodies).toEqual([{ name: "Centro Norte", address: null, phone_e164: "+50522701234" }]);
+    expect(updated.data.name).toBe("Centro Norte");
     await waitFor(() => expect(lists).toBe(2));
   });
 

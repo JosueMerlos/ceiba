@@ -37,6 +37,8 @@ export function ProfessionalDetail({
     <CatalogDetailPanel
       id="professional-panel"
       title={professional.display_name}
+      listTitle={t("catalog.professionals.title")}
+      round
       onClose={onClose}
       footer={footer}
       subtitle={t(`catalog.professionals.status.${professional.active ? "active" : "paused"}`)}

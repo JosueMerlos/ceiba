@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { API, brandingFixture, company, ids, meFixture, problem } from "../../test/fixtures";
 import { renderApp } from "../../test/render-app";
+import { phoneScreen } from "../../test/screen-size";
 import { server, signedInBackend } from "../../test/server";
 
 const PERMISSION = "platform.branding.update";
@@ -322,5 +323,82 @@ describe("pantalla de marca", () => {
 
     await waitFor(() => expect(received).toBeDefined());
     expect(received!.get("brand_name")).toBe("Salón");
+  });
+});
+
+describe("marca en el celular (360 px)", () => {
+  it("la edición va a pantalla completa; salir con cambios pide confirmar y descarta lo escrito", async () => {
+    phoneScreen();
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+
+    expect(await screen.findByRole("region", { name: "Vista previa de la marca" })).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "Personalizar" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Editar la marca" }));
+
+    const form = await screen.findByRole("dialog", { name: "Personalizar" });
+    expect(form.getAttribute("data-slot")).toBe("form-screen");
+    const field = within(form).getByRole("textbox", { name: "Nombre comercial" });
+    const before = (field as HTMLInputElement).value;
+    await user.type(field, " Express");
+    expect(within(form).getByText("Sin guardar")).toBeTruthy();
+
+    await user.click(within(form).getByRole("button", { name: "Cerrar" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" });
+    await user.click(within(confirm).getByRole("button", { name: "Salir sin guardar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personalizar" })).toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "Editar la marca" }));
+    expect(
+      (
+        within(await screen.findByRole("dialog", { name: "Personalizar" })).getByRole("textbox", {
+          name: "Nombre comercial",
+        }) as HTMLInputElement
+      ).value,
+    ).toBe(before);
+  });
+
+  it("el «Atrás» del navegador cierra la edición sin salir de Marca", async () => {
+    phoneScreen();
+    manager();
+    stubBranding();
+    const { user, app } = await renderApp({ route: ROUTE });
+
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+    await screen.findByRole("dialog", { name: "Personalizar" });
+    await app.router.navigate(-1);
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personalizar" })).toBeNull());
+    expect(app.router.state.location.pathname).toBe(ROUTE);
+    expect(screen.getByRole("region", { name: "Vista previa de la marca" })).toBeTruthy();
+  });
+
+  it("con cambios sin guardar, el «Atrás» pide confirmar y al salir descarta y se queda en Marca", async () => {
+    phoneScreen();
+    manager();
+    stubBranding();
+    const { user, app } = await renderApp({ route: ROUTE });
+
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+    const form = await screen.findByRole("dialog", { name: "Personalizar" });
+    const field = within(form).getByRole("textbox", { name: "Nombre comercial" });
+    const before = (field as HTMLInputElement).value;
+    await user.type(field, " Express");
+    await app.router.navigate(-1);
+
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" });
+    await user.click(within(confirm).getByRole("button", { name: "Salir sin guardar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personalizar" })).toBeNull());
+    expect(app.router.state.location.pathname).toBe(ROUTE);
+
+    await user.click(screen.getByRole("button", { name: "Editar la marca" }));
+    expect(
+      (
+        within(await screen.findByRole("dialog", { name: "Personalizar" })).getByRole("textbox", {
+          name: "Nombre comercial",
+        }) as HTMLInputElement
+      ).value,
+    ).toBe(before);
   });
 });

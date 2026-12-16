@@ -25,6 +25,7 @@ export type ServiceOverride = Schemas["ServiceOverride"];
 export type ServiceOverrideInput = Schemas["ServiceOverrideInput"];
 export type Branch = Schemas["Branch"];
 export type BranchInput = Schemas["BranchInput"];
+export type BranchUpdate = Schemas["BranchUpdate"];
 
 /** Which services the list shows: paused is "not archived and not active"; archived ignores `active`. */
 export type ServiceFilter = "active" | "paused" | "archived";
@@ -103,6 +104,23 @@ export function useServicesQuery(filter: ServiceFilter) {
           },
         ),
       ),
+  });
+}
+
+/** One service, archived or not: for a link to a service outside the list's current filter. */
+export function useServiceQuery(id: string | undefined, { enabled = true } = {}) {
+  const client = useApiClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useQuery({
+    queryKey: [...catalogKeys.services(organizationId, companyId), "one", id] as const,
+    queryFn: () =>
+      unwrap(
+        client.GET(
+          "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/services/{id}",
+          { params: { path: { ...path, id: id! } } },
+        ),
+      ),
+    enabled: enabled && id !== undefined,
   });
 }
 
@@ -345,6 +363,31 @@ export function useCreateBranch() {
     meta: { silent: true },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.branches(organizationId, companyId) }),
+  });
+}
+
+export function useUpdateBranch() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: BranchUpdate }) =>
+      unwrap(
+        client.PATCH(
+          "/api/v1/organizations/{organization_id}/companies/{company_id}/branches/{id}",
+          {
+            params: { path: { ...path, id }, header: CSRF },
+            body,
+          },
+        ),
+      ),
+    meta: { silent: true },
+    // The branch lists feed the context selector's options; `/me` carries the name of the branch in use.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.branches(organizationId, companyId) }),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]),
   });
 }
 

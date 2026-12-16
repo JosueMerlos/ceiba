@@ -1,6 +1,6 @@
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CATALOG,
   MANAGER_PERMISSIONS,
@@ -9,6 +9,7 @@ import {
 } from "../../../test/catalog-backend";
 import { branch, ids, meFixture, scheduleSlot, validationProblem } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { phoneScreen } from "../../../test/screen-size";
 import { rangeName } from "../../../test/schedule-blocks";
 import { server, signedInBackend } from "../../../test/server";
 
@@ -287,5 +288,72 @@ describe("Horario de la sucursal", () => {
         expect(document.querySelectorAll('[data-slot="schedule-closed"]')).toHaveLength(2),
       );
     });
+  });
+});
+
+describe("Horario de la sucursal en el celular (360 px)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("es la lista por día a pantalla completa, sin rejilla, con el total de la semana", async () => {
+    phoneScreen();
+    asManager();
+    scheduleBackend(DESIGN_WEEK);
+    await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+    const screenForm = await screen.findByRole("dialog", { name: "Horario de atención" });
+    expect(screenForm.getAttribute("data-slot")).toBe("form-screen");
+    expect(screen.queryByRole("grid")).toBeNull();
+    expect(within(screenForm).getByText("6 días · 50 h por semana")).toBeTruthy();
+    expect(
+      within(await day("Lunes")).getAllByRole("button", { name: /^Editar la franja del lunes/ }),
+    ).toHaveLength(2);
+  });
+
+  it("cambiar una franja en su hoja y «Guardar horario» envía el PUT y vuelve al detalle", async () => {
+    phoneScreen();
+    asManager();
+    const backend = scheduleBackend(DESIGN_WEEK);
+    const { user, app } = await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+    const [first] = within(await day("Sábado")).getAllByRole("button", {
+      name: /^Editar la franja del sábado/,
+    });
+    await user.click(first!);
+    const sheet = await screen.findByRole("dialog", { name: "Franja del sábado" });
+    setTime(within(sheet).getByRole("combobox", { name: "Hasta" }), "12:00");
+    await user.click(within(sheet).getByRole("button", { name: "Listo" }));
+    await user.click(screen.getByRole("button", { name: "Guardar horario" }));
+
+    await waitFor(() => expect(backend.puts).toHaveLength(1));
+    expect((backend.puts[0] as { slots: unknown[] }).slots).toContainEqual({
+      weekday: 6,
+      starts_at_local: "08:00",
+      ends_at_local: "12:00",
+    });
+    await waitFor(() =>
+      expect(app.router.state.location.pathname).toBe(`/branches/${ids.branchA}`),
+    );
+  });
+
+  it("sin appointments.schedule.manage muestra la semana sin editar", async () => {
+    phoneScreen();
+    asReceptionist();
+    scheduleBackend(DESIGN_WEEK);
+    await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+    expect(await day("Lunes")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Guardar horario" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Editar la franja/ })).toBeNull();
+  });
+});
+
+describe("Horario de la sucursal en la computadora (1280 px)", () => {
+  it("sigue la rejilla de siempre", async () => {
+    asManager();
+    scheduleBackend(DESIGN_WEEK);
+    await renderApp({ route: `/branches/${ids.branchA}/schedule` });
+
+    expect(await screen.findByRole("button", { name: "Editar horario" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Horario de atención" })).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ import {
   Switch,
 } from "@ceiba/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Service } from "../api/catalog";
@@ -43,6 +43,8 @@ interface ServiceFormProps {
   categories: readonly string[];
   /** Rejects with the API error; the form shows it (422 on its fields, anything else as a form-level message). */
   onSubmit(values: ServiceFormValues): Promise<unknown>;
+  /** Whether the fields differ from what the form opened with (the full-screen form asks before discarding them). */
+  onDirtyChange?(dirty: boolean): void;
 }
 
 // API field names the form knows: `price_minor` is edited as `price`.
@@ -61,7 +63,14 @@ const DEFAULT_DURATION = 30;
 const BUFFER_PRESETS = [0, 5, 10, 15, 30] as const;
 const BUFFER_MAX = 120;
 
-export function ServiceForm({ id, service, currency, categories, onSubmit }: ServiceFormProps) {
+export function ServiceForm({
+  id,
+  service,
+  currency,
+  categories,
+  onSubmit,
+  onDirtyChange,
+}: ServiceFormProps) {
   const { t } = useTranslation(["appointments", "errors"]);
 
   // The schema lives here (not at module level) because its messages come from the translations.
@@ -97,6 +106,9 @@ export function ServiceForm({ id, service, currency, categories, onSubmit }: Ser
       active: service?.active ?? true,
     },
   });
+
+  const dirty = form.formState.isDirty;
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const submit = form.handleSubmit(async (values) => {
     try {

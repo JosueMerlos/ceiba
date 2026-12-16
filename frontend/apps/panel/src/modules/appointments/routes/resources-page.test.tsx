@@ -1,6 +1,6 @@
 import { getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CATALOG } from "../../../test/catalog-backend";
 import {
   API,
@@ -13,6 +13,7 @@ import {
   timeOff,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { phoneScreen } from "../../../test/screen-size";
 import { fillWallClock } from "../../../test/date-time-fields";
 import { rangeName } from "../../../test/schedule-blocks";
 import { server, signedInBackend } from "../../../test/server";
@@ -515,5 +516,43 @@ describe("Recursos: detalle compacto", () => {
     await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
     await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
     expect(row.getAttribute("aria-current")).toBeNull();
+  });
+});
+
+describe("Recursos en el celular (360 px)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("filas con el tipo y el estado, sin tabla; detalle en /resources/:id y «Editar recurso» a pantalla completa", async () => {
+    phoneScreen();
+    asManager();
+    staffBackend({ resources: [sillon, sala] });
+    const { user, app } = await openResources();
+
+    const list = await screen.findByRole("list", { name: "Recursos" });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(within(list).getByRole("button", { name: "Ver Sillón 1" }).textContent).toContain(
+      "Sillón",
+    );
+    expect(within(list).getByRole("button", { name: "Ver Sala de color" }).textContent).toContain(
+      "Pausado",
+    );
+
+    await user.click(within(list).getByRole("button", { name: "Ver Sillón 1" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sillón 1" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/resources/r1");
+    await user.click(screen.getByRole("button", { name: "Editar recurso" }));
+    const form = await screen.findByRole("dialog", { name: "Sillón 1" });
+    expect(form.getAttribute("data-slot")).toBe("form-screen");
+  });
+
+  it("«Nuevo recurso» es el botón flotante", async () => {
+    phoneScreen();
+    asManager();
+    staffBackend({ resources: [sillon] });
+    await openResources();
+
+    expect(
+      (await screen.findByRole("button", { name: "Nuevo recurso" })).getAttribute("data-slot"),
+    ).toBe("catalog-fab");
   });
 });

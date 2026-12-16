@@ -87,6 +87,12 @@ export function servicesBackend({
       state.services.push(created);
       return HttpResponse.json({ data: created }, { status: 201 });
     }),
+    http.get(`${CATALOG}/appointments/services/:id`, ({ params }) => {
+      const found = state.services.find((item) => item.id === params.id);
+      return found
+        ? HttpResponse.json({ data: found })
+        : HttpResponse.json({ code: "resource.not_found" }, { status: 404 });
+    }),
     http.patch(`${CATALOG}/appointments/services/:id`, async ({ request, params }) => {
       const body = (await request.json()) as Partial<Service>;
       state.patched.push({ id: String(params.id), body });

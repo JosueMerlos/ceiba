@@ -1,5 +1,5 @@
 import type { components } from "@ceiba/api-client";
-import { formatZoneName, useTranslation } from "@ceiba/i18n";
+import { formatNumber, formatZoneName, useTranslation } from "@ceiba/i18n";
 import { Button, ConfirmDialog, toast } from "@ceiba/ui";
 import { Copy } from "lucide-react";
 import {
@@ -21,6 +21,7 @@ import {
   toDrafts,
   toPayload,
   validateSlots,
+  weekTotals,
   type BranchDayView,
   type SchedulePayload,
   type SlotDraft,
@@ -28,8 +29,16 @@ import {
 } from "../../lib/schedule";
 import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import { FormAlert } from "../form-alert";
-import { canUndoDay, editorReducer, initialEditorState } from "./schedule-editor-state";
+import {
+  canUndoDay,
+  draftsWithPopover,
+  editorReducer,
+  initialEditorState,
+  popoverProblem,
+} from "./schedule-editor-state";
 import { DayRow } from "./schedule-list-day";
+import { ScheduleShortcuts } from "./schedule-shortcuts";
+import { SlotSheet } from "./slot-sheet";
 
 type WeeklyScheduleSlot = components["schemas"]["WeeklyScheduleSlot"];
 
@@ -55,6 +64,12 @@ export interface ScheduleListEditorProps {
   branchWeek?: BranchWeek;
   /** A resource without hours of its own follows the branch; a professional without hours is closed. */
   ownerKind?: OwnerKind;
+  /** A phone: slots open a bottom sheet instead of being edited inline. */
+  compact?: boolean;
+  /** A phone: the workweek and copy-Monday shortcuts, with the hint above them (a new branch starts from here). */
+  shortcutsHint?: string;
+  /** A phone: the week's days and hours, announced as they change. */
+  showTotal?: boolean;
 }
 
 const byStart = (a: SlotDraft, b: SlotDraft) => a.start.localeCompare(b.start);
@@ -77,13 +92,21 @@ export function ScheduleListEditor({
   loadBranchSchedule,
   branchWeek,
   ownerKind = "professional",
+  compact = false,
+  shortcutsHint,
+  showTotal = false,
 }: ScheduleListEditorProps) {
   const { t } = useTranslation(["appointments", "common"]);
   const editable = onSave !== undefined;
   const [state, dispatch] = useReducer(editorReducer, undefined, () =>
     initialEditorState(toDrafts(slots), "edit"),
   );
-  const { drafts, attempted } = state;
+  // A time changed in the open sheet already counts: it is dirty and a save sends it.
+  const drafts = useMemo(
+    () => draftsWithPopover(state.drafts, state.popover),
+    [state.drafts, state.popover],
+  );
+  const { attempted, popover } = state;
   // The branch week arrives after an await; whether to ask first depends on the week by then, not when it was asked.
   const latestDrafts = useRef(drafts);
   useEffect(() => {
@@ -110,6 +133,9 @@ export function ScheduleListEditor({
     }));
   }, [branchSlots, drafts]);
   const blocking = days.some(({ branch }) => branch.blocking);
+  const sheetWeekday = popover
+    ? state.drafts.find((slot) => slot.key === popover.key)?.weekday
+    : undefined;
 
   const copyWeek = (week: readonly WeeklyScheduleSlot[]) =>
     dispatch({ type: "replace", slots: toRanges(week) });
@@ -223,6 +249,13 @@ export function ScheduleListEditor({
         </p>
       ) : null}
 
+      {editable && shortcutsHint !== undefined ? (
+        <div className="grid gap-1">
+          <p className="text-sm text-muted-foreground">{shortcutsHint}</p>
+          <ScheduleShortcuts drafts={drafts} dispatch={dispatch} />
+        </div>
+      ) : null}
+
       <div className="overflow-hidden rounded-xl border">
         {days.map(({ weekday, branch }) => {
           const canUndo = canUndoDay(state, weekday);
@@ -238,6 +271,7 @@ export function ScheduleListEditor({
               dispatch={dispatch}
               branch={branch}
               ownerKind={ownerKind}
+              compact={compact}
               adjust={{
                 available: branch.outsideBySlot.size > 0 || canUndo,
                 canUndo,
@@ -249,6 +283,20 @@ export function ScheduleListEditor({
           );
         })}
       </div>
+
+      {compact ? (
+        <SlotSheet
+          popover={popover}
+          day={(dayLabels[sheetWeekday ?? 0] ?? "").toLocaleLowerCase("es")}
+          problem={popoverProblem(popover)}
+          onChange={(range) => dispatch({ type: "popoverChange", ...range })}
+          onDone={() => dispatch({ type: "popoverCommit" })}
+          onRemove={() => dispatch({ type: "popoverRemove" })}
+          onClose={() => dispatch({ type: "popoverClose" })}
+        />
+      ) : null}
+
+      {showTotal ? <WeekTotal drafts={drafts} /> : null}
 
       <FormAlert
         messages={serverMessages.map((message) => t("catalog.schedule.errors.server", { message }))}
@@ -294,5 +342,20 @@ export function ScheduleListEditor({
     </form>
   ) : (
     <div className="grid gap-3">{content}</div>
+  );
+}
+
+function WeekTotal({ drafts }: { drafts: readonly SlotDraft[] }) {
+  const { t } = useTranslation("appointments");
+  const { days, minutes } = weekTotals(drafts);
+  return (
+    <p aria-live="polite" className="text-center text-[0.8125rem] text-muted-foreground">
+      {days === 0
+        ? t("catalog.schedule.sheet.closedWeek")
+        : t("catalog.schedule.sheet.total", {
+            count: days,
+            hours: formatNumber(minutes / 60, { maximumFractionDigits: 1 }),
+          })}
+    </p>
   );
 }

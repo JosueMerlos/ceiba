@@ -1,11 +1,12 @@
 import { useTranslation } from "@ceiba/i18n";
-import { FormDialog, toast } from "@ceiba/ui";
+import { toast } from "@ceiba/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useCan } from "../../../platform/permissions/can";
 import { initials } from "../../../platform/shell/initials";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
+import { ResponsiveFormDialog } from "../../../platform/ui/responsive-form-dialog";
 import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";
 import { useEveryActiveServiceQuery, type Branch, type Service } from "../api/catalog";
 import {
@@ -50,18 +51,25 @@ interface ProfessionalDialogProps {
   /** Branches the user can see: a branch manager receives only theirs. */
   branches: readonly Branch[];
   onOpenChange(open: boolean): void;
+  /** Whether the open section has unsaved changes (the page holds the browser's Back while it does). */
+  onDirtyChange?(dirty: boolean): void;
 }
 
 /**
  * Creating a professional: the profile creates them, and services, branch and hours, and absences follow as optional
  * steps. Going back to the profile and continuing updates the professional already created, never a second one.
  */
-export function NewProfessionalDialog({ branches, onOpenChange }: ProfessionalDialogProps) {
+export function NewProfessionalDialog({
+  branches,
+  onOpenChange,
+  onDirtyChange,
+}: ProfessionalDialogProps) {
   const { t } = useTranslation(["appointments", "common"]);
   const labels = useFormDialogLabels();
   const steps = useProfessionalSections();
   const formId = useId();
   const flow = useCreationSteps<Section, ProfessionalDetail>(steps, () => onOpenChange(false));
+  useEffect(() => onDirtyChange?.(flow.dirty), [flow.dirty, onDirtyChange]);
   const { step, index, created } = flow;
 
   const create = useCreateProfessional();
@@ -95,7 +103,7 @@ export function NewProfessionalDialog({ branches, onOpenChange }: ProfessionalDi
   const tabProps = { branches, branchTab, dirty: flow.dirty, formId, onDirtyChange: flow.setDirty };
 
   return (
-    <FormDialog
+    <ResponsiveFormDialog
       open
       onOpenChange={onOpenChange}
       {...labels.steps}
@@ -154,7 +162,7 @@ export function NewProfessionalDialog({ branches, onOpenChange }: ProfessionalDi
       {live && step === "timeOffs" ? (
         <ProfessionalTimeOffsTab professional={live} {...tabProps} onAdded={flow.next} />
       ) : null}
-    </FormDialog>
+    </ResponsiveFormDialog>
   );
 }
 
@@ -163,6 +171,7 @@ export function EditProfessionalDialog({
   professional,
   branches,
   onOpenChange,
+  onDirtyChange,
 }: ProfessionalDialogProps & { professional: Professional }) {
   const { t } = useTranslation(["appointments", "common"]);
   const labels = useFormDialogLabels();
@@ -170,6 +179,7 @@ export function EditProfessionalDialog({
   const formId = useId();
   const [tab, setTab] = useState<Section>(sections[0] ?? "branches");
   const [dirty, setDirty] = useState(false);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   // The profile tab exists only for whoever manages professionals: the only ones who read or send the contact.
   const withContact = sections.includes("profile");
 
@@ -205,7 +215,7 @@ export function EditProfessionalDialog({
   const tabProps = { professional, branches, branchTab, dirty, formId, onDirtyChange: setDirty };
 
   return (
-    <FormDialog
+    <ResponsiveFormDialog
       open
       onOpenChange={onOpenChange}
       {...labels.tabs}
@@ -248,7 +258,7 @@ export function EditProfessionalDialog({
       ) : null}
       {tab === "branches" ? <ProfessionalScheduleTab {...tabProps} /> : null}
       {tab === "timeOffs" ? <ProfessionalTimeOffsTab {...tabProps} /> : null}
-    </FormDialog>
+    </ResponsiveFormDialog>
   );
 }
 

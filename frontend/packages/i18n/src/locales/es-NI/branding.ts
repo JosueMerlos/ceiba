@@ -21,6 +21,7 @@ export const branding = {
     collapse: "Ocultar el panel de edición",
     expand: "Mostrar el panel de edición",
     close: "Cerrar el panel de edición",
+    edit: "Editar la marca",
   },
   fields: {
     brandName: "Nombre comercial",

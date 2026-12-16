@@ -1,5 +1,5 @@
 import { useTranslation } from "@ceiba/i18n";
-import { PageHeader, toast } from "@ceiba/ui";
+import { toast } from "@ceiba/ui";
 import { useMemo } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
@@ -18,10 +18,12 @@ import {
 } from "../components/professional-dialog";
 import { ProfessionalDetail } from "../components/professional-detail";
 import { ProfessionalsTable } from "../components/professionals-table";
-import { QueryBoundary } from "../../../platform/ui/query-boundary";
-import { useEntityPanel } from "../lib/use-entity-panel";
-import { CatalogHeaderActions } from "../components/catalog-header-actions";
-import { useEditingDialog } from "../lib/use-editing-dialog";
+import { CatalogPageHeader } from "../components/catalog-header-actions";
+import { CatalogRowList } from "../components/catalog-row-list";
+import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
+import { useCatalogRoute } from "../lib/use-catalog-route";
+import { initials } from "../../../platform/shell/initials";
+import { CatalogListLayout } from "../components/catalog-list-layout";
 
 export function ProfessionalsPage() {
   const { t } = useTranslation(["appointments", "common"]);
@@ -33,11 +35,13 @@ export function ProfessionalsPage() {
   const branches = useMemo(() => branchesQuery.data?.data ?? [], [branchesQuery.data]);
 
   const professionals = useProfessionalsQuery();
-  const list = professionals.data?.data ?? [];
   const archive = useArchiveProfessional();
-  const panel = useEntityPanel(list);
-  const { selected } = panel;
-  const dialog = useEditingDialog(list);
+  const route = useCatalogRoute(professionals.data?.data, {
+    base: "/professionals",
+    canCreate: canManage,
+    canEdit,
+  });
+  const { selected } = route;
   const branchNames = useMemo(
     () => new Map(branches.map((branch) => [branch.id, branch.name])),
     [branches],
@@ -50,20 +54,18 @@ export function ProfessionalsPage() {
 
   return (
     <>
-      <PageHeader
-        title={t("catalog.professionals.title")}
-        description={t("catalog.professionals.description")}
-        actions={
-          <CatalogHeaderActions
+      <CatalogListLayout
+        detailOpen={selected !== undefined}
+        header={
+          <CatalogPageHeader
+            title={t("catalog.professionals.title")}
+            description={t("catalog.professionals.description")}
             canManage={canManage}
             canEdit={canEdit}
             newLabel={t("catalog.professionals.new")}
-            onNew={dialog.openNew}
+            onNew={route.openNew}
           />
         }
-      />
-
-      <QueryBoundary
         query={professionals}
         isEmpty={(result) => result.data.length === 0}
         empty={
@@ -76,33 +78,56 @@ export function ProfessionalsPage() {
             }
             action={
               canManage
-                ? { label: t("catalog.professionals.empty.action"), onClick: dialog.openNew }
+                ? { label: t("catalog.professionals.empty.action"), onClick: route.openNew }
                 : undefined
             }
           />
         }
-      >
-        {(result) => (
+        phone={(result) => (
+          <CatalogRowList
+            label={t("catalog.professionals.title")}
+            rows={result.data.map((item) => {
+              const names = item.branch_ids.flatMap((id) => branchNames.get(id) ?? []);
+              return {
+                id: item.id,
+                name: item.display_name,
+                meta: [
+                  names.length > 0 ? names.join(", ") : t("catalog.professionals.noBranches"),
+                  t("catalog.professionals.servicesCount", { count: item.service_ids.length }),
+                ].join(" · "),
+                badge: item.active ? undefined : t("catalog.professionals.status.paused"),
+              };
+            })}
+            searchLabel={t("catalog.professionals.search")}
+            noun={t("catalog.professionals.one")}
+            avatar="round"
+            initialsOf={initials}
+            onSelect={route.select}
+            newLabel={canManage ? t("catalog.professionals.new") : undefined}
+            onNew={route.openNew}
+          />
+        )}
+        computer={(result) => (
           <ProfessionalsTable
             professionals={result.data}
             branchNames={branchNames}
             selectedId={selected?.id ?? null}
             canManage={canManage}
-            onSelect={panel.select}
+            onSelect={route.select}
             onArchive={archiveProfessional}
           />
         )}
-      </QueryBoundary>
+      />
 
       {selected ? (
         <ProfessionalDetail
           professional={selected}
           branchNames={branchNames}
           workingBranch={workingBranch}
-          onClose={panel.close}
+          onClose={route.close}
           footer={
             canEdit ? (
-              <CatalogPanelAction onClick={() => dialog.openEdit(selected)}>
+              <CatalogPanelAction onClick={() => route.openEdit(selected)}>
                 {t("catalog.professionals.edit")}
               </CatalogPanelAction>
             ) : undefined
@@ -110,16 +135,22 @@ export function ProfessionalsPage() {
         />
       ) : null}
 
-      {dialog.creating ? (
-        <NewProfessionalDialog branches={branches} onOpenChange={dialog.onOpenChange} />
-      ) : null}
-      {dialog.edited ? (
-        <EditProfessionalDialog
-          professional={dialog.edited}
+      {route.creating ? (
+        <NewProfessionalDialog
           branches={branches}
-          onOpenChange={dialog.onOpenChange}
+          onOpenChange={route.onOpenChange}
+          onDirtyChange={route.setFormDirty}
         />
       ) : null}
+      {route.edited ? (
+        <EditProfessionalDialog
+          professional={route.edited}
+          branches={branches}
+          onOpenChange={route.onOpenChange}
+          onDirtyChange={route.setFormDirty}
+        />
+      ) : null}
+      <LeaveConfirm blocker={route.blocker} />
     </>
   );
 }

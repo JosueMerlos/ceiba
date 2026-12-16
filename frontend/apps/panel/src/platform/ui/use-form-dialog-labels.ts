@@ -9,6 +9,16 @@ export function useFormDialogLabels() {
   const { t } = useTranslation("common");
   const closeLabel = t("close");
   return {
+    /** What only the full-screen presentation (FormScreen) shows. */
+    screen: {
+      unsavedLabel: t("formDialog.unsaved"),
+      cancelLabel: t("cancel"),
+      stepCounter: (step: number, total: number) => t("formDialog.stepOf", { step, total }),
+      leaveTitle: t("formDialog.leaveTitle"),
+      leaveDescription: t("formDialog.leaveDescription"),
+      leaveLabel: t("formDialog.leave"),
+      keepEditingLabel: t("formDialog.keepEditing"),
+    },
     plain: { closeLabel },
     steps: {
       closeLabel,

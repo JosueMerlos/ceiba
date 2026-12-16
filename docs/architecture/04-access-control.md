@@ -228,6 +228,8 @@ Viven en **`access`** (`Access::OrganizationPolicy`, `CompanyPolicy`, `BranchPol
 | `GET /api/v1/organizations/:id` | `platform.organization.read` (owner, admin); el resto, `403` |
 | `GET .../companies` · `GET .../companies/:id` | `platform.company.read` (todo rol con membership, para su propia empresa); el Scope lista solo las alcanzadas |
 | `GET .../companies/:company_id/branches` · `.../branches/:id` | `platform.branch.read`; el Scope: empresas alcanzadas más sucursales alcanzadas |
+| `POST .../companies/:company_id/branches` | `platform.branch.create` sobre la sucursal que se crearía en la empresa de la ruta |
+| `PATCH .../companies/:company_id/branches/:id` | `platform.branch.update` (`org_owner`, `org_admin`, `company_manager`); `branch_manager`, `receptionist` y `professional` reciben `403`, y una sucursal de otra empresa, `404` |
 
 Con la decisión "lectura de su alcance", `receptionist` y `professional` leen su sucursal y su empresa y `branch_manager` también su empresa; ninguno lee sucursales hermanas ni la organización (`GET /organizations/:id` es solo de `org_owner`/`org_admin`: 403 para el resto). `GET /api/v1/me` (M0.09, [05](05-module-system.md#implementación-m009)) devuelve lo que la SPA necesita.
 

@@ -16,58 +16,118 @@ import {
   SelectValue,
 } from "@ceiba/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { reportSubmitError } from "../../../platform/forms/report-submit-error";
-import { TIME_ZONES } from "../lib/time-zones";
+import type { Branch } from "../api/catalog";
+import { DEFAULT_TIME_ZONE, TIME_ZONES } from "../lib/time-zones";
+import { nationalPhone, toE164 } from "../../../platform/phone";
 import { FormAlert } from "./form-alert";
 
-export interface BranchFormValues {
+/** What a create sends: the optional fields only when filled. */
+export interface BranchCreateValues {
   name: string;
   time_zone: string;
+  address?: string;
+  phone_e164?: string;
 }
 
-interface BranchFormProps {
-  /** The context branch's zone: companies have none, so a new branch most likely shares its sibling's. */
-  defaultTimeZone: string;
-  /** `idempotencyKey` is stable across attempts of this form until one succeeds. */
-  onSubmit(values: BranchFormValues, idempotencyKey: string): Promise<unknown>;
+/** What an edit sends: an emptied optional field is cleared with `null`. The zone is fixed at creation. */
+export interface BranchEditValues {
+  name: string;
+  address: string | null;
+  phone_e164: string | null;
 }
 
-export function BranchForm({ defaultTimeZone, onSubmit }: BranchFormProps) {
+type BranchFormProps = {
+  /** Present: the footer of a modal or full screen submits the form (`form={id}`) and the form has no button. */
+  id?: string;
+  onDirtyChange?(dirty: boolean): void;
+} & (
+  | {
+      mode: "create";
+      /** The context branch's zone: companies have none, so a new branch most likely shares its sibling's. */
+      defaultTimeZone: string;
+      /** `idempotencyKey` is stable across attempts of this form until one succeeds. */
+      onSubmit(values: BranchCreateValues, idempotencyKey: string): Promise<unknown>;
+    }
+  | { mode: "edit"; branch: Branch; onSubmit(values: BranchEditValues): Promise<unknown> }
+);
+
+export function BranchForm(props: BranchFormProps) {
   const { t } = useTranslation(["appointments", "errors"]);
+  const { id, onDirtyChange } = props;
   const schema = useMemo(
     () =>
       z.object({
         name: z.string().trim().min(1, t("catalog.branchForm.errors.nameRequired")),
+        address: z.string().max(255),
+        phone: z
+          .string()
+          .refine(
+            (value) => toE164(value) !== undefined,
+            t("catalog.branchForm.errors.phoneInvalid"),
+          ),
         time_zone: z.string().min(1),
       }),
     [t],
   );
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", time_zone: defaultTimeZone },
+    defaultValues:
+      props.mode === "create"
+        ? { name: "", address: "", phone: "", time_zone: props.defaultTimeZone }
+        : {
+            name: props.branch.name,
+            address: props.branch.address ?? "",
+            phone: nationalPhone(props.branch.phone_e164),
+            time_zone: props.branch.time_zone,
+          },
   });
+
+  const dirty = form.formState.isDirty;
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
+  const defaultTimeZone = props.mode === "create" ? props.defaultTimeZone : DEFAULT_TIME_ZONE;
   const zones: readonly string[] = (TIME_ZONES as readonly string[]).includes(defaultTimeZone)
     ? TIME_ZONES
     : [defaultTimeZone, ...TIME_ZONES];
 
   const submit = form.handleSubmit(async (values) => {
+    const name = values.name.trim();
+    const address = values.address.trim();
+    const phone = toE164(values.phone) ?? "";
     try {
-      await onSubmit({ name: values.name.trim(), time_zone: values.time_zone }, idempotencyKey);
-      setIdempotencyKey(crypto.randomUUID());
+      if (props.mode === "create") {
+        await props.onSubmit(
+          {
+            name,
+            time_zone: values.time_zone,
+            ...(address ? { address } : {}),
+            ...(phone ? { phone_e164: phone } : {}),
+          },
+          idempotencyKey,
+        );
+        setIdempotencyKey(crypto.randomUUID());
+      } else {
+        await props.onSubmit({ name, address: address || null, phone_e164: phone || null });
+      }
     } catch (error) {
-      reportSubmitError(error, form.setError, t, { name: "name", time_zone: "time_zone" });
+      reportSubmitError(error, form.setError, t, {
+        name: "name",
+        address: "address",
+        phone_e164: "phone",
+        time_zone: "time_zone",
+      });
     }
   });
 
   return (
     <Form {...form}>
-      <form onSubmit={submit} noValidate className="grid gap-4">
+      <form id={id} onSubmit={submit} noValidate className="grid gap-4">
         <FormField
           control={form.control}
           name="name"
@@ -75,7 +135,11 @@ export function BranchForm({ defaultTimeZone, onSubmit }: BranchFormProps) {
             <FormItem>
               <FormLabel>{t("catalog.branchForm.name")}</FormLabel>
               <FormControl>
-                <Input {...field} autoComplete="off" />
+                <Input
+                  {...field}
+                  autoComplete="off"
+                  placeholder={t("catalog.branchForm.namePlaceholder")}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -83,35 +147,94 @@ export function BranchForm({ defaultTimeZone, onSubmit }: BranchFormProps) {
         />
         <FormField
           control={form.control}
-          name="time_zone"
+          name="address"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t("catalog.branchForm.timeZone")}</FormLabel>
-              <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {zones.map((zone) => (
-                    <SelectItem key={zone} value={zone}>
-                      {zone}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormDescription>{t("catalog.branchForm.timeZoneHint")}</FormDescription>
+              <FormLabel>
+                {t("catalog.branchForm.address")}{" "}
+                <span className="font-normal text-muted-foreground">
+                  {t("catalog.branchForm.optional")}
+                </span>
+              </FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  autoComplete="street-address"
+                  placeholder={t("catalog.branchForm.addressPlaceholder")}
+                />
+              </FormControl>
+              <FormDescription>{t("catalog.branchForm.addressHint")}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
+        <FormField
+          control={form.control}
+          name="phone"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>
+                {t("catalog.branchForm.phone")}{" "}
+                <span className="font-normal text-muted-foreground">
+                  {t("catalog.branchForm.optional")}
+                </span>
+              </FormLabel>
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="text-sm font-semibold text-muted-foreground">
+                  {t("catalog.branchForm.phonePrefix")}
+                </span>
+                <FormControl>
+                  <Input
+                    {...field}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel-national"
+                    placeholder="2270 1234"
+                  />
+                </FormControl>
+              </div>
+              <FormDescription>{t("catalog.branchForm.phoneHint")}</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        {props.mode === "create" ? (
+          <FormField
+            control={form.control}
+            name="time_zone"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("catalog.branchForm.timeZone")}</FormLabel>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {zones.map((zone) => (
+                      <SelectItem key={zone} value={zone}>
+                        {zone}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormDescription>{t("catalog.branchForm.timeZoneHint")}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : null}
 
         <FormAlert>{form.formState.errors.root?.serverError?.message}</FormAlert>
 
-        <Button type="submit" loading={form.formState.isSubmitting}>
-          {t("catalog.branchForm.create")}
-        </Button>
+        {id === undefined ? (
+          <Button type="submit" loading={form.formState.isSubmitting}>
+            {props.mode === "create"
+              ? t("catalog.branchForm.create")
+              : t("catalog.branchForm.save")}
+          </Button>
+        ) : null}
       </form>
     </Form>
   );

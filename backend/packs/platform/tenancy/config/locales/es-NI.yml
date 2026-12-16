@@ -11,6 +11,7 @@ es-NI:
       slug_reserved: 'El identificador "%{slug}" está reservado: elige otro.'
       slug_taken: 'El identificador "%{slug}" ya está en uso: elige otro.'
       invalid: "Datos inválidos. %{errors}"
+      not_editable: no es un campo editable de la sucursal
       sections:
         organization: Organización
         company: Empresa
@@ -54,5 +55,6 @@ es-NI:
           attributes:
             time_zone:
               invalid_time_zone: no es una zona horaria IANA válida (por ejemplo America/Managua)
+              immutable: no se puede cambiar; se elige al crear la sucursal
             company:
               different_organization: pertenece a otra organización

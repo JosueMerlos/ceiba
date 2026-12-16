@@ -719,3 +719,83 @@ describe("ScheduleListEditor: horario efectivo de la sucursal", () => {
     ).toBeTruthy();
   });
 });
+
+describe("ScheduleListEditor en el celular (compact)", () => {
+  const slotButton = (name: RegExp) => screen.getByRole("button", { name });
+  const sheet = () => screen.getByRole("dialog", { name: "Franja del lunes" });
+
+  it("cada franja es un botón con su rango, sin campos de hora en la fila", async () => {
+    await renderList({ compact: true });
+
+    expect(within(day("Lunes")).queryAllByRole("combobox")).toHaveLength(0);
+    const pill = slotButton(/^Editar la franja del lunes/);
+    expect(spaced(pill.textContent)).toBe(
+      `${spaced(formatClock("09:00"))} – ${spaced(formatClock("13:00"))}`,
+    );
+    expect(within(day("Lunes")).getByText(/9:00 a\. m\./)).toBeTruthy();
+    expect(within(day("Martes")).getByText("No atiende")).toBeTruthy();
+  });
+
+  it("tocar la franja abre la hoja «Franja del lunes»; «Listo» aplica la nueva hora", async () => {
+    const onDirtyChange = vi.fn();
+    const { user } = await renderList({ compact: true, onDirtyChange });
+
+    await user.click(slotButton(/^Editar la franja del lunes/));
+    const panel = sheet();
+    setTime(within(panel).getByRole("combobox", { name: "Hasta" }), formatClock("15:00"));
+    await user.click(within(panel).getByRole("button", { name: "Listo" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Franja del lunes" })).toBeNull(),
+    );
+    expect(spaced(slotButton(/^Editar la franja del lunes/).textContent)).toBe(
+      `${spaced(formatClock("09:00"))} – ${spaced(formatClock("15:00"))}`,
+    );
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("un rango al revés no deja cerrar con «Listo» y lo dice", async () => {
+    const { user } = await renderList({ compact: true });
+
+    await user.click(slotButton(/^Editar la franja del lunes/));
+    setTime(within(sheet()).getByRole("combobox", { name: "Hasta" }), formatClock("08:00"));
+
+    expect(within(sheet()).getByRole("alert").textContent).not.toBe("");
+    expect(within(sheet()).getByRole("button", { name: "Listo" })).toHaveProperty("disabled", true);
+  });
+
+  it("«Quitar franja» la elimina y el día queda sin franjas", async () => {
+    const { user } = await renderList({ compact: true });
+
+    await user.click(slotButton(/^Editar la franja del lunes/));
+    await user.click(within(sheet()).getByRole("button", { name: "Quitar franja" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Franja del lunes" })).toBeNull(),
+    );
+    expect(screen.queryByRole("button", { name: /^Editar la franja del lunes/ })).toBeNull();
+  });
+
+  it("guardar con la hoja abierta envía la hora que tiene la hoja", async () => {
+    const { user, onSave } = await renderList({ compact: true });
+
+    await user.click(slotButton(/^Editar la franja del lunes/));
+    setTime(within(sheet()).getByRole("combobox", { name: "Hasta" }), formatClock("16:00"));
+    fireEvent.submit(document.getElementById("schedule")!);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith({
+      slots: [{ weekday: 1, starts_at_local: "09:00", ends_at_local: "16:00" }],
+    });
+  });
+
+  it("«+ Franja» agrega una franja al día", async () => {
+    const { user } = await renderList({ compact: true });
+
+    await user.click(within(day("Lunes")).getByRole("button", { name: "Agregar franja" }));
+
+    expect(
+      within(day("Lunes")).getAllByRole("button", { name: /^Editar la franja del lunes/ }),
+    ).toHaveLength(2);
+  });
+});

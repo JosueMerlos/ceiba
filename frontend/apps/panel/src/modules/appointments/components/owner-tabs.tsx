@@ -8,6 +8,7 @@ import type { OwnerReads, OwnerWrites } from "../api/owners";
 import type { OwnerKind } from "../lib/effective-schedule";
 import { scheduleErrorsByDay, type ScheduleErrors } from "../lib/schedule";
 import { TimeOffsSection } from "./owner-sections";
+import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { ScheduleListEditor } from "./schedule-editor/schedule-list-editor";
 
 const NO_ERRORS: ScheduleErrors = { byDay: new Map(), general: [] };
@@ -46,6 +47,7 @@ export function OwnerScheduleTab({
   const editable = formId !== undefined;
   // The same cached query as the agenda and the branch page: the editor limits hours to what the branch opens.
   const branchWeek = useBranchWeek(branch.id, { enabled: editable });
+  const compact = useCompactScreen();
 
   return (
     <QueryBoundary query={slots}>
@@ -58,6 +60,7 @@ export function OwnerScheduleTab({
           ownerKind={ownerKind}
           branchName={branch.name}
           timeZone={branch.time_zone}
+          compact={compact}
           switcher={switcher}
           formId={formId}
           onDirtyChange={onDirtyChange}

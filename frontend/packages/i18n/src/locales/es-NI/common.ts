@@ -38,5 +38,10 @@ export const common = {
     discard: "Descartar",
     keepEditing: "Seguir editando",
     tabNote: "Se guarda solo la pestaña {{tab}}.",
+    unsaved: "Sin guardar",
+    stepOf: "Paso {{step}} de {{total}}",
+    leaveTitle: "¿Salir sin guardar?",
+    leaveDescription: "Los cambios de este formulario se pierden.",
+    leave: "Salir sin guardar",
   },
 } as const;
