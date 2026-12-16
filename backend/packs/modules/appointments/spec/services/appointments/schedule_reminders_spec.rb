@@ -56,6 +56,18 @@ RSpec.describe Appointments::ScheduleReminders do
       expect(pending).to eq([ [ "whatsapp", "appointment:#{appointment.id}:reminder:24h" ] ])
     end
 
+    it "cada recordatorio lleva un enlace nuevo a Mi cita, también como baja; repetir el escaneo no emite otro", :aggregate_failures do
+      scan(Time.utc(2026, 12, 9, 21))
+      scan(Time.utc(2026, 12, 9, 21, 2))
+
+      link = Appointments::PublicToken.sole
+      data = reminders.sole.data
+      expect([ link.appointment_id, link.origin ]).to eq([ appointment.id, "message" ])
+      expect(data["action"]["url"]).to match(%r{/c/#{company.slug}/manage/[A-Za-z0-9_-]{43}\z})
+      expect(data["unsubscribe_url"]).to eq(data["action"]["url"])
+      expect(OpenSSL::Digest::SHA256.hexdigest(data["action"]["url"].split("/").last)).to eq(link.token_digest)
+    end
+
     it "a las 14:54 y a las 15:06 del día anterior no pide nada" do
       [ Time.utc(2026, 12, 9, 20, 54), Time.utc(2026, 12, 9, 21, 6) ].each { scan(it) }
 

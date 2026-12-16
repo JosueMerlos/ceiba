@@ -79,6 +79,44 @@ RSpec.describe Appointments::MessageData do
     expect(result["contact_line"]).to eq("Estética Rosa")
   end
 
+  context "con el enlace a Mi cita" do
+    let(:token) { "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123" }
+    let(:url) { "http://example.com/c/#{company.slug}/manage/#{token}" }
+
+    def data(kind, now: Time.utc(2026, 12, 8)) = described_class.call(appointment:, kind:, now:, manage_token: token)
+
+    def window(hours) = Modules::UpdateSettings.call(company:, key: "appointments", settings: { "cancellation_window_hours" => hours })
+
+    before { Modules::Enable.call(company:, key: "appointments") }
+
+    it "la confirmación lleva el botón, la ventana de la empresa en la nota y el sufijo del botón de WhatsApp, sin baja", :aggregate_failures do
+      result = data(:confirmation)
+
+      expect(result["action"]).to eq("label" => "Ver o cambiar mi cita", "url" => url)
+      expect(result["note"]).to eq("Puede cambiarla o cancelarla desde ese enlace hasta 4 horas antes. Después, llame al 2270 1234. " \
+                                   "Total C$ 1,550, se paga en el local.")
+      expect(result["manage_path"]).to eq("c/#{company.slug}/manage/#{token}")
+      expect(result).not_to have_key("unsubscribe_url")
+    end
+
+    it "el recordatorio además lleva la baja a la misma página" do
+      expect(data(:reminder).values_at("action", "unsubscribe_url")).to eq([ { "label" => "Ver o cambiar mi cita", "url" => url }, url ])
+    end
+
+    it "la nota sigue la ventana de la empresa en singular, plural y cero", :aggregate_failures do
+      { 12 => "hasta 12 horas antes", 1 => "hasta 1 hora antes", 0 => "hasta la hora de la cita" }.each do |hours, text|
+        window(hours)
+        expect(data(:confirmation)["note"]).to start_with("Puede cambiarla o cancelarla desde ese enlace #{text}. Después")
+      end
+    end
+
+    it "sin teléfono de la sucursal no promete llamar" do
+      branch.update!(phone_e164: nil)
+
+      expect(data(:confirmation)["note"]).to eq("Puede cambiarla o cancelarla desde ese enlace hasta 4 horas antes. Total C$ 1,550, se paga en el local.")
+    end
+  end
+
   context "con precios en dólares y centavos" do
     let(:prices) { [ 2_025, 2_025 ] }
     let(:currency) { "USD" }

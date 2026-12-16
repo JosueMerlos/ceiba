@@ -40,6 +40,19 @@ RSpec.describe Notifications::WhatsappClient do
       expect(stub).to have_been_requested.once
     end
 
+    it "añade el botón URL con el sufijo como parámetro, después de las respuestas rápidas" do
+      stub = stub_request(:post, endpoint)
+        .with { |request| JSON.parse(request.body).dig("template", "components").drop(1) == [
+          { "type" => "button", "sub_type" => "quick_reply", "index" => "0", "parameters" => [ { "type" => "payload", "payload" => "confirm_attendance" } ] },
+          { "type" => "button", "sub_type" => "url", "index" => "1", "parameters" => [ { "type" => "text", "text" => "c/rosa/manage/abc" } ] }
+        ] }
+        .to_return(status: 200, body: { messages: [ { id: "wamid.URL" } ] }.to_json)
+
+      send_template(buttons: [ "confirm_attendance" ], url_buttons: [ "c/rosa/manage/abc" ])
+
+      expect(stub).to have_been_requested.once
+    end
+
     it "un rechazo permanente de Meta (número sin WhatsApp) es DeliveryFailed con su código" do
       stub_request(:post, endpoint).to_return(meta_error(131_026))
 

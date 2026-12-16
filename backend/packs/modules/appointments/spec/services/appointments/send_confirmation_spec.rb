@@ -66,6 +66,40 @@ RSpec.describe Appointments::SendConfirmation do
     expect(Appointments::ReminderDispatch.where(appointment_id: appointment.id).pluck(:kind)).to contain_exactly("confirmation", "reminder:24h")
   end
 
+  describe "el enlace a Mi cita" do
+    def links = Appointments::PublicToken.where(origin: "message")
+
+    def link_in_email
+      token = ActionMailer::Base.deliveries.last.text_part.body.decoded[%r{/c/#{company.slug}/manage/([A-Za-z0-9_-]{43})}, 1]
+      Appointments::ManageLink.resolve(company:, token:)
+    end
+
+    it "la confirmación lleva un enlace nuevo de origen mensaje que abre esa cita", :aggregate_failures do
+      appointment = book_publicly
+      deliver_events
+
+      expect(links.pluck(:appointment_id)).to eq([ appointment.id ])
+      expect(link_in_email).to have_attributes(appointment_id: appointment.id, origin: "message")
+      expect(Appointments::ManageLink.usable?(link_in_email, now:)).to be(true)
+      expect(ActionMailer::Base.deliveries.last.text_part.body.decoded).to include("Ver o cambiar mi cita: http://example.com/c/#{company.slug}/manage/")
+    end
+
+    it "reprogramar desde el enlace confirma la cita nueva, con otro enlace, por WhatsApp y por el correo que dejó", :aggregate_failures do
+      original = book_publicly
+      deliver_events
+      used = links.sole
+      ActionMailer::Base.deliveries.clear
+
+      moved = Appointments::SelfService.reschedule(token: used, starts_at: starts_at + 1.hour, professional_id: professional.id, now:).appointment
+      deliver_events
+
+      expect(Notifications::Delivery.where(template_key: "appointment_confirmation").group(:channel).count).to eq("email" => 2, "whatsapp" => 2)
+      expect(link_in_email).to have_attributes(appointment_id: moved.id, origin: "message")
+      expect(link_in_email.id).not_to eq(used.id)
+      expect(original.reload.status).to eq("rescheduled")
+    end
+  end
+
   it "el evento entregado dos veces no duplica la confirmación", :aggregate_failures do
     book_publicly
     deliver_events(times: 2)

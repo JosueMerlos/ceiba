@@ -37,6 +37,47 @@ RSpec.describe Notifications::WhatsappChannel do
       expect(message.buttons).to eq([ "confirm_attendance" ])
     end
 
+    describe "el botón con el enlace a Mi cita" do
+      let(:path) { "c/estetica-rosa/manage/abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123" }
+      let(:linked_data) { reminder_data.merge("manage_path" => path) }
+
+      def render_with(flags, key: "appointment_reminder", data: linked_data)
+        settings = Notifications::WhatsappSettings.from(env.merge(flags), production: false)
+        described_class.new(client: nil, settings:).render(company:, key:, data:)
+      end
+
+      it "sin la bandera las plantillas aprobadas no cambian aunque haya enlace", :aggregate_failures do
+        message = render_with({})
+
+        expect(message).to eq(channel.render(company:, key: "appointment_reminder", data: reminder_data))
+        expect(message.url_buttons).to eq([])
+      end
+
+      it "con la bandera usa la plantilla _enlace con el sufijo de la URL como parámetro del botón", :aggregate_failures do
+        message = render_with({ "WHATSAPP_MANAGE_LINK_BUTTON" => "true" })
+
+        expect([ message.name, message.buttons, message.url_buttons ]).to eq([ "ceiba_recordatorio_enlace", [], [ path ] ])
+        expect(message.params).to eq(channel.render(company:, key: "appointment_reminder", data: reminder_data).params)
+      end
+
+      it "con las dos banderas, la de confirmar asistencia con enlace: respuesta rápida y URL" do
+        message = render_with({ "WHATSAPP_MANAGE_LINK_BUTTON" => "true", "WHATSAPP_REMINDER_CONFIRM_BUTTON" => "true" })
+
+        expect([ message.name, message.buttons, message.url_buttons ]).to eq([ "ceiba_recordatorio_confirmar_enlace", [ "confirm_attendance" ], [ path ] ])
+      end
+
+      it "la confirmación de la reserva con la bandera es ceiba_cita_reservada_enlace" do
+        data = { "customer_first_name" => "Mariela", "when_long" => "Jueves", "services" => "Corte", "professional_name" => "Rosa",
+                 "branch_name" => "Centro", "manage_path" => path }
+
+        expect(render_with({ "WHATSAPP_MANAGE_LINK_BUTTON" => "true" }, key: "appointment_confirmation", data:).name).to eq("ceiba_cita_reservada_enlace")
+      end
+
+      it "con la bandera pero sin enlace en los datos usa la plantilla de siempre" do
+        expect(render_with({ "WHATSAPP_MANAGE_LINK_BUTTON" => "true" }, data: reminder_data).name).to eq("ceiba_recordatorio")
+      end
+    end
+
     it "la confirmación lleva nombre, empresa, cuándo, servicios, profesional y sucursal" do
       data = { "customer_first_name" => "Mariela", "when_long" => "Jueves 10 de diciembre, 10:15 a. m.", "services" => "Corte de dama + Tinte completo",
                "professional_name" => "Rosa Martínez", "branch_name" => "Sucursal Centro" }
@@ -75,6 +116,19 @@ RSpec.describe Notifications::WhatsappChannel do
       message = channel.render(company:, key: "appointment_reminder", data: reminder_data)
 
       expect(channel.deliver(delivery:, contact:, message:)).to eq("wamid.1")
+    end
+
+    it "envía el botón URL de la plantilla con enlace" do
+      stub = stub_request(:post, "https://graph.facebook.com/v26.0/1234567890/messages")
+             .with { |request| JSON.parse(request.body).dig("template", "components").last["sub_type"] == "url" }
+             .to_return(status: 200, body: { messages: [ { id: "wamid.4" } ] }.to_json)
+      linked = Notifications::WhatsappSettings.from(env.merge("WHATSAPP_MANAGE_LINK_BUTTON" => "true"), production: false)
+      linked_channel = described_class.new(client: Notifications::WhatsappClient.new(settings: linked), settings: linked)
+      message = linked_channel.render(company:, key: "appointment_reminder", data: reminder_data.merge("manage_path" => "c/rosa/manage/x"))
+
+      linked_channel.deliver(delivery:, contact:, message:)
+
+      expect(stub).to have_been_requested.once
     end
 
     it "envía un texto libre cuando el mensaje no es una plantilla" do
