@@ -7,7 +7,7 @@ import { WeekDays } from "./week-days";
 import { AlertIcon, PeopleIcon } from "./icons";
 import { PersonAvatar } from "./person-avatar";
 import { TimeSlots as SharedTimeSlots } from "./time-slots";
-import { ui } from "./ui";
+import { step, ui } from "./ui";
 
 export function ChosenServices({ flow, onChange }: { flow: BookingFlow; onChange: () => void }) {
   const { t } = useTranslation("booking");
@@ -39,10 +39,10 @@ export function ScheduleStep({ flow, wide = false }: { flow: BookingFlow; wide?:
   const back = () => window.history.back();
 
   return (
-    <div className={`flex flex-col ${wide ? "gap-6" : "gap-[18px] px-4 pt-4 pb-5"}`}>
+    <div className="flex flex-col gap-[18px] px-4 pt-4 pb-5 lg:gap-6 lg:p-0">
       {/* On a computer «Su cita» lists the services and the step indicator leads back to them. */}
       {wide ? (
-        <h1 className={ui.headingWide}>{t("schedule.title")}</h1>
+        <h1 className={step.heading}>{t("schedule.title")}</h1>
       ) : (
         <ChosenServices flow={flow} onChange={back} />
       )}
@@ -74,7 +74,7 @@ export function ScheduleStep({ flow, wide = false }: { flow: BookingFlow; wide?:
           <WhoSection flow={flow} wide={wide} />
           <DaySection flow={flow} wide={wide} />
           <section aria-labelledby="booking-h-time" className="flex flex-col gap-3">
-            <h2 id="booking-h-time" className={wide ? ui.sectionWide : ui.section}>
+            <h2 id="booking-h-time" className={step.section}>
               {t("schedule.time")}
             </h2>
             <TimeSlots flow={flow} wide={wide} />
@@ -91,7 +91,6 @@ function WhoSection({ flow, wide }: { flow: BookingFlow; wide: boolean }) {
   const atBranch = page.professionals.filter((person) =>
     person.branch_ids.includes(branch.id),
   ).length;
-  const pick = (id: string) => flow.pickProfessional(id);
   const people = [{ id: ANYONE, display_name: t("schedule.anyone") }, ...capable];
   const hint = [
     chosenProfessional
@@ -103,67 +102,90 @@ function WhoSection({ flow, wide }: { flow: BookingFlow; wide: boolean }) {
     .join(" ");
 
   return (
-    <section
-      aria-labelledby="booking-h-who"
-      className={`flex flex-col ${wide ? "gap-2.5" : "gap-2"}`}
-    >
-      <h2 id="booking-h-who" className={wide ? ui.sectionWide : ui.section}>
+    <section aria-labelledby="booking-h-who" className="flex flex-col gap-2 lg:gap-2.5">
+      <h2 id="booking-h-who" className={step.section}>
         {t("schedule.who")}
       </h2>
-      <div
-        className={
-          wide ? "flex flex-wrap gap-2.5" : "booking-row -mx-4 flex gap-1.5 overflow-x-auto px-4"
-        }
-      >
+      <div className="booking-row -mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:gap-2.5 lg:px-0">
         {people.map((person) => {
-          const selected = person.id === professionalId;
-          const isAnyone = person.id === ANYONE;
+          const Option = wide ? PersonCard : PersonChip;
           return (
-            <button
+            <Option
               key={person.id}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => pick(person.id)}
-              className={`flex shrink-0 text-foreground ${
-                wide
-                  ? `h-16 min-w-[200px] items-center gap-2.5 rounded-[14px] pr-4 pl-2.5 ${selected ? ui.selected : ui.idle}`
-                  : `w-[76px] flex-col items-center gap-1.5 rounded-xl px-1 py-2 ${
-                      selected ? ui.selected : "border-[1.5px] border-transparent bg-background"
-                    }`
-              }`}
-            >
-              {isAnyone ? (
-                <span
-                  aria-hidden="true"
-                  className={`grid size-12 place-items-center rounded-full ${selected ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}
-                >
-                  <PeopleIcon />
-                </span>
-              ) : (
-                <PersonAvatar
-                  name={person.display_name}
-                  size="lg"
-                  tone={selected ? "selected" : "muted"}
-                />
-              )}
-              {wide ? (
-                <span className="flex flex-col gap-px text-left">
-                  <span className="text-sm font-semibold">{person.display_name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {t(isAnyone ? "schedule.anyoneSub" : "schedule.oneSub")}
-                  </span>
-                </span>
-              ) : (
-                <span className="text-[13px] leading-tight font-semibold">
-                  {isAnyone ? person.display_name : firstName(person.display_name)}
-                </span>
-              )}
-            </button>
+              person={person}
+              anyone={person.id === ANYONE}
+              selected={person.id === professionalId}
+              onPick={() => flow.pickProfessional(person.id)}
+            />
           );
         })}
       </div>
       <p className={`m-0 leading-snug ${ui.hint}`}>{hint}</p>
     </section>
+  );
+}
+
+type PersonOption = {
+  person: { id: string; display_name: string };
+  anyone: boolean;
+  selected: boolean;
+  onPick: () => void;
+};
+
+function PersonFace({ person, anyone, selected }: Omit<PersonOption, "onPick">) {
+  if (!anyone)
+    return (
+      <PersonAvatar name={person.display_name} size="lg" tone={selected ? "selected" : "muted"} />
+    );
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid size-12 place-items-center rounded-full ${selected ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}
+    >
+      <PeopleIcon />
+    </span>
+  );
+}
+
+/** The phone's narrow chip: the face over a first name, in a row that scrolls. */
+function PersonChip({ onPick, ...option }: PersonOption) {
+  const { person, anyone, selected } = option;
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onPick}
+      className={`flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-foreground ${
+        selected ? ui.selected : "border-[1.5px] border-transparent bg-background"
+      }`}
+    >
+      <PersonFace {...option} />
+      <span className="text-[13px] leading-tight font-semibold">
+        {anyone ? person.display_name : firstName(person.display_name)}
+      </span>
+    </button>
+  );
+}
+
+/** The computer's card: the face beside the full name and what choosing it means. */
+function PersonCard({ onPick, ...option }: PersonOption) {
+  const { t } = useTranslation("booking");
+  const { person, anyone, selected } = option;
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onPick}
+      className={`flex h-16 min-w-[200px] shrink-0 items-center gap-2.5 rounded-[14px] pr-4 pl-2.5 text-foreground ${selected ? ui.selected : ui.idle}`}
+    >
+      <PersonFace {...option} />
+      <span className="flex flex-col gap-px text-left">
+        <span className="text-sm font-semibold">{person.display_name}</span>
+        <span className="text-xs text-muted-foreground">
+          {t(anyone ? "schedule.anyoneSub" : "schedule.oneSub")}
+        </span>
+      </span>
+    </button>
   );
 }
 

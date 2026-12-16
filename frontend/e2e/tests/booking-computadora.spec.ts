@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { uniquePhone } from "./agenda-helpers";
+import { footerAction, patchPage, SLUG } from "./booking-helpers";
 import { shot } from "./helpers";
 
 // The public booking page on a computer, against the demo seeds. It WRITES: every run books real appointments in
@@ -7,22 +8,8 @@ import { shot } from "./helpers";
 const VIEWPORT = { width: 1280, height: 800 };
 test.use({ viewport: VIEWPORT });
 
-const SLUG = "barberia-guegu";
-const action = (page: Page) => page.getByTestId("booking-footer-action");
+const action = footerAction;
 const card = (page: Page) => page.getByRole("complementary", { name: "Su cita" });
-
-/** The demo branch has no phone; the board shows one, so the page's answer gets the board's number. */
-async function withBranchPhone(page: Page) {
-  await page.route(`**/api/public/v1/c/${SLUG}`, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { data: { branches: Record<string, unknown>[] } };
-    body.data.branches = body.data.branches.map((branch) => ({
-      ...branch,
-      phone_e164: "+50522701234",
-    }));
-    await route.fulfill({ response, json: body });
-  });
-}
 
 /**
  * From step 2, a time in the strip's second week (picked by index among its open days): the phone's specs book the first
@@ -128,7 +115,7 @@ test("reserva en la computadora: cabecera ancha, «Su cita» fija y la cita rese
 test("las hojas se abren como diálogo centrado, con el foco atrapado y cierre con Escape (tarea 6)", async ({
   page,
 }, testInfo) => {
-  await withBranchPhone(page);
+  await patchPage(page);
   await page.goto(`/c/${SLUG}`);
   await page.getByRole("button", { name: /^Llamar o escribir a .*2270 1234$/ }).click();
 

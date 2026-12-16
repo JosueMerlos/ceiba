@@ -2,8 +2,19 @@ import { existsSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { uniquePhone } from "../tests/agenda-helpers";
+import {
+  answer,
+  confirmBooking,
+  footerAction,
+  PAGE_API,
+  patchPage,
+  pickTime,
+  SLUG,
+  toDetails,
+  toSchedule,
+} from "../tests/booking-helpers";
 import { horizontalOverflow, shot } from "../tests/helpers";
 import { DIST, serveProductionBuild, STRICT_CSP } from "./production-build";
 
@@ -17,33 +28,14 @@ import { DIST, serveProductionBuild, STRICT_CSP } from "./production-build";
 const VIEWPORT = { width: 1440, height: 900 };
 test.use({ viewport: VIEWPORT });
 
-const SLUG = "barberia-guegu";
-const PAGE_API = `**/api/public/v1/c/${SLUG}`;
-const action = (page: Page) => page.getByTestId("booking-footer-action");
+const action = footerAction;
 const card = (page: Page) => page.getByRole("complementary", { name: "Su cita" });
+const NAME = "Marvin Ortega";
+// The phone's smoke and specs take the first week: this one keeps to the second.
+const LATER = { nextWeek: true } as const;
 
-// The demo branch has no phone and is the only one; the boards show a phone and a branch to change.
-type PagePatch = (data: Record<string, unknown>) => Record<string, unknown>;
-async function patchPage(page: Page, patch: PagePatch = (data) => data) {
-  await page.route(new RegExp(`/api/public/v1/c/${SLUG}$`), async (route) => {
-    try {
-      const response = await route.fetch();
-      const { data } = (await response.json()) as {
-        data: { branches: Array<Record<string, unknown>> };
-      };
-      const branches = data.branches.map((branch) => ({
-        ...branch,
-        phone_e164: branch.phone_e164 ?? "+50522701234",
-      }));
-      await route.fulfill({ response, json: { data: patch({ ...data, branches }) } });
-    } catch (error) {
-      // In development StrictMode asks twice; the late answer can outlive the page.
-      if (!page.isClosed() && !/disposed|closed/i.test(String(error))) throw error;
-    }
-  });
-}
-
-const withSecondBranch: PagePatch = (data) => {
+// The demo company has one branch; the boards show a branch to change.
+const withSecondBranch = (data: Record<string, unknown>) => {
   const [first] = data.branches as Array<Record<string, unknown>>;
   return {
     ...data,
@@ -53,56 +45,6 @@ const withSecondBranch: PagePatch = (data) => {
     ],
   };
 };
-
-const answer = (status: number, code: string) => (route: Route) =>
-  route.request().method() === "POST"
-    ? route.fulfill({ status, json: { status, code } })
-    : route.fallback();
-
-async function toSchedule(page: Page, origin = "", professional?: RegExp) {
-  await page.goto(`${origin}/c/${SLUG}`);
-  await page.getByRole("button", { name: /Corte clásico/ }).click();
-  await action(page).click();
-  await expect(page.getByRole("heading", { name: "¿A qué hora?" })).toBeVisible();
-  if (professional) await page.getByRole("button", { name: professional }).click();
-  await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
-}
-
-/** A free time picked at random in the second week: free times are cached for 30 s and the phone's specs take the first. */
-async function pickTime(page: Page) {
-  const following = page.getByRole("button", { name: "Semana siguiente" });
-  if ((await following.getAttribute("aria-disabled")) !== "true") await following.click();
-  const nextDay = page.getByRole("button", { name: /^Ver el / });
-  if (await nextDay.isVisible()) await nextDay.click();
-  const times = page.locator("section[aria-labelledby='booking-h-time'] button[aria-pressed]");
-  await expect(times.first()).toBeVisible();
-  await times.nth(Math.floor(Math.random() * (await times.count()))).click();
-  await expect(action(page)).toHaveAttribute("aria-disabled", "false");
-}
-
-async function toDetails(page: Page, origin = "") {
-  await toSchedule(page, origin);
-  await pickTime(page);
-  await action(page).click();
-  await expect(page.getByRole("heading", { name: "Sus datos" })).toBeVisible();
-  await page.getByLabel("Nombre y apellido").fill("Marvin Ortega");
-  await page.getByLabel("Teléfono").fill(uniquePhone(Date.now()));
-}
-
-/** Confirms; a time an earlier run just booked can still be offered (30 s cache), and the page recovers from it. */
-async function confirmBooking(page: Page) {
-  const done = page.getByRole("heading", { name: "¡Listo, Marvin!" });
-  const conflict = page.getByText("Ese horario acaba de ocuparse.");
-  await action(page).click();
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await expect(done.or(conflict)).toBeVisible();
-    if (await done.isVisible()) return;
-    await pickTime(page);
-    await action(page).click();
-    await action(page).click();
-  }
-  await expect(done).toBeVisible();
-}
 
 const centered = async (page: Page, selector: string) => {
   const box = (await page.locator(selector).boundingBox())!;
@@ -138,7 +80,7 @@ test.describe("tableros a 1440 × 900", () => {
     await action(page).click();
     await page.getByRole("button", { name: /^Don Efraín Blandón/ }).click();
     await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
-    await pickTime(page);
+    await pickTime(page, LATER);
     await expect(card(page)).toContainText("Don Efraín Blandón");
     await expect(card(page)).toContainText(/ · \d{1,2}:\d{2}\s*[ap]\.\s*m\. a /);
     await expect(page.locator("[aria-current='step']")).toHaveText(/Con quién y cuándo/);
@@ -151,7 +93,7 @@ test.describe("tableros a 1440 × 900", () => {
     await expect(action(page)).toHaveText("Confirmar reserva");
     await shot(page, testInfo, "RPW-A-Datos");
 
-    await confirmBooking(page);
+    await confirmBooking(page, { name: NAME, ...LATER });
     await expect(card(page)).toHaveCount(0);
     const column = (await page.getByTestId("booking-column").boundingBox())!;
     expect(column.width).toBeLessThanOrEqual(760);
@@ -179,7 +121,7 @@ test.describe("tableros a 1440 × 900", () => {
     await shot(page, testInfo, "RPW-A-Hoja-Contacto");
     await page.keyboard.press("Escape");
 
-    await toDetails(page);
+    await toDetails(page, { name: NAME, ...LATER });
     await page.getByRole("button", { name: "aviso de privacidad" }).click();
     await expect(page.getByRole("dialog", { name: "Aviso de privacidad" })).toBeVisible();
     expect(await centered(page, "dialog[open]")).toBe(true);
@@ -204,13 +146,13 @@ test.describe("tableros a 1440 × 900", () => {
     page,
   }, testInfo) => {
     await page.route(`${PAGE_API}/appointments`, answer(409, "appointments.slot_unavailable"));
-    await toDetails(page);
+    await toDetails(page, { name: NAME, ...LATER });
     await action(page).click();
     await expect(page.getByRole("alert")).toContainText("Ese horario acaba de ocuparse.");
     await expect(page.locator("[aria-current='step']")).toHaveText(/Con quién y cuándo/);
     await expect(card(page)).toContainText("Elija un día y una hora");
     await shot(page, testInfo, "RPW-A-Estado-Conflicto");
-    await pickTime(page);
+    await pickTime(page, LATER);
     await action(page).click();
     await expect(page.getByLabel("Nombre y apellido")).toHaveValue("Marvin Ortega");
   });
@@ -218,7 +160,7 @@ test.describe("tableros a 1440 × 900", () => {
   test("RPW-A-Estado-SinHorarios: un día sin horas ofrece la siguiente libre, con la tarjeta", async ({
     page,
   }, testInfo) => {
-    await toSchedule(page, "", /^Ramiro/);
+    await toSchedule(page, { professional: /^Ramiro/ });
     // Ramiro does not work on Mondays.
     await page
       .getByRole("button", { name: /^lunes / })
@@ -233,7 +175,7 @@ test.describe("tableros a 1440 × 900", () => {
     page,
   }, testInfo) => {
     await page.route(`${PAGE_API}/appointments`, answer(429, "rate_limit.exceeded"));
-    await toDetails(page);
+    await toDetails(page, { name: NAME, ...LATER });
     await action(page).click();
     await expect(page.getByRole("alert")).toContainText("Recibimos varias reservas seguidas");
     await expect(card(page)).toContainText("Espere unos minutos para intentarlo de nuevo");
@@ -292,11 +234,11 @@ test.describe("build de producción con la CSP aplicada, a 1440 × 900", () => {
       expect(await centered(page, "dialog[open]")).toBe(true);
       await page.keyboard.press("Escape");
     }
-    await toDetails(page, origin);
+    await toDetails(page, { origin, name: NAME, ...LATER });
     await page.getByRole("button", { name: "aviso de privacidad" }).click();
     expect(await centered(page, "dialog[open]")).toBe(true);
     await page.keyboard.press("Escape");
-    await confirmBooking(page);
+    await confirmBooking(page, { name: NAME, ...LATER });
     await shot(page, testInfo, "prod-computadora-lista");
     expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
   });

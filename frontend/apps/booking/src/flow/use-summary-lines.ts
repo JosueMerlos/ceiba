@@ -48,34 +48,36 @@ export function useSummaryAction(flow: BookingFlow) {
   const view = () => {
     if (state.step === 1) {
       const ready = chosen.length > 0;
+      const pending = ready ? "" : t("footer.pickService");
       return {
         ready,
         label: t("footer.continue"),
-        main: ready
-          ? t("footer.servicesSummary", {
-              services: t("footer.servicesCount", { count: chosen.length }),
-              duration: formatDuration(minutes),
-              price: money(price, currency),
-            })
-          : t("footer.pickService"),
+        main:
+          pending ||
+          t("footer.servicesSummary", {
+            services: t("footer.servicesCount", { count: chosen.length }),
+            duration: formatDuration(minutes),
+            price: money(price, currency),
+          }),
         sub: ready ? t("footer.payAfter") : "",
-        pending: ready ? "" : t("footer.pickService"),
+        pending,
         action: () => flow.go(2, { conflict: false }),
       };
     }
     if (state.step === 2) {
       const ready = state.slot !== null && flow.capable.length > 0;
+      const pending = ready ? "" : t("footer.pickTime");
       return {
         ready,
         label: t("footer.continue"),
-        main: ready ? whenShort : t("footer.pickTime"),
+        main: pending || whenShort,
         sub: ready
           ? withLine
           : t("footer.chosenServices", {
               services: chosen.map((service) => service.name).join(" + "),
               duration: formatDuration(minutes),
             }),
-        pending: ready ? "" : t("footer.pickTime"),
+        pending,
         action: flow.toDetails,
       };
     }
@@ -94,7 +96,7 @@ export function useSummaryAction(flow: BookingFlow) {
       action: () => void flow.confirm(),
     };
   };
-  return { ...view(), submitting, minutes, price };
+  return { ...view(), submitting, whenShort, price };
 }
 
 export type SummaryAction = ReturnType<typeof useSummaryAction>;

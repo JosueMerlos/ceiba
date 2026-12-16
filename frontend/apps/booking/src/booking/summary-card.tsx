@@ -1,7 +1,7 @@
 import { formatDuration, useTranslation } from "@ceiba/i18n";
 import { money } from "../flow/format";
 import type { BookingFlow } from "../flow/use-booking-flow";
-import { useSummaryAction, useWhenShort } from "../flow/use-summary-lines";
+import { useSummaryAction } from "../flow/use-summary-lines";
 import { CalendarIcon, PeopleIcon } from "./icons";
 import { PersonAvatar } from "./person-avatar";
 import { SummaryButton } from "./summary-button";
@@ -16,7 +16,6 @@ const rule = <div aria-hidden="true" className="h-px bg-border" />;
 export function SummaryCard({ flow }: { flow: BookingFlow }) {
   const { t } = useTranslation("booking");
   const summary = useSummaryAction(flow);
-  const whenShort = useWhenShort(flow);
   const currency = flow.page.company.currency;
   const who = flow.chosenProfessional ?? flow.assigned;
 
@@ -71,7 +70,7 @@ export function SummaryCard({ flow }: { flow: BookingFlow }) {
         </span>
         <span className="flex min-w-0 flex-col gap-px">
           <span className={label}>{t("card.when")}</span>
-          <span className="text-sm font-semibold">{whenShort || t("card.pickWhen")}</span>
+          <span className="text-sm font-semibold">{summary.whenShort || t("card.pickWhen")}</span>
         </span>
       </div>
       {rule}

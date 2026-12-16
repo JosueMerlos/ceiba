@@ -40,7 +40,7 @@ export function DetailsStep({ flow, wide = false }: { flow: BookingFlow; wide?: 
   );
 
   return (
-    <div className={`flex flex-col ${wide ? "gap-6" : "gap-4 px-4 pt-4 pb-5"}`}>
+    <div className="flex flex-col gap-4 px-4 pt-4 pb-5 lg:gap-6 lg:p-0">
       {/* On a computer «Su cita» says who and when, and the step indicator leads back to them. */}
       {!wide && (
         <div className="flex items-center gap-3 rounded-xl border border-border py-2.5 pr-1.5 pl-3">
@@ -87,13 +87,13 @@ export function DetailsStep({ flow, wide = false }: { flow: BookingFlow; wide?: 
       )}
 
       <div className="flex flex-col gap-1">
-        <h1 className={wide ? ui.headingWide : "m-0 font-display text-[22px] font-semibold"}>
+        <h1 className="m-0 font-display text-[22px] font-semibold lg:text-[30px] lg:leading-tight lg:tracking-tight">
           {t("details.title")}
         </h1>
-        <p className={`m-0 text-muted-foreground ${wide ? "" : "text-sm"}`}>{t("details.hint")}</p>
+        <p className="m-0 text-sm text-muted-foreground lg:text-base">{t("details.hint")}</p>
       </div>
 
-      <div className={wide ? "grid grid-cols-2 items-start gap-x-5 gap-y-4" : "contents"}>
+      <div className="contents lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-5 lg:gap-y-4">
         <label className="flex flex-col gap-1.5">
           <span className={ui.label}>{t("details.name")}</span>
           <input
@@ -174,13 +174,7 @@ export function DetailsStep({ flow, wide = false }: { flow: BookingFlow; wide?: 
         )}
       </div>
 
-      <fieldset
-        className={`m-0 rounded-xl border border-border ${
-          wide
-            ? "grid grid-cols-2 gap-x-6 gap-y-3.5 px-[18px] pt-3.5 pb-4"
-            : "flex flex-col gap-3 px-3.5 pt-3 pb-3.5"
-        }`}
-      >
+      <fieldset className="m-0 flex flex-col gap-3 rounded-xl border border-border px-3.5 pt-3 pb-3.5 lg:grid lg:grid-cols-2 lg:gap-x-6 lg:gap-y-3.5 lg:px-[18px] lg:pt-3.5 lg:pb-4">
         <legend className="px-1.5 text-sm font-bold">{t("details.reminders")}</legend>
         <Reminder
           checked={state.remindWhatsapp}

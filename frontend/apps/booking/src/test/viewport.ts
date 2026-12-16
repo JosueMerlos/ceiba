@@ -1,16 +1,17 @@
 import { act } from "@testing-library/react";
+import { WIDE_SCREEN } from "../booking/use-wide-screen";
 
 let wide = false;
 const listeners = new Set<() => void>();
 
 /**
- * jsdom has no `matchMedia`. This one answers every `min-width` query with the simulated window: a phone unless a test
- * widens it, so the specs written for 360 px keep running on the phone's layout.
+ * jsdom has no `matchMedia`. This one answers the computer breakpoint with the simulated window, a phone unless a test
+ * widens it, so the specs written for 360 px keep running on the phone's layout; any other query never matches.
  */
 export function installMatchMedia() {
   window.matchMedia = (query: string) =>
     ({
-      matches: wide && query.includes("min-width"),
+      matches: wide && query === WIDE_SCREEN,
       media: query,
       onchange: null,
       addEventListener: (_type: string, listener: () => void) => listeners.add(listener),

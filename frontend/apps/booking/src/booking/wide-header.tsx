@@ -24,41 +24,39 @@ export function WideHeader({ flow }: { flow: BookingFlow }) {
   );
 
   return (
-    <header className="shrink-0">
-      <div className="mx-auto flex w-full max-w-[1160px] flex-wrap items-center gap-3.5 px-8 py-3.5">
-        <CompanyLogo name={page.company.name} branding={page.branding} />
-        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-px">
-          <p className="m-0 font-display text-[19px] font-bold">{name}</p>
-          <p className="m-0 text-[13px] text-muted-foreground">{hoursLine(branch, flow.today)}</p>
-        </div>
-        {page.branches.length > 1 ? (
-          <button
-            type="button"
-            onClick={() => flow.openSheet("branches")}
-            aria-label={t("header.branchAria", { name: branch.name })}
-            className={pill}
-          >
-            {branchLine}
-            <span className="text-muted-foreground">
-              <ChevronIcon direction="down" />
-            </span>
-          </button>
-        ) : (
-          // A single branch is information, not a choice.
-          <span className={pill}>{branchLine}</span>
-        )}
-        {branch.phone_e164 && (
-          <button
-            type="button"
-            onClick={() => flow.openSheet("contact")}
-            aria-label={t("header.call", { name, phone: nationalPhone(branch.phone_e164) })}
-            className={pill}
-          >
-            <PhoneIcon />
-            {nationalPhone(branch.phone_e164)}
-          </button>
-        )}
+    <div className="flex flex-wrap items-center gap-3.5 py-3.5">
+      <CompanyLogo name={page.company.name} branding={page.branding} />
+      <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-px">
+        <p className="m-0 font-display text-[19px] font-bold">{name}</p>
+        <p className="m-0 text-[13px] text-muted-foreground">{hoursLine(branch, flow.today)}</p>
       </div>
-    </header>
+      {page.branches.length > 1 ? (
+        <button
+          type="button"
+          onClick={() => flow.openSheet("branches")}
+          aria-label={t("header.branchAria", { name: branch.name })}
+          className={pill}
+        >
+          {branchLine}
+          <span className="text-muted-foreground">
+            <ChevronIcon direction="down" />
+          </span>
+        </button>
+      ) : (
+        // A single branch is information, not a choice.
+        <span className={pill}>{branchLine}</span>
+      )}
+      {branch.phone_e164 && (
+        <button
+          type="button"
+          onClick={() => flow.openSheet("contact")}
+          aria-label={t("header.call", { name, phone: nationalPhone(branch.phone_e164) })}
+          className={pill}
+        >
+          <PhoneIcon />
+          {nationalPhone(branch.phone_e164)}
+        </button>
+      )}
+    </div>
   );
 }

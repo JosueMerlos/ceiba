@@ -1,8 +1,10 @@
-import { dayTile, useTranslation } from "@ceiba/i18n";
+import { useTranslation } from "@ceiba/i18n";
 import { useState } from "react";
-import { dayRange, dayWithMonth } from "../flow/format";
+import { dayRange } from "../flow/format";
 import type { StripDay } from "../flow/model";
+import { DayTile } from "./day-strip";
 import { ChevronIcon } from "./icons";
+import { step } from "./ui";
 
 const WEEK = 7;
 
@@ -40,7 +42,7 @@ export function WeekDays({
   return (
     <>
       <div className="flex items-center gap-3">
-        <h2 id="booking-h-day" className="m-0 flex-1 text-[17px] font-bold">
+        <h2 id="booking-h-day" className={`${step.section} flex-1`}>
           {t("schedule.day")}
         </h2>
         <span className="text-sm font-semibold text-muted-foreground">
@@ -67,42 +69,9 @@ export function WeekDays({
         </button>
       </div>
       <div className="grid grid-cols-7 gap-2">
-        {shown.map(({ day, today: isToday, closed }) => {
-          const isSelected = day === selected;
-          const tile = dayTile(day);
-          const label = dayWithMonth(day);
-          return (
-            <button
-              key={day}
-              type="button"
-              aria-pressed={isSelected}
-              aria-disabled={closed}
-              aria-label={
-                isToday
-                  ? t("schedule.dayAriaToday", { day: label })
-                  : closed
-                    ? t("schedule.dayAriaClosed", { day: label })
-                    : label
-              }
-              onClick={() => !closed && onPick(day)}
-              className={`flex h-[76px] flex-col items-center justify-center gap-[3px] rounded-xl ${
-                isSelected
-                  ? "bg-primary text-primary-foreground"
-                  : closed
-                    ? "cursor-not-allowed border border-border bg-muted/50 text-muted-foreground"
-                    : "border border-border bg-background text-foreground"
-              }`}
-            >
-              <span className="text-[13px]">{tile.weekday}</span>
-              <span className="text-xl leading-tight font-bold">{tile.day}</span>
-              <span
-                className={`min-h-[11px] text-[11px] leading-none ${isSelected ? "text-primary-foreground" : "text-muted-foreground"}`}
-              >
-                {isToday ? t("schedule.today") : closed ? t("schedule.closed") : ""}
-              </span>
-            </button>
-          );
-        })}
+        {shown.map((day) => (
+          <DayTile key={day.day} day={day} selected={selected} onPick={onPick} size="week" />
+        ))}
       </div>
     </>
   );

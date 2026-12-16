@@ -6,7 +6,7 @@ const STEPS = [
   { step: 1, key: "steps.services" },
   { step: 2, key: "steps.schedule" },
   { step: 3, key: "steps.details" },
-] as const;
+] as const satisfies readonly { step: Step; key: string }[];
 
 /** The three steps by name: the current one marked, the ones done a way back, the ones ahead not yet reachable. */
 export function StepNav({ flow }: { flow: BookingFlow }) {
@@ -16,7 +16,7 @@ export function StepNav({ flow }: { flow: BookingFlow }) {
   return (
     <nav aria-label={t("steps.nav")}>
       <ol className="m-0 flex list-none flex-wrap items-center gap-3 p-0">
-        {STEPS.map(({ step, key }) => {
+        {STEPS.map(({ step, key }, index) => {
           const isCurrent = step === current;
           const done = step < current;
           const ahead = step > current;
@@ -26,7 +26,7 @@ export function StepNav({ flow }: { flow: BookingFlow }) {
                 type="button"
                 aria-current={isCurrent ? "step" : undefined}
                 aria-disabled={ahead || undefined}
-                onClick={() => done && flow.backTo(step as Step)}
+                onClick={() => flow.backTo(step)}
                 className={`flex h-11 items-center gap-2.5 rounded-lg px-1.5 text-[15px] ${
                   isCurrent ? "font-bold" : "font-semibold"
                 } ${ahead ? "cursor-not-allowed text-muted-foreground" : "text-foreground"}`}
@@ -43,7 +43,7 @@ export function StepNav({ flow }: { flow: BookingFlow }) {
                 </span>
                 {t(key)}
               </button>
-              {step < 3 && (
+              {index < STEPS.length - 1 && (
                 <span
                   aria-hidden="true"
                   className={`h-0.5 w-12 rounded-full ${done ? "bg-primary" : "bg-border"}`}

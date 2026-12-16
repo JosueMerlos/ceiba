@@ -12,7 +12,9 @@ const contactBranch = (page: BookingPage) =>
 export function ClosedScreen({ page, className }: { page: BookingPage; className: string }) {
   return (
     <div className={className}>
-      <ClosedHeader page={page} />
+      <header className="shrink-0 border-b border-border">
+        <ClosedHeader page={page} />
+      </header>
       <main className="flex flex-1 flex-col">
         <ClosedBody page={page} />
       </main>
@@ -24,13 +26,13 @@ export function ClosedHeader({ page }: { page: BookingPage }) {
   const name = page.branding.brand_name ?? page.company.name;
   const branch = contactBranch(page);
   return (
-    <header className="flex shrink-0 items-center gap-3 border-b border-border p-4 lg:border-b-0">
+    <div className="flex items-center gap-3 p-4 lg:px-0">
       <CompanyLogo name={page.company.name} branding={page.branding} />
       <span className="flex flex-col gap-0.5">
         <span className="font-display text-[19px] font-bold">{name}</span>
         {branch && <span className={ui.hint}>{branch.name}</span>}
       </span>
-    </header>
+    </div>
   );
 }
 
