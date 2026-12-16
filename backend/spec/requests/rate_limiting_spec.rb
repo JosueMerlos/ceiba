@@ -460,6 +460,14 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
       expect_rate_limited(retry_after: 599, limit: 10)
     end
 
+    it "un HEAD a la disponibilidad (Rails lo enruta como GET) también cuenta" do
+      10.times { manage(:head, "availability") }
+
+      manage(:get, "availability")
+
+      expect_rate_limited(retry_after: 599, limit: 10)
+    end
+
     it "mirar la cita no gasta del límite, ni reservar gasta los del enlace", :aggregate_failures do
       12.times { get "/api/public/v1/c/mi-barberia/manage/#{token}", headers: { "REMOTE_ADDR" => ip } }
       5.times { post "/api/public/v1/c/mi-barberia/appointments", params: {}, headers: { "REMOTE_ADDR" => ip }, as: :json }
