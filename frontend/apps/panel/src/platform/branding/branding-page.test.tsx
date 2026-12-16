@@ -402,3 +402,204 @@ describe("marca en el celular (360 px)", () => {
     ).toBe(before);
   });
 });
+
+describe("estilos sugeridos", () => {
+  const styles = () => screen.getByRole("group", { name: "Estilo" });
+  const style = (name: RegExp) => within(styles()).getByRole("radio", { name }) as HTMLInputElement;
+  const checkedStyle = () =>
+    within(styles())
+      .getAllByRole("radio")
+      .filter((radio) => (radio as HTMLInputElement).checked)
+      .map((radio) => (radio as HTMLInputElement).value);
+  const color = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+  const font = (name: RegExp) => (screen.getByRole("radio", { name }) as HTMLInputElement).checked;
+
+  it("criterio 1: sin marca, elegir Ciruela llena colores y fuente y la vista previa los aplica sin guardar", async () => {
+    manager();
+    stubBranding();
+    let patched = false;
+    server.use(
+      http.patch(brandingUrl, () => {
+        patched = true;
+        return HttpResponse.json(brandingFixture());
+      }),
+    );
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+
+    await user.click(style(/^Ciruela/));
+
+    expect(color("Color principal")).toBe("#6B2D5C");
+    expect(color("Color secundario")).toBe("#F3E8EF");
+    expect(color("Color de acento")).toBe("#EBD9B0");
+    expect(font(/^Lora/)).toBe(true);
+    expect(checkedStyle()).toEqual(["ciruela"]);
+    expect(scope().style.getPropertyValue("--brand-primary")).toBe("#6B2D5C");
+    expect(scope().style.getPropertyValue("--brand-secondary")).toBe("#F3E8EF");
+    expect(scope().style.getPropertyValue("--brand-font")).toContain("Lora Variable");
+    expect(
+      screen.queryByText(/se mostrará oscuro|no permite un texto legible|borde de foco/i),
+    ).toBeNull();
+    expect(patched).toBe(false);
+  });
+
+  it("criterio 2: con Ciruela elegido, cambiar el color principal marca Personalizado", async () => {
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await user.click(style(/^Ciruela/));
+
+    const primary = screen.getByLabelText("Color principal");
+    await user.clear(primary);
+    await user.type(primary, "#6B2D5D");
+
+    expect(checkedStyle()).toEqual(["custom"]);
+    expect(style(/^Ciruela/).checked).toBe(false);
+  });
+
+  it("criterio 2: con Ciruela elegido, cambiar la fuente marca Personalizado", async () => {
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await user.click(style(/^Ciruela/));
+
+    await user.click(screen.getByRole("radio", { name: /^Nunito/ }));
+
+    expect(checkedStyle()).toEqual(["custom"]);
+    expect(color("Color principal")).toBe("#6B2D5C");
+  });
+
+  it("criterio 3: una marca guardada con los valores de Marino, aunque en minúsculas, abre con Marino marcado", async () => {
+    manager();
+    stubBranding(
+      brandingFixture({
+        primary_color: "#1d4f7a",
+        secondary_color: "#E4EEF6",
+        accent_color: "#fadbd2",
+        font_choice: "nunito",
+      }),
+    );
+    await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+
+    await waitFor(() => expect(checkedStyle()).toEqual(["marino"]));
+  });
+
+  it("adversarial: sin marca abre en Personalizado; elegir Bosque guarda Figtree y los colores, sin ningún campo de estilo", async () => {
+    manager();
+    stubBranding();
+    let received: FormData | undefined;
+    server.use(
+      http.patch(brandingUrl, async ({ request }) => {
+        received = await request.formData();
+        return HttpResponse.json(brandingFixture());
+      }),
+    );
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    expect(checkedStyle()).toEqual(["custom"]);
+
+    await user.click(style(/^Bosque/));
+    expect(font(/^Figtree/)).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(received).toBeDefined());
+    expect(received!.get("primary_color")).toBe("#1D6C4E");
+    expect(received!.get("secondary_color")).toBe("#E3EFE7");
+    expect(received!.get("accent_color")).toBe("#F3E3B8");
+    expect(received!.get("font_choice")).toBe("");
+    expect([...received!.keys()].filter((key) => /preset|style/i.test(key))).toEqual([]);
+  });
+
+  it("adversarial: elegir Personalizado no cambia ningún valor", async () => {
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await user.click(style(/^Marino/));
+
+    await user.click(style(/^Personalizado/));
+
+    expect(color("Color principal")).toBe("#1D4F7A");
+    expect(checkedStyle()).toEqual(["marino"]);
+  });
+
+  it("con el teclado, la flecha pasa de Ciruela a Marino y aplica sus valores sin sacar el foco del grupo", async () => {
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await user.click(style(/^Ciruela/));
+
+    await user.keyboard("{ArrowDown}");
+
+    expect(checkedStyle()).toEqual(["marino"]);
+    expect(color("Color principal")).toBe("#1D4F7A");
+    expect(document.activeElement).toBe(style(/^Marino/));
+  });
+
+  it("adversarial: con una marca guardada, vaciar el principal muestra en Personalizado el color de la plataforma, como la vista previa", async () => {
+    manager();
+    stubBranding(brandingFixture({ primary_color: "#8B2F5C" }));
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+
+    await user.clear(screen.getByLabelText("Color principal"));
+
+    const swatches = style(/^Personalizado/)
+      .closest("label")!
+      .querySelectorAll<HTMLElement>("[data-swatch]");
+    expect([...swatches].map((swatch) => swatch.style.backgroundColor)).toEqual([
+      "var(--palette-canopy-600)",
+      "var(--palette-kapok-100)",
+      "var(--palette-sacuanjoche-400)",
+    ]);
+    expect(scope().style.getPropertyValue("--brand-primary")).toBe("");
+  });
+
+  it("Personalizado solo se puede marcar deduciéndolo: deshabilitado mientras un estilo coincide", async () => {
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    expect(style(/^Personalizado/).disabled).toBe(false);
+
+    await user.click(style(/^Bosque/));
+
+    expect(style(/^Personalizado/).disabled).toBe(true);
+  });
+
+  it("cada estilo se nombra solo con su nombre y su descripción va como descripción accesible", async () => {
+    manager();
+    stubBranding();
+    await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+
+    const ciruela = within(styles()).getByRole("radio", { name: "Ciruela" });
+    expect(ciruela).toHaveProperty("value", "ciruela");
+    expect(
+      document.getElementById(ciruela.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Elegante y cálido. Salones, uñas, estética.");
+  });
+
+  it("en el celular la sección está en la pantalla completa y elegir un estilo pide confirmar al salir", async () => {
+    phoneScreen();
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+    const form = await screen.findByRole("dialog", { name: "Personalizar" });
+
+    await user.click(
+      within(within(form).getByRole("group", { name: "Estilo" })).getByRole("radio", {
+        name: /^Bosque/,
+      }),
+    );
+    expect(within(form).getByText("Sin guardar")).toBeTruthy();
+    await user.click(within(form).getByRole("button", { name: "Cerrar" }));
+
+    expect(await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" })).toBeTruthy();
+  });
+});

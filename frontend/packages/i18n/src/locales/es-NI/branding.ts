@@ -23,6 +23,17 @@ export const branding = {
     close: "Cerrar el panel de edición",
     edit: "Editar la marca",
   },
+  style: {
+    legend: "Estilo",
+    hint: "Empiece con un estilo sugerido y ajústelo si quiere. Si cambia un color o la fuente, pasa a «Personalizado».",
+    sample: "Aa",
+    presets: {
+      bosque: { name: "Bosque", description: "Sobrio y natural. Barberías, spas." },
+      ciruela: { name: "Ciruela", description: "Elegante y cálido. Salones, uñas, estética." },
+      marino: { name: "Marino", description: "Claro y cercano. Clínicas, fisioterapia." },
+      custom: { name: "Personalizado", description: "Sus propios colores y fuente." },
+    },
+  },
   fields: {
     brandName: "Nombre comercial",
     tagline: "Lema",

@@ -15,10 +15,13 @@ import {
   cn,
 } from "@ceiba/ui";
 import { useFormContext } from "react-hook-form";
+import { BrandStylePicker } from "./brand-style-picker";
 import {
   COLOR_FIELDS,
   FILE_FIELDS,
+  fromFontField,
   isValidColorInput,
+  toFontField,
   type BrandingFormValues,
 } from "./branding-form";
 
@@ -70,6 +73,8 @@ export function BrandingEditPanel({
         )}
       />
 
+      <BrandStylePicker />
+
       {COLOR_FIELDS.map((name) => (
         <FormField
           key={name}
@@ -110,8 +115,8 @@ export function BrandingEditPanel({
                 <FontOption
                   key={choice}
                   choice={choice}
-                  checked={(field.value || "figtree") === choice}
-                  onSelect={() => field.onChange(choice === "figtree" ? "" : choice)}
+                  checked={fromFontField(field.value) === choice}
+                  onSelect={() => field.onChange(toFontField(choice))}
                 />
               ))}
             </div>
