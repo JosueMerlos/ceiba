@@ -312,6 +312,23 @@ describe("Sucursales en el celular (360 px)", () => {
     );
   });
 
+  it("cerrar el alta sin haber escrito nada no pide confirmar; con datos escritos, sí", async () => {
+    editorBackend();
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    let form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.click(within(form).getAllByRole("button", { name: "Cerrar" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva sucursal" })).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Nueva sucursal" }));
+    form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.click(within(form).getAllByRole("button", { name: "Cerrar" })[0]!);
+    expect(await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" })).toBeTruthy();
+  });
+
   it("un teléfono inválido se marca en su campo y no envía nada", async () => {
     const backend = editorBackend();
     const { user } = await renderApp({ route: "/branches" });
