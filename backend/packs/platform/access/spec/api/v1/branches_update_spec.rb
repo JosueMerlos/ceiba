@@ -26,7 +26,7 @@ RSpec.describe "API v1: edición de sucursales" do
       tags "Sucursales"
       description "Exige `platform.branch.update` en la sucursal. Solo cambia lo enviado: `name`, `address` y `phone_e164` (E.164); " \
                   "`address` o `phone_e164` vacíos o `null` los borran. La zona horaria solo se elige al crear: enviar `time_zone` " \
-                  "responde 422 con el campo `time_zone`. Un nombre vacío o un teléfono que no es E.164 responden 422 con su campo."
+                  "responde 422 con el campo `time_zone`, y una clave que el esquema no declara, 422 con esa clave. Un nombre vacío o un teléfono que no es E.164 responden 422 con su campo."
       consumes "application/json"
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
@@ -118,6 +118,18 @@ RSpec.describe "API v1: edición de sucursales" do
           expect(response.parsed_body["code"]).to eq("tenancy.invalid")
           expect(response.parsed_body["errors"]).to include(a_hash_including("field" => "time_zone"))
           expect(stored).to have_attributes(time_zone: world.branch_a1.time_zone, name: world.branch_a1.name)
+        end
+      end
+
+      response "422", "una clave que el contrato no declara: error en esa clave y nada cambia" do
+        let!(:signed_in) { sign_in(user_with_role("company_manager", world, company: world.company_a)) }
+        let(:body) { super().merge(slug: "centro-norte") }
+        schema "$ref" => "#/components/schemas/ValidationProblem"
+
+        run_test! do |response|
+          expect(response.parsed_body["code"]).to eq("tenancy.invalid")
+          expect(response.parsed_body["errors"]).to contain_exactly(a_hash_including("field" => "slug"))
+          expect(stored).to have_attributes(name: world.branch_a1.name, phone_e164: world.branch_a1.phone_e164)
         end
       end
     end
