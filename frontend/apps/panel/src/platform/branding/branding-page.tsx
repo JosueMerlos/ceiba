@@ -10,7 +10,8 @@ import { loadBrandFont } from "@ceiba/branding/react";
 import { translator, useTranslation } from "@ceiba/i18n";
 import { Button, ContextPanel, Form, FormScreen, LoadingState, PageHeader, toast } from "@ceiba/ui";
 import { Paintbrush, PanelRightClose, PanelRightOpen } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useForm, useWatch } from "react-hook-form";
 import { describeError } from "../errors/global-errors";
 import { ForbiddenPage, NotFoundPage } from "../errors/status-pages";
@@ -74,8 +75,19 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   const labels = useFormDialogLabels();
   // The computer's side panel starts open; a phone shows the preview first and opens the fields over the whole screen.
   const [expanded, setExpanded] = useState(true);
-  const [screenOpen, setScreenOpen] = useState(false);
+  // The phone's full screen lives in the URL (`?form=edit`), so the browser's Back closes it without leaving Marca.
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [search] = useSearchParams();
+  const screenOpen = compact && search.get("form") === "edit";
+  const pushed = (location.state as { pushed?: boolean } | null)?.pushed === true;
   const leaveGuard = useLeaveGuard();
+  const openScreen = () => void navigate({ search: "?form=edit" }, { state: { pushed: true } });
+  const closeScreen = () => {
+    leaveGuard.markLeaving();
+    if (pushed) void navigate(-1);
+    else void navigate({ search: "" }, { replace: true });
+  };
   const [unmapped, setUnmapped] = useState<unknown>(null);
 
   const values = useWatch({ control: form.control });
@@ -110,7 +122,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
         form.reset(toFormValues(response.data));
         files.reset();
         toast.success(t("branding:actions.saved"));
-        setScreenOpen(false);
+        if (screenOpen) closeScreen();
       },
       onError: (error) => showServerErrors(error),
     });
@@ -159,16 +171,21 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   const dirty =
     form.formState.isDirty || Object.keys(files.files).length > 0 || files.removed.length > 0;
   // The phone's full screen holds the browser's Back while it has unsaved changes, as the catalog forms do.
-  const { setDirty: setLeaveDirty, blocker } = leaveGuard;
+  const { setDirty: setLeaveDirty, reset: resetLeave, blocker } = leaveGuard;
   useEffect(() => setLeaveDirty(screenOpen && dirty), [screenOpen, dirty, setLeaveDirty]);
 
-  // Leaving the phone's full screen drops what was not saved (it asked first when there was something).
-  function closeScreen() {
-    form.reset();
-    files.reset();
-    setUnmapped(null);
-    setScreenOpen(false);
-  }
+  // However the full screen closes (its own close, Back, a save), what was not saved is dropped: it asked first when
+  // there was something.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !screenOpen) {
+      form.reset();
+      files.reset();
+      setUnmapped(null);
+      resetLeave();
+    }
+    wasOpen.current = screenOpen;
+  }, [screenOpen, form, files, resetLeave]);
 
   const fields = (
     // Native form so Enter in a field saves; Form above is only the react-hook-form context.
@@ -191,7 +208,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
         description={t("branding:description", { company: companyName })}
         actions={
           compact ? (
-            <Button type="button" onClick={() => setScreenOpen(true)}>
+            <Button type="button" onClick={openScreen}>
               <Paintbrush aria-hidden="true" />
               {t("branding:panel.edit")}
             </Button>
@@ -267,7 +284,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
       {compact ? (
         <FormScreen
           open={screenOpen}
-          onOpenChange={(open) => (open ? setScreenOpen(true) : closeScreen())}
+          onOpenChange={(open) => (open ? openScreen() : closeScreen())}
           {...labels.plain}
           screenLabels={labels.screen}
           dirty={dirty}
