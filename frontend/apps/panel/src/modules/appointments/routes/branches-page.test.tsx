@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -17,7 +17,7 @@ import {
   validationProblem,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
-import { phoneScreen } from "../../../test/screen-size";
+import { phoneScreen, rotatingScreen } from "../../../test/screen-size";
 import { server, signedInBackend } from "../../../test/server";
 
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
@@ -397,6 +397,27 @@ describe("Sucursales en el celular (360 px)", () => {
     await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
     const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
     expect(within(form).getByText("Paso 1 de 2")).toBeTruthy();
+  });
+
+  it("una tableta que gira a computadora a mitad del alta sigue en la misma alta, con la semana dibujada", async () => {
+    vi.restoreAllMocks();
+    const screenSize = rotatingScreen();
+    const backend = editorBackend();
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+    await within(form).findByText("Paso 2 de 2");
+    await user.click(within(form).getByRole("button", { name: "Lun–vie 9:00 – 6:00" }));
+    act(() => screenSize.toComputer());
+
+    const still = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    expect(within(still).getByText("Paso 2 de 2")).toBeTruthy();
+    expect(within(still).getByText("5 días · 45 h por semana")).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "Nueva sucursal" })).toBeNull();
+    expect(backend.created).toHaveLength(1);
   });
 
   it("cerrar el alta sin haber escrito nada no pide confirmar; con datos escritos, sí", async () => {
