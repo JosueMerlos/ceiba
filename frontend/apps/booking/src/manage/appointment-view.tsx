@@ -196,7 +196,7 @@ function CancelSheet({
     setBusy(false);
     if (result.status === "ready") onCancelled(result.appointment);
     else if (result.status === "invalid") context.invalid();
-    else if (result.status === "outside") {
+    else if (result.status === "outside" || result.status === "closed") {
       onClose();
       context.reload();
     } else setFailed(true);

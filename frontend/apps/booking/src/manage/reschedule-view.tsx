@@ -16,7 +16,7 @@ import { addDays, dayStrip, localDay, type Slot, STRIP_DAYS } from "../flow/mode
 import { ANYONE, newIdempotencyKey } from "../flow/use-booking-flow";
 import type { ManageContext } from "./manage-app";
 import { durationMinutes } from "./manage-format";
-import { ManageHeader } from "./manage-header";
+import { companyName, ManageHeader } from "./manage-header";
 
 type Availability = { key: string; status: "loading" | "ready" | "error"; slots: Slot[] };
 
@@ -55,7 +55,9 @@ export function RescheduleView({
   });
   const [chosen, setChosen] = useState<Slot | null>(null);
   const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
-  const [conflict, setConflict] = useState(false);
+  const [notice, setNotice] = useState<"taken" | "rejected" | null>(null);
+  // Public booking closed after the page opened: the link still cancels, but there is nothing to move to.
+  const [closed, setClosed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   // One key per chosen slot: a retry of the same change is the same request, a new slot is a new one.
@@ -76,7 +78,13 @@ export function RescheduleView({
       { professionalId, from: today, to: addDays(today, STRIP_DAYS - 1) },
       controller.signal,
     )
-      .then((slots) => setAvailability({ key: queryKey, status: "ready", slots }))
+      .then((result) => {
+        if (result.status === "ready") {
+          setAvailability({ key: queryKey, status: "ready", slots: result.slots });
+        } else if (result.status === "closed") setClosed(true);
+        else if (result.status === "invalid") context.invalid();
+        else setAvailability({ key: queryKey, status: "error", slots: [] });
+      })
       .catch((error: unknown) => {
         if (!isAbort(error)) setAvailability({ key: queryKey, status: "error", slots: [] });
       });
@@ -107,13 +115,14 @@ export function RescheduleView({
     );
     setBusy(false);
     if (result.status === "moved") onMoved(result.appointment, result.token);
-    else if (result.status === "taken") {
+    else if (result.status === "taken" || result.status === "rejected") {
       setTaken((current) => new Set(current).add(chosen.starts_at));
-      setConflict(true);
+      setNotice(result.status);
       pick(null);
       setRound((value) => value + 1);
     } else if (result.status === "invalid") context.invalid();
     else if (result.status === "outside") context.reload();
+    else if (result.status === "closed") setClosed(true);
     else setFailed(true);
   };
 
@@ -165,6 +174,30 @@ export function RescheduleView({
     </div>
   );
 
+  if (closed) {
+    // Back re-reads the appointment, so the page no longer offers to move it.
+    return (
+      <BookingColumn
+        header={
+          <ManageHeader
+            page={context.page}
+            subtitle={t("manage.headerMove")}
+            onBack={context.reload}
+          />
+        }
+      >
+        <div role="alert" className="flex flex-col gap-2 px-4 pt-5 pb-6">
+          <h1 className={ui.heading}>{t("manage.closedTitle")}</h1>
+          <p className="m-0 text-[15px] leading-normal text-muted-foreground">
+            {t("manage.closedText", {
+              name: companyName(context.page) || appointment.branch.name,
+            })}
+          </p>
+        </div>
+      </BookingColumn>
+    );
+  }
+
   return (
     <BookingColumn
       header={
@@ -193,14 +226,22 @@ export function RescheduleView({
           </span>
         </div>
 
-        {conflict && (
+        {notice && (
           <p
             role="alert"
             className="m-0 flex gap-2.5 rounded-xl bg-warning px-3.5 py-3 text-sm leading-snug text-warning-foreground"
           >
             <AlertIcon />
             <span>
-              <strong>{t("schedule.conflictStrong")}</strong> {t("manage.conflictText")}
+              {notice === "taken" ? (
+                <>
+                  <strong>{t("schedule.conflictStrong")}</strong> {t("manage.conflictText")}
+                </>
+              ) : (
+                <>
+                  <strong>{t("manage.rejectedStrong")}</strong> {t("manage.rejectedText")}
+                </>
+              )}
             </span>
           </p>
         )}

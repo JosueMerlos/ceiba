@@ -227,6 +227,11 @@ export const booking = {
     confirm: "Confirmar el cambio",
     moveFailed: "No se pudo cambiar la cita. Intente de nuevo.",
     conflictText: "Le mostramos las que siguen libres; su cita no cambió.",
+    rejectedStrong: "Esa hora ya no se puede elegir.",
+    rejectedText: "Elija otra hora libre; su cita no cambió.",
+    closedTitle: "La reserva en línea no está disponible ahora",
+    closedText:
+      "{{name}} no está recibiendo reservas en línea en esta sucursal. Su cita sigue en pie: puede cancelarla desde aquí o llamar para cambiarla.",
     loadError: "No se pudo cargar su cita.",
     retry: "Intentar de nuevo",
   },

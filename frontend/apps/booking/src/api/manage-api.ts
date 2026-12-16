@@ -16,16 +16,28 @@ const writeHeaders = (idempotencyKey: string) => ({
   "Idempotency-Key": idempotencyKey,
 });
 
-/** What a change from the link can answer: done, the link no longer works, the window closed, or anything else. */
-export type ManageFailure = { status: "invalid" } | { status: "outside" } | { status: "failed" };
+/**
+ * What a change from the link can answer besides done: the link no longer works, the window closed, public booking is
+ * closed (the link still works for everything else), the slot is not bookable, or anything else.
+ */
+export type ManageFailure =
+  | { status: "invalid" }
+  | { status: "outside" }
+  | { status: "closed" }
+  | { status: "rejected" }
+  | { status: "failed" };
 
-export type ViewResult = { status: "ready"; appointment: ManagedAppointment } | ManageFailure;
-
-function failure(response: Response): ManageFailure {
-  if (response.status === 404) return { status: "invalid" };
-  if (response.status === 422) return { status: "outside" };
+async function failure(response: Response): Promise<ManageFailure> {
+  const { code } = (await response.json().catch(() => ({}))) as { code?: string };
+  // Every closed door of the public API is the same 404; only this code says the link itself is gone.
+  if (response.status === 404)
+    return code === "public_link.invalid" ? { status: "invalid" } : { status: "closed" };
+  if (response.status === 422)
+    return code === "appointments.outside_window" ? { status: "outside" } : { status: "rejected" };
   return { status: "failed" };
 }
+
+export type ViewResult = { status: "ready"; appointment: ManagedAppointment } | ManageFailure;
 
 export async function fetchManaged(
   slug: string,
@@ -34,7 +46,11 @@ export async function fetchManaged(
 ): Promise<ViewResult> {
   try {
     const response = await fetch(base(slug, token), { headers: JSON_HEADERS, signal });
-    if (!response.ok) return failure(response);
+    // Without a page to show (an inactive company or another slug), a closed door is the same dead end as the link.
+    if (!response.ok) {
+      const result = await failure(response);
+      return result.status === "closed" ? { status: "invalid" } : result;
+    }
     const { data } = (await response.json()) as { data: ManagedAppointment };
     return { status: "ready", appointment: data };
   } catch (error) {
@@ -49,7 +65,7 @@ export async function fetchManagedAvailability(
   token: string,
   query: { professionalId: string; from: string; to: string },
   signal?: AbortSignal,
-): Promise<Slot[]> {
+): Promise<{ status: "ready"; slots: Slot[] } | ManageFailure> {
   const params = new URLSearchParams({
     professional_id: query.professionalId,
     from: query.from,
@@ -59,9 +75,9 @@ export async function fetchManagedAvailability(
     headers: JSON_HEADERS,
     signal,
   });
-  if (!response.ok) throw new Error(`availability ${response.status}`);
+  if (!response.ok) return await failure(response);
   const { data } = (await response.json()) as { data: Slot[] };
-  return data;
+  return { status: "ready", slots: data };
 }
 
 export async function cancelManaged(
@@ -74,7 +90,7 @@ export async function cancelManaged(
       method: "POST",
       headers: writeHeaders(idempotencyKey),
     });
-    if (!response.ok) return failure(response);
+    if (!response.ok) return await failure(response);
     const { data } = (await response.json()) as { data: ManagedAppointment };
     return { status: "ready", appointment: data };
   } catch {
@@ -111,7 +127,7 @@ export async function rescheduleManaged(
       // A reused key is this same change still in flight, not a lost slot.
       return code?.startsWith("idempotency.") ? { status: "failed" } : { status: "taken" };
     }
-    return failure(response);
+    return await failure(response);
   } catch {
     return { status: "failed" };
   }
@@ -131,7 +147,7 @@ export async function setManagedReminder(
       method: enabled ? "PUT" : "DELETE",
       headers: writeHeaders(idempotencyKey),
     });
-    if (!response.ok) return failure(response);
+    if (!response.ok) return await failure(response);
     const { data } = (await response.json()) as { data: ManagedReminders };
     return { status: "ready", reminders: data };
   } catch {
