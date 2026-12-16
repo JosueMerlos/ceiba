@@ -22,6 +22,14 @@ RSpec.describe Observability::JsonLogFormatter do
     expect(line({ method: "GET", status: 200 }, severity: "WARN")).to include("level" => "WARN", "method" => "GET", "status" => 200)
   end
 
+  it "oculta el token de un enlace firmado en la ruta de la línea de lograge y en un texto", :aggregate_failures do
+    token = "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123"
+
+    expect(line({ method: "POST", path: "/api/public/v1/c/rosa/manage/#{token}/cancellation" })["path"])
+      .to eq("/api/public/v1/c/rosa/manage/[FILTERED]/cancellation")
+    expect(line("Started GET /api/public/v1/c/rosa/manage/#{token}")["msg"]).not_to include(token)
+  end
+
   it "una excepción sale con su clase y mensaje" do
     expect(line(RuntimeError.new("boom"))["msg"]).to eq("RuntimeError: boom")
   end

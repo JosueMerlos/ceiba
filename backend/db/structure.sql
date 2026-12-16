@@ -358,7 +358,7 @@ CREATE TABLE public.consents (
     CONSTRAINT chk_consents_revoke_source CHECK (((revoke_source IS NULL) OR ((revoke_source)::text = 'public_booking'::text) OR ((revoke_source)::text = 'staff_entry'::text) OR ((revoke_source)::text = 'import'::text) OR ((revoke_source)::text = 'whatsapp_reply'::text) OR ((revoke_source)::text = 'self_service'::text) OR ((revoke_source)::text = 'archive'::text))),
     CONSTRAINT chk_consents_revoked_after_granted CHECK (((revoked_at IS NULL) OR (revoked_at >= granted_at))),
     CONSTRAINT chk_consents_revoked_with_source CHECK (((revoked_at IS NULL) = (revoke_source IS NULL))),
-    CONSTRAINT chk_consents_source CHECK ((((source)::text = 'public_booking'::text) OR ((source)::text = 'staff_entry'::text) OR ((source)::text = 'import'::text) OR ((source)::text = 'whatsapp_reply'::text)))
+    CONSTRAINT chk_consents_source CHECK ((((source)::text = 'public_booking'::text) OR ((source)::text = 'staff_entry'::text) OR ((source)::text = 'import'::text) OR ((source)::text = 'whatsapp_reply'::text) OR ((source)::text = 'self_service'::text)))
 );
 
 
@@ -664,6 +664,29 @@ CREATE TABLE public.professionals (
     phone_e164 character varying,
     email character varying,
     CONSTRAINT chk_professionals_name_present CHECK ((length(btrim((display_name)::text)) > 0))
+);
+
+
+--
+-- Name: public_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.public_tokens (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    appointment_id uuid NOT NULL,
+    token_digest character varying NOT NULL,
+    purpose character varying NOT NULL,
+    origin character varying NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    used_at timestamp(6) without time zone,
+    revoked_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_public_tokens_origin CHECK ((((origin)::text = 'message'::text) OR ((origin)::text = 'booking'::text))),
+    CONSTRAINT chk_public_tokens_purpose CHECK (((purpose)::text = 'manage_appointment'::text)),
+    CONSTRAINT chk_public_tokens_token_digest_length CHECK ((length((token_digest)::text) = 64))
 );
 
 
@@ -1181,6 +1204,14 @@ ALTER TABLE ONLY public.professionals
 
 
 --
+-- Name: public_tokens public_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.public_tokens
+    ADD CONSTRAINT public_tokens_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: reminder_dispatches reminder_dispatches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1442,6 +1473,14 @@ ALTER TABLE ONLY public.professional_services
 
 ALTER TABLE ONLY public.professionals
     ADD CONSTRAINT uq_professionals_organization_id_id UNIQUE (organization_id, id);
+
+
+--
+-- Name: public_tokens uq_public_tokens_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.public_tokens
+    ADD CONSTRAINT uq_public_tokens_organization_id_id UNIQUE (organization_id, id);
 
 
 --
@@ -1732,6 +1771,13 @@ CREATE INDEX idx_professionals_user ON public.professionals USING btree (user_id
 --
 
 CREATE INDEX idx_ps_service ON public.professional_services USING btree (organization_id, company_id, service_id);
+
+
+--
+-- Name: idx_public_tokens_appointment; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_public_tokens_appointment ON public.public_tokens USING btree (organization_id, company_id, appointment_id);
 
 
 --
@@ -2061,6 +2107,13 @@ CREATE UNIQUE INDEX uq_professionals_org_company_id ON public.professionals USIN
 --
 
 CREATE UNIQUE INDEX uq_ps_professional_service ON public.professional_services USING btree (professional_id, service_id);
+
+
+--
+-- Name: uq_public_tokens_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_public_tokens_token_digest ON public.public_tokens USING btree (token_digest);
 
 
 --
@@ -2634,6 +2687,30 @@ ALTER TABLE ONLY public.professional_services
 
 
 --
+-- Name: public_tokens fk_public_tokens_appointment; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.public_tokens
+    ADD CONSTRAINT fk_public_tokens_appointment FOREIGN KEY (organization_id, company_id, appointment_id) REFERENCES public.appointments(organization_id, company_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: public_tokens fk_public_tokens_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.public_tokens
+    ADD CONSTRAINT fk_public_tokens_company FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: public_tokens fk_public_tokens_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.public_tokens
+    ADD CONSTRAINT fk_public_tokens_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: sessions fk_rails_758836b4f0; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2989,6 +3066,13 @@ CREATE POLICY tenant_isolation ON public.professionals USING ((organization_id =
 
 
 --
+-- Name: public_tokens tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.public_tokens USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: reminder_dispatches tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3037,6 +3121,8 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261215234427'),
+('20261215234330'),
 ('20261214200000'),
 ('20261214194528'),
 ('20261214193813'),

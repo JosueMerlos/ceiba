@@ -2,7 +2,10 @@ import type { components } from "@ceiba/api-client";
 import type { BookingPage, Slot } from "../flow/model";
 
 export type BookingInput = components["schemas"]["PublicAppointmentInput"];
-export type BookedAppointment = components["schemas"]["PublicAppointment"];
+/** The booked appointment and the token of the link to see, move or cancel it (null if the answer had none). */
+export type BookedAppointment = components["schemas"]["PublicAppointment"] & {
+  manageToken: string | null;
+};
 
 // A plain fetch typed with the generated contract: the runtime client (and TanStack Query) would weigh more than the page.
 const base = (slug: string) => `/api/public/v1/c/${encodeURIComponent(slug)}`;
@@ -98,8 +101,11 @@ export async function createBooking(
       body: JSON.stringify(input),
     });
     if (response.status === 201) {
-      const { data } = (await response.json()) as { data: BookedAppointment };
-      return { status: "booked", appointment: data };
+      const { data, manage_token } = (await response.json()) as {
+        data: components["schemas"]["PublicAppointment"];
+        manage_token?: string;
+      };
+      return { status: "booked", appointment: { ...data, manageToken: manage_token ?? null } };
     }
     if (response.status === 409) {
       const { code } = (await response.json().catch(() => ({}))) as { code?: string };

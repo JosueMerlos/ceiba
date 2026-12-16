@@ -14,8 +14,10 @@ module Appointments
       module_function
 
       def open_company!(company)
-        raise Closed unless company.active? && booking_enabled?(company)
+        raise Closed unless open_company?(company)
       end
+
+      def open_company?(company) = company.active? && booking_enabled?(company)
 
       def open!(company:, branch_id:, service_ids:, professional_id:)
         branch = ::Tenancy::Directory.branch!(branch_id, company_id: company.id)

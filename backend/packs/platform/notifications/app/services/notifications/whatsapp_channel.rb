@@ -19,7 +19,8 @@ module Notifications
       to = address_for(contact)
       return @client.send_text(to:, body: message.text) unless message.name
 
-      @client.send_template(to:, name: message.name, language: message.language, params: message.params, buttons: message.buttons)
+      @client.send_template(to:, name: message.name, language: message.language, params: message.params, buttons: message.buttons,
+                            url_buttons: message.url_buttons)
     end
 
     # Records which tenant sent the accepted message, so the webhook can route its statuses and replies.

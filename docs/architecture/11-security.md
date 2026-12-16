@@ -61,6 +61,7 @@
 | `GET /api/public/v1/c/:slug` | Página de reserva (M3.02): empresa, marca, sucursales con horario y overrides, servicios y profesionales reservables, sin datos de clientes ni contactos de profesionales. Con la reserva pública apagada responde la empresa y sus sucursales (para llamar). 404 uniforme, `ETag` por digest del cuerpo. Regla 5 |
 | `GET /api/public/v1/c/:slug/availability` | Huecos libres (M1.04), sin nombres ni datos de citas; 404 uniforme para toda puerta cerrada. Regla 5 |
 | `POST /api/public/v1/c/:slug/appointments` | Reserva pública (M3.02): `Idempotency-Key` obligatoria; busca o crea el cliente por teléfono sin revelar si existía (valida los datos ANTES de buscarlo y la respuesta no lleva ningún dato del cliente); todo error que describa el catálogo es el 404 uniforme. Se registra con el actor `system` y `source = public_booking`. Regla 6 |
+| `/api/public/v1/c/:slug/manage/:token` (`GET`, `GET availability`, `POST cancellation`, `POST reschedule`, `PUT`/`DELETE reminders/:channel`) | Mi cita (M3.04): la capacidad es el token del enlace firmado (ver «Enlaces firmados»). Todo enlace que no sirve, de otra empresa o con otro slug es el 404 uniforme `public_link.invalid`; las escrituras exigen `Idempotency-Key`. Regla 11 |
 | `GET /api/storage/representations/proxy/…` | Variantes ya renderizadas de las imágenes de la marca ([ADR-0039](../adr/0039-archivos-de-branding-y-rutas-de-activestorage.md)). La URL firmada es la capacidad; nunca procesa ni escribe; no hay ruta para el original. Limitada a 300/min por IP |
 | `/api/docs` | Swagger UI y contrato; solo existen en desarrollo, test y staging (`Api::Docs.enabled?`) |
 
@@ -135,10 +136,29 @@ api_keys
 
 ## Enlaces firmados (cliente final)
 
-- Token aleatorio de 32 bytes, guardado como digest, con `purpose` (`manage_appointment`), `appointment_id` y `expires_at` (24 h después de la cita, o 7 días máximo).
-- Uso efectivo único: se rota al confirmar una acción (cancelar o reprogramar).
-- Se revoca si la cita cambia de estado por otro medio.
-- Viaja en la URL (trade-off aceptado y documentado): por eso es de alcance mínimo, caduca y no se loguea (`filter_parameters`).
+- Token aleatorio de 32 bytes (43 caracteres urlsafe), guardado como digest SHA-256 en `public_tokens`, con `purpose`
+  (`manage_appointment`), `appointment_id`, `origin` y `expires_at`. Ruta: `/api/public/v1/c/:slug/manage/:token`
+  (página: `/c/:slug/manage/:token`); un token de otra empresa, un slug que no es el suyo o un token que no existe
+  responden el mismo 404 `public_link.invalid`.
+- **Origen:** `message` (el de la confirmación y cada recordatorio) o `booking` (el que devuelve la respuesta de la reserva
+  para «Ver o cambiar mi cita»). Ambos ven, cambian y cancelan; solo `message` ve el teléfono enmascarado
+  («+505 •••• 2210») y gestiona los recordatorios, porque solo ese enlace llegó al número del cliente.
+- **Vencimiento:** `expires_at = starts_at + 24 h`, sin tope de 7 días: un recordatorio de una cita lejana tiene que
+  funcionar. La validez se comprueba al leerlo, no con un barrido.
+- **Uso efectivo único:** cancelar o reprogramar lo consume (`used_at`); reprogramar emite uno nuevo para la cita nueva (con
+  el mismo origen) y la confirmación de la cita nueva lleva otro. Cambiar los recordatorios no lo consume.
+- **Revocación:** solo cuando la cita deja de estar próxima por cualquier vía (cancelada, reprogramada, check-in,
+  completada, no show): se revocan todos sus enlaces vivos. Confirmarla no revoca.
+- Viaja en la URL (trade-off aceptado y documentado): por eso es de alcance mínimo, caduca y **no se registra**: el token se
+  redacta (`/manage/[FILTERED]`) en los logs JSON, en el `instance` del problem+json y en los eventos de Sentry
+  (`Observability::SensitivePath`), además de `filter_parameters`.
+- Principal `Access::Principal::PublicToken(id, appointment_id)`: no tiene ningún permiso; el alcance de idempotencia es
+  `public_token:<id>`. Los clientes restaurados no reciben enlaces para citas reservadas antes de `restored_at`.
+- **Excepción aceptada: el token en claro dentro de dos registros cifrados.** La respuesta `201` de la reserva y la de
+  reprogramar llevan `manage_token`, y la idempotencia guarda la respuesta entera (`idempotency_keys.response_body`, cifrada,
+  vence a las 24 h) porque un reintento con la misma clave debe devolver **el mismo** token; el payload de una entrega
+  pendiente (`notifications_deliveries`, cifrado) lleva la URL del mensaje. Leerlos exige la base y la clave de cifrado; fuera
+  de esos dos campos el token solo existe como digest.
 
 ## Rate limiting en dos capas
 
@@ -152,6 +172,7 @@ api_keys
 | 4 | Reset de contraseña | IP y email | 3 / 1 h |
 | 5 | Disponibilidad pública | IP + slug | 60 / 1 min |
 | 6 | Crear reserva pública | IP + slug | 5 / 10 min |
+| 11 | Cambios y disponibilidad desde un enlace firmado (cancelar, reprogramar, recordatorios, horas libres) | IP + slug | 10 / 10 min |
 | 7 | Webhook de WhatsApp | IP de origen | 600 / 1 min (HMAC verificado en el controlador). Fuera del catch-all y del bloqueo por 404 (Meta envía ráfagas desde pocas IPs); `RATE_LIMIT_WHATSAPP_WEBHOOK` (M3.03) |
 | 8 | 404/405 repetidos | IP | 10 / 5 min → bloqueo de 1 h |
 | 9 | User agent vacío o en la lista de bloqueo | — | bloquear |
@@ -180,6 +201,7 @@ api_keys
 | 3 login por correo normalizado, 10 / 15 min | `RATE_LIMIT_LOGIN_EMAIL` | `rate_limit.exceeded` |
 | 5 página de reserva (`GET /c/:slug`, M3.02) y disponibilidad pública por IP + slug, un mismo contador, 60 / 1 min (M1.04; la ruta se compara decodificada, sin distinguir mayúsculas y con o sin barra final, para que una variante no abra otro contador) | `RATE_LIMIT_PUBLIC_AVAILABILITY` | `rate_limit.exceeded` |
 | 6 crear una reserva pública (`POST /c/:slug/appointments`) por IP + slug, 5 / 10 min (M3.02). Cuenta todo `POST`, también los 422 y las repeticiones con la misma clave: la página valida antes de enviar | `RATE_LIMIT_PUBLIC_BOOKING` | `rate_limit.exceeded` |
+| 11 cambios desde un enlace firmado (`POST`/`PUT`/`DELETE` de `cancellation`, `reschedule` y `reminders/:channel` bajo `/c/:slug/manage/:token`) y su disponibilidad (`GET .../availability`, que corre el motor entero: quien reserva una vez no gana búsquedas extra) por IP + slug, un mismo contador, 10 / 10 min (M3.04). Ver la cita no cuenta | `RATE_LIMIT_PUBLIC_MANAGE` | `rate_limit.exceeded` |
 | 10 archivos de marca (`/api/storage`) por IP, 300 / 1 min (M2.04) | `RATE_LIMIT_STORAGE` | `rate_limit.exceeded` |
 | 8 cuenta por IP las respuestas de **ruta inexistente** (404/405): a las 10 en 5 min, bloqueo de 1 h | `RATE_LIMIT_NOT_FOUND` | `rate_limit.blocked` |
 

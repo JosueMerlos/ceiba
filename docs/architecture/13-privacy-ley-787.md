@@ -40,7 +40,7 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
   id, organization_id, company_id, customer_id,
   purpose         -- 'appointment_reminders' (marketing u otras, si llegan, son finalidades separadas)
   channel         -- 'whatsapp' | 'email' (obligatorio: el consentimiento es por canal; "todos" = una fila por canal)
-  granted_at, source           -- 'public_booking' | 'staff_entry' | 'import' | 'whatsapp_reply'
+  granted_at, source           -- 'public_booking' | 'staff_entry' | 'import' | 'whatsapp_reply' | 'self_service'
   notice_version  -- versión del aviso de privacidad aceptado ("draft-1" hasta M4.05)
   evidence JSONB  -- solo actor_id, ip, user_agent, import_batch_id, declared_source, message_id
   revoked_at NULL, revoke_source NULL (las fuentes de arriba + 'self_service' + 'archive'), revoke_evidence JSONB NULL
@@ -92,6 +92,12 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
     el proceso borra el contenido y la fila se purga a los 30 días.
   - Responder «BAJA» o «STOP» retira el consentimiento de WhatsApp con `source = whatsapp_reply` y el id del mensaje como
     evidencia; sin un mensaje citado, en cada empresa que le escribió a ese número en los últimos 60 días.
+
+- **Mi cita (M3.04):** desde un enlace enviado al cliente (origen `message`), «Dejar de recibirlos» retira el
+  consentimiento de ese canal con `revoke_source = self_service` y «Volver a activar» lo vuelve a otorgar con
+  `source = self_service`. La evidencia es `actor_id` = el id del enlace (nunca el token), `ip` y `user_agent`. El canal
+  de correo solo aparece si el cliente tiene correo; el teléfono se muestra enmascarado («+505 •••• 2210»). El enlace de la
+  respuesta de la reserva no muestra ni cambia recordatorios.
 
 ### Aviso de privacidad (M4.05)
 

@@ -54,3 +54,6 @@ export const telLink = (e164: string) => `tel:${e164}`;
 export const whatsappLink = (e164: string) => `https://wa.me/${e164.replace(/\D/g, "")}`;
 export const mapsLink = (address: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
+/** "Rosa" for "Rosa Martínez": how a professional is named on a short button or line. */
+export const firstName = (name: string) => name.split(" ")[0] ?? name;

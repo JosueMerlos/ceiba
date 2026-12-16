@@ -6,7 +6,8 @@
 #   APP_RELEASE         deploy identifier (e.g. the commit SHA); shown as the release
 #
 # Privacy: no PII by default (send_default_pii false: no bodies, cookies, IP or user); `before_send` strips emails from
-# messages, filters extra data with config.filter_parameters and removes job arguments. Disabled in test even with a DSN.
+# messages, filters extra data with config.filter_parameters, removes job arguments and hides secret paths
+# (Observability::SensitivePath). Disabled in test even with a DSN.
 require "sentry-ruby"
 require "sentry-rails"
 require "sentry-sidekiq"
@@ -69,12 +70,18 @@ module SentrySetup
 
   def scrub(event)
     event.message = scrub_text(event.message) if event.respond_to?(:message) && event.message
+    event.transaction = scrub_text(event.transaction) if event.transaction
+    if event.request
+      event.request.url = Observability::SensitivePath.redact(event.request.url)
+      # The page of a signed link sends its own URL, token included, as Referer.
+      event.request.headers = event.request.headers.to_h.transform_values { Observability::SensitivePath.redact(it) }
+    end
     event.exception&.values&.each { |exception| exception.value = scrub_text(exception.value) }
     event.extra = filter(event.extra)
     event.contexts = event.contexts.to_h.transform_values { |context| filter(redact_job_args(context)) }
   end
 
-  def scrub_text(text) = text.to_s.gsub(EMAIL, "[email]")
+  def scrub_text(text) = Observability::SensitivePath.redact(text.to_s.gsub(EMAIL, "[email]"))
 
   def filter(hash)
     return hash unless hash.is_a?(Hash)

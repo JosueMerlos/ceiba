@@ -65,6 +65,11 @@ RSpec.describe Notifications::Consent do
       expect { grant(source: "rumor") }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
+    it "admite la fuente self_service (el cliente desde su enlace), también en la base de datos", :aggregate_failures do
+      expect(grant(source: "self_service").source).to eq("self_service")
+      expect(Notifications::CustomerConsent.where(customer_id: customer.id, source: "self_service").count).to eq(1)
+    end
+
     it "rechaza un cliente de otra empresa de la misma organización" do
       other = create(:customer, company: create(:company))
 

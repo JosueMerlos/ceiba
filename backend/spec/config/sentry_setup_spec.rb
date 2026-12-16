@@ -105,6 +105,29 @@ RSpec.describe SentrySetup, type: :request do
     expect(texts.join).to include("[email]")
   end
 
+  it "oculta el token de un enlace firmado en la URL de la request y en los mensajes", :aggregate_failures do
+    token = "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123"
+    Sentry.with_scope do |scope|
+      scope.set_rack_env(Rack::MockRequest.env_for("https://api.ceiba.test/api/public/v1/c/rosa/manage/#{token}/cancellation", method: "POST"))
+      Sentry.capture_message("falló /c/rosa/manage/#{token}")
+    end
+
+    # The stack trace of a message event quotes this spec's own lines, token included: only what the request put there counts.
+    expect(captured.first.slice(:message, :request, :transaction).to_json).not_to include(token)
+    expect(captured.first.dig(:request, :url)).to eq("https://api.ceiba.test/api/public/v1/c/rosa/manage/[FILTERED]/cancellation")
+  end
+
+  # The page of the link calls the API on its own origin, so the browser sends the page's URL, token included, as Referer.
+  it "oculta el token del enlace en el Referer de la request" do
+    token = "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123"
+    Sentry.with_scope do |scope|
+      scope.set_rack_env(Rack::MockRequest.env_for("https://api.ceiba.test/api/public/v1/c/rosa", "HTTP_REFERER" => "https://ceiba.test/c/rosa/manage/#{token}"))
+      Sentry.capture_message("falló la página")
+    end
+
+    expect(captured.first.dig(:request, :headers).to_json).not_to include(token)
+  end
+
   it "filtra con filter_parameters los datos extra del evento" do
     Sentry.capture_message("hola", extra: { "password" => "hunter2", "phone" => "8888-7777", "limit" => 20 })
 

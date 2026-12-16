@@ -21,12 +21,13 @@ module Notifications
       path && "#{base_url}#{path}"
     end
 
+    # The public origin (scheme, host and port) links in messages point to.
     def base_url
       options = ActionMailer::Base.default_url_options
       host = options[:host].presence || raise(KeyError, "Falta el host público del correo (PUBLIC_HOST)")
       port = options[:port] ? ":#{options[:port]}" : ""
       "#{options[:protocol] || 'http'}://#{host}#{port}"
     end
-    private_class_method :initials, :logo_url, :base_url
+    private_class_method :initials, :logo_url
   end
 end

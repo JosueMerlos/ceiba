@@ -54,6 +54,9 @@ es-NI:
         agenda_invalid: "No se puede listar la agenda con esos datos"
         schedule_outside_branch_hours: "El horario no cabe en el de la sucursal"
         schedule_branch_without_hours: "La sucursal todavía no tiene horario: defínalo antes que el de su personal"
+        outside_window: "Ya no se puede cambiar ni cancelar la cita desde el enlace: comuníquese con el negocio"
+      public_link:
+        invalid: "Este enlace ya no es válido"
   appointments:
     schedule:
       weekdays: [ "domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado" ]

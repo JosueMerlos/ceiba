@@ -4,10 +4,12 @@ module Notifications
   module WhatsappTemplates
     CONFIRM_ATTENDANCE = "confirm_attendance".freeze
 
+    # `link_*`: the same template plus a URL button to the customer's page, used only with the setting on and a link in the data.
     ALL = {
-      "appointment_confirmation" => { name: "ceiba_cita_reservada",
+      "appointment_confirmation" => { name: "ceiba_cita_reservada", link_name: "ceiba_cita_reservada_enlace",
                                       params: %w[customer_first_name company_name when_long services professional_name branch_name] },
       "appointment_reminder" => { name: "ceiba_recordatorio", confirm_name: "ceiba_recordatorio_confirmar",
+                                  link_name: "ceiba_recordatorio_enlace", link_confirm_name: "ceiba_recordatorio_confirmar_enlace",
                                   params: %w[day_title when_at company_name branch_name professional_name] },
       "appointment_attendance_confirmed" => { text: "notifications.whatsapp.attendance_confirmed" }
     }.freeze
@@ -23,8 +25,16 @@ module Notifications
       return text_message(spec, variables, settings) if spec[:text]
 
       confirm = spec[:confirm_name] && settings.confirm_button?
-      WhatsappMessage.new(name: confirm ? spec[:confirm_name] : spec[:name], language: settings.language,
-                          params: spec[:params].map { param(variables, it) }, buttons: confirm ? [ CONFIRM_ATTENDANCE ] : [], text: nil)
+      link = spec[:link_name] && settings.manage_link_button? && variables["manage_path"].present?
+      WhatsappMessage.new(name: template_name(spec, confirm:, link:), language: settings.language,
+                          params: spec[:params].map { param(variables, it) }, buttons: confirm ? [ CONFIRM_ATTENDANCE ] : [], text: nil,
+                          url_buttons: link ? [ variables["manage_path"] ] : [])
+    end
+
+    def template_name(spec, confirm:, link:)
+      return confirm ? spec[:link_confirm_name] : spec[:link_name] if link
+
+      confirm ? spec[:confirm_name] : spec[:name]
     end
 
     def text_message(spec, variables, settings)
@@ -38,6 +48,6 @@ module Notifications
 
       variables[name].to_s.squish
     end
-    private_class_method :text_message, :param
+    private_class_method :template_name, :text_message, :param
   end
 end

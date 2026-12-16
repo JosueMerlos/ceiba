@@ -66,6 +66,24 @@ RSpec.describe "API pública v1: reservar una cita" do
       expect(response.parsed_body["data"].keys).to contain_exactly("id", "starts_at", "ends_at", "branch", "professional", "services", "total")
     end
 
+    it "devuelve un enlace para ver, cambiar o cancelar la cita, de origen reserva, que no se guarda en claro", :aggregate_failures do
+      reserve
+
+      token = response.parsed_body["manage_token"]
+      expect(token).to match(/\A[A-Za-z0-9_-]{43}\z/)
+      link = with_tenant(world.organization) { Appointments::ManageLink.resolve(company: world.company_a, token:) }
+      expect([ link.appointment_id, link.origin, link.token_digest ]).to eq([ appointments.sole.id, "booking", OpenSSL::Digest::SHA256.hexdigest(token) ])
+    end
+
+    it "repetir la reserva con la misma clave devuelve el mismo enlace, sin emitir otro" do
+      reserve
+      first = response.parsed_body["manage_token"]
+
+      reserve
+
+      expect([ response.parsed_body["manage_token"], with_tenant(world.organization) { Appointments::PublicToken.count } ]).to eq([ first, 1 ])
+    end
+
     it "responde igual con un teléfono que ya es cliente que con uno nuevo" do
       reserve
       new_phone = response.parsed_body["data"].except("id")
@@ -307,7 +325,9 @@ RSpec.describe "API pública v1: reservar una cita" do
       let(:body) { attributes }
 
       response "201", "cita reservada" do
-        schema type: :object, required: %w[data], additionalProperties: false, properties: { data: { "$ref" => "#/components/schemas/PublicAppointment" } }
+        schema type: :object, required: %w[data manage_token], additionalProperties: false,
+               properties: { data: { "$ref" => "#/components/schemas/PublicAppointment" },
+                             manage_token: { type: :string, description: "Token del enlace para ver, cambiar o cancelar la cita (sin los recordatorios)" } }
 
         run_test! do |response|
           expect(response.parsed_body["data"]).to include(
