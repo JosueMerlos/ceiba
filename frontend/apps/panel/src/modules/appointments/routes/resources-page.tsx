@@ -11,7 +11,7 @@ import { EmptyState } from "../../../platform/ui/empty-state";
 import { OwnerBranchReadSections } from "../components/owner-sections";
 import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { CatalogRowList } from "../components/catalog-row-list";
-import { LeaveConfirm } from "../components/leave-confirm";
+import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
 import {
   EditResourceDialog,
   NewResourceDialog,

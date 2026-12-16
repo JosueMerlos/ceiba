@@ -13,8 +13,8 @@ import {
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { ScheduleSection } from "../components/owner-sections";
 import { ScheduleListEditor } from "../components/schedule-editor/schedule-list-editor";
-import { LeaveConfirm } from "../components/leave-confirm";
-import { useLeaveGuard } from "../lib/use-leave-guard";
+import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
+import { useLeaveGuard } from "../../../platform/ui/use-leave-guard";
 import type { SaveSchedule } from "../api/owners";
 import type { WeeklyScheduleSlot } from "../api/shared";
 import { apiErrorMessages } from "../../../platform/forms/api-error-messages";

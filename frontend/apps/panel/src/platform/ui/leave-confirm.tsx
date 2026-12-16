@@ -1,8 +1,8 @@
 import { ConfirmDialog, ConfirmSheet } from "@ceiba/ui";
 import { useRef } from "react";
 import type { Blocker } from "react-router";
-import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
-import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";
+import { useCompactScreen } from "./use-compact-screen";
+import { useFormDialogLabels } from "./use-form-dialog-labels";
 
 /** Asks before the browser's Back leaves a form with unsaved changes: a bottom sheet on a phone, a dialog otherwise. */
 export function LeaveConfirm({ blocker }: { blocker: Blocker }) {

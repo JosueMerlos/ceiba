@@ -20,7 +20,7 @@ import { ProfessionalDetail } from "../components/professional-detail";
 import { ProfessionalsTable } from "../components/professionals-table";
 import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { CatalogRowList } from "../components/catalog-row-list";
-import { LeaveConfirm } from "../components/leave-confirm";
+import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
 import { useCatalogRoute } from "../lib/use-catalog-route";
 import { initials } from "../../../platform/shell/initials";
 import { CatalogListLayout } from "../components/catalog-list-layout";

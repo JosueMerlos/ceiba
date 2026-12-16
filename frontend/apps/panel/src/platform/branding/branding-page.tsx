@@ -16,6 +16,8 @@ import { describeError } from "../errors/global-errors";
 import { ForbiddenPage, NotFoundPage } from "../errors/status-pages";
 import { useCan } from "../permissions/can";
 import { AsidePortal } from "../shell/aside-slot";
+import { LeaveConfirm } from "../ui/leave-confirm";
+import { useLeaveGuard } from "../ui/use-leave-guard";
 import { useCompactScreen } from "../ui/use-compact-screen";
 import { useFormDialogLabels } from "../ui/use-form-dialog-labels";
 import { useMe } from "../me/me-provider";
@@ -73,6 +75,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   // The computer's side panel starts open; a phone shows the preview first and opens the fields over the whole screen.
   const [expanded, setExpanded] = useState(true);
   const [screenOpen, setScreenOpen] = useState(false);
+  const leaveGuard = useLeaveGuard();
   const [unmapped, setUnmapped] = useState<unknown>(null);
 
   const values = useWatch({ control: form.control });
@@ -155,6 +158,9 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   const name = (values.brandName ?? "").trim() || companyName;
   const dirty =
     form.formState.isDirty || Object.keys(files.files).length > 0 || files.removed.length > 0;
+  // The phone's full screen holds the browser's Back while it has unsaved changes, as the catalog forms do.
+  const { setDirty: setLeaveDirty, blocker } = leaveGuard;
+  useEffect(() => setLeaveDirty(screenOpen && dirty), [screenOpen, dirty, setLeaveDirty]);
 
   // Leaving the phone's full screen drops what was not saved (it asked first when there was something).
   function closeScreen() {
@@ -293,6 +299,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
           </ContextPanel>
         </AsidePortal>
       ) : null}
+      <LeaveConfirm blocker={blocker} />
     </Form>
   );
 }

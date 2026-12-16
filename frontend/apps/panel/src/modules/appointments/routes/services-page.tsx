@@ -27,7 +27,7 @@ import { ServiceDialog } from "../components/service-dialog";
 import { ServiceVariationDialog } from "../components/service-variation-dialog";
 import { ServicesTable } from "../components/services-table";
 import { CatalogRowList } from "../components/catalog-row-list";
-import { LeaveConfirm } from "../components/leave-confirm";
+import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
 import { useCatalogRoute } from "../lib/use-catalog-route";
 import { initials } from "../../../platform/shell/initials";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";

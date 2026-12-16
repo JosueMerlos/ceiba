@@ -18,7 +18,7 @@ import { BranchForm, type BranchCreateValues } from "../components/branch-form";
 import { BranchesTable, type BranchScheduleStatus } from "../components/branches-table";
 import { CatalogAside } from "../components/catalog-aside";
 import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
-import { LeaveConfirm } from "../components/leave-confirm";
+import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { useCatalogRoute } from "../lib/use-catalog-route";
 import { CatalogListLayout } from "../components/catalog-list-layout";

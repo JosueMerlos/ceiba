@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { useLeaveGuard } from "./use-leave-guard";
+import { useLeaveGuard } from "../../../platform/ui/use-leave-guard";
 
 type FormKind = "new" | "edit";
 
