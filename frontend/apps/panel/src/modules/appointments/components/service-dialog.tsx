@@ -44,36 +44,32 @@ export function ServiceDialog({
     onOpenChange(false);
   }
 
-  const props = {
-    open,
-    onOpenChange,
-    title: service ? t("catalog.services.edit") : t("catalog.services.panelNewTitle"),
-    description: service?.name,
-    ...labels.plain,
-    footer: (
-      <Button type="submit" form={formId} loading={create.isPending || update.isPending}>
-        {service ? t("catalog.serviceForm.save") : t("catalog.serviceForm.create")}
-      </Button>
-    ),
-  };
-  const form = (
-    <ServiceForm
-      key={service ? `${service.id}:${service.updated_at}` : "new"}
-      id={formId}
-      service={service}
-      currency={service?.currency ?? currency}
-      categories={categories}
-      onSubmit={save}
-      onDirtyChange={(next) => {
-        setDirty(next);
-        onDirtyChange?.(next);
-      }}
-    />
-  );
-
   return (
-    <ResponsiveFormDialog {...props} dirty={dirty}>
-      {form}
+    <ResponsiveFormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      {...labels.plain}
+      title={service ? t("catalog.services.edit") : t("catalog.services.panelNewTitle")}
+      description={service?.name}
+      dirty={dirty}
+      footer={
+        <Button type="submit" form={formId} loading={create.isPending || update.isPending}>
+          {service ? t("catalog.serviceForm.save") : t("catalog.serviceForm.create")}
+        </Button>
+      }
+    >
+      <ServiceForm
+        key={service ? `${service.id}:${service.updated_at}` : "new"}
+        id={formId}
+        service={service}
+        currency={service?.currency ?? currency}
+        categories={categories}
+        onSubmit={save}
+        onDirtyChange={(next) => {
+          setDirty(next);
+          onDirtyChange?.(next);
+        }}
+      />
     </ResponsiveFormDialog>
   );
 }
