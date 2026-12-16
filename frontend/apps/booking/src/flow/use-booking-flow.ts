@@ -282,6 +282,7 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
 
   return {
     state,
+    slug,
     page,
     branch,
     today,

@@ -3,6 +3,7 @@ import type { BookedAppointment } from "../api/public-api";
 import { groupDigits, longDay, mapsLink, money } from "../flow/format";
 import { localDay } from "../flow/model";
 import type { BookingFlow } from "../flow/use-booking-flow";
+import { managePath } from "../slug";
 import { downloadCalendar } from "./ics";
 import { CalendarAddIcon, ChatIcon, CheckIcon } from "./icons";
 import { PersonAvatar } from "./person-avatar";
@@ -106,6 +107,11 @@ export function BookedScreen({
         <span>{sent}</span>
       </p>
 
+      {appointment.manageToken && (
+        <a href={managePath(flow.slug, appointment.manageToken)} className={ui.primary}>
+          {t("done.manage")}
+        </a>
+      )}
       <button
         type="button"
         className={ui.secondary}

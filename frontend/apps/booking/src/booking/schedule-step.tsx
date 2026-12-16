@@ -1,7 +1,8 @@
-import { dayTile, formatDuration, formatTime, formatZoneName, useTranslation } from "@ceiba/i18n";
-import { clockOnly, dayName, dayWithMonth, money, monthHeading } from "../flow/format";
+import { formatDuration, formatTime, formatZoneName, useTranslation } from "@ceiba/i18n";
+import { dayName, money, monthHeading } from "../flow/format";
 import { dayStrip, localDay, nextFreeSlot, slotsOn, splitByNoon, type Slot } from "../flow/model";
 import { ANYONE, type BookingFlow } from "../flow/use-booking-flow";
+import { DayStrip, SlotGrid } from "./day-strip";
 import { AlertIcon, PeopleIcon } from "./icons";
 import { PersonAvatar } from "./person-avatar";
 import { ui } from "./ui";
@@ -154,44 +155,7 @@ function DaySection({ flow }: { flow: BookingFlow }) {
         </h2>
         <span className={ui.hint}>{monthHeading(state.day)}</span>
       </div>
-      <div className="booking-row -mx-4 flex gap-2 overflow-x-auto px-4">
-        {strip.map(({ day, today: isToday, closed }) => {
-          const selected = day === state.day;
-          const tile = dayTile(day);
-          const label = dayWithMonth(day);
-          return (
-            <button
-              key={day}
-              type="button"
-              aria-pressed={selected}
-              aria-disabled={closed}
-              aria-label={
-                isToday
-                  ? t("schedule.dayAriaToday", { day: label })
-                  : closed
-                    ? t("schedule.dayAriaClosed", { day: label })
-                    : label
-              }
-              onClick={() => !closed && flow.pickDay(day)}
-              className={`flex h-[72px] w-14 shrink-0 flex-col items-center justify-center gap-[3px] rounded-xl ${
-                selected
-                  ? "bg-primary text-primary-foreground"
-                  : closed
-                    ? "cursor-not-allowed border border-border bg-muted/50 text-muted-foreground"
-                    : "border border-border bg-background text-foreground"
-              }`}
-            >
-              <span className="text-xs">{tile.weekday}</span>
-              <span className="text-lg leading-none font-bold">{tile.day}</span>
-              <span
-                className={`min-h-2.5 text-[10px] leading-none ${selected ? "text-primary-foreground" : "text-muted-foreground"}`}
-              >
-                {isToday ? t("schedule.today") : closed ? t("schedule.closed") : ""}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <DayStrip days={strip} selected={state.day} onPick={flow.pickDay} />
     </section>
   );
 }
@@ -267,27 +231,14 @@ function TimeSlots({ flow }: { flow: BookingFlow }) {
   return (
     <>
       {groups.map((group) => (
-        <div key={group.label} className="flex flex-col gap-2">
-          <p className={`m-0 ${ui.hint}`}>{group.label}</p>
-          <div className="grid grid-cols-3 gap-2">
-            {group.slots.map((slot) => (
-              <button
-                key={slot.starts_at}
-                type="button"
-                aria-pressed={isChosen(slot)}
-                aria-label={formatTime(slot.starts_at, zone)}
-                onClick={() => flow.pickSlot(slot)}
-                className={`h-12 rounded-[10px] text-[15px] font-semibold tabular-nums ${
-                  isChosen(slot)
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border bg-background text-foreground"
-                }`}
-              >
-                {clockOnly(slot.starts_at, zone)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <SlotGrid
+          key={group.label}
+          label={group.label}
+          slots={group.slots}
+          timeZone={zone}
+          isChosen={isChosen}
+          onPick={flow.pickSlot}
+        />
       ))}
       <p className="m-0 text-xs text-muted-foreground">
         {t("schedule.zone", { city: formatZoneName(zone) })}
