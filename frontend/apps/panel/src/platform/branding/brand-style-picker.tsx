@@ -92,8 +92,8 @@ function StyleOption({ id, checked, onSelect, colors, fontFamily }: StyleOptionP
   return (
     <label
       className={cn(
-        "flex min-h-33 cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors",
-        "has-checked:border-2 has-checked:border-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+        "relative flex min-h-33 cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors",
+        "has-checked:border-primary has-checked:ring-1 has-checked:ring-primary has-checked:ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
       )}
     >
       <input
