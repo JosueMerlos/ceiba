@@ -24,6 +24,11 @@ module Appointments
       appointment.starts_at - Modules.settings_for(:appointments, company:).fetch("cancellation_window_hours").hours
     end
 
+    # Moving is booking again through the public channel: the company and the appointment's branch must take bookings.
+    def reschedulable?(company, branch)
+      PublicAvailability::Gate.open_company?(company) && PublicAvailability::Gate.branch_open?(company, branch)
+    end
+
     def cancel(token:, now: Time.current)
       act(token, now) do |appointment, actor|
         Cancel.call(appointment:, reason: "customer_request", cancelled_by: "customer", actor:, now:)
@@ -37,6 +42,8 @@ module Appointments
       act(token, now) do |appointment, actor|
         company = Tenancy::Directory.company!(appointment.company_id)
         branch = Tenancy::Directory.branch!(appointment.branch_id, company_id: company.id)
+        raise PublicAvailability::Closed unless reschedulable?(company, branch)
+
         professional = Professional.assigned_to(branch).find_by(id: professional_id) || raise(ManageLink::Invalid)
         moved = Reschedule.call(appointment:, company:, branch:, starts_at:, professional: Availability::ProfessionalChoice.of(professional),
                                 source: "public_booking", actor:, now:)
@@ -49,7 +56,7 @@ module Appointments
     # knowing a phone, and a third party must never undo a withdrawal. It does not use the link up.
     def set_reminder(token:, channel:, enabled:, evidence: {}, now: Time.current)
       raise ArgumentError, "unknown reminder channel: #{channel}" unless REMINDER_CHANNELS.include?(channel)
-      raise ManageLink::Invalid unless token.origin == "message" && ManageLink.usable?(token, now:)
+      raise ManageLink::Invalid unless token.reaches_customer? && ManageLink.usable?(token, now:)
 
       company = Tenancy::Directory.company!(token.company_id)
       customer = Appointment.where(company_id: company.id).find(token.appointment_id).customer_id

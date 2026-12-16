@@ -54,7 +54,7 @@ module Appointments
       key = ReminderDispatch.key_for(appointment.id, kind)
       ApplicationRecord.transaction(requires_new: true) do
         ReminderDispatch.create!(company_id: @company.id, appointment_id: appointment.id, kind:, idempotency_key: key)
-        manage_token = ManageLink.issue!(appointment:, origin: "message", now: @now)
+        manage_token = ManageLink.issue!(appointment:, origin: ManageLink::MESSAGE, now: @now)
         Notifications.deliver(template: TEMPLATE, company: @company, customer: appointment.customer_id, purpose: PURPOSE, idempotency_key: key,
                               data: MessageData.call(appointment:, kind: :reminder, now: @now, manage_token:))
       end

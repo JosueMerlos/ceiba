@@ -18,7 +18,7 @@ module Appointments
 
       dispatch = ReminderDispatch.find_by(appointment_id: appointment.id, kind: ReminderDispatch::CONFIRMATION) || ReminderDispatch.record_confirmation!(appointment)
       # A redelivered event issues a link nobody will ever receive (deliver drops the repeated key): harmless, it expires.
-      manage_token = ManageLink.issue!(appointment:, origin: "message", now: Time.current)
+      manage_token = ManageLink.issue!(appointment:, origin: ManageLink::MESSAGE, now: Time.current)
       Notifications.deliver(template: TEMPLATE, company: Tenancy::Directory.company!(appointment.company_id), customer: appointment.customer_id,
                             data: MessageData.call(appointment:, kind: :confirmation, manage_token:), purpose: TEMPLATE,
                             idempotency_key: dispatch.idempotency_key, channels: dispatch.email_given ? nil : %w[whatsapp])

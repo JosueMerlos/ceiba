@@ -8,6 +8,8 @@ module Appointments
     # 32 random bytes, URL-safe Base64 without padding.
     FORMAT = /\A[A-Za-z0-9_-]{43}\z/
     TTL_AFTER_START = 24.hours
+    MESSAGE = PublicToken::MESSAGE
+    BOOKING = PublicToken::BOOKING
 
     # A link that does not work, whatever the reason: the answer never tells them apart.
     class Invalid < StandardError
@@ -23,7 +25,10 @@ module Appointments
       token
     end
 
-    def url(company:, token:) = "#{Notifications.public_base_url}/c/#{company.slug}/manage/#{token}"
+    # The page's path without its leading slash: the suffix of WhatsApp's URL button, whose host Meta fixes in the template.
+    def path(company:, token:) = "c/#{company.slug}/manage/#{token}"
+
+    def url(company:, token:) = "#{Notifications.public_base_url}/#{path(company:, token:)}"
 
     # The company's link for `token`, used or not (a replayed request must still find who it was), or nil.
     def resolve(company:, token:)

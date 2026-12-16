@@ -7,27 +7,16 @@ import {
 } from "../api/manage-api";
 import { isAbort } from "../api/public-api";
 import { BookingColumn } from "../booking/booking-column";
-import { DayStrip, SlotGrid } from "../booking/day-strip";
+import { DayStrip } from "../booking/day-strip";
 import { AlertIcon } from "../booking/icons";
+import { TimeSlots } from "../booking/time-slots";
 import { ui } from "../booking/ui";
-import { dayName, monthHeading, shortDay } from "../flow/format";
-import {
-  addDays,
-  dayStrip,
-  localDay,
-  nextFreeSlot,
-  type Slot,
-  slotsOn,
-  splitByNoon,
-  STRIP_DAYS,
-} from "../flow/model";
-import { newIdempotencyKey } from "../flow/use-booking-flow";
+import { dayName, firstName, monthHeading, shortDay } from "../flow/format";
+import { addDays, dayStrip, localDay, type Slot, STRIP_DAYS } from "../flow/model";
+import { ANYONE, newIdempotencyKey } from "../flow/use-booking-flow";
 import type { ManageContext } from "./manage-app";
 import { durationMinutes } from "./manage-format";
 import { ManageHeader } from "./manage-header";
-
-const ANYONE = "any";
-const firstName = (name: string) => name.split(" ")[0] ?? name;
 
 type Availability = { key: string; status: "loading" | "ready" | "error"; slots: Slot[] };
 
@@ -267,109 +256,25 @@ export function RescheduleView({
           <h2 id="manage-h-time" className={ui.section}>
             {t("schedule.time")}
           </h2>
-          <Times
-            availability={availability}
+          <TimeSlots
+            status={availability.status}
             slots={slots}
             day={day}
             zone={zone}
-            chosen={chosen}
+            isChosen={(slot) =>
+              chosen?.starts_at === slot.starts_at &&
+              chosen.professional_id === slot.professional_id
+            }
             onPick={pick}
             onDay={(next) => {
               setDay(next);
               pick(null);
             }}
             onRetry={() => setRound((value) => value + 1)}
+            emptyTitle={t("schedule.noSlotsAnyone", { day: dayName(day) })}
           />
         </section>
       </div>
     </BookingColumn>
-  );
-}
-
-function Times({
-  availability,
-  slots,
-  day,
-  zone,
-  chosen,
-  onPick,
-  onDay,
-  onRetry,
-}: {
-  availability: Availability;
-  slots: Slot[];
-  day: string;
-  zone: string;
-  chosen: Slot | null;
-  onPick: (slot: Slot) => void;
-  onDay: (day: string) => void;
-  onRetry: () => void;
-}) {
-  const { t } = useTranslation("booking");
-  if (availability.status === "loading" && slots.length === 0) {
-    return (
-      <p role="status" className={`m-0 ${ui.hint}`}>
-        {t("schedule.loading")}
-      </p>
-    );
-  }
-  if (availability.status === "error") {
-    return (
-      <div className="flex flex-col gap-2.5">
-        <p role="alert" className="m-0 text-sm text-muted-foreground">
-          {t("schedule.loadError")}
-        </p>
-        <button type="button" onClick={onRetry} className={ui.ghost}>
-          {t("schedule.retry")}
-        </button>
-      </div>
-    );
-  }
-
-  const ofDay = slotsOn(slots, day, zone);
-  if (ofDay.length === 0) {
-    const next = nextFreeSlot(slots, day, zone);
-    const nextDay = next ? localDay(next.starts_at, zone) : null;
-    return (
-      <div className="flex flex-col gap-2.5 rounded-xl border border-dashed border-input p-4">
-        <p className="m-0 font-semibold">{t("schedule.noSlotsAnyone", { day: dayName(day) })}</p>
-        <p className="m-0 text-sm leading-snug text-muted-foreground">
-          {next && nextDay
-            ? t("schedule.nextSlot", {
-                day: dayName(nextDay),
-                time: formatTime(next.starts_at, zone),
-              })
-            : t("schedule.noNext")}
-        </p>
-        {nextDay && (
-          <button type="button" onClick={() => onDay(nextDay)} className={ui.soft}>
-            {t("schedule.seeDay", { day: dayName(nextDay) })}
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  const { morning, afternoon } = splitByNoon(ofDay, zone);
-  const isChosen = (slot: Slot) =>
-    chosen?.starts_at === slot.starts_at && chosen.professional_id === slot.professional_id;
-  return (
-    <>
-      {[
-        { label: t("schedule.morning"), slots: morning },
-        { label: t("schedule.afternoon"), slots: afternoon },
-      ]
-        .filter((group) => group.slots.length > 0)
-        .map((group) => (
-          <SlotGrid
-            key={group.label}
-            label={group.label}
-            slots={group.slots}
-            timeZone={zone}
-            isChosen={isChosen}
-            onPick={onPick}
-          />
-        ))}
-    </>
   );
 }

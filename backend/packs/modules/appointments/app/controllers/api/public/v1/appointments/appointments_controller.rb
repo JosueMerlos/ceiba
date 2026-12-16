@@ -43,7 +43,7 @@ module Api
               booked = ::Appointments::PublicBooking.call(company:, **opening.to_h, starts_at: values[:starts_at], customer: values[:customer],
                                                           notes: values[:notes], reminders: values[:reminders],
                                                           evidence: { ip: request.remote_ip, user_agent: evidence_user_agent }.compact)
-              [ booked, ::Appointments::ManageLink.issue!(appointment: booked, origin: "booking", now: Time.current) ]
+              [ booked, ::Appointments::ManageLink.issue!(appointment: booked, origin: ::Appointments::ManageLink::BOOKING, now: Time.current) ]
             end
             render json: { data: serialize(appointment, opening), manage_token: }, status: :created
           end

@@ -53,7 +53,7 @@ module Appointments
       return {} unless @manage_token
 
       url = ManageLink.url(company: @company, token: @manage_token)
-      fields = { "action" => { "label" => "Ver o cambiar mi cita", "url" => url }, "manage_path" => url.delete_prefix("#{Notifications.public_base_url}/") }
+      fields = { "action" => { "label" => "Ver o cambiar mi cita", "url" => url }, "manage_path" => ManageLink.path(company: @company, token: @manage_token) }
       @kind == :reminder ? fields.merge("unsubscribe_url" => url) : fields
     end
 

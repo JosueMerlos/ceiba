@@ -1,13 +1,12 @@
-import { formatDuration, formatTime, formatZoneName, useTranslation } from "@ceiba/i18n";
-import { dayName, money, monthHeading } from "../flow/format";
-import { dayStrip, localDay, nextFreeSlot, slotsOn, splitByNoon, type Slot } from "../flow/model";
+import { formatDuration, formatZoneName, useTranslation } from "@ceiba/i18n";
+import { dayName, firstName, money, monthHeading } from "../flow/format";
+import { dayStrip } from "../flow/model";
 import { ANYONE, type BookingFlow } from "../flow/use-booking-flow";
-import { DayStrip, SlotGrid } from "./day-strip";
+import { DayStrip } from "./day-strip";
 import { AlertIcon, PeopleIcon } from "./icons";
 import { PersonAvatar } from "./person-avatar";
+import { TimeSlots as SharedTimeSlots } from "./time-slots";
 import { ui } from "./ui";
-
-const firstName = (name: string) => name.split(" ")[0] ?? name;
 
 export function ChosenServices({ flow, onChange }: { flow: BookingFlow; onChange: () => void }) {
   const { t } = useTranslation("booking");
@@ -164,85 +163,36 @@ function TimeSlots({ flow }: { flow: BookingFlow }) {
   const { t } = useTranslation("booking");
   const { state, availability, slots, branch, chosenProfessional } = flow;
   const zone = branch.time_zone;
-
-  if (availability.status === "loading" && slots.length === 0) {
-    return (
-      <p role="status" className={`m-0 ${ui.hint}`}>
-        {t("schedule.loading")}
-      </p>
-    );
-  }
-  if (availability.status === "error") {
-    return (
-      <div className="flex flex-col gap-2.5">
-        <p role="alert" className="m-0 text-sm text-muted-foreground">
-          {t("schedule.loadError")}
-        </p>
-        <button type="button" onClick={availability.refresh} className={ui.ghost}>
-          {t("schedule.retry")}
-        </button>
-      </div>
-    );
-  }
-
-  const ofDay = slotsOn(slots, state.day, zone);
-  if (ofDay.length === 0) {
-    const next = nextFreeSlot(slots, state.day, zone);
-    const nextDay = next ? localDay(next.starts_at, zone) : null;
-    return (
-      <div className="flex flex-col gap-2.5 rounded-xl border border-dashed border-input p-4">
-        <p className="m-0 font-semibold">
-          {chosenProfessional
-            ? t("schedule.noSlotsOne", {
-                name: firstName(chosenProfessional.display_name),
-                day: dayName(state.day),
-              })
-            : t("schedule.noSlotsAnyone", { day: dayName(state.day) })}
-        </p>
-        <p className="m-0 text-sm leading-snug text-muted-foreground">
-          {next && nextDay
-            ? t("schedule.nextSlot", {
-                day: dayName(nextDay),
-                time: formatTime(next.starts_at, zone),
-              })
-            : t("schedule.noNext")}
-        </p>
-        {nextDay && (
-          <button type="button" onClick={() => flow.pickDay(nextDay)} className={ui.soft}>
-            {t("schedule.seeDay", { day: dayName(nextDay) })}
-          </button>
-        )}
-        {chosenProfessional && (
+  return (
+    <SharedTimeSlots
+      status={availability.status}
+      slots={slots}
+      day={state.day}
+      zone={zone}
+      isChosen={(slot) => state.slot?.starts_at === slot.starts_at}
+      onPick={flow.pickSlot}
+      onDay={flow.pickDay}
+      onRetry={availability.refresh}
+      emptyTitle={
+        chosenProfessional
+          ? t("schedule.noSlotsOne", {
+              name: firstName(chosenProfessional.display_name),
+              day: dayName(state.day),
+            })
+          : t("schedule.noSlotsAnyone", { day: dayName(state.day) })
+      }
+      emptyExtra={
+        chosenProfessional && (
           <button type="button" onClick={() => flow.pickProfessional(ANYONE)} className={ui.ghost}>
             {t("schedule.tryAnyone")}
           </button>
-        )}
-      </div>
-    );
-  }
-
-  const { morning, afternoon } = splitByNoon(ofDay, zone);
-  const groups = [
-    { label: t("schedule.morning"), slots: morning },
-    { label: t("schedule.afternoon"), slots: afternoon },
-  ].filter((group) => group.slots.length > 0);
-  const isChosen = (slot: Slot) => state.slot?.starts_at === slot.starts_at;
-
-  return (
-    <>
-      {groups.map((group) => (
-        <SlotGrid
-          key={group.label}
-          label={group.label}
-          slots={group.slots}
-          timeZone={zone}
-          isChosen={isChosen}
-          onPick={flow.pickSlot}
-        />
-      ))}
-      <p className="m-0 text-xs text-muted-foreground">
-        {t("schedule.zone", { city: formatZoneName(zone) })}
-      </p>
-    </>
+        )
+      }
+      footer={
+        <p className="m-0 text-xs text-muted-foreground">
+          {t("schedule.zone", { city: formatZoneName(zone) })}
+        </p>
+      }
+    />
   );
 }

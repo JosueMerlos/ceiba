@@ -14,7 +14,10 @@ async function bookAndOpen(page: Page, stamp: number) {
   await page.getByRole("button", { name: /Corte clásico/ }).click();
   await footerAction(page).click();
   await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
-  await page.locator("section[aria-labelledby='booking-h-day'] button[aria-disabled='false']").nth(5).click();
+  await page
+    .locator("section[aria-labelledby='booking-h-day'] button[aria-disabled='false']")
+    .nth(5)
+    .click();
   const nextDay = page.getByRole("button", { name: /^Ver el / });
   if (await nextDay.isVisible()) await nextDay.click();
   const times = page.locator("section[aria-labelledby='booking-h-time'] button[aria-pressed]");
@@ -42,7 +45,9 @@ for (const width of [360, 1280]) {
   test.describe(`Mi cita a ${width} px`, () => {
     test.use({ viewport: { width, height: 800 } });
 
-    test("tableros: ver, recordatorios, fuera de la ventana, reprogramar, cancelar", async ({ page }, testInfo) => {
+    test("tableros: ver, recordatorios, fuera de la ventana, reprogramar, cancelar", async ({
+      page,
+    }, testInfo) => {
       const link = await bookAndOpen(page, Date.now());
       await shot(page, testInfo, `m304-${width}-ver`);
 
@@ -75,7 +80,9 @@ for (const width of [360, 1280]) {
       await page.goto(link);
       await page.getByRole("button", { name: "Cambiar día u hora" }).click();
       await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
-      await expect(page.getByTestId("manage-footer-status")).toContainText("Elija un día y una hora");
+      await expect(page.getByTestId("manage-footer-status")).toContainText(
+        "Elija un día y una hora",
+      );
       expect(await horizontalOverflow(page)).toBe(0);
       await shot(page, testInfo, `m304-${width}-reprogramar`);
 

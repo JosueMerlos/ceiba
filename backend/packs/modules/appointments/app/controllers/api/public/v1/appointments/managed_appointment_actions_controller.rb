@@ -37,7 +37,7 @@ module Api
             manage_body
             ::Appointments::SelfService.set_reminder(token: manage_link, channel: params[:channel], enabled:, now: Time.current,
                                                      evidence: { ip: request.remote_ip, user_agent: evidence_user_agent }.compact)
-            render json: { data: ::Appointments::ManagedView.call(link: manage_link, now: Time.current).reminders.to_h }
+            render json: { data: ::Appointments::ManagedView.reminders(link: manage_link).to_h }
           end
 
           # Cleaned like the booking's: the consent evidence is kept for years and must not choke on a hostile header.

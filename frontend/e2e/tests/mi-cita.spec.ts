@@ -13,7 +13,10 @@ async function bookAndOpen(page: Page, stamp: number) {
   await page.getByRole("button", { name: /Corte clásico/ }).click();
   await footerAction(page).click();
   await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
-  await page.locator("section[aria-labelledby='booking-h-day'] button[aria-disabled='false']").nth(4).click();
+  await page
+    .locator("section[aria-labelledby='booking-h-day'] button[aria-disabled='false']")
+    .nth(4)
+    .click();
   const nextDay = page.getByRole("button", { name: /^Ver el / });
   if (await nextDay.isVisible()) await nextDay.click();
   const times = page.locator("section[aria-labelledby='booking-h-time'] button[aria-pressed]");
@@ -36,7 +39,9 @@ for (const viewport of [
   test.describe(`Mi cita en ${viewport.name}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("cambia la hora con un enlace nuevo, el anterior deja de servir, y cancela", async ({ page }, testInfo) => {
+    test("cambia la hora con un enlace nuevo, el anterior deja de servir, y cancela", async ({
+      page,
+    }, testInfo) => {
       await bookAndOpen(page, Date.now());
       const firstLink = page.url();
       expect(await horizontalOverflow(page)).toBe(0);
@@ -71,7 +76,9 @@ for (const viewport of [
       await shot(page, testInfo, `mi-cita-${viewport.width}-5-cancelada`);
 
       await page.goto(firstLink);
-      await expect(page.getByRole("heading", { name: "Este enlace ya no es válido" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Este enlace ya no es válido" }),
+      ).toBeVisible();
       expect(await horizontalOverflow(page)).toBe(0);
       await shot(page, testInfo, `mi-cita-${viewport.width}-6-invalido`);
     });

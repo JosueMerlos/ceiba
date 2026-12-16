@@ -1,29 +1,18 @@
-import { formatDuration, formatTime, useTranslation } from "@ceiba/i18n";
+import { formatTime, useTranslation } from "@ceiba/i18n";
 import { useId, useState } from "react";
 import { cancelManaged, type ManagedAppointment } from "../api/manage-api";
 import { BookingColumn } from "../booking/booking-column";
 import { BottomSheet } from "../booking/bottom-sheet";
 import { ChatIcon, CheckIcon, ClockIcon, PhoneIcon } from "../booking/icons";
-import { PersonAvatar } from "../booking/person-avatar";
+import { AppointmentSummary } from "../booking/appointment-summary";
 import { ui } from "../booking/ui";
-import {
-  dayWithMonth,
-  longDay,
-  mapsLink,
-  money,
-  nationalPhone,
-  telLink,
-  whatsappLink,
-} from "../flow/format";
+import { dayWithMonth, longDay, nationalPhone, telLink, whatsappLink } from "../flow/format";
 import { localDay } from "../flow/model";
 import { newIdempotencyKey } from "../flow/use-booking-flow";
 import type { ManageContext } from "./manage-app";
 import { appointmentSentence, limitWhen } from "./manage-format";
 import { companyName, ManageHeader } from "./manage-header";
 import { RemindersSection } from "./reminders-section";
-
-const row = "flex gap-3 border-b border-border py-3";
-const term = "w-[72px] shrink-0 text-[13px] text-muted-foreground";
 
 /** The appointment as its customer sees it, with what they may still do from the link. */
 export function AppointmentView({
@@ -46,6 +35,8 @@ export function AppointmentView({
   const isToday = day === localDay(context.now, zone);
   const phone = appointment.branch.phone_e164;
   const window = appointment.cancellation_window_hours;
+  // Inside the window the link can always cancel; moving also needs public booking open, so it implies this.
+  const changeable = appointment.can_cancel;
 
   return (
     <BookingColumn header={<ManageHeader page={context.page} subtitle={t("manage.headerView")} />}>
@@ -75,56 +66,12 @@ export function AppointmentView({
           </p>
         </div>
 
-        <dl className="m-0 flex flex-col rounded-[14px] border border-border px-3.5">
-          <div className={row}>
-            <dt className={term}>{t("done.services")}</dt>
-            <dd className="m-0 flex flex-1 flex-col gap-0.5 text-sm">
-              {appointment.services.map((service) => (
-                <span key={service.id}>
-                  {t("done.serviceLine", {
-                    name: service.name,
-                    duration: formatDuration(service.duration_minutes),
-                  })}
-                </span>
-              ))}
-            </dd>
-          </div>
-          <div className={`${row} items-center`}>
-            <dt className={term}>{t("done.with")}</dt>
-            <dd className="m-0 flex flex-1 items-center gap-2 text-sm">
-              <PersonAvatar name={appointment.professional.display_name} size="sm" />
-              <span>{appointment.professional.display_name}</span>
-            </dd>
-          </div>
-          <div className={row}>
-            <dt className={term}>{t("done.where")}</dt>
-            <dd className="m-0 flex flex-1 flex-col gap-0.5 text-sm">
-              <span>{appointment.branch.name}</span>
-              {appointment.branch.address && (
-                <>
-                  <span className={ui.hint}>{appointment.branch.address}</span>
-                  <a
-                    href={mapsLink(appointment.branch.address)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="self-start py-1.5 text-[13px] font-bold text-primary"
-                  >
-                    {t("done.directions")}
-                  </a>
-                </>
-              )}
-            </dd>
-          </div>
-          <div className="flex gap-3 py-3">
-            <dt className={term}>{t("done.total")}</dt>
-            <dd className="m-0 flex-1 text-sm">
-              <strong>{money(appointment.total.amount_minor, appointment.total.currency)}</strong> ·{" "}
-              {t("done.payAtPlace")}
-            </dd>
-          </div>
-        </dl>
+        <AppointmentSummary
+          appointment={appointment}
+          className="rounded-[14px] border border-border px-3.5"
+        />
 
-        {appointment.can_cancel ? (
+        {changeable ? (
           <div className="flex flex-col gap-2.5">
             {appointment.can_reschedule && (
               <button type="button" onClick={onReschedule} className={ui.primary}>

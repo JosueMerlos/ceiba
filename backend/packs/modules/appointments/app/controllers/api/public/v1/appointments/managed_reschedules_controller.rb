@@ -25,13 +25,8 @@ module Api
 
           def create
             values = reschedule_params
-            company = Current.context.company
-            appointment = ::Appointments::Appointment.find(manage_link.appointment_id)
-            branch = ::Tenancy::Directory.branch!(appointment.branch_id, company_id: company.id)
-            raise ::Appointments::PublicAvailability::Closed unless ::Appointments::PublicAvailability::Gate.branch_open?(company, branch)
-
             result = ::Appointments::SelfService.reschedule(token: manage_link, now: Time.current, **values)
-            render_managed(::Appointments::ManageLink.resolve(company:, token: result.token), status: :created, manage_token: result.token)
+            render_managed(::Appointments::ManageLink.resolve(company: Current.context.company, token: result.token), status: :created, manage_token: result.token)
           end
 
           private
