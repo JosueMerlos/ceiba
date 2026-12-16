@@ -56,7 +56,7 @@ admite sin plantilla porque va dentro de las 24 h siguientes a la respuesta del 
 ### Versiones con el enlace a «Mi cita» (M3.04)
 
 Mismo cuerpo y mismos parámetros que la plantilla de la que salen, más un **botón de URL dinámica** «Ver o cambiar mi
-cita» con la URL `https://<dominio público>/{{1}}`, donde `<dominio público>` es el de `PUBLIC_BASE_URL` del entorno
+cita» con la URL `https://<dominio público>/{{1}}`, donde `<dominio público>` es el de `PUBLIC_HOST` del entorno
 (una plantilla por dominio: Meta fija la parte estática). El sufijo que envía Ceiba es `c/<slug>/manage/<token>`.
 
 | Plantilla nueva | Sale de | Botones |
