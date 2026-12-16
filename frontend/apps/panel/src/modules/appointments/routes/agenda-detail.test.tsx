@@ -15,6 +15,8 @@ import { server, signedInBackend } from "../../../test/server";
 const route = "/agenda?date=2026-11-18";
 // Long enough for the cards to be drawn before the hours arrive, as happens on a slow runner.
 const LATE_HOURS_MS = 300;
+// The hours start 200 ms after the appointments and answer LATE_HOURS_MS later: the default 1 s is tight on a slow runner.
+const HOURS_TIMEOUT_MS = 3_000;
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
 const ana = { id: "c1", full_name: "Ana Ruiz", phone_e164: "+50588123456" };
 // 9:00 to 10:00 a. m. in America/Managua, with Luis Pérez.
@@ -58,10 +60,13 @@ async function openDetail() {
  */
 async function hoursLoaded(app: Awaited<ReturnType<typeof renderApp>>["app"]) {
   const schedule = catalogKeys.schedule(ids.orgA, ids.companyA, ids.branchA);
-  await waitFor(() => {
-    expect(app.queryClient.getQueryState(schedule)?.status).toBe("success");
-    expect(app.queryClient.isFetching()).toBe(0);
-  });
+  await waitFor(
+    () => {
+      expect(app.queryClient.getQueryState(schedule)?.status).toBe("success");
+      expect(app.queryClient.isFetching()).toBe(0);
+    },
+    { timeout: HOURS_TIMEOUT_MS },
+  );
 }
 
 /** The panel's facts as label → value pairs, in order. */
@@ -265,6 +270,9 @@ describe("Detalle de la cita como en el prototipo", () => {
     );
     const { app, user } = await renderApp({ route });
 
+    // Opened before the hours are drawn, the card would be replaced while the detail is open. It is looked up after.
+    await screen.findByRole("button", { name: /^Ana Ruiz, / });
+    await hoursLoaded(app);
     // A pointer click focuses the card before opening it; jsdom's synthetic click does not.
     const card = await screen.findByRole("button", { name: /^Ana Ruiz, / });
     card.focus();
