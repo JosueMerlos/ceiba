@@ -8,7 +8,7 @@ OpenapiComponents.register(
       id: { type: :string, format: :uuid },
       purpose: { type: :string, enum: %w[appointment_reminders] },
       channel: { type: :string, enum: %w[email whatsapp] },
-      source: { type: :string, enum: %w[public_booking staff_entry import whatsapp_reply] },
+      source: { type: :string, enum: %w[public_booking staff_entry import whatsapp_reply self_service] },
       notice_version: { type: :string, description: "Versión del aviso de privacidad aceptado", example: "draft-1" },
       granted_at: { type: :string, format: "date-time", description: "UTC" },
       revoked_at: { type: :string, format: "date-time", nullable: true, description: "UTC; null si está vigente" },

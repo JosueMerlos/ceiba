@@ -443,6 +443,77 @@ OpenapiComponents.register(
     required: %i[id starts_at ends_at branch professional services total],
     additionalProperties: false
   },
+  ManagedAppointment: {
+    type: :object,
+    description: "La cita del enlace firmado, como la ve su cliente. Del cliente solo sale una pista enmascarada del teléfono, y solo con un " \
+                 "enlace enviado a su propio canal.",
+    properties: {
+      id: { type: :string, format: :uuid },
+      status: { type: :string, enum: %w[scheduled confirmed checked_in completed no_show cancelled rescheduled] },
+      starts_at: { type: :string, format: "date-time", description: "UTC" },
+      ends_at: { type: :string, format: "date-time", description: "UTC" },
+      branch: {
+        type: :object,
+        properties: {
+          id: { type: :string, format: :uuid }, name: { type: :string }, address: { type: :string, nullable: true },
+          phone_e164: { type: :string, nullable: true }, time_zone: { type: :string }
+        },
+        required: %i[id name address phone_e164 time_zone], additionalProperties: false
+      },
+      professional: {
+        type: :object,
+        properties: { id: { type: :string, format: :uuid }, display_name: { type: :string } },
+        required: %i[id display_name], additionalProperties: false
+      },
+      services: {
+        type: :array,
+        items: {
+          type: :object,
+          properties: {
+            id: { type: :string, format: :uuid }, name: { type: :string }, duration_minutes: { type: :integer },
+            price_minor: { type: :integer, format: :int64, minimum: 0 }
+          },
+          required: %i[id name duration_minutes price_minor], additionalProperties: false
+        }
+      },
+      total: { "$ref" => "#/components/schemas/AvailabilityPrice" },
+      cancellation_window_hours: { type: :integer, minimum: 0, description: "Horas antes del inicio hasta las que el cliente puede cambiar o cancelar" },
+      changeable_until: { type: :string, format: "date-time", description: "UTC; hasta cuándo el cliente puede cambiar o cancelar" },
+      can_cancel: { type: :boolean },
+      can_reschedule: { type: :boolean, description: "Además de la ventana, exige la reserva pública abierta en la sucursal" },
+      reminders: { allOf: [ { "$ref" => "#/components/schemas/ManagedReminders" } ], nullable: true,
+                   description: "Nulo con el enlace de la respuesta de la reserva: solo un enlace enviado al cliente muestra y cambia sus recordatorios" }
+    },
+    required: %i[id status starts_at ends_at branch professional services total cancellation_window_hours changeable_until can_cancel can_reschedule
+                 reminders],
+    additionalProperties: false
+  },
+  ManagedReminders: {
+    type: :object,
+    description: "Los recordatorios del cliente por canal. El correo solo aparece si el cliente tiene correo.",
+    properties: {
+      phone: { type: :string, description: "Teléfono enmascarado: código de país y 4 últimos dígitos", example: "+505 •••• 2210" },
+      offsets_minutes: { type: :array, items: { type: :integer }, description: "Minutos antes de la cita en que se envían" },
+      channels: {
+        type: :array,
+        items: {
+          type: :object, properties: { channel: { type: :string, enum: %w[whatsapp email] }, enabled: { type: :boolean } },
+          required: %i[channel enabled], additionalProperties: false
+        }
+      }
+    },
+    required: %i[phone offsets_minutes channels],
+    additionalProperties: false
+  },
+  ManagedRescheduleInput: {
+    type: :object,
+    properties: {
+      starts_at: { type: :string, format: "date-time", description: "Inicio elegido, de la disponibilidad del enlace" },
+      professional_id: { type: :string, format: :uuid, description: "El profesional de la cita, o el del hueco elegido con «cualquiera»" }
+    },
+    required: %i[starts_at professional_id],
+    additionalProperties: false
+  },
   AvailabilityPrice: {
     type: :object,
     description: "Precio total de los servicios pedidos en la sucursal (con sus overrides): entero en unidades menores y moneda.",

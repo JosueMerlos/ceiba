@@ -196,6 +196,39 @@ RSpec.describe Appointments::Transition do
     end
   end
 
+  describe "enlaces de autogestión" do
+    def live_links(appointment) = Appointments::PublicToken.live.where(appointment_id: appointment.id).count
+
+    it "salir de agendada o confirmada revoca los enlaces vivos de la cita, en la misma transición", :aggregate_failures do
+      cancel = { cancelled_by: "staff", cancellation_reason: "business_decision" }
+      [ [ :cancel, "scheduled", cancel ], [ :check_in, "confirmed", {} ], [ :no_show, "scheduled", {} ] ].each_with_index do |(action, from, attributes), hour|
+        appointment = create(:appointment, professional:, branch:, status: from, starts_at: starts_at + hour.hours)
+        create_list(:public_token, 2, appointment:)
+
+        transition(appointment, action, attributes:, now: starts_at + 5.hours)
+
+        expect(live_links(appointment)).to eq(0), "#{action} desde #{from}"
+      end
+    end
+
+    it "confirmar no revoca: el «Confirmo» del recordatorio no apaga su propio enlace" do
+      appointment = appointment_in("scheduled")
+      create(:public_token, appointment:)
+
+      expect { transition(appointment, :confirm) }.not_to(change { live_links(appointment) })
+    end
+
+    it "no toca los enlaces de otra cita" do
+      appointment = appointment_in("scheduled")
+      other = create(:appointment, professional:, branch:, status: "scheduled", starts_at: starts_at + 2.hours)
+      create(:public_token, appointment: other)
+
+      transition(appointment, :cancel, attributes: { cancelled_by: "staff", cancellation_reason: "other" })
+
+      expect(live_links(other)).to eq(1)
+    end
+  end
+
   describe "aislamiento" do
     it "no encuentra una cita de otra organización dentro del contexto propio" do
       stranger = create(:organization)

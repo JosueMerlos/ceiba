@@ -85,6 +85,20 @@ ModuleCoverageFactories.register("appointments", :appointment_id) do |company:, 
   end
 end
 
+# A working signed link of a booked appointment (with its services, as the customer's page shows them), and a reminder channel.
+ModuleCoverageFactories.register("appointments", :token) do |company:, branch:|
+  Tenancy.with_context(organization: company.organization) do
+    professional = AppointmentsCoverageOwners.professional(company:, branch:)
+    # A link only works for an appointment still to come, by the real clock.
+    first = Time.current.beginning_of_hour + 30.days
+    latest = Appointments::Appointment.where(professional_id: professional.id).where(starts_at: first..).maximum(:starts_at)
+    appointment = FactoryBot.create(:appointment, professional:, branch:, starts_at: latest ? latest + 1.hour : first)
+    FactoryBot.create(:appointment_service, appointment:)
+    Appointments::ManageLink.issue!(appointment:, origin: "message", now: Time.current)
+  end
+end
+ModuleCoverageFactories.register("appointments", :channel) { |**| "whatsapp" }
+
 # A customer of the suite's company, for the customer history route (the customer lives in the platform, not the module).
 ModuleCoverageFactories.register("appointments", :customer_id) do |company:, branch:| # rubocop:disable Lint/UnusedBlockArgument
   Tenancy.with_context(organization: company.organization) { FactoryBot.create(:customer, company:).id }

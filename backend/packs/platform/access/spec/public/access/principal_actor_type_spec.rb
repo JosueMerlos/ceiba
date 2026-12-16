@@ -10,14 +10,21 @@ RSpec.describe "Access::Principal: actor_type e id" do
     expect([ principal.actor_type, principal.id ]).to eq([ "user", identity.id ])
   end
 
-  it "System, ApiKey y PublicToken declaran su tipo y no tienen id todavía" do
-    principals = [ Access::Principal::System.new, Access::Principal::ApiKey.new, Access::Principal::PublicToken.new ]
+  it "System y ApiKey declaran su tipo y no tienen id todavía" do
+    principals = [ Access::Principal::System.new, Access::Principal::ApiKey.new ]
 
-    expect(principals.map { |principal| [ principal.actor_type, principal.id ] }).to eq([ [ "system", nil ], [ "api_key", nil ], [ "public_token", nil ] ])
+    expect(principals.map { |principal| [ principal.actor_type, principal.id ] }).to eq([ [ "system", nil ], [ "api_key", nil ] ])
+  end
+
+  it "PublicToken es `public_token`, su id es el del enlace y conoce la única cita que alcanza" do
+    principal = Access::Principal::PublicToken.new(id: "tok-1", appointment_id: "apt-1")
+
+    expect([ principal.actor_type, principal.id, principal.appointment_id ]).to eq([ "public_token", "tok-1", "apt-1" ])
   end
 
   it "el tipo coincide con `kind` (una sola fuente de verdad)" do
-    principals = [ Access::Principal::User.new(identity), Access::Principal::System.new, Access::Principal::ApiKey.new, Access::Principal::PublicToken.new ]
+    principals = [ Access::Principal::User.new(identity), Access::Principal::System.new, Access::Principal::ApiKey.new,
+                   Access::Principal::PublicToken.new(id: "t", appointment_id: "a") ]
 
     expect(principals.map(&:actor_type)).to eq(principals.map { |principal| principal.kind.to_s })
   end
