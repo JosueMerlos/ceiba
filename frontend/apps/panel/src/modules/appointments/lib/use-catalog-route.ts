@@ -74,7 +74,9 @@ export function useCatalogRoute<T extends { id: string }>(
     close: () => back(base),
     creating: form === "new" && canCreate,
     edited: form === "edit" && canEdit ? selected : undefined,
-    openNew: () => void navigate({ search: "?form=new" }, { state: { pushed: true } }),
+    // A new record opens over the list, never over an open card: closing it goes back to where it was opened.
+    openNew: () =>
+      void navigate({ pathname: base, search: "?form=new" }, { state: { pushed: true } }),
     openEdit: (item: T) => {
       setEditing(item);
       void navigate(`${base}/${item.id}?form=edit`, { state: { pushed: true } });
