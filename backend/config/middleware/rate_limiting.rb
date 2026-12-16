@@ -17,6 +17,8 @@ module RateLimiting
   # What a customer changes from the signed link of one appointment (cancel, reschedule, reminders), matched the same way.
   # Only writes: looking at the appointment is read-only, and the token is a 256-bit secret, not something to guess.
   PUBLIC_MANAGE_PATH = %r{\A/api/public/v1/c/([^/]+)/manage/[^/]+/(?:cancellation|reschedule|reminders/[^/]+)/?\z}i
+  # The link's availability runs the whole engine: it shares the link's budget, so one booking buys no extra searches.
+  PUBLIC_MANAGE_AVAILABILITY_PATH = %r{\A/api/public/v1/c/([^/]+)/manage/[^/]+/availability/?\z}i
   # Branding files served by Tenancy::Storage::RepresentationsController (matched on the decoded, slash-squeezed path).
   STORAGE_PATH = %r{\A/api/storage/}
   PROBE_PATHS = %w[/api/health /api/ready].freeze
@@ -88,8 +90,11 @@ module RateLimiting
     public_slug(request, PUBLIC_BOOKING_PATH) if request.post?
   end
 
-  # The company slug of a change made from a signed appointment link, normalized the same way, or nil.
+  # The company slug of a change made from a signed appointment link, or of a search of its availability, normalized the
+  # same way, or nil.
   def public_manage_slug(request)
+    return public_slug(request, PUBLIC_MANAGE_AVAILABILITY_PATH) if request.get?
+
     public_slug(request, PUBLIC_MANAGE_PATH) if request.post? || request.put? || request.delete?
   end
 
