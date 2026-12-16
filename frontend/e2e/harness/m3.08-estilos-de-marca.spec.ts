@@ -4,7 +4,6 @@ import {
   brandSession,
   computedContrast,
   horizontalOverflow,
-  restoreDemoBranding,
   shot,
   signIn,
   watch,
@@ -15,12 +14,14 @@ import {
 //   - changing a value turns the choice into «Personalizado»; a saved style opens checked;
 //   - each style, saved and opened on the public booking page, keeps white text on its primary and the brand's own
 //     focus ring (no contrast correction).
-// It WRITES the brand of salon-estilo (the screen) and of barberia-guegu (the one with a public booking page); afterAll
-// puts both back even when an assertion fails. No image is ever uploaded or removed.
+// It only READS salon-estilo (nothing is saved there). It WRITES the text fields of barberia-guegu's brand, the company
+// with a public booking page, and afterAll puts its seed state back (no brand at all) even when an assertion fails;
+// its images are never touched.
 const OWNER = "marta@salud-estilo.ceiba.test";
 const BOOKING_MANAGER = "empresa@barberia-guegu.ceiba.test";
 const SLUG = "barberia-guegu";
-const TEXT_FIELDS = [
+// The seed state, fixed rather than read at run time: a run killed before afterAll must not become the next "before".
+const SEED_BRAND_FIELDS = [
   "brand_name",
   "tagline",
   "primary_color",
@@ -28,8 +29,6 @@ const TEXT_FIELDS = [
   "accent_color",
   "font_choice",
 ] as const;
-type BrandText = Record<(typeof TEXT_FIELDS)[number], string | null>;
-let bookingBrandBefore: BrandText | null = null;
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 360, height: 800 };
 const STYLES = {
@@ -43,19 +42,12 @@ const NOTICES = /se mostrará oscuro|no permite un texto legible|borde de foco u
 test.describe.configure({ mode: "serial" });
 
 test.afterAll(async ({ browser }) => {
-  const page = await browser.newPage();
-  await signIn(page, OWNER);
-  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
-  await restoreDemoBranding(page, await brandSession(page));
-  await page.close();
-
-  if (!bookingBrandBefore) return;
   const manager = await browser.newPage();
   await signIn(manager, BOOKING_MANAGER);
   await expect(manager.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
   const session = await brandSession(manager);
   const form = new FormData();
-  for (const field of TEXT_FIELDS) form.append(field, bookingBrandBefore[field] ?? "");
+  for (const field of SEED_BRAND_FIELDS) form.append(field, "");
   const response = await manager.request.patch(brandingUrl(session), {
     headers: { "X-CSRF-Token": session.csrf },
     multipart: form,
@@ -151,13 +143,6 @@ for (const name of Object.keys(STYLES) as StyleName[]) {
     const problems = watch(page);
     await page.setViewportSize(DESKTOP);
     await openBranding(page, BOOKING_MANAGER);
-    if (!bookingBrandBefore) {
-      const saved = (await (await page.request.get(brandingUrl(await brandSession(page)))).json())
-        .data;
-      bookingBrandBefore = Object.fromEntries(
-        TEXT_FIELDS.map((field) => [field, saved[field]]),
-      ) as BrandText;
-    }
     await pickStyle(page, name);
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Marca guardada").first()).toBeVisible();
