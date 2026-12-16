@@ -3,7 +3,8 @@ module Appointments
   # appointment is due for a kind when it starts within ± WINDOW of `now + offset`, is still upcoming, belongs to an active
   # customer, was booked (origin of its reschedule chain) after the customer's history restarted, and has no dispatch of that
   # kind yet. The dispatch row and the request share a savepoint: a unique violation means another scanner got there first.
-  # The appointment's state is checked again when sending (NotificationGuard). Must run inside a tenant context.
+  # Each reminder carries a new signed link to the customer's page. The appointment's state is checked again when sending
+  # (NotificationGuard). Must run inside a tenant context.
   class ScheduleReminders
     WINDOW = 5.minutes
     TEMPLATE = "appointment_reminder".freeze
@@ -53,8 +54,9 @@ module Appointments
       key = ReminderDispatch.key_for(appointment.id, kind)
       ApplicationRecord.transaction(requires_new: true) do
         ReminderDispatch.create!(company_id: @company.id, appointment_id: appointment.id, kind:, idempotency_key: key)
+        manage_token = ManageLink.issue!(appointment:, origin: ManageLink::MESSAGE, now: @now)
         Notifications.deliver(template: TEMPLATE, company: @company, customer: appointment.customer_id, purpose: PURPOSE, idempotency_key: key,
-                              data: MessageData.call(appointment:, kind: :reminder, now: @now))
+                              data: MessageData.call(appointment:, kind: :reminder, now: @now, manage_token:))
       end
     rescue ActiveRecord::RecordNotUnique
       nil

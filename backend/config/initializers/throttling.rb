@@ -5,6 +5,7 @@
 #   login per normalized email              10 / 15 min  (the key is a SHA-256 digest, never the email)
 #   public booking page and availability   60 / 1 min    per IP + slug (the slug is lowercased and the path decoded: variants share the counter)
 #   public booking (POST) per IP + slug     5 / 10 min   (every POST counts, 422s and replays too: the page validates before sending)
+#   signed-link changes per IP + slug     10 / 10 min   (cancel, reschedule, reminders and availability; viewing does not count)
 #   branding files (/api/storage) per IP  300 / 1 min
 #   WhatsApp webhook per IP                600 / 1 min   (outside the catch-all and the 404 ban: Meta's bursts)
 #   404/405 on a NONEXISTENT ROUTE          10 / 5 min -> 1 h block (business 404s do not count)
@@ -60,6 +61,11 @@ end
 
 Rack::Attack.throttle("public-booking/ip-slug", limit: ->(_request) { RateLimiting.limit(:public_booking) }, period: RateLimiting.period(:public_booking)) do |request|
   slug = RateLimiting.public_booking_slug(request)
+  "#{RateLimiting.client_key(request)}/#{slug}" if slug
+end
+
+Rack::Attack.throttle("public-manage/ip-slug", limit: ->(_request) { RateLimiting.limit(:public_manage) }, period: RateLimiting.period(:public_manage)) do |request|
+  slug = RateLimiting.public_manage_slug(request)
   "#{RateLimiting.client_key(request)}/#{slug}" if slug
 end
 

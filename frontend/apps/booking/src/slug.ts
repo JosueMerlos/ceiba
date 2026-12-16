@@ -11,3 +11,12 @@ export function slugFromPath(pathname: string): string | null {
     return match[1]!;
   }
 }
+
+/** The token of a signed appointment link, `/c/:slug/manage/:token`, or null on any other page. */
+export function manageTokenFromPath(pathname: string): string | null {
+  return /^\/c\/[^/]+\/manage\/([A-Za-z0-9_-]+)\/?$/.exec(pathname)?.[1] ?? null;
+}
+
+/** The page of a signed appointment link. */
+export const managePath = (slug: string, token: string) =>
+  `/c/${encodeURIComponent(slug)}/manage/${token}`;

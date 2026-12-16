@@ -5,7 +5,7 @@ module Observability
   #   {"ts":"...","level":"INFO","method":"GET","status":200,"request_id":"..."}        Hash (the lograge line)
   #
   # A Hash is flattened to the root so each field is filterable without parsing `msg`. Keeps the `Rails.logger.tagged`
-  # tags (`tags` list). A newline inside text comes out escaped: still ONE line.
+  # tags (`tags` list). A newline inside text comes out escaped: still ONE line. Secret paths are redacted (SensitivePath).
   class JsonLogFormatter < ::Logger::Formatter
     include ActiveSupport::TaggedLogging::Formatter
 
@@ -30,9 +30,9 @@ module Observability
 
     def payload_for(message)
       case message
-      when Hash then message.symbolize_keys
-      when Exception then { msg: "#{message.class}: #{message.message}" }
-      else { msg: message.to_s }
+      when Hash then message.symbolize_keys.transform_values { SensitivePath.redact(it) }
+      when Exception then { msg: SensitivePath.redact("#{message.class}: #{message.message}") }
+      else { msg: SensitivePath.redact(message.to_s) }
       end
     end
   end

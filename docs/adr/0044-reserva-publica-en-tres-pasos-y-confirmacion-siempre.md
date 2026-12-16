@@ -81,7 +81,10 @@ distinto» y «Después de reservar»), con estas reglas:
     - **Ventana:** dentro de la ventana de la empresa (`cancellation_window_hours`) se puede cambiar o cancelar. Fuera de
       ella, un aviso con llamar y WhatsApp. Un enlace usado, vencido o revocado muestra «Este enlace ya no es válido» con el
       contacto.
-    - **Recordatorios:** «Dejar de recibirlos» revoca el consentimiento en un toque.
+    - **Recordatorios:** «Dejar de recibirlos» revoca el consentimiento de ese canal en un toque, y «Volver a activar» lo
+      otorga de nuevo, los dos con `source = self_service` (enmienda de M3.04). Hay un bloque por canal (WhatsApp y, si el
+      cliente tiene correo, correo). Solo se muestran con un enlace enviado al cliente, no con el de la respuesta de la
+      reserva.
 12. **Celular primero.** Se diseña a 360 px. La acción principal va fija abajo, con una línea de resumen viva
     (`aria-live`), y las filas deslizables (categorías, profesionales y días) no muestran barra de desplazamiento. Por
     debajo de 1024 px de ancho, esto es todo lo que hay: la computadora se rige por la decisión 13.

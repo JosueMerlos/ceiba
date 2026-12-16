@@ -10,11 +10,17 @@ export function BottomSheet({
   title,
   onClose,
   children,
+  role,
+  describedBy,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** "alertdialog" for a choice that cannot be undone. */
+  role?: "alertdialog";
+  /** The id of the element inside `children` that explains the choice. */
+  describedBy?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -30,6 +36,8 @@ export function BottomSheet({
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
+      role={role}
       onClose={onClose}
       // A tap on the backdrop lands on the <dialog> itself; taps on the sheet land on its content.
       onClick={(event) => event.target === event.currentTarget && onClose()}

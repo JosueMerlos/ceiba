@@ -90,3 +90,16 @@ export const CalendarAddIcon = () => (
     <path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 12v5M9.5 14.5h5" />
   </Icon>
 );
+
+export const CalendarXIcon = () => (
+  <Icon size={28}>
+    <path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
+    <path d="m10 13 4 4M14 13l-4 4" />
+  </Icon>
+);
+
+export const LinkOffIcon = () => (
+  <Icon size={28}>
+    <path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0M15 9l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0M4 4l16 16" />
+  </Icon>
+);

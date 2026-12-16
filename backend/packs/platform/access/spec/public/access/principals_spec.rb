@@ -9,13 +9,14 @@ RSpec.describe "Access::Principal (interfaz y principales no-usuario)" do
     expect { Access::Principal::System.new.can?("platform.nada.existe", scope) }.to raise_error(Access::UnknownPermission)
   end
 
-  it "ApiKey y PublicToken existen como interfaz (M4.02 y M3.04) y niegan todo hasta entonces" do
+  it "ApiKey existe como interfaz y niega todo; PublicToken niega todo permiso: su alcance es su cita, no la matriz" do
     expect(Access::Principal::ApiKey.new.can?("platform.branch.read", scope)).to be(false)
-    expect(Access::Principal::PublicToken.new.can?("platform.branch.read", scope)).to be(false)
+    expect(Access::Principal::PublicToken.new(id: "t", appointment_id: "a").can?("appointments.appointment.update", scope)).to be(false)
+    expect { Access::Principal::PublicToken.new(id: "t", appointment_id: "a").can?("platform.nada.existe", scope) }.to raise_error(Access::UnknownPermission)
   end
 
   it "todos responden a can? y se distinguen por #kind" do
-    kinds = [ Access::Principal::System, Access::Principal::ApiKey, Access::Principal::PublicToken ].map { |klass| klass.new.kind }
+    kinds = [ Access::Principal::System.new, Access::Principal::ApiKey.new, Access::Principal::PublicToken.new(id: "t", appointment_id: "a") ].map(&:kind)
 
     expect(kinds).to eq(%i[system api_key public_token])
   end

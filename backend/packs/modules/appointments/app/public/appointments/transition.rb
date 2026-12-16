@@ -29,6 +29,8 @@ module Appointments
         from = @appointment.status
         check!(from)
         move!
+        # Whatever door moved it, an appointment that is no longer to happen cannot be managed from its links.
+        ManageLink.revoke_all!(appointment_id: @appointment.id, now: @now) unless Appointment::UPCOMING_STATUSES.include?(@rule.to)
         extra = @follow_up ? @follow_up.call(@appointment).to_h : {}
         @appointment = Appointment.find(@appointment.id)
         publish_and_audit(from, extra)

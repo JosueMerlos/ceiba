@@ -1,10 +1,27 @@
 module Customers
-  # Questions other packs may ask about a customer. They receive no contact data; the only personal field that leaves is the
-  # full name, for the agenda. Must run inside a tenant context.
+  # Questions other packs may ask about a customer. They receive no contact data: the only personal fields that leave are the
+  # full name, for the agenda, and a masked contact hint, for the customer's own appointment page. Must run inside a tenant
+  # context.
   module Lookup
     UUID = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
+    VISIBLE_PHONE_DIGITS = 4
+
+    # Enough for a customer to recognize their own contact on a page reached by a link that may be forwarded: the country
+    # code and the last digits of the phone, and whether there is an email (never the address).
+    ContactHint = Data.define(:phone, :email)
 
     module_function
+
+    # The ContactHint of the company's ACTIVE customer `id`, or nil (unknown, malformed, archived or another company's).
+    def contact_hint(id:, company:)
+      return unless id.is_a?(String) && id.match?(UUID)
+
+      phone, email = Customer.active.where(id:, company_id: company.id).pick(:phone_e164, :email)
+      return unless phone
+
+      parsed = Phonelib.parse(phone)
+      ContactHint.new(phone: "+#{parsed.country_code} •••• #{phone[-VISIBLE_PHONE_DIGITS..]}", email: email.present?)
+    end
 
     # Is `id` an active (not archived) customer of the company? An unknown or malformed id, or one from another company, is false.
     def active_id?(id:, company:)

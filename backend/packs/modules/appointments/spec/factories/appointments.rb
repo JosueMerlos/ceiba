@@ -182,4 +182,16 @@ FactoryBot.define do
     sequence(:kind) { |n| "k#{n}" }
     idempotency_key { "appointment:#{appointment_id}:#{kind}" }
   end
+
+  factory :public_token, class: "Appointments::PublicToken" do
+    transient { appointment { association(:appointment, strategy: :create) } }
+
+    appointment_id { appointment.id }
+    company_id { appointment.company_id }
+    organization { appointment.organization }
+    token_digest { SecureRandom.hex(32) }
+    purpose { "manage_appointment" }
+    origin { "message" }
+    expires_at { appointment.starts_at + 24.hours }
+  end
 end

@@ -14,6 +14,11 @@ module RateLimiting
   PUBLIC_AVAILABILITY_PATH = %r{\A/api/public/v1/c/([^/]+)(?:/availability)?/?\z}i
   # Creating a public booking, matched the same way.
   PUBLIC_BOOKING_PATH = %r{\A/api/public/v1/c/([^/]+)/appointments/?\z}i
+  # What a customer changes from the signed link of one appointment (cancel, reschedule, reminders), matched the same way.
+  # Only writes: looking at the appointment is read-only, and the token is a 256-bit secret, not something to guess.
+  PUBLIC_MANAGE_PATH = %r{\A/api/public/v1/c/([^/]+)/manage/[^/]+/(?:cancellation|reschedule|reminders/[^/]+)/?\z}i
+  # The link's availability runs the whole engine: it shares the link's budget, so one booking buys no extra searches.
+  PUBLIC_MANAGE_AVAILABILITY_PATH = %r{\A/api/public/v1/c/([^/]+)/manage/[^/]+/availability/?\z}i
   # Branding files served by Tenancy::Storage::RepresentationsController (matched on the decoded, slash-squeezed path).
   STORAGE_PATH = %r{\A/api/storage/}
   PROBE_PATHS = %w[/api/health /api/ready].freeze
@@ -29,12 +34,13 @@ module RateLimiting
     login_email: { limit: 10, period: 15.minutes.to_i },
     public_availability: { limit: 60, period: 1.minute.to_i },
     public_booking: { limit: 5, period: 10.minutes.to_i },
+    public_manage: { limit: 10, period: 10.minutes.to_i },
     storage: { limit: 300, period: 1.minute.to_i },
     whatsapp_webhook: { limit: 600, period: 1.minute.to_i },
     not_found: { limit: 10, period: 5.minutes.to_i, ban: 1.hour.to_i }
   }.freeze
   # Relaxed in development (a developer mistypes the password more than 5 times); test is not limited.
-  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, public_availability: 100_000, public_booking: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
+  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, public_availability: 100_000, public_booking: 100_000, public_manage: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
 
   module_function
 
@@ -82,6 +88,14 @@ module RateLimiting
   # The company slug of an anonymous booking (POST), normalized the same way, or nil.
   def public_booking_slug(request)
     public_slug(request, PUBLIC_BOOKING_PATH) if request.post?
+  end
+
+  # The company slug of a change made from a signed appointment link, or of a search of its availability, normalized the
+  # same way, or nil.
+  def public_manage_slug(request)
+    return public_slug(request, PUBLIC_MANAGE_AVAILABILITY_PATH) if request.get? || request.head?
+
+    public_slug(request, PUBLIC_MANAGE_PATH) if request.post? || request.put? || request.delete?
   end
 
   def public_slug(request, pattern)

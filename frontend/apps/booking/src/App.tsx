@@ -1,12 +1,27 @@
 import { useTranslation } from "@ceiba/i18n";
 import { CeibaMark } from "@ceiba/ui";
+import { lazy, Suspense } from "react";
 import { BookingApp } from "./booking/booking-app";
-import { slugFromPath } from "./slug";
+import { manageTokenFromPath, slugFromPath } from "./slug";
+
+// Only someone holding a link opens "Mi cita": its code loads on demand, outside the booking page's critical path.
+const ManageApp = lazy(() =>
+  import("./manage/manage-app").then((module) => ({ default: module.ManageApp })),
+);
 
 // Shares tokens and primitives with the panel but NOT the full design system: only what is used is imported
 // (tree-shaking) to stay within the bundle budget.
 export function App() {
-  const slug = slugFromPath(window.location.pathname);
+  const { pathname } = window.location;
+  const slug = slugFromPath(pathname);
+  const token = manageTokenFromPath(pathname);
+  if (slug && token) {
+    return (
+      <Suspense fallback={null}>
+        <ManageApp slug={slug} token={token} />
+      </Suspense>
+    );
+  }
   return slug ? <BookingApp slug={slug} /> : <Stub />;
 }
 
