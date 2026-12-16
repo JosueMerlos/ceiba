@@ -154,6 +154,11 @@ api_keys
   (`Observability::SensitivePath`), además de `filter_parameters`.
 - Principal `Access::Principal::PublicToken(id, appointment_id)`: no tiene ningún permiso; el alcance de idempotencia es
   `public_token:<id>`. Los clientes restaurados no reciben enlaces para citas reservadas antes de `restored_at`.
+- **Excepción aceptada: el token en claro dentro de dos registros cifrados.** La respuesta `201` de la reserva y la de
+  reprogramar llevan `manage_token`, y la idempotencia guarda la respuesta entera (`idempotency_keys.response_body`, cifrada,
+  vence a las 24 h) porque un reintento con la misma clave debe devolver **el mismo** token; el payload de una entrega
+  pendiente (`notifications_deliveries`, cifrado) lleva la URL del mensaje. Leerlos exige la base y la clave de cifrado; fuera
+  de esos dos campos el token solo existe como digest.
 
 ## Rate limiting en dos capas
 
@@ -167,7 +172,7 @@ api_keys
 | 4 | Reset de contraseña | IP y email | 3 / 1 h |
 | 5 | Disponibilidad pública | IP + slug | 60 / 1 min |
 | 6 | Crear reserva pública | IP + slug | 5 / 10 min |
-| 11 | Cambios desde un enlace firmado (cancelar, reprogramar, recordatorios) | IP + slug | 10 / 10 min |
+| 11 | Cambios y disponibilidad desde un enlace firmado (cancelar, reprogramar, recordatorios, horas libres) | IP + slug | 10 / 10 min |
 | 7 | Webhook de WhatsApp | IP de origen | 600 / 1 min (HMAC verificado en el controlador). Fuera del catch-all y del bloqueo por 404 (Meta envía ráfagas desde pocas IPs); `RATE_LIMIT_WHATSAPP_WEBHOOK` (M3.03) |
 | 8 | 404/405 repetidos | IP | 10 / 5 min → bloqueo de 1 h |
 | 9 | User agent vacío o en la lista de bloqueo | — | bloquear |
@@ -196,7 +201,7 @@ api_keys
 | 3 login por correo normalizado, 10 / 15 min | `RATE_LIMIT_LOGIN_EMAIL` | `rate_limit.exceeded` |
 | 5 página de reserva (`GET /c/:slug`, M3.02) y disponibilidad pública por IP + slug, un mismo contador, 60 / 1 min (M1.04; la ruta se compara decodificada, sin distinguir mayúsculas y con o sin barra final, para que una variante no abra otro contador) | `RATE_LIMIT_PUBLIC_AVAILABILITY` | `rate_limit.exceeded` |
 | 6 crear una reserva pública (`POST /c/:slug/appointments`) por IP + slug, 5 / 10 min (M3.02). Cuenta todo `POST`, también los 422 y las repeticiones con la misma clave: la página valida antes de enviar | `RATE_LIMIT_PUBLIC_BOOKING` | `rate_limit.exceeded` |
-| 11 cambios desde un enlace firmado (`POST`/`PUT`/`DELETE` de `cancellation`, `reschedule` y `reminders/:channel` bajo `/c/:slug/manage/:token`) por IP + slug, 10 / 10 min (M3.04). Ver la cita y su disponibilidad no cuentan | `RATE_LIMIT_PUBLIC_MANAGE` | `rate_limit.exceeded` |
+| 11 cambios desde un enlace firmado (`POST`/`PUT`/`DELETE` de `cancellation`, `reschedule` y `reminders/:channel` bajo `/c/:slug/manage/:token`) y su disponibilidad (`GET .../availability`, que corre el motor entero: quien reserva una vez no gana búsquedas extra) por IP + slug, un mismo contador, 10 / 10 min (M3.04). Ver la cita no cuenta | `RATE_LIMIT_PUBLIC_MANAGE` | `rate_limit.exceeded` |
 | 10 archivos de marca (`/api/storage`) por IP, 300 / 1 min (M2.04) | `RATE_LIMIT_STORAGE` | `rate_limit.exceeded` |
 | 8 cuenta por IP las respuestas de **ruta inexistente** (404/405): a las 10 en 5 min, bloqueo de 1 h | `RATE_LIMIT_NOT_FOUND` | `rate_limit.blocked` |
 
