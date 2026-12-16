@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
 
-// UI QA smoke for the catalog panel (services are created in a modal since the catalog moved to modals). It complements tests/catalog.spec.ts (AC1/AC2/AC6) with AC3, AC4, AC5, the shell
+// UI QA smoke for the catalog panel (services are created in a modal since the catalog moved to modals; on a phone, over
+// the whole screen). It complements tests/catalog.spec.ts (AC1/AC2/AC6) with AC3, AC4, AC5, the shell
 // (sidebar, ContextPanel) and a 360 px pass. It CREATES data in Clínica Sonrisa: services are archived at the end and
 // the branch (not deletable) is named e2e-smoke-<ts>.
 const COMPANY_MANAGER = "empresa@clinica-sonrisa.ceiba.test";
@@ -219,10 +220,16 @@ test("360 px: horario semanal con franjas sin desborde horizontal", async ({ pag
   await signIn(page, COMPANY_MANAGER);
   await expect(nav(page)).toBeVisible();
   await page.goto(branchScheduleUrl);
-  await expect(page.getByRole("heading", { level: 1, name: "Horario de atención" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Ruta" })).toContainText(branchName);
-  // The two saved slots of AC3, drawn as blocks of the Monday row.
-  await expect(scheduleBlocks(page)).toHaveCount(2);
+  // On a phone the week is edited over the whole screen, one row per day with its slots as buttons.
+  const screen = page.getByRole("dialog", { name: "Horario de atención" });
+  await expect(screen).toBeVisible();
+  await expect(screen).toContainText(branchName);
+  // The two saved slots of AC3, as the Monday row's buttons.
+  await expect(
+    screen
+      .getByRole("group", { name: "Lunes" })
+      .getByRole("button", { name: /^Editar la franja del lunes/ }),
+  ).toHaveCount(2);
   await shot(page, testInfo, "32-360-horario-sucursal-desborde");
   await noHorizontalOverflow(page);
   expect(problems).toEqual([]);
