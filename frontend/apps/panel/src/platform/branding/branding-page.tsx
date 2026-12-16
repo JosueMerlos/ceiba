@@ -70,8 +70,9 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   const update = useUpdateBrandingMutation(target);
   const compact = useCompactScreen();
   const labels = useFormDialogLabels();
-  // A phone shows the preview first: the fields take the whole screen only when asked for.
-  const [expanded, setExpanded] = useState(() => !compact);
+  // The computer's side panel starts open; a phone shows the preview first and opens the fields over the whole screen.
+  const [expanded, setExpanded] = useState(true);
+  const [screenOpen, setScreenOpen] = useState(false);
   const [unmapped, setUnmapped] = useState<unknown>(null);
 
   const values = useWatch({ control: form.control });
@@ -106,7 +107,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
         form.reset(toFormValues(response.data));
         files.reset();
         toast.success(t("branding:actions.saved"));
-        if (compact) setExpanded(false);
+        setScreenOpen(false);
       },
       onError: (error) => showServerErrors(error),
     });
@@ -160,7 +161,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
     form.reset();
     files.reset();
     setUnmapped(null);
-    setExpanded(false);
+    setScreenOpen(false);
   }
 
   const fields = (
@@ -184,7 +185,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
         description={t("branding:description", { company: companyName })}
         actions={
           compact ? (
-            <Button type="button" onClick={() => setExpanded(true)}>
+            <Button type="button" onClick={() => setScreenOpen(true)}>
               <Paintbrush aria-hidden="true" />
               {t("branding:panel.edit")}
             </Button>
@@ -259,8 +260,8 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
       {/* Unmounted when closed: values and errors live in the form and the files in `files`, so reopening restores them. */}
       {compact ? (
         <FormScreen
-          open={expanded}
-          onOpenChange={(open) => (open ? setExpanded(true) : closeScreen())}
+          open={screenOpen}
+          onOpenChange={(open) => (open ? setScreenOpen(true) : closeScreen())}
           {...labels.plain}
           screenLabels={labels.screen}
           dirty={dirty}
