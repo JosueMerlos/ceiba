@@ -256,6 +256,73 @@ describe("Mi cita", () => {
     expect(screen.getByRole("heading", { name: "Elija la nueva hora" })).toBeTruthy();
   });
 
+  async function toNineOnFriday() {
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar día u hora" }));
+    fireEvent.click(await screen.findByRole("button", { name: /viernes 11 de diciembre/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: (name) => plain(name) === "9:00 a. m." }),
+    );
+  }
+
+  test("reprogramar con la reserva en línea cerrada dice eso, no que el enlace no sirve, y vuelve a la cita", async () => {
+    server.use(
+      http.post(`*${MANAGE}/reschedule`, () =>
+        HttpResponse.json({ code: "resource.not_found" }, { status: 404 }),
+      ),
+    );
+    await toNineOnFriday();
+    serve({ can_reschedule: false });
+    press("Confirmar el cambio");
+
+    expect(await screen.findByText("La reserva en línea no está disponible ahora")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Este enlace ya no es válido" })).toBeNull();
+    press("Volver a mi cita");
+    expect(await screen.findByRole("heading", { name: "Jueves 10 de diciembre" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancelar la cita" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cambiar día u hora" })).toBeNull();
+  });
+
+  test("si la disponibilidad responde que la reserva en línea está cerrada, lo dice en vez de las horas", async () => {
+    server.use(
+      http.get(`*${MANAGE}/availability`, () =>
+        HttpResponse.json({ code: "resource.not_found" }, { status: 404 }),
+      ),
+    );
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar día u hora" }));
+
+    expect(await screen.findByText("La reserva en línea no está disponible ahora")).toBeTruthy();
+    expect(screen.queryByText(/No pudimos cargar las horas/)).toBeNull();
+  });
+
+  test("una hora que la reserva rechaza dice que elija otra, sin hablar de la ventana ni salir de reprogramar", async () => {
+    server.use(
+      http.post(`*${MANAGE}/reschedule`, () =>
+        HttpResponse.json({ code: "appointments.booking_invalid" }, { status: 422 }),
+      ),
+    );
+    await toNineOnFriday();
+    press("Confirmar el cambio");
+
+    expect(await screen.findByText("Esa hora ya no se puede elegir.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Elija la nueva hora" })).toBeTruthy();
+    expect(screen.queryByText(/Faltan menos de/)).toBeNull();
+  });
+
+  test("si la ventana se cerró al confirmar, vuelve a la cita con el aviso de llamar", async () => {
+    server.use(
+      http.post(`*${MANAGE}/reschedule`, () =>
+        HttpResponse.json({ code: "appointments.outside_window" }, { status: 422 }),
+      ),
+    );
+    await toNineOnFriday();
+    serve({ can_cancel: false, can_reschedule: false });
+    press("Confirmar el cambio");
+
+    expect(await screen.findByText("Faltan menos de 4 horas para su cita.")).toBeTruthy();
+  });
+
   test("un enlace que no sirve ofrece llamar, escribir o reservar de nuevo", async () => {
     serve("invalid");
     await open();
