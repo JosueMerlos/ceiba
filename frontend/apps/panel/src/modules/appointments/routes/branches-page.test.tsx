@@ -312,6 +312,48 @@ describe("Sucursales en el celular (360 px)", () => {
     );
   });
 
+  it("volver a los datos tras crear muestra la sucursal creada, sin zona, y la semana sigue al regresar", async () => {
+    const backend = editorBackend();
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.type(within(form).getByLabelText(/^Dirección/), "Calle La Calzada");
+    await user.type(within(form).getByLabelText(/^Teléfono/), "2270 1234");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+    await within(form).findByText("Paso 2 de 2");
+    await user.click(within(form).getByRole("button", { name: "Lun–vie 9:00 – 6:00" }));
+    await user.click(within(form).getByRole("button", { name: "Atrás" }));
+
+    await within(form).findByText("Paso 1 de 2");
+    expect(within(form).getByLabelText<HTMLInputElement>("Nombre").value).toBe("Granada");
+    expect(within(form).getByLabelText<HTMLInputElement>(/^Dirección/).value).toBe(
+      "Calle La Calzada",
+    );
+    expect(within(form).getByLabelText<HTMLInputElement>(/^Teléfono/).value).toBe("2270 1234");
+    expect(within(form).queryByLabelText("Zona horaria")).toBeNull();
+    await user.clear(within(form).getByLabelText("Nombre"));
+    await user.type(within(form).getByLabelText("Nombre"), "Granada Centro");
+    await user.click(within(form).getByRole("button", { name: "Guardar y seguir con el horario" }));
+
+    await waitFor(() =>
+      expect(backend.patched).toEqual([
+        {
+          id: "0198f0a0-0000-7000-8000-00000000ab01",
+          body: {
+            name: "Granada Centro",
+            address: "Calle La Calzada",
+            phone_e164: "+50522701234",
+          },
+        },
+      ]),
+    );
+    await within(form).findByText("Paso 2 de 2");
+    expect(within(form).getByText("5 días · 45 h por semana")).toBeTruthy();
+    expect(backend.created).toHaveLength(1);
+  });
+
   it("cerrar el alta sin haber escrito nada no pide confirmar; con datos escritos, sí", async () => {
     editorBackend();
     const { user } = await renderApp({ route: "/branches" });
