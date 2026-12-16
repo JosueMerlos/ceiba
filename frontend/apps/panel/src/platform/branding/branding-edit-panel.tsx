@@ -15,6 +15,7 @@ import {
   cn,
 } from "@ceiba/ui";
 import { useFormContext } from "react-hook-form";
+import { BrandStylePicker } from "./brand-style-picker";
 import {
   COLOR_FIELDS,
   FILE_FIELDS,
@@ -69,6 +70,8 @@ export function BrandingEditPanel({
           </FormItem>
         )}
       />
+
+      <BrandStylePicker />
 
       {COLOR_FIELDS.map((name) => (
         <FormField

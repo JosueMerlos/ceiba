@@ -412,8 +412,7 @@ describe("estilos sugeridos", () => {
       .filter((radio) => (radio as HTMLInputElement).checked)
       .map((radio) => (radio as HTMLInputElement).value);
   const color = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
-  const font = (name: RegExp) =>
-    (screen.getByRole("radio", { name }) as HTMLInputElement).checked;
+  const font = (name: RegExp) => (screen.getByRole("radio", { name }) as HTMLInputElement).checked;
 
   it("criterio 1: sin marca, elegir Ciruela llena colores y fuente y la vista previa los aplica sin guardar", async () => {
     manager();
@@ -438,7 +437,9 @@ describe("estilos sugeridos", () => {
     expect(scope().style.getPropertyValue("--brand-primary")).toBe("#6B2D5C");
     expect(scope().style.getPropertyValue("--brand-secondary")).toBe("#F3E8EF");
     expect(scope().style.getPropertyValue("--brand-font")).toContain("Lora Variable");
-    expect(screen.queryByText(/se mostrará oscuro|no permite un texto legible|borde de foco/i)).toBeNull();
+    expect(
+      screen.queryByText(/se mostrará oscuro|no permite un texto legible|borde de foco/i),
+    ).toBeNull();
     expect(patched).toBe(false);
   });
 
@@ -547,7 +548,11 @@ describe("estilos sugeridos", () => {
     await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
     const form = await screen.findByRole("dialog", { name: "Personalizar" });
 
-    await user.click(within(within(form).getByRole("group", { name: "Estilo" })).getByRole("radio", { name: /^Bosque/ }));
+    await user.click(
+      within(within(form).getByRole("group", { name: "Estilo" })).getByRole("radio", {
+        name: /^Bosque/,
+      }),
+    );
     expect(within(form).getByText("Sin guardar")).toBeTruthy();
     await user.click(within(form).getByRole("button", { name: "Cerrar" }));
 
