@@ -71,7 +71,11 @@ module SentrySetup
   def scrub(event)
     event.message = scrub_text(event.message) if event.respond_to?(:message) && event.message
     event.transaction = scrub_text(event.transaction) if event.transaction
-    event.request.url = Observability::SensitivePath.redact(event.request.url) if event.request
+    if event.request
+      event.request.url = Observability::SensitivePath.redact(event.request.url)
+      # The page of a signed link sends its own URL, token included, as Referer.
+      event.request.headers = event.request.headers.to_h.transform_values { Observability::SensitivePath.redact(it) }
+    end
     event.exception&.values&.each { |exception| exception.value = scrub_text(exception.value) }
     event.extra = filter(event.extra)
     event.contexts = event.contexts.to_h.transform_values { |context| filter(redact_job_args(context)) }

@@ -3,8 +3,8 @@ module Appointments
   # is open, and withdraw or grant again each reminder channel. Every action runs on that appointment only, signed by the
   # link (Access::Principal::PublicToken) in the audit trail. Must run inside a writable tenant context.
   #
-  # A link works once: two requests with the same link race on the appointment's row lock (Transition), and the loser gets
-  # the same "invalid link" as any other, never the conflict of a lost transition. The window limits the customer's own
+  # A link works once: requests with this or another link of the same appointment queue on the appointment's row lock, and
+  # the losers get the same "invalid link" as any other, never the conflict of a lost transition. The window limits the customer's own
   # channel, not the staff (Cancel and Reschedule do not check it).
   module SelfService
     REMINDERS_PURPOSE = "appointment_reminders".freeze
@@ -69,9 +69,10 @@ module Appointments
 
     def act(token, now)
       ApplicationRecord.transaction(requires_new: true) do
+        # Appointment first, then its links: the order every transition takes (it revokes the links while holding the
+        # appointment). Locking the link first deadlocks against another link of the same appointment or the staff.
+        appointment = Appointment.lock.find(token.appointment_id)
         raise ManageLink::Invalid unless ManageLink.usable?(token, now:)
-
-        appointment = Appointment.find(token.appointment_id)
         raise OutsideWindow if now > changeable_until(appointment)
 
         ManageLink.consume!(token, now:)
