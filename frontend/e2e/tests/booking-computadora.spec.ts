@@ -137,10 +137,20 @@ test("las hojas se abren como diálogo centrado, con el foco atrapado y cierre c
   const box = (await dialog.boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - VIEWPORT.width / 2)).toBeLessThanOrEqual(1);
   expect(Math.abs(box.y + box.height / 2 - VIEWPORT.height / 2)).toBeLessThanOrEqual(1);
-  for (let index = 0; index < 6; index += 1) {
+  // A modal dialog makes the page inert: Tab cycles through the dialog and the browser's own UI (where the document's
+  // active element is the body), never through the page behind it.
+  const visited = new Set<string>();
+  for (let index = 0; index < 8; index += 1) {
     await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => !!document.activeElement?.closest("dialog[open]"))).toBe(true);
+    const where = await page.evaluate(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) return "browser";
+      return active.closest("dialog[open]") ? `dialog:${active.textContent}` : "page";
+    });
+    visited.add(where);
   }
+  expect(visited.has("page")).toBe(false);
+  expect([...visited].filter((where) => where.startsWith("dialog:")).length).toBeGreaterThan(1);
   await shot(page, testInfo, "computadora-5-contacto");
 
   await page.keyboard.press("Escape");
