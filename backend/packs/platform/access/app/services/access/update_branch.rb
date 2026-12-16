@@ -9,7 +9,7 @@ module Access
     def call(branch:, attributes:)
       ApplicationRecord.transaction(requires_new: true) do
         before = branch.attributes.slice(*AUDITED_FIELDS)
-        updated = ::Tenancy::UpdateBranch.call(branch:, **attributes)
+        updated = ::Tenancy::UpdateBranch.call(branch:, attributes:)
         changed = updated.saved_changes.keys - %w[updated_at]
         # A request that changes nothing is not audited.
         next updated if changed.empty?

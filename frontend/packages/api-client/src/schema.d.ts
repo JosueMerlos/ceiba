@@ -5800,7 +5800,7 @@ export interface paths {
         head?: never;
         /**
          * Edita el nombre, la dirección y el teléfono de una sucursal
-         * @description Exige `platform.branch.update` en la sucursal. Solo cambia lo enviado: `name`, `address` y `phone_e164` (E.164); `address` o `phone_e164` vacíos o `null` los borran. La zona horaria solo se elige al crear: enviar `time_zone` responde 422 con el campo `time_zone`. Un nombre vacío o un teléfono que no es E.164 responden 422 con su campo.
+         * @description Exige `platform.branch.update` en la sucursal. Solo cambia lo enviado: `name`, `address` y `phone_e164` (E.164); `address` o `phone_e164` vacíos o `null` los borran. La zona horaria solo se elige al crear: enviar `time_zone` responde 422 con el campo `time_zone`, y una clave que el esquema no declara, 422 con esa clave. Un nombre vacío o un teléfono que no es E.164 responden 422 con su campo.
          */
         patch: {
             parameters: {
@@ -5861,7 +5861,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description la zona horaria no se cambia: error en time_zone y nada cambia */
+                /** @description una clave que el contrato no declara: error en esa clave y nada cambia */
                 422: {
                     headers: {
                         [name: string]: unknown;
