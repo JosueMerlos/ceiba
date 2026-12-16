@@ -62,17 +62,21 @@ export function SlotGrid({
   timeZone,
   isChosen,
   onPick,
+  wide = false,
 }: {
   label: string;
   slots: readonly Slot[];
   timeZone: string;
   isChosen: (slot: Slot) => boolean;
   onPick: (slot: Slot) => void;
+  wide?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="m-0 text-[13px] text-muted-foreground">{label}</p>
-      <div className="grid grid-cols-3 gap-2">
+      <div
+        className={`grid gap-2 ${wide ? "grid-cols-[repeat(auto-fill,minmax(96px,1fr))]" : "grid-cols-3"}`}
+      >
         {slots.map((slot) => (
           <button
             key={`${slot.starts_at}|${slot.professional_id}`}
@@ -80,7 +84,7 @@ export function SlotGrid({
             aria-pressed={isChosen(slot)}
             aria-label={formatTime(slot.starts_at, timeZone)}
             onClick={() => onPick(slot)}
-            className={`h-12 rounded-[10px] text-[15px] font-semibold tabular-nums ${
+            className={`${wide ? "h-11" : "h-12"} rounded-[10px] text-[15px] font-semibold tabular-nums ${
               isChosen(slot)
                 ? "bg-primary text-primary-foreground"
                 : "border border-border bg-background text-foreground"

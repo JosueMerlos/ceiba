@@ -21,6 +21,7 @@ export function TimeSlots({
   emptyTitle,
   emptyExtra,
   footer,
+  wideGrid = false,
 }: {
   status: "loading" | "ready" | "error";
   slots: readonly Slot[];
@@ -33,6 +34,8 @@ export function TimeSlots({
   emptyTitle: string;
   emptyExtra?: ReactNode;
   footer?: ReactNode;
+  /** A computer's grid: as many columns as fit, instead of the phone's three. */
+  wideGrid?: boolean;
 }) {
   const { t } = useTranslation("booking");
 
@@ -97,6 +100,7 @@ export function TimeSlots({
             timeZone={zone}
             isChosen={isChosen}
             onPick={onPick}
+            wide={wideGrid}
           />
         ))}
       {footer}

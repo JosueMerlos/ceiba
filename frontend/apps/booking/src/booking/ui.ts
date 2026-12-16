@@ -17,5 +17,7 @@ export const ui = {
   idle: "border border-border bg-background",
   notice: "flex gap-2.5 rounded-xl bg-warning p-3 text-sm leading-snug text-warning-foreground",
   heading: "m-0 font-display text-2xl font-semibold tracking-tight",
+  headingWide: "m-0 font-display text-[30px] leading-tight font-semibold tracking-tight",
   section: "m-0 text-base font-bold",
+  sectionWide: "m-0 text-[17px] font-bold",
 } as const;

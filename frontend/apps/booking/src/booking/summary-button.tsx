@@ -11,11 +11,7 @@ export function SummaryButton({ summary }: { summary: SummaryAction }) {
       aria-disabled={!ready}
       onClick={() => ready && action()}
       className={
-        submitting
-          ? `${ui.primary} cursor-progress opacity-85`
-          : ready
-            ? ui.primary
-            : ui.primaryOff
+        submitting ? `${ui.primary} cursor-progress opacity-85` : ready ? ui.primary : ui.primaryOff
       }
     >
       {submitting && (

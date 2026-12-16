@@ -3,6 +3,7 @@ import { dayName, firstName, money, monthHeading } from "../flow/format";
 import { dayStrip } from "../flow/model";
 import { ANYONE, type BookingFlow } from "../flow/use-booking-flow";
 import { DayStrip } from "./day-strip";
+import { WeekDays } from "./week-days";
 import { AlertIcon, PeopleIcon } from "./icons";
 import { PersonAvatar } from "./person-avatar";
 import { TimeSlots as SharedTimeSlots } from "./time-slots";
@@ -32,14 +33,19 @@ export function ChosenServices({ flow, onChange }: { flow: BookingFlow; onChange
   );
 }
 
-export function ScheduleStep({ flow }: { flow: BookingFlow }) {
+export function ScheduleStep({ flow, wide = false }: { flow: BookingFlow; wide?: boolean }) {
   const { t } = useTranslation("booking");
   const { state, capable } = flow;
   const back = () => window.history.back();
 
   return (
-    <div className="flex flex-col gap-[18px] px-4 pt-4 pb-5">
-      <ChosenServices flow={flow} onChange={back} />
+    <div className={`flex flex-col ${wide ? "gap-6" : "gap-[18px] px-4 pt-4 pb-5"}`}>
+      {/* On a computer «Su cita» lists the services and the step indicator leads back to them. */}
+      {wide ? (
+        <h1 className={ui.headingWide}>{t("schedule.title")}</h1>
+      ) : (
+        <ChosenServices flow={flow} onChange={back} />
+      )}
 
       {state.conflict && (
         <div role="alert" className={ui.notice}>
@@ -65,13 +71,13 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
         </div>
       ) : (
         <>
-          <WhoSection flow={flow} />
-          <DaySection flow={flow} />
+          <WhoSection flow={flow} wide={wide} />
+          <DaySection flow={flow} wide={wide} />
           <section aria-labelledby="booking-h-time" className="flex flex-col gap-3">
-            <h2 id="booking-h-time" className={ui.section}>
+            <h2 id="booking-h-time" className={wide ? ui.sectionWide : ui.section}>
               {t("schedule.time")}
             </h2>
-            <TimeSlots flow={flow} />
+            <TimeSlots flow={flow} wide={wide} />
           </section>
         </>
       )}
@@ -79,7 +85,7 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
   );
 }
 
-function WhoSection({ flow }: { flow: BookingFlow }) {
+function WhoSection({ flow, wide }: { flow: BookingFlow; wide: boolean }) {
   const { t } = useTranslation("booking");
   const { capable, chosenProfessional, professionalId, page, branch } = flow;
   const atBranch = page.professionals.filter((person) =>
@@ -97,11 +103,18 @@ function WhoSection({ flow }: { flow: BookingFlow }) {
     .join(" ");
 
   return (
-    <section aria-labelledby="booking-h-who" className="flex flex-col gap-2">
-      <h2 id="booking-h-who" className={ui.section}>
+    <section
+      aria-labelledby="booking-h-who"
+      className={`flex flex-col ${wide ? "gap-2.5" : "gap-2"}`}
+    >
+      <h2 id="booking-h-who" className={wide ? ui.sectionWide : ui.section}>
         {t("schedule.who")}
       </h2>
-      <div className="booking-row -mx-4 flex gap-1.5 overflow-x-auto px-4">
+      <div
+        className={
+          wide ? "flex flex-wrap gap-2.5" : "booking-row -mx-4 flex gap-1.5 overflow-x-auto px-4"
+        }
+      >
         {people.map((person) => {
           const selected = person.id === professionalId;
           const isAnyone = person.id === ANYONE;
@@ -111,8 +124,12 @@ function WhoSection({ flow }: { flow: BookingFlow }) {
               type="button"
               aria-pressed={selected}
               onClick={() => pick(person.id)}
-              className={`flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-foreground ${
-                selected ? ui.selected : "border-[1.5px] border-transparent bg-background"
+              className={`flex shrink-0 text-foreground ${
+                wide
+                  ? `h-16 min-w-[200px] items-center gap-2.5 rounded-[14px] pr-4 pl-2.5 ${selected ? ui.selected : ui.idle}`
+                  : `w-[76px] flex-col items-center gap-1.5 rounded-xl px-1 py-2 ${
+                      selected ? ui.selected : "border-[1.5px] border-transparent bg-background"
+                    }`
               }`}
             >
               {isAnyone ? (
@@ -129,9 +146,18 @@ function WhoSection({ flow }: { flow: BookingFlow }) {
                   tone={selected ? "selected" : "muted"}
                 />
               )}
-              <span className="text-[13px] leading-tight font-semibold">
-                {isAnyone ? person.display_name : firstName(person.display_name)}
-              </span>
+              {wide ? (
+                <span className="flex flex-col gap-px text-left">
+                  <span className="text-sm font-semibold">{person.display_name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t(isAnyone ? "schedule.anyoneSub" : "schedule.oneSub")}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-[13px] leading-tight font-semibold">
+                  {isAnyone ? person.display_name : firstName(person.display_name)}
+                </span>
+              )}
             </button>
           );
         })}
@@ -141,11 +167,17 @@ function WhoSection({ flow }: { flow: BookingFlow }) {
   );
 }
 
-function DaySection({ flow }: { flow: BookingFlow }) {
+function DaySection({ flow, wide }: { flow: BookingFlow; wide: boolean }) {
   const { t } = useTranslation("booking");
   const { state, branch, today } = flow;
   const strip = dayStrip(today, branch.weekly_hours);
 
+  if (wide)
+    return (
+      <section aria-labelledby="booking-h-day" className="flex flex-col gap-2.5">
+        <WeekDays days={strip} selected={state.day} onPick={flow.pickDay} />
+      </section>
+    );
   return (
     <section aria-labelledby="booking-h-day" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between">
@@ -159,7 +191,7 @@ function DaySection({ flow }: { flow: BookingFlow }) {
   );
 }
 
-function TimeSlots({ flow }: { flow: BookingFlow }) {
+function TimeSlots({ flow, wide }: { flow: BookingFlow; wide: boolean }) {
   const { t } = useTranslation("booking");
   const { state, availability, slots, branch, chosenProfessional } = flow;
   const zone = branch.time_zone;
@@ -173,6 +205,7 @@ function TimeSlots({ flow }: { flow: BookingFlow }) {
       onPick={flow.pickSlot}
       onDay={flow.pickDay}
       onRetry={availability.refresh}
+      wideGrid={wide}
       emptyTitle={
         chosenProfessional
           ? t("schedule.noSlotsOne", {

@@ -190,6 +190,11 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
     set({ ...change, step, sheet: null });
   }, []);
 
+  // A new history entry, as any other move: the browser's back button then returns to the step the visitor left.
+  const backTo = (step: Step) => {
+    if (step < state.step) go(step, { conflict: false });
+  };
+
   const isBooked = state.booked !== null;
   useEffect(() => {
     // The phone's back button walks the steps; once booked, going back starts a new booking.
@@ -298,6 +303,7 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
     assigned,
     missing,
     go,
+    backTo,
     toggleService,
     chooseBranch,
     pickProfessional,

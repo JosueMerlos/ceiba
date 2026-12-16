@@ -27,6 +27,19 @@ export const longDay = (day: string) => capitalize(dayWithMonth(day));
 export const monthHeading = (day: string) =>
   capitalize(monthYear.format(noon(day)).replace(" de ", " "));
 
+const shortMonth = new Intl.DateTimeFormat(LOCALE, { month: "short", timeZone: "UTC" });
+
+/** The ends of a range of days: { from: "9", to: "15 dic" }, or { from: "28 dic", to: "3 ene" } across months. */
+export function dayRange(first: string, last: string) {
+  const month = (day: string) => shortMonth.format(noon(day)).replace(".", "");
+  const number = (day: string) => String(Number(day.slice(8, 10)));
+  return {
+    from:
+      first.slice(0, 7) === last.slice(0, 7) ? number(first) : `${number(first)} ${month(first)}`,
+    to: `${number(last)} ${month(last)}`,
+  };
+}
+
 /** "jue 10 dic": a day in a one-line summary. */
 export function shortDay(instant: string, timeZone: string) {
   const { month, day } = dateBlock(instant, timeZone);

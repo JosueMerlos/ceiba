@@ -75,7 +75,8 @@ async function renderBooking() {
 const card = () => screen.getByRole("complementary", { name: "Su cita" });
 const action = () => screen.getByTestId("booking-footer-action");
 const steps = () => screen.getByRole("navigation", { name: "Pasos de la reserva" });
-const stepButton = (name: string) => within(steps()).getByRole("button", { name: new RegExp(name) });
+const stepButton = (name: string) =>
+  within(steps()).getByRole("button", { name: new RegExp(name) });
 const liveRegions = () => document.querySelectorAll("[aria-live]");
 const time = (label: string) => (name: string) => name.replace(/\s+/g, " ") === label;
 
@@ -195,9 +196,9 @@ describe("la reserva en la computadora", () => {
     expect(screen.getByText("Próxima semana · 16 al 22 dic")).toBeTruthy();
     expect(screen.getByRole("button", { name: "jueves 17 de diciembre" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "jueves 10 de diciembre" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Semana siguiente" }).getAttribute("aria-disabled")).toBe(
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "Semana siguiente" }).getAttribute("aria-disabled"),
+    ).toBe("true");
 
     fireEvent.click(screen.getByRole("button", { name: "Semana anterior" }));
 
