@@ -24,11 +24,11 @@ export function useLeaveGuard() {
   const markLeaving = useCallback(() => {
     leaving.current = true;
   }, []);
-  /** Leaves without asking, replacing the form's entry. */
+  /** Leaves without asking, replacing the form's entry (and keeping its history state, so Back still pops it). */
   const leaveTo = useCallback(
-    (path: string) => {
+    (path: string, state?: unknown) => {
       leaving.current = true;
-      void navigate(path, { replace: true });
+      void navigate(path, { replace: true, state });
     },
     [navigate],
   );

@@ -83,7 +83,7 @@ export function useCatalogRoute<T extends { id: string }>(
       if (!open) closeForm();
     },
     /** The form finished elsewhere (a created record): replaces the form's entry without asking. */
-    leaveTo: guard.leaveTo,
+    leaveTo: (path: string) => guard.leaveTo(path, location.state),
     /** The open form reports whether it has unsaved changes, so Back asks first. */
     setFormDirty: guard.setDirty,
     blocker: guard.blocker,

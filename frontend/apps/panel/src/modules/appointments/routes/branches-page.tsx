@@ -56,7 +56,7 @@ export function BranchesPage() {
   async function createBranch(values: BranchCreateValues, idempotencyKey: string) {
     const created = await create.mutateAsync({ body: values, idempotencyKey });
     // A branch is born without hours (closed): the next step is always to set them.
-    await navigate(`/branches/${created.data.id}/schedule`);
+    route.leaveTo(`/branches/${created.data.id}/schedule`);
   }
 
   const scheduleLink = selected ? `/branches/${selected.id}/schedule` : "";
@@ -135,7 +135,9 @@ export function BranchesPage() {
           footer={
             compact ? (
               can("appointments.schedule.manage") ? (
-                <CatalogPanelAction onClick={() => void navigate(scheduleLink)}>
+                <CatalogPanelAction
+                  onClick={() => void navigate(scheduleLink, { state: { pushed: true } })}
+                >
                   {t("catalog.branches.detail.editHours")}
                 </CatalogPanelAction>
               ) : undefined

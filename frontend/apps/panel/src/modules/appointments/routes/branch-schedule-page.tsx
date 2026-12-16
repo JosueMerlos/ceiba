@@ -2,7 +2,7 @@ import { useTranslation } from "@ceiba/i18n";
 import { Button, FormScreen, toast } from "@ceiba/ui";
 import { ChevronLeft } from "lucide-react";
 import { useId, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { NotFoundPage } from "../../../platform/errors/status-pages";
 import { useCan } from "../../../platform/permissions/can";
 import {
@@ -135,7 +135,14 @@ function CompactScheduleScreen({
   const [dirty, setDirty] = useState(false);
   const [serverMessages, setServerMessages] = useState<string[]>([]);
   const guard = useLeaveGuard();
-  const leave = () => guard.leaveTo(`/branches/${branchId}`);
+  const navigate = useNavigate();
+  const pushed = (useLocation().state as { pushed?: boolean } | null)?.pushed === true;
+  // Opened from the branch's detail it goes back there; from a link it replaces itself with the detail.
+  const leave = () => {
+    if (!pushed) return guard.leaveTo(`/branches/${branchId}`);
+    guard.markLeaving();
+    void navigate(-1);
+  };
 
   return (
     <>
