@@ -358,4 +358,19 @@ describe("marca en el celular (360 px)", () => {
       ).value,
     ).toBe(before);
   });
+
+  it("el «Atrás» del navegador con cambios sin guardar pide confirmar antes de salir de Marca", async () => {
+    phoneScreen();
+    manager();
+    stubBranding();
+    const { user, app } = await renderApp({ route: ROUTE });
+
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+    const form = await screen.findByRole("dialog", { name: "Personalizar" });
+    await user.type(within(form).getByRole("textbox", { name: "Nombre comercial" }), " Express");
+    await app.router.navigate("/services");
+
+    expect(await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe(ROUTE);
+  });
 });
