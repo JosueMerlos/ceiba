@@ -22,7 +22,6 @@ import { useCatalogScope } from "../api/shared";
 import { useEveryProfessionalQuery } from "../api/professionals";
 import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
-import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { ServiceDialog } from "../components/service-dialog";
 import { ServiceVariationDialog } from "../components/service-variation-dialog";
@@ -32,6 +31,7 @@ import { LeaveConfirm } from "../components/leave-confirm";
 import { useCatalogRoute } from "../lib/use-catalog-route";
 import { initials } from "../../../platform/shell/initials";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
+import { CatalogListLayout } from "../components/catalog-list-layout";
 import { ServiceOverrideSection } from "./service-override-section";
 
 const FILTERS: readonly ServiceFilter[] = ["active", "paused", "archived"];
@@ -121,80 +121,68 @@ export function ServicesPage() {
       ))}
     </ToggleGroup>
   );
-  // On a phone the detail takes the whole screen: the list behind it is not rendered.
-  const listHidden = compact && selected !== undefined;
 
   return (
     <>
-      {listHidden ? null : (
-        <CatalogPageHeader
-          title={t("catalog.services.title")}
-          description={t("catalog.services.description")}
-          canManage={canManage}
-          canEdit={canManage}
-          newLabel={t("catalog.services.new")}
-          onNew={route.openNew}
-        />
-      )}
-
-      {compact || listHidden ? null : filterChips}
-
-      {listHidden ? null : (
-        <QueryBoundary
-          query={services}
-          isEmpty={(result) => result.data.length === 0}
-          empty={
-            <>
-              {compact ? <div className="mb-3">{filterChips}</div> : null}
-              <ServicesEmpty filter={filter} canManage={canManage} onAdd={route.openNew} />
-            </>
-          }
-        >
-          {(result) =>
-            compact ? (
-              <CatalogRowList
-                label={t("catalog.services.title")}
-                rows={result.data.map((item) => ({
-                  id: item.id,
-                  name: item.name,
-                  meta: [
-                    item.category,
-                    formatDuration(item.duration_minutes),
-                    formatMinor(item.price_minor, item.currency),
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                  badge:
-                    statusOf(item) === "active"
-                      ? undefined
-                      : t(`catalog.services.status.${statusOf(item)}`),
-                }))}
-                searchLabel={t("catalog.services.search")}
-                noun={t("catalog.services.one")}
-                filters={filterChips}
-                initialsOf={initials}
-                onSelect={route.select}
-                newLabel={canManage ? t("catalog.services.new") : undefined}
-                onNew={route.openNew}
-              />
-            ) : (
-              <ServicesTable
-                services={result.data}
-                selectedId={selected?.id ?? null}
-                canManage={canManage}
-                variations={
-                  allBranches && companyOverrides.data
-                    ? { byService: companyOverrides.data, onShow: setVariation }
-                    : undefined
-                }
-                onSelect={route.select}
-                onArchive={archiveService}
-                onRestore={restoreService}
-              />
-            )
-          }
-        </QueryBoundary>
-      )}
+      <CatalogListLayout
+        detailOpen={selected !== undefined}
+        header={
+          <CatalogPageHeader
+            title={t("catalog.services.title")}
+            description={t("catalog.services.description")}
+            canManage={canManage}
+            canEdit={canManage}
+            newLabel={t("catalog.services.new")}
+            onNew={route.openNew}
+          />
+        }
+        toolbar={filterChips}
+        query={services}
+        isEmpty={(result) => result.data.length === 0}
+        empty={<ServicesEmpty filter={filter} canManage={canManage} onAdd={route.openNew} />}
+        phone={(result) => (
+          <CatalogRowList
+            label={t("catalog.services.title")}
+            rows={result.data.map((item) => ({
+              id: item.id,
+              name: item.name,
+              meta: [
+                item.category,
+                formatDuration(item.duration_minutes),
+                formatMinor(item.price_minor, item.currency),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              badge:
+                statusOf(item) === "active"
+                  ? undefined
+                  : t(`catalog.services.status.${statusOf(item)}`),
+            }))}
+            searchLabel={t("catalog.services.search")}
+            noun={t("catalog.services.one")}
+            filters={filterChips}
+            initialsOf={initials}
+            onSelect={route.select}
+            newLabel={canManage ? t("catalog.services.new") : undefined}
+            onNew={route.openNew}
+          />
+        )}
+        computer={(result) => (
+          <ServicesTable
+            services={result.data}
+            selectedId={selected?.id ?? null}
+            canManage={canManage}
+            variations={
+              allBranches && companyOverrides.data
+                ? { byService: companyOverrides.data, onShow: setVariation }
+                : undefined
+            }
+            onSelect={route.select}
+            onArchive={archiveService}
+            onRestore={restoreService}
+          />
+        )}
+      />
 
       {allBranches ? (
         <ServiceVariationDialog

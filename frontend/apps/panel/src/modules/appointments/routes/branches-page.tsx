@@ -20,8 +20,8 @@ import { CatalogAside } from "../components/catalog-aside";
 import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { LeaveConfirm } from "../components/leave-confirm";
 import { EmptyState } from "../../../platform/ui/empty-state";
-import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { useCatalogRoute } from "../lib/use-catalog-route";
+import { CatalogListLayout } from "../components/catalog-list-layout";
 import { DEFAULT_TIME_ZONE } from "../lib/time-zones";
 
 export function BranchesPage() {
@@ -59,63 +59,57 @@ export function BranchesPage() {
     await navigate(`/branches/${created.data.id}/schedule`);
   }
 
-  // On a phone the detail takes the whole screen: the list behind it is not rendered.
-  const listHidden = compact && selected !== undefined;
   const scheduleLink = selected ? `/branches/${selected.id}/schedule` : "";
   const editData = selected && canUpdate ? () => route.openEdit(selected) : undefined;
 
   return (
     <>
-      {listHidden ? null : (
-        <PageHeader
-          title={t("catalog.branches.title")}
-          description={compact ? undefined : t("catalog.branches.description")}
-          actions={
-            compact ? undefined : (
-              <Can permission="platform.branch.create">
-                <Button type="button" onClick={route.openNew}>
-                  <Plus aria-hidden="true" />
-                  {t("catalog.branches.new")}
-                </Button>
-              </Can>
-            )
-          }
-        />
-      )}
-
-      {listHidden ? null : (
-        <QueryBoundary
-          query={branches}
-          isEmpty={(result) => result.data.length === 0}
-          empty={
-            <EmptyState
-              title={t("catalog.branches.empty.title")}
-              description={t("catalog.branches.empty.description")}
-            />
-          }
-        >
-          {(result) =>
-            compact ? (
-              <BranchCards
-                branches={result.data}
-                schedules={schedules.map((schedule) =>
-                  schedule.isSuccess ? schedule.data.data : null,
-                )}
-                now={now}
-                onSelect={route.select}
-                onNew={canCreate ? route.openNew : undefined}
-              />
-            ) : (
-              <BranchesTable
-                branches={result.data}
-                scheduleStatuses={scheduleStatuses}
-                selectedId={selected?.id ?? null}
-                onSelect={route.select}
-              />
-            )
-          }
-        </QueryBoundary>
-      )}
+      <CatalogListLayout
+        detailOpen={selected !== undefined}
+        header={
+          <PageHeader
+            title={t("catalog.branches.title")}
+            description={compact ? undefined : t("catalog.branches.description")}
+            actions={
+              compact ? undefined : (
+                <Can permission="platform.branch.create">
+                  <Button type="button" onClick={route.openNew}>
+                    <Plus aria-hidden="true" />
+                    {t("catalog.branches.new")}
+                  </Button>
+                </Can>
+              )
+            }
+          />
+        }
+        query={branches}
+        isEmpty={(result) => result.data.length === 0}
+        empty={
+          <EmptyState
+            title={t("catalog.branches.empty.title")}
+            description={t("catalog.branches.empty.description")}
+          />
+        }
+        phone={(result) => (
+          <BranchCards
+            branches={result.data}
+            schedules={schedules.map((schedule) =>
+              schedule.isSuccess ? schedule.data.data : null,
+            )}
+            now={now}
+            onSelect={route.select}
+            onNew={canCreate ? route.openNew : undefined}
+          />
+        )}
+        computer={(result) => (
+          <BranchesTable
+            branches={result.data}
+            scheduleStatuses={scheduleStatuses}
+            selectedId={selected?.id ?? null}
+            onSelect={route.select}
+          />
+        )}
+      />
 
       {selected ? (
         <CatalogDetailPanel

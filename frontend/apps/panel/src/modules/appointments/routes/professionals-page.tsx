@@ -18,13 +18,12 @@ import {
 } from "../components/professional-dialog";
 import { ProfessionalDetail } from "../components/professional-detail";
 import { ProfessionalsTable } from "../components/professionals-table";
-import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { CatalogRowList } from "../components/catalog-row-list";
 import { LeaveConfirm } from "../components/leave-confirm";
 import { useCatalogRoute } from "../lib/use-catalog-route";
 import { initials } from "../../../platform/shell/initials";
-import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
+import { CatalogListLayout } from "../components/catalog-list-layout";
 
 export function ProfessionalsPage() {
   const { t } = useTranslation(["appointments", "common"]);
@@ -37,7 +36,6 @@ export function ProfessionalsPage() {
 
   const professionals = useProfessionalsQuery();
   const archive = useArchiveProfessional();
-  const compact = useCompactScreen();
   const route = useCatalogRoute(professionals.data?.data, {
     base: "/professionals",
     canCreate: canManage,
@@ -54,79 +52,72 @@ export function ProfessionalsPage() {
       onSuccess: () => toast.success(t("catalog.professionals.archived")),
     });
 
-  // On a phone the detail takes the whole screen: the list behind it is not rendered.
-  const listHidden = compact && selected !== undefined;
-
   return (
     <>
-      {listHidden ? null : (
-        <CatalogPageHeader
-          title={t("catalog.professionals.title")}
-          description={t("catalog.professionals.description")}
-          canManage={canManage}
-          canEdit={canEdit}
-          newLabel={t("catalog.professionals.new")}
-          onNew={route.openNew}
-        />
-      )}
-
-      {listHidden ? null : (
-        <QueryBoundary
-          query={professionals}
-          isEmpty={(result) => result.data.length === 0}
-          empty={
-            <EmptyState
-              title={t("catalog.professionals.empty.title")}
-              description={
-                canManage
-                  ? t("catalog.professionals.empty.description")
-                  : t("catalog.professionals.empty.readOnlyDescription")
-              }
-              action={
-                canManage
-                  ? { label: t("catalog.professionals.empty.action"), onClick: route.openNew }
-                  : undefined
-              }
-            />
-          }
-        >
-          {(result) =>
-            compact ? (
-              <CatalogRowList
-                label={t("catalog.professionals.title")}
-                rows={result.data.map((item) => {
-                  const names = item.branch_ids.flatMap((id) => branchNames.get(id) ?? []);
-                  return {
-                    id: item.id,
-                    name: item.display_name,
-                    meta: [
-                      names.length > 0 ? names.join(", ") : t("catalog.professionals.noBranches"),
-                      t("catalog.professionals.servicesCount", { count: item.service_ids.length }),
-                    ].join(" · "),
-                    badge: item.active ? undefined : t("catalog.professionals.status.paused"),
-                  };
-                })}
-                searchLabel={t("catalog.professionals.search")}
-                noun={t("catalog.professionals.one")}
-                avatar="round"
-                initialsOf={initials}
-                onSelect={route.select}
-                newLabel={canManage ? t("catalog.professionals.new") : undefined}
-                onNew={route.openNew}
-              />
-            ) : (
-              <ProfessionalsTable
-                professionals={result.data}
-                branchNames={branchNames}
-                selectedId={selected?.id ?? null}
-                canManage={canManage}
-                onSelect={route.select}
-                onArchive={archiveProfessional}
-              />
-            )
-          }
-        </QueryBoundary>
-      )}
+      <CatalogListLayout
+        detailOpen={selected !== undefined}
+        header={
+          <CatalogPageHeader
+            title={t("catalog.professionals.title")}
+            description={t("catalog.professionals.description")}
+            canManage={canManage}
+            canEdit={canEdit}
+            newLabel={t("catalog.professionals.new")}
+            onNew={route.openNew}
+          />
+        }
+        query={professionals}
+        isEmpty={(result) => result.data.length === 0}
+        empty={
+          <EmptyState
+            title={t("catalog.professionals.empty.title")}
+            description={
+              canManage
+                ? t("catalog.professionals.empty.description")
+                : t("catalog.professionals.empty.readOnlyDescription")
+            }
+            action={
+              canManage
+                ? { label: t("catalog.professionals.empty.action"), onClick: route.openNew }
+                : undefined
+            }
+          />
+        }
+        phone={(result) => (
+          <CatalogRowList
+            label={t("catalog.professionals.title")}
+            rows={result.data.map((item) => {
+              const names = item.branch_ids.flatMap((id) => branchNames.get(id) ?? []);
+              return {
+                id: item.id,
+                name: item.display_name,
+                meta: [
+                  names.length > 0 ? names.join(", ") : t("catalog.professionals.noBranches"),
+                  t("catalog.professionals.servicesCount", { count: item.service_ids.length }),
+                ].join(" · "),
+                badge: item.active ? undefined : t("catalog.professionals.status.paused"),
+              };
+            })}
+            searchLabel={t("catalog.professionals.search")}
+            noun={t("catalog.professionals.one")}
+            avatar="round"
+            initialsOf={initials}
+            onSelect={route.select}
+            newLabel={canManage ? t("catalog.professionals.new") : undefined}
+            onNew={route.openNew}
+          />
+        )}
+        computer={(result) => (
+          <ProfessionalsTable
+            professionals={result.data}
+            branchNames={branchNames}
+            selectedId={selected?.id ?? null}
+            canManage={canManage}
+            onSelect={route.select}
+            onArchive={archiveProfessional}
+          />
+        )}
+      />
 
       {selected ? (
         <ProfessionalDetail
