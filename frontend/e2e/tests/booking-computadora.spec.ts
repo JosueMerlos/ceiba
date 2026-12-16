@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { uniquePhone } from "./agenda-helpers";
-import { footerAction, patchPage, SLUG } from "./booking-helpers";
+import { footerAction, OPEN_DAYS, patchPage, SLUG } from "./booking-helpers";
 import { shot } from "./helpers";
 
 // The public booking page on a computer, against the demo seeds. It WRITES: every run books real appointments in
@@ -21,10 +21,7 @@ async function nextWeekTimes(page: Page, dayIndex: number, professional?: RegExp
   await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
   await page.getByRole("button", { name: "Semana siguiente" }).click();
   await expect(page.getByText(/^Próxima semana · /)).toBeVisible();
-  await page
-    .locator("section[aria-labelledby='booking-h-day'] button[aria-disabled='false']")
-    .nth(dayIndex)
-    .click();
+  await page.locator(OPEN_DAYS).nth(dayIndex).click();
   const nextDay = page.getByRole("button", { name: /^Ver el / });
   if (await nextDay.isVisible()) await nextDay.click();
   const times = page.locator("section[aria-labelledby='booking-h-time'] button[aria-pressed]");

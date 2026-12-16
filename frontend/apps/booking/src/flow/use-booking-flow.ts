@@ -192,7 +192,8 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
 
   // A new history entry, as any other move: the browser's back button then returns to the step the visitor left.
   const backTo = (step: Step) => {
-    if (step < state.step) go(step, { conflict: false });
+    if (step < state.step && state.submission.status !== "submitting")
+      go(step, { conflict: false });
   };
 
   const isBooked = state.booked !== null;
@@ -229,7 +230,8 @@ export function useBookingFlow(page: BookingPage, slug: string, now: Date) {
   // Any change of who or when drops the chosen slot and the "it was just taken" notice with it.
   const pickProfessional = (id: string) => set({ professionalId: id, slot: null, conflict: false });
   const pickDay = (day: string) => set({ day, slot: null, conflict: false });
-  const pickSlot = (slot: Slot) => set({ slot, conflict: false });
+  // The form's request belongs to the time it was opened for; another time waits for «Continuar» and a new key.
+  const pickSlot = (slot: Slot) => set({ slot, conflict: false, idempotencyKey: null });
   const pickCategory = (category: string | null) => set({ category });
   const openSheet = (sheet: Sheet) => set({ sheet });
   const editDetails = (change: Partial<Pick<State, DetailField>>) => set(change);

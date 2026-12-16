@@ -27,6 +27,7 @@ export const booking = {
     services: "Servicios",
     schedule: "Con quién y cuándo",
     details: "Sus datos",
+    done: ", completado",
   },
   card: {
     title: "Su cita",

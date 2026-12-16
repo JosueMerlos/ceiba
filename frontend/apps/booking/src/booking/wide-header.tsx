@@ -30,7 +30,8 @@ export function WideHeader({ flow }: { flow: BookingFlow }) {
         <p className="m-0 font-display text-[19px] font-bold">{name}</p>
         <p className="m-0 text-[13px] text-muted-foreground">{hoursLine(branch, flow.today)}</p>
       </div>
-      {page.branches.length > 1 ? (
+      {/* As on the phone, the branch is chosen with the services: later it would silently drop the chosen time. */}
+      {page.branches.length > 1 && flow.state.step === 1 ? (
         <button
           type="button"
           onClick={() => flow.openSheet("branches")}
@@ -43,7 +44,6 @@ export function WideHeader({ flow }: { flow: BookingFlow }) {
           </span>
         </button>
       ) : (
-        // A single branch is information, not a choice.
         <span className={pill}>{branchLine}</span>
       )}
       {branch.phone_e164 && (

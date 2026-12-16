@@ -12,6 +12,7 @@ const STEPS = [
 export function StepNav({ flow }: { flow: BookingFlow }) {
   const { t } = useTranslation("booking");
   const current = flow.state.step;
+  const sending = flow.state.submission.status === "submitting";
 
   return (
     <nav aria-label={t("steps.nav")}>
@@ -20,16 +21,17 @@ export function StepNav({ flow }: { flow: BookingFlow }) {
           const isCurrent = step === current;
           const done = step < current;
           const ahead = step > current;
+          const locked = ahead || (done && sending);
           return (
             <li key={step} className="flex items-center gap-3">
               <button
                 type="button"
                 aria-current={isCurrent ? "step" : undefined}
-                aria-disabled={ahead || undefined}
+                aria-disabled={locked || undefined}
                 onClick={() => flow.backTo(step)}
                 className={`flex h-11 items-center gap-2.5 rounded-lg px-1.5 text-[15px] ${
                   isCurrent ? "font-bold" : "font-semibold"
-                } ${ahead ? "cursor-not-allowed text-muted-foreground" : "text-foreground"}`}
+                } ${ahead ? "text-muted-foreground" : "text-foreground"} ${locked ? "cursor-not-allowed" : ""}`}
               >
                 <span
                   aria-hidden="true"
@@ -42,6 +44,7 @@ export function StepNav({ flow }: { flow: BookingFlow }) {
                   {done ? <CheckIcon /> : step}
                 </span>
                 {t(key)}
+                {done && <span className="sr-only">{t("steps.done")}</span>}
               </button>
               {index < STEPS.length - 1 && (
                 <span

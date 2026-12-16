@@ -48,7 +48,6 @@ export function WeekDays({
         <span className="text-sm font-semibold text-muted-foreground">
           {t(view.week === 0 ? "week.this" : "week.next", { range })}
         </span>
-        {/* No aria-disabled="false": that attribute marks the pickable days of this section. */}
         <button
           type="button"
           aria-label={t("week.previous")}

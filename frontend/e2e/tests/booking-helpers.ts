@@ -5,6 +5,9 @@ import { uniquePhone } from "./agenda-helpers";
 export const SLUG = "barberia-guegu";
 export const PAGE_API = `**/api/public/v1/c/${SLUG}`;
 export const footerAction = (page: Page) => page.getByTestId("booking-footer-action");
+/** The days that can be picked in the visible row (the week arrows carry no aria-pressed). */
+export const OPEN_DAYS =
+  "section[aria-labelledby='booking-h-day'] button[aria-pressed][aria-disabled='false']";
 
 /** Where a smoke picks its time: the first week (the phone's specs) or the second (the computer's, to keep apart). */
 type When = { nextWeek?: boolean };
@@ -55,8 +58,12 @@ export async function toSchedule(
  */
 export async function pickTime(page: Page, { nextWeek = false }: When = {}) {
   if (nextWeek) {
+    // The arrows only move the row; the day is what moves the times.
     const following = page.getByRole("button", { name: "Semana siguiente" });
+    // After a conflict the row already shows the second week, and its arrow is off.
     if ((await following.getAttribute("aria-disabled")) !== "true") await following.click();
+    const open = page.locator(OPEN_DAYS);
+    await open.nth(Math.floor(Math.random() * (await open.count()))).click();
   }
   const nextDay = page.getByRole("button", { name: /^Ver el / });
   if (await nextDay.isVisible()) await nextDay.click();
