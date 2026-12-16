@@ -6,7 +6,7 @@ import {
   type TFunction,
 } from "@ceiba/i18n";
 import { ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
@@ -94,9 +94,12 @@ export function ServicesPage() {
   });
   const linkedStatus = linked.data ? statusOf(linked.data.data) : undefined;
   const linkedFilter = linkedStatus && filters.includes(linkedStatus) ? linkedStatus : undefined;
-  useEffect(() => {
-    if (linkedFilter) setFilter(linkedFilter);
-  }, [linkedFilter]);
+  // Adjusted during render, once per linked service: the person can still change the filter afterwards.
+  const [followedLink, setFollowedLink] = useState<string | undefined>();
+  if (linkedFilter && followedLink !== linkedId) {
+    setFollowedLink(linkedId);
+    setFilter(linkedFilter);
+  }
   const archivedSelected = selected?.archived_at != null;
   // Paused professionals take no appointments, so they do not provide it. Under "All branches" there is no branch to
   // narrow to: everyone in the company who provides it counts.
