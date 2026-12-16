@@ -248,7 +248,8 @@ RSpec.describe "API v1: clientes" do
         run_test! do |response|
           expect(response.parsed_body["code"]).to eq("validation.failed")
           expect(response.parsed_body["errors"]).to include(a_hash_including("field" => "phone_e164", "code" => "invalid"))
-          expect(response.body).not_to include("123")
+          # instance (the branch's id in the path) and request_id are random and may contain any digits.
+          expect(response.parsed_body.except("instance", "request_id").to_json).not_to include("123")
         end
       end
 
