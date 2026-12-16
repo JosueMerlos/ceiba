@@ -1,6 +1,6 @@
 import { useTranslation } from "@ceiba/i18n";
 import { Button, toast } from "@ceiba/ui";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ResponsiveFormDialog } from "../../../platform/ui/responsive-form-dialog";
 import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";
 import {
@@ -34,33 +34,33 @@ export function NewBranchScreen({
 }) {
   const { t } = useTranslation("appointments");
   const labels = useFormDialogLabels();
-  const formId = useId();
+  const dataFormId = useId();
+  const scheduleFormId = useId();
   const [step, setStep] = useState<Step>("data");
   const [created, setCreated] = useState<Branch | null>(null);
   const create = useCreateBranch();
   const update = useUpdateBranch();
   const putSchedule = usePutBranchSchedule(created?.id ?? "");
-  // Unsaved changes of the step on screen: closing with none leaves without asking.
-  const [dirty, setDirty] = useState(false);
-  const reportDirty = (next: boolean) => {
-    setDirty(next);
-    onDirtyChange?.(next);
-  };
+  // Each step keeps its own unsaved changes: going back to the data keeps the week being drawn.
+  const [dataDirty, setDataDirty] = useState(false);
+  const [scheduleDirty, setScheduleDirty] = useState(false);
+  const dirty = dataDirty || scheduleDirty;
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
-  async function saveData(values: BranchCreateValues, idempotencyKey: string) {
-    if (created) {
-      const { name, address = null, phone_e164 = null } = values;
-      const { data } = await update.mutateAsync({
-        id: created.id,
-        body: { name, address, phone_e164 },
-      });
-      setCreated(data);
-    } else {
-      const { data } = await create.mutateAsync({ body: values, idempotencyKey });
-      setCreated(data);
-      toast.success(t("catalog.branches.dialog.created"));
-    }
-    reportDirty(false);
+  async function createBranch(values: BranchCreateValues, idempotencyKey: string) {
+    const { data } = await create.mutateAsync({ body: values, idempotencyKey });
+    setCreated(data);
+    toast.success(t("catalog.branches.dialog.created"));
+    setDataDirty(false);
+    setStep("schedule");
+  }
+
+  // After going back, the data step edits the branch already created, never a second one.
+  async function updateBranch(values: BranchEditValues) {
+    if (!created) return;
+    const { data } = await update.mutateAsync({ id: created.id, body: values });
+    setCreated(data);
+    setDataDirty(false);
     setStep("schedule");
   }
 
@@ -87,39 +87,52 @@ export function NewBranchScreen({
         optional: id === "schedule",
       }))}
       step={step}
-      onBack={() => {
-        reportDirty(false);
-        setStep("data");
-      }}
-      formId={formId}
+      onBack={() => setStep("data")}
+      formId={step === "data" ? dataFormId : scheduleFormId}
       dirty={dirty}
-      continueLabel={t("catalog.branches.dialog.createAndContinue")}
+      continueLabel={
+        created
+          ? t("catalog.branches.dialog.saveAndContinue")
+          : t("catalog.branches.dialog.createAndContinue")
+      }
       finishLabel={t("catalog.branches.dialog.saveSchedule")}
       pending={step === "data" ? create.isPending || update.isPending : putSchedule.isPending}
     >
       {step === "data" ? (
-        <BranchForm
-          key={created?.updated_at ?? "new"}
-          id={formId}
-          mode="create"
-          defaultTimeZone={created?.time_zone ?? defaultTimeZone}
-          onSubmit={saveData}
-          onDirtyChange={reportDirty}
-        />
+        created ? (
+          <BranchForm
+            key={created.updated_at}
+            id={dataFormId}
+            mode="edit"
+            branch={created}
+            onSubmit={updateBranch}
+            onDirtyChange={setDataDirty}
+          />
+        ) : (
+          <BranchForm
+            id={dataFormId}
+            mode="create"
+            defaultTimeZone={defaultTimeZone}
+            onSubmit={createBranch}
+            onDirtyChange={setDataDirty}
+          />
+        )
       ) : null}
-      {step === "schedule" && created ? (
-        <ScheduleListEditor
-          slots={[]}
-          formId={formId}
-          onSave={saveSchedule}
-          onDirtyChange={reportDirty}
-          branchName={created.name}
-          timeZone={created.time_zone}
-          ownerKind="professional"
-          compact
-          shortcutsHint={t("catalog.schedule.sheet.newHint")}
-          showTotal
-        />
+      {created ? (
+        <div hidden={step !== "schedule"}>
+          <ScheduleListEditor
+            slots={[]}
+            formId={scheduleFormId}
+            onSave={saveSchedule}
+            onDirtyChange={setScheduleDirty}
+            branchName={created.name}
+            timeZone={created.time_zone}
+            ownerKind="professional"
+            compact
+            shortcutsHint={t("catalog.schedule.sheet.newHint")}
+            showTotal
+          />
+        </div>
       ) : null}
     </ResponsiveFormDialog>
   );

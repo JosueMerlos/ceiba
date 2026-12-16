@@ -605,6 +605,7 @@ export const appointments = {
         newTitle: "Nueva sucursal",
         steps: { data: "Datos", schedule: "Horario" },
         createAndContinue: "Crear y seguir con el horario",
+        saveAndContinue: "Guardar y seguir con el horario",
         saveSchedule: "Guardar horario",
         created: "Sucursal creada.",
         updated: "Datos guardados.",
