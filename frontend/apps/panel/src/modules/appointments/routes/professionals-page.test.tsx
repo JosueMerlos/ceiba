@@ -1175,6 +1175,27 @@ describe("Profesionales en el celular (360 px)", () => {
     expect(within(form).getByRole("tablist", { name: "Secciones" })).toBeTruthy();
   });
 
+  it("la pestaña «Sucursal y horario» es la lista por día con la hoja de cada franja", async () => {
+    phoneScreen();
+    asCompanyManager();
+    servicesBackend({ services: [corte] });
+    staffBackend({
+      professionals: [efrain],
+      schedules: { p1: [scheduleSlot("sl1", 1, "08:00", "12:00")] },
+      branchSchedules: { [ids.branchA]: [scheduleSlot("bc1", 1, "08:00", "18:00")] },
+    });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    await user.click(await screen.findByRole("button", { name: "Editar profesional" }));
+    const form = await screen.findByRole("dialog", { name: "Don Efraín" });
+    await openTab(user, form, "Sucursal y horario");
+    const monday = await within(form).findByRole("group", { name: "Lunes" });
+    expect(within(monday).queryAllByRole("combobox")).toHaveLength(0);
+    await user.click(within(monday).getByRole("button", { name: /^Editar la franja del lunes/ }));
+    expect(await screen.findByRole("dialog", { name: "Franja del lunes" })).toBeTruthy();
+  });
+
   it("«Nuevo profesional» es el botón flotante y abre los pasos a pantalla completa", async () => {
     phoneScreen();
     asCompanyManager();
