@@ -22,7 +22,8 @@ function serve({
   slots = [AT_1015],
   bookingPage = page,
   slowPage = false,
-}: { slots?: string[]; bookingPage?: typeof page; slowPage?: boolean } = {}) {
+  slowPost = false,
+}: { slots?: string[]; bookingPage?: typeof page; slowPage?: boolean; slowPost?: boolean } = {}) {
   posted = 0;
   server.use(
     http.get(`*${API}`, async () => {
@@ -40,8 +41,9 @@ function serve({
         meta: {},
       }),
     ),
-    http.post(`*${API}/appointments`, () => {
+    http.post(`*${API}/appointments`, async () => {
       posted += 1;
+      if (slowPost) await delay("infinite");
       return HttpResponse.json(
         {
           data: {
@@ -171,6 +173,62 @@ describe("la reserva en la computadora", () => {
     // The browser's back button returns to the screen the visitor came from.
     act(() => window.history.back());
     await screen.findByRole("heading", { name: "Sus datos" });
+  });
+
+  test("tras volver con el indicador y elegir otra hora, el atrás del navegador no abre «Sus datos» con el intento anterior", async () => {
+    serve({ slots: [AT_1015, "2026-12-10T16:30:00Z"] });
+    setWideScreen(true);
+    await toDetails();
+
+    fireEvent.click(stepButton("Con quién y cuándo"));
+    await screen.findByRole("heading", { name: "¿A qué hora?" });
+    fireEvent.click(await screen.findByRole("button", { name: time("10:30 a. m.") }));
+    act(() => window.history.back());
+
+    // The form belongs to the time it was opened for: the new time needs «Continuar», which opens a new request.
+    await waitFor(() =>
+      expect(stepButton("Con quién y cuándo").getAttribute("aria-current")).toBe("step"),
+    );
+    expect(screen.queryByRole("heading", { name: "Sus datos" })).toBeNull();
+  });
+
+  test("la sucursal solo se cambia en el paso 1: después es información, como en el celular", async () => {
+    setWideScreen(true);
+    await renderBooking();
+    expect(
+      await screen.findByRole("button", { name: "Sucursal: Sucursal Centro. Cambiar sucursal" }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Corte de dama/ }));
+    fireEvent.click(action());
+    await screen.findByRole("heading", { name: "¿A qué hora?" });
+
+    expect(screen.queryByRole("button", { name: /Cambiar sucursal/ })).toBeNull();
+    expect(within(screen.getByRole("banner")).getByText("Sucursal Centro")).toBeTruthy();
+  });
+
+  test("mientras se envía la reserva, el indicador no lleva a otro paso", async () => {
+    serve({ slowPost: true });
+    setWideScreen(true);
+    await toDetails();
+    fireEvent.change(screen.getByLabelText("Nombre y apellido"), {
+      target: { value: "Ana López" },
+    });
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "88887777" } });
+    fireEvent.click(action());
+    await waitFor(() => expect(posted).toBe(1));
+
+    expect(stepButton("Servicios").getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(stepButton("Servicios"));
+    expect(screen.getByRole("heading", { name: "Sus datos" })).toBeTruthy();
+  });
+
+  test("un lector de pantalla oye qué pasos están cumplidos", async () => {
+    setWideScreen(true);
+    await toSchedule();
+
+    expect(within(steps()).getByRole("button", { name: /^Servicios.*completado$/ })).toBeTruthy();
+    expect(within(steps()).getByRole("button", { name: "Con quién y cuándo" })).toBeTruthy();
   });
 
   test("en el paso 2 sin hora, «Sus datos» no se puede elegir aunque «Servicios» sí", async () => {
