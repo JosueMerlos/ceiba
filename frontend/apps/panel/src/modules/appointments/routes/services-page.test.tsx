@@ -528,6 +528,28 @@ describe("Servicios", () => {
   });
 });
 
+describe("Servicios: enlaces a un servicio", () => {
+  it("un enlace a un servicio pausado abre su detalle y la lista pasa a «Pausados»", async () => {
+    asManager();
+    servicesBackend({ services: [corte, tinte, viejo] });
+    await renderApp({ route: "/services/s2" });
+
+    expect(await screen.findByRole("complementary", { name: "Tinte" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("un servicio archivado no se edita por enlace: ?form=edit solo abre su detalle", async () => {
+    asManager();
+    servicesBackend({ services: [corte, tinte, viejo] });
+    await renderApp({ route: "/services/s3?form=edit" });
+
+    expect(await screen.findByRole("complementary", { name: "Peinado antiguo" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Editar servicio" })).toBeNull();
+  });
+});
+
 describe("Servicios: detalle compacto", () => {
   const PROFESSIONAL_READ = [...MANAGER_PERMISSIONS, "appointments.professional.read"];
   const efrain = professional("p1", "Don Efraín", {
