@@ -18,10 +18,14 @@ module Notifications
       @settings = settings
     end
 
-    def send_template(to:, name:, language:, params:, buttons:)
+    # Buttons go in the template's order: its quick replies first, then its URL buttons.
+    def send_template(to:, name:, language:, params:, buttons:, url_buttons: [])
       components = [ { type: "body", parameters: params.map { { type: "text", text: it } } } ]
       buttons.each_with_index do |payload, index|
         components << { type: "button", sub_type: "quick_reply", index: index.to_s, parameters: [ { type: "payload", payload: } ] }
+      end
+      url_buttons.each_with_index do |suffix, index|
+        components << { type: "button", sub_type: "url", index: (buttons.size + index).to_s, parameters: [ { type: "text", text: suffix } ] }
       end
       post(to:, type: "template", label: name, template: { name:, language: { code: language }, components: })
     end

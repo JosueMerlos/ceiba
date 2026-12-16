@@ -1,7 +1,9 @@
 module Appointments
   # The data of an appointment's confirmation or reminder for Notifications.deliver: the {{variables}} of the email and
-  # WhatsApp templates and the email's detail rows, all in the branch's time zone and the company's language. Carries no
-  # link until the customer's self-service page exists; the note then only offers the branch's phone.
+  # WhatsApp templates and the email's detail rows, all in the branch's time zone and the company's language. With the token
+  # of a signed link it adds the button to the customer's page ("action", and "manage_path" for WhatsApp's URL button, whose
+  # base is fixed in the approved template), the reminder's opt-out pointing to that same page, and a note with the
+  # company's window; without one, the note only offers the branch's phone.
   class MessageData
     CURRENCY_SYMBOLS = { "NIO" => "C$", "USD" => "US$" }.freeze
     MAPS_URL = "https://www.google.com/maps/search/?api=1&query=".freeze
@@ -9,9 +11,10 @@ module Appointments
     def self.call(...) = new(...).call
 
     # `kind` is :confirmation or :reminder; `now` decides "hoy" / "mañana".
-    def initialize(appointment:, kind:, now: Time.current)
+    def initialize(appointment:, kind:, now: Time.current, manage_token: nil)
       @appointment = appointment
       @kind = kind
+      @manage_token = manage_token
       @company = Tenancy::Directory.company!(appointment.company_id)
       @branch = Tenancy::Directory.branch!(appointment.branch_id, company_id: appointment.company_id)
       @zone = ActiveSupport::TimeZone[@branch.time_zone]
@@ -29,7 +32,7 @@ module Appointments
         "day_label" => day_label, "day_title" => day_label.upcase_first,
         "services" => names.join(" + "), "professional_name" => professional_name, "branch_name" => @branch.name,
         "details" => details(names), "note" => note(lines), "contact_line" => [ visible_name, @branch.address.presence, phone ].compact.join(" · ")
-      }
+      }.merge(link_fields)
     end
 
     private
@@ -46,9 +49,26 @@ module Appointments
       [ "Dónde", "#{@branch.name} · #{@branch.address}", { "label" => "Cómo llegar", "url" => MAPS_URL + URI.encode_www_form_component(@branch.address) } ]
     end
 
+    def link_fields
+      return {} unless @manage_token
+
+      url = ManageLink.url(company: @company, token: @manage_token)
+      fields = { "action" => { "label" => "Ver o cambiar mi cita", "url" => url }, "manage_path" => url.delete_prefix("#{Notifications.public_base_url}/") }
+      @kind == :reminder ? fields.merge("unsubscribe_url" => url) : fields
+    end
+
     def note(lines)
       total = "Total #{money(lines.sum(&:price_minor), lines.first&.currency || @company.currency)}, se paga en el local."
+      return [ "Puede cambiarla o cancelarla desde ese enlace #{window_text}.", phone && "Después, llame al #{phone}.", total ].compact.join(" ") if @manage_token
+
       phone ? "Para cambiarla o cancelarla, llame al #{phone}. #{total}" : total
+    end
+
+    def window_text
+      hours = Modules.settings_for(:appointments, company: @company).fetch("cancellation_window_hours")
+      return "hasta la hora de la cita" if hours.zero?
+
+      "hasta #{hours} #{hours == 1 ? 'hora' : 'horas'} antes"
     end
 
     def day_label

@@ -21,6 +21,8 @@ module Notifications
     def api_version = @env.fetch("WHATSAPP_API_VERSION", DEFAULT_API_VERSION)
     def language = @env.fetch("WHATSAPP_TEMPLATE_LANGUAGE", "es")
     def confirm_button? = @env["WHATSAPP_REMINDER_CONFIRM_BUTTON"] == "true"
+    # On only once Meta has approved the `_enlace` templates, which add a URL button to the customer's page.
+    def manage_link_button? = @env["WHATSAPP_MANAGE_LINK_BUTTON"] == "true"
     def phone_number_id = required("WHATSAPP_PHONE_NUMBER_ID")
     def access_token = required("WHATSAPP_ACCESS_TOKEN")
     # The webhook's secrets: the Meta app secret signs each POST; the verify token answers Meta's GET subscription check.
