@@ -117,6 +117,17 @@ RSpec.describe SentrySetup, type: :request do
     expect(captured.first.dig(:request, :url)).to eq("https://api.ceiba.test/api/public/v1/c/rosa/manage/[FILTERED]/cancellation")
   end
 
+  # The page of the link calls the API on its own origin, so the browser sends the page's URL, token included, as Referer.
+  it "oculta el token del enlace en el Referer de la request" do
+    token = "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123"
+    Sentry.with_scope do |scope|
+      scope.set_rack_env(Rack::MockRequest.env_for("https://api.ceiba.test/api/public/v1/c/rosa", "HTTP_REFERER" => "https://ceiba.test/c/rosa/manage/#{token}"))
+      Sentry.capture_message("falló la página")
+    end
+
+    expect(captured.first.dig(:request, :headers).to_json).not_to include(token)
+  end
+
   it "filtra con filter_parameters los datos extra del evento" do
     Sentry.capture_message("hola", extra: { "password" => "hunter2", "phone" => "8888-7777", "limit" => 20 })
 

@@ -26,7 +26,9 @@ RSpec.describe Appointments::SelfService do
                                             professional: Appointments::Availability::ProfessionalChoice.of(professional), starts_at: ten,
                                             source: "public_booking", now:)
       token = Appointments::ManageLink.issue!(appointment:, origin: "message", now:)
-      { appointment:, professional:, link: Appointments::ManageLink.resolve(company:, token:) }
+      other = Appointments::ManageLink.issue!(appointment:, origin: "booking", now:)
+      { appointment:, professional:, link: Appointments::ManageLink.resolve(company:, token:),
+        other_link: Appointments::ManageLink.resolve(company:, token: other) }
     end
   end
 
@@ -65,6 +67,17 @@ RSpec.describe Appointments::SelfService do
     results = race(Array.new(5) { -> { described_class.cancel(token: world[:link], now:) } })
 
     expect(results.grep(Exception).map(&:class)).to eq([ Appointments::ManageLink::Invalid ] * 4)
+    expect(with_tenant(organization) { Events::OutboxEvent.where(name: "appointments.appointment_cancelled.v1").count }).to eq(1)
+  end
+
+  # Each link locks its own row; the winner's transition then revokes the other link, which must not wait on a link row
+  # held by a request that is itself waiting for the appointment (a deadlock, answered as a 500).
+  it "dos enlaces distintos de la misma cita cancelan a la vez: gana uno, el otro ve el enlace inválido y no hay deadlock", :aggregate_failures do
+    world = build_world
+
+    results = race([ world[:link], world[:other_link] ].map { |link| -> { described_class.cancel(token: link, now:) } })
+
+    expect(results.grep(Exception).map(&:class)).to eq([ Appointments::ManageLink::Invalid ])
     expect(with_tenant(organization) { Events::OutboxEvent.where(name: "appointments.appointment_cancelled.v1").count }).to eq(1)
   end
 end
