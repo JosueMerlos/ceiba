@@ -43,6 +43,12 @@ const FORM_FIELD: Record<string, keyof BrandingFormValues> = {
 export const formFieldFor = (apiField: string): keyof BrandingFormValues | undefined =>
   FORM_FIELD[apiField];
 
+/** The form keeps the platform's own face (Figtree) as "", so choosing it is the same as never choosing a font. */
+export const toFontField = (choice: FontChoice | null): FontChoice | "" =>
+  choice === null || choice === "figtree" ? "" : choice;
+
+export const fromFontField = (value: FontChoice | ""): FontChoice => value || "figtree";
+
 export function toFormValues(branding: Branding): BrandingFormValues {
   return {
     brandName: branding.brand_name ?? "",
@@ -50,7 +56,7 @@ export function toFormValues(branding: Branding): BrandingFormValues {
     primaryColor: branding.primary_color ?? "",
     secondaryColor: branding.secondary_color ?? "",
     accentColor: branding.accent_color ?? "",
-    fontChoice: branding.font_choice === "figtree" ? "" : (branding.font_choice ?? ""),
+    fontChoice: toFontField(branding.font_choice ?? null),
     logo: null,
     banner: null,
     favicon: null,
