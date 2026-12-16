@@ -389,6 +389,16 @@ describe("Sucursales en el celular (360 px)", () => {
     expect(backend.created).toHaveLength(1);
   });
 
+  it("sin sucursales, el estado vacío ofrece «Nueva sucursal» y abre la misma alta", async () => {
+    const backend = editorBackend();
+    backend.branches = [];
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    expect(within(form).getByText("Paso 1 de 2")).toBeTruthy();
+  });
+
   it("cerrar el alta sin haber escrito nada no pide confirmar; con datos escritos, sí", async () => {
     editorBackend();
     const { user } = await renderApp({ route: "/branches" });
