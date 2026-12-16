@@ -50,15 +50,3 @@ export function branchToday(
   }
   return { weekday, ranges, now: state };
 }
-
-/** Days with hours and the week's total minutes: «6 días · 54 h por semana». */
-export function weekTotals(slots: readonly WeeklyScheduleSlot[]) {
-  return {
-    days: new Set(slots.map((slot) => slot.weekday)).size,
-    minutes: slots.reduce(
-      (total, slot) =>
-        total + minutesOfClock(slot.ends_at_local) - minutesOfClock(slot.starts_at_local),
-      0,
-    ),
-  };
-}

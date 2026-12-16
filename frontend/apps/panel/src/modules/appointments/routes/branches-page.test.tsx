@@ -319,7 +319,9 @@ describe("Sucursales en el celular (360 px)", () => {
     await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
     let form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
     await user.click(within(form).getAllByRole("button", { name: "Cerrar" })[0]!);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nueva sucursal" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Nueva sucursal" })).toBeNull(),
+    );
     expect(screen.queryByRole("alertdialog")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Nueva sucursal" }));

@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLeaveGuard } from "./use-leave-guard";
 
 type FormKind = "new" | "edit";
+
+const formKind = (value: string | null): FormKind | null =>
+  value === "new" || value === "edit" ? value : null;
 
 interface CatalogRouteOptions {
   /** The list's path, e.g. `/services`; the detail is `/services/:id`. */
@@ -31,7 +35,7 @@ export function useCatalogRoute<T extends { id: string }>(
   const location = useLocation();
   const { id } = useParams();
   const [search] = useSearchParams();
-  const form = search.get("form") as FormKind | null;
+  const form = formKind(search.get("form"));
   const [editing, setEditing] = useState<T | null>(null);
 
   const live = id ? list?.find((item) => item.id === id) : undefined;
@@ -40,21 +44,11 @@ export function useCatalogRoute<T extends { id: string }>(
   const selected = live ?? keptForEdit;
   const pushed = (location.state as LocationState | null)?.pushed === true;
 
-  // A form with unsaved changes holds the browser's Back; the app's own close never asks twice.
-  const dirty = useRef(false);
-  const leaving = useRef(false);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty.current &&
-      !leaving.current &&
-      (currentLocation.pathname !== nextLocation.pathname ||
-        currentLocation.search !== nextLocation.search),
-  );
+  const guard = useLeaveGuard();
+  const { reset } = guard;
   useEffect(() => {
-    if (form !== null) return;
-    dirty.current = false;
-    leaving.current = false;
-  }, [form]);
+    if (form === null) reset();
+  }, [form, reset]);
 
   const back = useCallback(
     (fallback: string) => {
@@ -65,7 +59,7 @@ export function useCatalogRoute<T extends { id: string }>(
   );
 
   const closeForm = () => {
-    leaving.current = true;
+    guard.markLeaving();
     back(id ? `${base}/${id}` : base);
   };
 
@@ -89,15 +83,10 @@ export function useCatalogRoute<T extends { id: string }>(
       if (!open) closeForm();
     },
     /** The form finished elsewhere (a created record): replaces the form's entry without asking. */
-    leaveTo: (path: string) => {
-      leaving.current = true;
-      void navigate(path, { replace: true });
-    },
+    leaveTo: guard.leaveTo,
     /** The open form reports whether it has unsaved changes, so Back asks first. */
-    setFormDirty: (next: boolean) => {
-      dirty.current = next;
-    },
-    blocker,
+    setFormDirty: guard.setDirty,
+    blocker: guard.blocker,
   };
 }
 

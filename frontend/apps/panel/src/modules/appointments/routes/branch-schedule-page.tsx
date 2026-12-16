@@ -1,8 +1,8 @@
 import { useTranslation } from "@ceiba/i18n";
 import { Button, FormScreen, toast } from "@ceiba/ui";
 import { ChevronLeft } from "lucide-react";
-import { useId, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate, useParams } from "react-router";
+import { useId, useState } from "react";
+import { Link, useParams } from "react-router";
 import { NotFoundPage } from "../../../platform/errors/status-pages";
 import { useCan } from "../../../platform/permissions/can";
 import {
@@ -14,6 +14,7 @@ import { EmptyState } from "../../../platform/ui/empty-state";
 import { ScheduleSection } from "../components/owner-sections";
 import { ScheduleListEditor } from "../components/schedule-editor/schedule-list-editor";
 import { LeaveConfirm } from "../components/leave-confirm";
+import { useLeaveGuard } from "../lib/use-leave-guard";
 import type { SaveSchedule } from "../api/owners";
 import type { WeeklyScheduleSlot } from "../api/shared";
 import { apiErrorMessages } from "../../../platform/forms/api-error-messages";
@@ -130,17 +131,11 @@ function CompactScheduleScreen({
 }) {
   const { t } = useTranslation(["appointments", "errors"]);
   const labels = useFormDialogLabels();
-  const navigate = useNavigate();
   const formId = useId();
   const [dirty, setDirty] = useState(false);
   const [serverMessages, setServerMessages] = useState<string[]>([]);
-  const leaving = useRef(false);
-  const blocker = useBlocker(() => dirty && !leaving.current);
-
-  const leave = () => {
-    leaving.current = true;
-    void navigate(`/branches/${branchId}`, { replace: true });
-  };
+  const guard = useLeaveGuard();
+  const leave = () => guard.leaveTo(`/branches/${branchId}`);
 
   return (
     <>
@@ -171,7 +166,10 @@ function CompactScheduleScreen({
             toast.success(t("catalog.schedule.saved"));
             leave();
           }}
-          onDirtyChange={setDirty}
+          onDirtyChange={(next) => {
+            setDirty(next);
+            guard.setDirty(next);
+          }}
           serverMessages={serverMessages}
           branchName={branchName}
           timeZone={timeZone}
@@ -179,7 +177,7 @@ function CompactScheduleScreen({
           showTotal
         />
       </FormScreen>
-      <LeaveConfirm blocker={blocker} />
+      <LeaveConfirm blocker={guard.blocker} />
     </>
   );
 }

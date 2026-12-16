@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scheduleSlot } from "../../../test/fixtures";
-import { branchToday, weekTotals } from "./branch-today";
+import { branchToday } from "./branch-today";
 
 // Monday 2026-12-14 in Managua (UTC−6, no DST).
 const MANAGUA = "America/Managua";
@@ -69,12 +69,5 @@ describe("branchToday", () => {
       kind: "closed",
       opensAt: "09:00",
     });
-  });
-});
-
-describe("weekTotals", () => {
-  it("cuenta los días con franjas y las horas de la semana", () => {
-    expect(weekTotals(week)).toEqual({ days: 2, minutes: 12 * 60 });
-    expect(weekTotals([])).toEqual({ days: 0, minutes: 0 });
   });
 });

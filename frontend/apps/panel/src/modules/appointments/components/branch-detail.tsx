@@ -7,13 +7,14 @@ import {
 } from "@ceiba/i18n";
 import { cn } from "@ceiba/ui";
 import type { ReactNode } from "react";
-import { formatPhone } from "../../../platform/customers/lib";
+import { formatPhone } from "../../../platform/phone";
 import { useCan } from "../../../platform/permissions/can";
 import { useBranchScheduleQuery, type Branch } from "../api/catalog";
 import { useProfessionalsQuery } from "../api/professionals";
 import { useResourcesQuery } from "../api/resources";
 import { WEEK_ORDER } from "../lib/agenda-time";
-import { branchToday, weekTotals, type BranchNow } from "../lib/branch-today";
+import { branchToday, type BranchNow } from "../lib/branch-today";
+import { toDrafts, weekTotals } from "../lib/schedule";
 import { formatRanges } from "../lib/format-ranges";
 import { useWeekdayLabels } from "../lib/use-weekday-labels";
 
@@ -28,7 +29,7 @@ export function BranchDetail({ branch, now }: { branch: Branch; now: Date }) {
   const dayLabels = useWeekdayLabels();
   const slots = schedule.data?.data;
   const today = slots ? branchToday(slots, branch.time_zone, now) : null;
-  const totals = slots ? weekTotals(slots) : null;
+  const totals = slots ? weekTotals(toDrafts(slots)) : null;
 
   const shown =
     branch.address && branch.phone_e164

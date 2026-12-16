@@ -22,6 +22,7 @@ import { z } from "zod";
 import { reportSubmitError } from "../../../platform/forms/report-submit-error";
 import type { Branch } from "../api/catalog";
 import { DEFAULT_TIME_ZONE, TIME_ZONES } from "../lib/time-zones";
+import { nationalPhone, toE164 } from "../../../platform/phone";
 import { FormAlert } from "./form-alert";
 
 /** What a create sends: the optional fields only when filled. */
@@ -37,29 +38,6 @@ export interface BranchEditValues {
   name: string;
   address: string | null;
   phone_e164: string | null;
-}
-
-const LOCAL_PREFIX = "+505";
-const LOCAL_NUMBER = /^\d{8}$/;
-const INTERNATIONAL = /^\+[1-9]\d{6,14}$/;
-const LOCAL_STORED = /^\+505(\d{4})(\d{4})$/;
-
-/**
- * The phone as typed, to E.164: eight digits are a Nicaraguan number (the prefix is shown beside the field); a number
- * typed with its own `+` keeps its country. `undefined` when it is neither, `""` when the field is empty.
- */
-function toE164(typed: string): string | undefined {
-  const compact = typed.replace(/[\s-]/g, "");
-  if (compact === "") return "";
-  if (compact.startsWith("+")) return INTERNATIONAL.test(compact) ? compact : undefined;
-  return LOCAL_NUMBER.test(compact) ? `${LOCAL_PREFIX}${compact}` : undefined;
-}
-
-/** A stored number as the field shows it: a Nicaraguan one without its prefix, «2270 1234». */
-function phoneField(e164: string | null): string {
-  if (!e164) return "";
-  const local = LOCAL_STORED.exec(e164);
-  return local ? `${local[1]} ${local[2]}` : e164;
 }
 
 type BranchFormProps = {
@@ -103,7 +81,7 @@ export function BranchForm(props: BranchFormProps) {
         : {
             name: props.branch.name,
             address: props.branch.address ?? "",
-            phone: phoneField(props.branch.phone_e164),
+            phone: nationalPhone(props.branch.phone_e164),
             time_zone: props.branch.time_zone,
           },
   });

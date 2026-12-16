@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import type { BranchWeek } from "../../api/catalog";
-import { minutesOfClock, WEEK_ORDER } from "../../lib/agenda-time";
+import { WEEK_ORDER } from "../../lib/agenda-time";
 import { clipDay, toRanges, type OwnerKind } from "../../lib/effective-schedule";
 import {
   branchDayView,
@@ -21,6 +21,7 @@ import {
   toDrafts,
   toPayload,
   validateSlots,
+  weekTotals,
   type BranchDayView,
   type SchedulePayload,
   type SlotDraft,
@@ -346,11 +347,7 @@ export function ScheduleListEditor({
 
 function WeekTotal({ drafts }: { drafts: readonly SlotDraft[] }) {
   const { t } = useTranslation("appointments");
-  const days = new Set(drafts.map((slot) => slot.weekday)).size;
-  const minutes = drafts.reduce(
-    (total, slot) => total + minutesOfClock(slot.end) - minutesOfClock(slot.start),
-    0,
-  );
+  const { days, minutes } = weekTotals(drafts);
   return (
     <p aria-live="polite" className="text-center text-[0.8125rem] text-muted-foreground">
       {days === 0

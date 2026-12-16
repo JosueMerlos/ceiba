@@ -1,14 +1,9 @@
 import { formatMonthHeading } from "@ceiba/i18n";
 import type { CustomerAppointment } from "./api";
 
-const NICARAGUA = /^\+505(\d{4})(\d{4})$/;
-const DAY_MS = 86_400_000;
+export { formatPhone } from "../phone";
 
-/** A stored E.164 number as people read it: "+50588123456" -> "+505 8812 3456". Other countries stay as stored. */
-export function formatPhone(e164: string): string {
-  const match = NICARAGUA.exec(e164);
-  return match ? `+505 ${match[1]} ${match[2]}` : e164;
-}
+const DAY_MS = 86_400_000;
 
 /** The branch-local calendar date of an instant, as the agenda's `date` parameter expects it (YYYY-MM-DD). */
 export function localDate(instant: string, timeZone: string): string {
