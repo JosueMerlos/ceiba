@@ -1,5 +1,5 @@
 import { FormDialog, FormScreen, type FormDialogProps } from "@ceiba/ui";
-import { useCompactScreen } from "./use-compact-screen";
+import { useCompactScreenWhileOpen } from "./use-compact-screen";
 import { useFormDialogLabels } from "./use-form-dialog-labels";
 
 /**
@@ -7,7 +7,7 @@ import { useFormDialogLabels } from "./use-form-dialog-labels";
  * (a one-step form with unsaved changes) only matters to the phone's close, which asks before leaving.
  */
 export function ResponsiveFormDialog(props: FormDialogProps & { dirty?: boolean }) {
-  const compact = useCompactScreen();
+  const compact = useCompactScreenWhileOpen(props.open);
   const { screen } = useFormDialogLabels();
   return compact ? <FormScreen {...props} screenLabels={screen} /> : <FormDialog {...props} />;
 }

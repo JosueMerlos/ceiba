@@ -5,7 +5,10 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useMe } from "../../../platform/me/me-provider";
 import { Can, useCan } from "../../../platform/permissions/can";
-import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
+import {
+  useCompactScreen,
+  useCompactScreenWhileOpen,
+} from "../../../platform/ui/use-compact-screen";
 import {
   useBranchSchedulesQueries,
   useCompanyBranchesQuery,
@@ -61,6 +64,9 @@ export function BranchesPage() {
 
   const scheduleLink = selected ? `/branches/${selected.id}/schedule` : "";
   const editData = selected && canUpdate ? () => route.openEdit(selected) : undefined;
+
+  // The two creation flows differ (two steps over the whole screen, or the side panel): one is kept until it closes.
+  const createOnPhone = useCompactScreenWhileOpen(route.creating);
 
   return (
     <>
@@ -156,7 +162,7 @@ export function BranchesPage() {
         </CatalogDetailPanel>
       ) : null}
 
-      {route.creating && compact ? (
+      {route.creating && createOnPhone ? (
         <NewBranchScreen
           defaultTimeZone={defaultTimeZone}
           onOpenChange={route.onOpenChange}
@@ -164,7 +170,7 @@ export function BranchesPage() {
           onDone={(id) => route.leaveTo(`/branches/${id}`)}
         />
       ) : null}
-      {route.creating && !compact ? (
+      {route.creating && !createOnPhone ? (
         <CatalogAside
           id="branch-panel-new"
           title={t("catalog.branches.panelNewTitle")}
