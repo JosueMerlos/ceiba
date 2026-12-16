@@ -267,6 +267,41 @@ describe("Sucursales en el celular (360 px)", () => {
     expect(await screen.findByRole("list", { name: "Sucursales" })).toBeTruthy();
   });
 
+  it("el horario abierto desde el detalle y el detalle se cierran volviendo atrás en el historial", async () => {
+    editorBackend();
+    const { user, app } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: /^Sucursal Centro/ }));
+    await user.click(await screen.findByRole("button", { name: "Editar horario" }));
+    const hours = await screen.findByRole("dialog", { name: "Horario de atención" });
+    await user.click(within(hours).getAllByRole("button", { name: "Cerrar" })[0]!);
+
+    await waitFor(() =>
+      expect(app.router.state.location.pathname).toBe(`/branches/${ids.branchA}`),
+    );
+    expect(app.router.state.historyAction).toBe("POP");
+    await user.click(await screen.findByRole("button", { name: "Volver a la lista" }));
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/branches"));
+    expect(app.router.state.historyAction).toBe("POP");
+  });
+
+  it("tras crear, cerrar el detalle de la sucursal nueva vuelve atrás a la lista", async () => {
+    editorBackend();
+    const { user, app } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+    await within(form).findByText("Paso 2 de 2");
+    await user.click(within(form).getAllByRole("button", { name: "Cerrar" })[0]!);
+
+    await screen.findByRole("heading", { level: 1, name: "Granada" });
+    await user.click(screen.getByRole("button", { name: "Volver a la lista" }));
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/branches"));
+    expect(app.router.state.historyAction).toBe("POP");
+  });
+
   it("alta en dos pasos: crea con dirección y teléfono y guarda el horario del atajo", async () => {
     const backend = editorBackend();
     const { user, app } = await renderApp({ route: "/branches" });
@@ -422,6 +457,21 @@ describe("Sucursales en el celular (360 px)", () => {
 });
 
 describe("Sucursales en la computadora (1280 px)", () => {
+  it("tras crear, el «Atrás» del navegador desde el horario vuelve a la lista sin reabrir el alta", async () => {
+    editorBackend();
+    const { user, app } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const panel = await screen.findByRole("complementary", { name: "Nueva sucursal" });
+    await user.type(within(panel).getByLabelText("Nombre"), "Granada");
+    await user.click(within(panel).getByRole("button", { name: "Crear sucursal" }));
+    await waitFor(() => expect(app.router.state.location.pathname).toMatch(/\/schedule$/));
+
+    await app.router.navigate(-1);
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/branches"));
+    expect(app.router.state.location.search).toBe("");
+  });
+
   it("la tabla no cambia; el nombre abre la tarjeta flotante y «Editar datos» el modal", async () => {
     const backend = editorBackend();
     const { user, app } = await renderApp({ route: "/branches" });
