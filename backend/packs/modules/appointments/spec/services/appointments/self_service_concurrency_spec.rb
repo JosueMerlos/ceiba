@@ -1,7 +1,7 @@
 require "rails_helper"
 
-# Real races with one link: COMMIT, one thread and one connection per attempt, released at once by a barrier. The link's row
-# lock decides who wins; the loser must see an invalid link, never the 409 of a lost transition.
+# Real races: COMMIT, one thread and one connection per attempt, released at once by a barrier. The appointment's row lock,
+# taken before the link's, decides who wins; the loser must see an invalid link, never the 409 of a lost transition.
 RSpec.describe Appointments::SelfService do
   self.use_transactional_tests = false
 
@@ -70,8 +70,8 @@ RSpec.describe Appointments::SelfService do
     expect(with_tenant(organization) { Events::OutboxEvent.where(name: "appointments.appointment_cancelled.v1").count }).to eq(1)
   end
 
-  # Each link locks its own row; the winner's transition then revokes the other link, which must not wait on a link row
-  # held by a request that is itself waiting for the appointment (a deadlock, answered as a 500).
+  # The winner's transition revokes the other link: had each request locked its own link before the appointment, the
+  # winner would wait on a link held by a request waiting for the appointment (a deadlock, answered as a 500).
   it "dos enlaces distintos de la misma cita cancelan a la vez: gana uno, el otro ve el enlace inválido y no hay deadlock", :aggregate_failures do
     world = build_world
 
