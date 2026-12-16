@@ -431,7 +431,7 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     end
   end
 
-  describe "regla 9: cambios desde un enlace firmado por IP y empresa (10 / 10 min)" do
+  describe "regla 11: cambios y disponibilidad desde un enlace firmado por IP y empresa (10 / 10 min)" do
     let(:token) { "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123" }
 
     def manage(verb = :post, action = "cancellation", slug: "mi-barberia", from: ip)
@@ -449,7 +449,18 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
       expect_rate_limited(retry_after: 599, limit: 10)
     end
 
-    it "mirar la cita o su disponibilidad no gasta cambios, ni reservar gasta los del enlace", :aggregate_failures do
+    # The link's availability runs the whole engine: someone who books once must not get more than the public page's budget.
+    it "la disponibilidad del enlace cuenta en el mismo límite que sus cambios" do
+      5.times { manage(:get, "availability") }
+      5.times { manage }
+      expect(response).not_to have_http_status(:too_many_requests)
+
+      manage(:get, "availability")
+
+      expect_rate_limited(retry_after: 599, limit: 10)
+    end
+
+    it "mirar la cita no gasta del límite, ni reservar gasta los del enlace", :aggregate_failures do
       12.times { get "/api/public/v1/c/mi-barberia/manage/#{token}", headers: { "REMOTE_ADDR" => ip } }
       5.times { post "/api/public/v1/c/mi-barberia/appointments", params: {}, headers: { "REMOTE_ADDR" => ip }, as: :json }
 
