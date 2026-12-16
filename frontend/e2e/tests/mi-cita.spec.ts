@@ -1,0 +1,79 @@
+import { expect, test, type Page } from "@playwright/test";
+import { uniquePhone } from "./agenda-helpers";
+import { horizontalOverflow, shot } from "./helpers";
+
+// "Mi cita" from the button of the booked screen, against the demo seeds, on a phone and on a computer. It WRITES:
+// every run books, moves and cancels real appointments in barberia-guegu with a unique customer phone.
+const SLUG = "barberia-guegu";
+const footerAction = (page: Page) => page.getByTestId("booking-footer-action");
+
+/** Books "Corte clásico" a few days ahead, beyond any change window, and opens its "Mi cita" page. */
+async function bookAndOpen(page: Page, stamp: number) {
+  await page.goto(`/c/${SLUG}`);
+  await page.getByRole("button", { name: /Corte clásico/ }).click();
+  await footerAction(page).click();
+  await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
+  await page.locator("section[aria-labelledby='booking-h-day'] button[aria-disabled='false']").nth(4).click();
+  const nextDay = page.getByRole("button", { name: /^Ver el / });
+  if (await nextDay.isVisible()) await nextDay.click();
+  const times = page.locator("section[aria-labelledby='booking-h-time'] button[aria-pressed]");
+  await expect(times.first()).toBeVisible();
+  await times.nth(Math.floor(Math.random() * (await times.count()))).click();
+  await footerAction(page).click();
+  await page.getByLabel("Nombre y apellido").fill("Mariela Castro");
+  await page.getByLabel("Teléfono").fill(uniquePhone(stamp));
+  await footerAction(page).click();
+  await expect(page.getByRole("heading", { name: "¡Listo, Mariela!" })).toBeVisible();
+  await page.getByRole("link", { name: "Ver o cambiar mi cita" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${SLUG}/manage/[A-Za-z0-9_-]{43}$`));
+  await expect(page.getByRole("button", { name: "Cambiar día u hora" })).toBeVisible();
+}
+
+for (const viewport of [
+  { width: 360, height: 800, name: "celular" },
+  { width: 1280, height: 800, name: "computadora" },
+]) {
+  test.describe(`Mi cita en ${viewport.name}`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("cambia la hora con un enlace nuevo, el anterior deja de servir, y cancela", async ({ page }, testInfo) => {
+      await bookAndOpen(page, Date.now());
+      const firstLink = page.url();
+      expect(await horizontalOverflow(page)).toBe(0);
+      if (viewport.width >= 1024) {
+        const column = await page.getByTestId("booking-column").boundingBox();
+        expect(column!.width).toBeLessThanOrEqual(760);
+        expect(Math.round(column!.x * 2 + column!.width)).toBe(viewport.width);
+      }
+      await shot(page, testInfo, `mi-cita-${viewport.width}-1-ver`);
+
+      await page.getByRole("button", { name: "Cambiar día u hora" }).click();
+      await expect(page.getByRole("heading", { name: "Elija la nueva hora" })).toBeVisible();
+      await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
+      const nextDay = page.getByRole("button", { name: /^Ver el / });
+      if (await nextDay.isVisible()) await nextDay.click();
+      const times = page.locator("section[aria-labelledby='manage-h-time'] button[aria-pressed]");
+      await times.nth(Math.floor(Math.random() * (await times.count()))).click();
+      await expect(page.getByTestId("manage-footer-status")).toContainText("Nueva:");
+      await shot(page, testInfo, `mi-cita-${viewport.width}-2-reprogramar`);
+      await page.getByRole("button", { name: "Confirmar el cambio" }).click();
+
+      await expect(page.getByText(/Su cita cambió\./)).toBeVisible();
+      expect(page.url()).not.toBe(firstLink);
+      await shot(page, testInfo, `mi-cita-${viewport.width}-3-cambiada`);
+
+      await page.getByRole("button", { name: "Cancelar la cita" }).click();
+      const sheet = page.getByRole("alertdialog", { name: "¿Cancelar su cita?" });
+      await expect(sheet).toBeVisible();
+      await shot(page, testInfo, `mi-cita-${viewport.width}-4-cancelar`);
+      await sheet.getByRole("button", { name: "Sí, cancelar la cita" }).click();
+      await expect(page.getByRole("heading", { name: "Su cita fue cancelada" })).toBeVisible();
+      await shot(page, testInfo, `mi-cita-${viewport.width}-5-cancelada`);
+
+      await page.goto(firstLink);
+      await expect(page.getByRole("heading", { name: "Este enlace ya no es válido" })).toBeVisible();
+      expect(await horizontalOverflow(page)).toBe(0);
+      await shot(page, testInfo, `mi-cita-${viewport.width}-6-invalido`);
+    });
+  });
+}
