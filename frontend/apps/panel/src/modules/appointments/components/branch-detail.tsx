@@ -147,19 +147,22 @@ function BranchPeople({
   const { t } = useTranslation("appointments");
   const staff = useProfessionalsQuery({ enabled: professionals });
   const things = useResourcesQuery(resources ? branchId : undefined);
-  if (!professionals && !resources) return null;
-  const staffCount = staff.data?.data.filter((item) => item.branch_ids.includes(branchId)).length;
-  const thingsCount = things.data?.data.length;
+  const staffCount = professionals
+    ? staff.data?.data.filter((item) => item.branch_ids.includes(branchId)).length
+    : undefined;
+  const thingsCount = resources ? things.data?.data.length : undefined;
+  // Nothing to count yet (or nothing this user reads): no empty heading.
+  if (staffCount === undefined && thingsCount === undefined) return null;
   return (
     <DetailSection title={t("catalog.branches.detail.inBranch")}>
       <div className="grid grid-cols-2 gap-2">
-        {professionals && staffCount !== undefined ? (
+        {staffCount !== undefined ? (
           <Count
             value={staffCount}
             label={t("catalog.branches.detail.professionals", { count: staffCount })}
           />
         ) : null}
-        {resources && thingsCount !== undefined ? (
+        {thingsCount !== undefined ? (
           <Count
             value={thingsCount}
             label={t("catalog.branches.detail.resources", { count: thingsCount })}

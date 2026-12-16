@@ -5,7 +5,7 @@ import {
   useTranslation,
   type TFunction,
 } from "@ceiba/i18n";
-import { Button, Switch } from "@ceiba/ui";
+import { Button, cn, Switch } from "@ceiba/ui";
 import { CircleAlert, Plus, TriangleAlert, X } from "lucide-react";
 import { useId } from "react";
 import { BranchTimeRangeField } from "../../../../platform/forms/branch-fields";
@@ -97,7 +97,10 @@ export function DayRow({
         type="button"
         variant="outline"
         size="sm"
-        className="h-[30px] rounded-lg px-2.5 text-[0.8125rem] font-semibold"
+        className={cn(
+          "h-[30px] rounded-lg px-2.5 text-[0.8125rem] font-semibold",
+          compact && "order-4",
+        )}
         aria-label={
           adjust.canUndo
             ? t("catalog.schedule.list.undoNamed", { day })
@@ -128,9 +131,14 @@ export function DayRow({
       aria-label={name}
       className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-sidebar px-3 py-1.5 text-sm last:border-b-0"
     >
+      {/* On a phone the day, its state and its switch share the top line, and the slots wrap below them. */}
       <span
         aria-hidden="true"
-        className={open ? "w-[84px] font-semibold" : "w-[84px] font-semibold text-muted-foreground"}
+        className={cn(
+          "font-semibold",
+          compact ? "order-1 flex-1" : "w-[84px]",
+          !open && "text-muted-foreground",
+        )}
       >
         {name}
       </span>
@@ -140,11 +148,21 @@ export function DayRow({
           disabled={branch.status === "closed" && !open}
           onCheckedChange={(on) => dispatch({ type: "toggleDay", weekday, on, bounds })}
           aria-label={t("catalog.schedule.list.attends", { day })}
-          className="h-5 w-[34px] data-[state=unchecked]:bg-muted-foreground/40 [&>span]:size-3.5 [&>span[data-state=checked]]:translate-x-[17px] [&>span[data-state=unchecked]]:translate-x-px"
+          className={cn(
+            "data-[state=unchecked]:bg-muted-foreground/40 [&>span[data-state=unchecked]]:translate-x-px",
+            compact
+              ? "order-3 my-2 h-[26px] w-11 [&>span]:size-5 [&>span[data-state=checked]]:translate-x-[19px]"
+              : "h-5 w-[34px] [&>span]:size-3.5 [&>span[data-state=checked]]:translate-x-[17px]",
+          )}
         />
       ) : null}
       {open ? (
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-wrap items-center gap-1.5",
+            compact && "order-4 basis-full",
+          )}
+        >
           {slots.map((slot) =>
             editable && compact ? (
               <button
@@ -163,7 +181,7 @@ export function DayRow({
                     anchor: event.currentTarget.getBoundingClientRect(),
                   })
                 }
-                className="inline-flex h-10 items-center rounded-full border border-input bg-card px-3 text-sm font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-ring data-invalid:border-destructive data-invalid:bg-(--appointment-missed-bg)"
+                className="inline-flex h-10 items-center rounded-full border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap tabular-nums focus-visible:outline-2 focus-visible:outline-ring data-invalid:border-destructive data-invalid:bg-(--appointment-missed-bg)"
               >
                 {t("catalog.schedule.slotRange", {
                   start: formatClock(slot.start),
@@ -213,7 +231,9 @@ export function DayRow({
         </div>
       ) : (
         <>
-          <span className="flex-1 text-muted-foreground">
+          <span
+            className={cn("text-muted-foreground", compact ? "order-2 text-[0.8125rem]" : "flex-1")}
+          >
             {ownerKind === "resource"
               ? t("catalog.schedule.list.offResource")
               : t("catalog.schedule.list.off")}
@@ -222,7 +242,12 @@ export function DayRow({
         </>
       )}
       {branch.status === "open" ? (
-        <span className="basis-full pl-[96px] text-xs text-muted-foreground">
+        <span
+          className={cn(
+            "basis-full text-xs text-muted-foreground",
+            compact ? "order-5" : "pl-[96px]",
+          )}
+        >
           {t("catalog.schedule.list.branchHours", {
             ranges: formatRanges(
               branch.hours.map(([start, end]) => [clockAt(start), clockAt(end)] as const),
@@ -232,7 +257,12 @@ export function DayRow({
         </span>
       ) : null}
       {branch.status === "closed" && open ? (
-        <span className="basis-full pl-[96px] text-xs text-muted-foreground">
+        <span
+          className={cn(
+            "basis-full text-xs text-muted-foreground",
+            compact ? "order-5" : "pl-[96px]",
+          )}
+        >
           {t("catalog.schedule.list.branchClosedDay")}
         </span>
       ) : null}
@@ -240,7 +270,7 @@ export function DayRow({
         <div
           role="alert"
           id={errorId}
-          className="flex basis-full items-start gap-2 rounded-lg bg-(--appointment-missed-bg) px-2.5 py-2 text-[0.8125rem] text-(--appointment-missed-fg)"
+          className="order-6 flex basis-full items-start gap-2 rounded-lg bg-(--appointment-missed-bg) px-2.5 py-2 text-[0.8125rem] text-(--appointment-missed-fg)"
         >
           <CircleAlert className="mt-px size-[15px] shrink-0" aria-hidden="true" />
           <span className="grid gap-0.5">
