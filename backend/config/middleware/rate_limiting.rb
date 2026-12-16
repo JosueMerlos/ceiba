@@ -93,7 +93,7 @@ module RateLimiting
   # The company slug of a change made from a signed appointment link, or of a search of its availability, normalized the
   # same way, or nil.
   def public_manage_slug(request)
-    return public_slug(request, PUBLIC_MANAGE_AVAILABILITY_PATH) if request.get?
+    return public_slug(request, PUBLIC_MANAGE_AVAILABILITY_PATH) if request.get? || request.head?
 
     public_slug(request, PUBLIC_MANAGE_PATH) if request.post? || request.put? || request.delete?
   end
