@@ -88,6 +88,10 @@ export function BranchesPage() {
           <EmptyState
             title={t("catalog.branches.empty.title")}
             description={t("catalog.branches.empty.description")}
+            // On a phone the floating button lives in the list: without branches this is the only way to the first one.
+            action={
+              canCreate ? { label: t("catalog.branches.new"), onClick: route.openNew } : undefined
+            }
           />
         }
         phone={(result) => (
