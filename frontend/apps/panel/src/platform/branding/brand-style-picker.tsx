@@ -12,12 +12,24 @@ import { cn } from "@ceiba/ui";
 import { Check } from "lucide-react";
 import { useEffect } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { COLOR_FIELDS, toBrandingInput, type BrandingFormValues } from "./branding-form";
+import { fromFontField, toFontField, type BrandingFormValues } from "./branding-form";
 
 type StyleId = BrandPresetId | "custom";
+/** Primary, secondary and accent, in that order. */
+type BrandColors = readonly [string, string, string];
 
 // Empty or half-typed colors show the brand currently on screen, the one that would stay if they were saved empty.
-const CURRENT_BRAND = ["var(--brand-primary)", "var(--brand-secondary)", "var(--brand-accent)"];
+const CURRENT_BRAND: BrandColors = [
+  "var(--brand-primary)",
+  "var(--brand-secondary)",
+  "var(--brand-accent)",
+];
+
+const presetColors = (preset: BrandPreset): BrandColors => [
+  preset.primaryColor,
+  preset.secondaryColor,
+  preset.accentColor,
+];
 
 /**
  * Suggested styles. Picking one fills the colors and the font, nothing more: which style was picked is never stored,
@@ -26,13 +38,21 @@ const CURRENT_BRAND = ["var(--brand-primary)", "var(--brand-secondary)", "var(--
 export function BrandStylePicker() {
   const { t } = useTranslation("branding");
   const form = useFormContext<BrandingFormValues>();
-  const values = useWatch({ control: form.control }) as BrandingFormValues;
-  const active: StyleId = matchBrandPreset(toBrandingInput(values)) ?? "custom";
+  const [primaryColor, secondaryColor, accentColor, fontChoice] = useWatch({
+    control: form.control,
+    name: ["primaryColor", "secondaryColor", "accentColor", "fontChoice"],
+  });
+  const active: StyleId =
+    matchBrandPreset({
+      primaryColor,
+      secondaryColor,
+      accentColor,
+      fontChoice: fromFontField(fontChoice),
+    }) ?? "custom";
 
-  // Every sample is drawn in its own face, so both on-demand faces are needed as soon as the section shows.
+  // Every sample is drawn in its own face, so the on-demand faces are needed as soon as the section shows.
   useEffect(() => {
-    void loadBrandFont("lora");
-    void loadBrandFont("nunito");
+    BRAND_PRESETS.forEach((preset) => void loadBrandFont(preset.fontChoice));
   }, []);
 
   const apply = (preset: BrandPreset) => {
@@ -40,12 +60,16 @@ export function BrandStylePicker() {
     form.setValue("primaryColor", preset.primaryColor, options);
     form.setValue("secondaryColor", preset.secondaryColor, options);
     form.setValue("accentColor", preset.accentColor, options);
-    form.setValue("fontChoice", preset.fontChoice === "figtree" ? "" : preset.fontChoice, options);
+    form.setValue("fontChoice", toFontField(preset.fontChoice), options);
   };
 
-  const current = COLOR_FIELDS.map((name, index) =>
-    isHexColor(values[name] ?? "") ? values[name] : CURRENT_BRAND[index]!,
-  );
+  const shown = (value: string, index: 0 | 1 | 2) =>
+    isHexColor(value) ? value : CURRENT_BRAND[index];
+  const current: BrandColors = [
+    shown(primaryColor, 0),
+    shown(secondaryColor, 1),
+    shown(accentColor, 2),
+  ];
 
   return (
     <fieldset className="grid gap-2" aria-describedby="branding-style-hint">
@@ -60,8 +84,8 @@ export function BrandStylePicker() {
             id={preset.id}
             checked={active === preset.id}
             onSelect={() => apply(preset)}
-            colors={[preset.primaryColor, preset.secondaryColor, preset.accentColor]}
-            fontFamily={FONT_FAMILIES[preset.fontChoice]}
+            colors={presetColors(preset)}
+            sampleFont={FONT_FAMILIES[preset.fontChoice]}
           />
         ))}
         {/* Choosing it changes nothing: it becomes checked when a value stops matching every preset. */}
@@ -70,6 +94,7 @@ export function BrandStylePicker() {
           checked={active === "custom"}
           onSelect={() => {}}
           colors={current}
+          sampleFont={null}
         />
       </div>
     </fieldset>
@@ -80,14 +105,13 @@ interface StyleOptionProps {
   id: StyleId;
   checked: boolean;
   onSelect: () => void;
-  colors: string[];
-  /** Absent for "custom": its sample is an empty, dashed mark. */
-  fontFamily?: string;
+  colors: BrandColors;
+  /** The face of a preset's sample; null draws the dashed, colorless mark of "custom". */
+  sampleFont: string | null;
 }
 
-function StyleOption({ id, checked, onSelect, colors, fontFamily }: StyleOptionProps) {
+function StyleOption({ id, checked, onSelect, colors, sampleFont }: StyleOptionProps) {
   const { t } = useTranslation("branding");
-  const preset = fontFamily !== undefined;
   const [primary, secondary] = colors;
   return (
     <label
@@ -104,38 +128,32 @@ function StyleOption({ id, checked, onSelect, colors, fontFamily }: StyleOptionP
         onChange={onSelect}
         className="sr-only"
       />
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex h-14 items-center gap-2.5 px-3",
-          !preset &&
-            "bg-[repeating-linear-gradient(135deg,var(--muted)_0_8px,var(--card)_8px_16px)]",
-        )}
-        style={preset ? { background: secondary } : undefined}
-      >
+      {sampleFont === null ? (
         <span
-          className={cn(
-            "grid size-9 place-items-center rounded-lg text-base font-bold",
-            !preset && "border-[1.5px] border-dashed border-border text-muted-foreground",
-          )}
-          style={
-            preset
-              ? { background: primary, color: "var(--palette-kapok-0)", fontFamily }
-              : undefined
-          }
+          aria-hidden="true"
+          className="flex h-14 items-center gap-2.5 bg-[repeating-linear-gradient(135deg,var(--muted)_0_8px,var(--card)_8px_16px)] px-3"
         >
-          {t("style.sample")}
+          <span className="grid size-9 place-items-center rounded-lg border-[1.5px] border-dashed border-border text-base font-bold text-muted-foreground">
+            {t("style.sample")}
+          </span>
+          <Swatches colors={colors} />
         </span>
-        <span className="ml-auto flex gap-1">
-          {colors.map((color, index) => (
-            <span
-              key={index}
-              className="size-4 rounded-full ring-1 ring-foreground/15 ring-inset"
-              style={{ background: color }}
-            />
-          ))}
+      ) : (
+        <span
+          aria-hidden="true"
+          className="flex h-14 items-center gap-2.5 px-3"
+          style={{ background: secondary }}
+        >
+          {/* White text holds on every preset's primary: the presets test pins it to at least 4.5:1. */}
+          <span
+            className="grid size-9 place-items-center rounded-lg text-base font-bold"
+            style={{ background: primary, color: "var(--palette-kapok-0)", fontFamily: sampleFont }}
+          >
+            {t("style.sample")}
+          </span>
+          <Swatches colors={colors} />
         </span>
-      </span>
+      )}
       <span className="flex items-center gap-2 px-3 pt-2.5">
         <span className="flex-1 text-[0.9375rem] font-bold">{t(`style.presets.${id}.name`)}</span>
         {checked ? (
@@ -148,5 +166,19 @@ function StyleOption({ id, checked, onSelect, colors, fontFamily }: StyleOptionP
         {t(`style.presets.${id}.description`)}
       </span>
     </label>
+  );
+}
+
+function Swatches({ colors }: { colors: BrandColors }) {
+  return (
+    <span className="ml-auto flex gap-1">
+      {colors.map((color, index) => (
+        <span
+          key={index}
+          className="size-4 rounded-full ring-1 ring-foreground/15 ring-inset"
+          style={{ background: color }}
+        />
+      ))}
+    </span>
   );
 }
