@@ -1,5 +1,6 @@
 # public_tokens: the signed links a customer uses to manage ONE appointment without logging in. Only the SHA-256 of the
-# token is kept; the clear value travels in the message or the booking response and never touches the database. A row
+# token is kept here; the clear value travels in the message or the booking response (stored only encrypted, in the
+# idempotent replay of that response and in a pending delivery). A row
 # stops working when used, revoked or expired; whether the appointment can still be managed is decided when it is read.
 # `origin` says how the holder got it: from a message sent to the customer's own channel, or from the booking response
 # (which only proves knowing a phone). Tenant table.
