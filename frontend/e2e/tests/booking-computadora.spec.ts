@@ -12,16 +12,17 @@ const action = footerAction;
 const card = (page: Page) => page.getByRole("complementary", { name: "Su cita" });
 
 /**
- * From step 2, a time in the strip's second week (picked by index among its open days): the phone's specs book the first
- * free time, and public availability is cached for 30 s, so sharing their slot would read as taken.
+ * From step 2, a time in the strip's second week (picked by index among its open days). Public availability is cached for
+ * 30 s per day and professional, and the phone's specs book today's first free time right after this file: so the day is
+ * chosen before the professional, and today is never asked for with someone named.
  */
 async function nextWeekTimes(page: Page, dayIndex: number, professional?: RegExp) {
   await expect(page.getByRole("heading", { name: "¿A qué hora?" })).toBeVisible();
-  if (professional) await page.getByRole("button", { name: professional }).click();
-  await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
   await page.getByRole("button", { name: "Semana siguiente" }).click();
   await expect(page.getByText(/^Próxima semana · /)).toBeVisible();
   await page.locator(OPEN_DAYS).nth(dayIndex).click();
+  if (professional) await page.getByRole("button", { name: professional }).click();
+  await expect(page.getByText("Buscando horas libres…")).toHaveCount(0);
   const nextDay = page.getByRole("button", { name: /^Ver el / });
   if (await nextDay.isVisible()) await nextDay.click();
   const times = page.locator("section[aria-labelledby='booking-h-time'] button[aria-pressed]");
