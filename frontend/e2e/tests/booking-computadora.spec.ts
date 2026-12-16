@@ -12,9 +12,8 @@ const action = footerAction;
 const card = (page: Page) => page.getByRole("complementary", { name: "Su cita" });
 
 /**
- * From step 2, a time in the strip's second week (picked by index among its open days). Public availability is cached for
- * 30 s per day and professional, and the phone's specs book today's first free time right after this file: so the day is
- * chosen before the professional, and today is never asked for with someone named.
+ * From step 2, a time in the strip's second week (picked by index among its open days), apart from the phone's specs,
+ * which book today's first free time.
  */
 async function nextWeekTimes(page: Page, dayIndex: number, professional?: RegExp) {
   await expect(page.getByRole("heading", { name: "¿A qué hora?" })).toBeVisible();
@@ -150,10 +149,12 @@ test("dos visitantes eligen la misma hora en la computadora: el segundo vuelve a
   const [first, second] = await Promise.all(contexts.map((context) => context.newPage()));
 
   try {
-    // One named professional: with «Cualquiera» the same time could rightly come back with someone else.
+    // One named professional: with «Cualquiera» the same time could rightly come back with someone else. Not Don: the
+    // page asks for the 14 days from today per professional, cached for 30 s, and the phone's conflict spec, which runs
+    // right after this file, books today's first free time with Don.
     const [timesA] = await Promise.all([
-      toNextWeekTime(first!, 3, /^Don/),
-      toNextWeekTime(second!, 3, /^Don/),
+      toNextWeekTime(first!, 3, /^Ramiro/),
+      toNextWeekTime(second!, 3, /^Ramiro/),
     ]);
     const timeA = await anyOf(timesA);
     const taken = (await timeA.getAttribute("aria-label"))!;
