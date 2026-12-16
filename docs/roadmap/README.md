@@ -90,7 +90,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | Autogestión del cliente (cancelar/reprogramar con enlace firmado) | 10 | M3.02, M3.03 | ⬜ |
 | [M3.05](../milestones/F3-reserva-publica/M3.05-deuda-de-f2.md) | Deuda de F2: horario validado en el servidor, agenda del profesional y pendientes de la nueva cita | 14 | M2.11, M2.12 | ✅ |
 | [M3.06](../milestones/F3-reserva-publica/M3.06-reserva-en-la-computadora.md) | Reserva pública en la computadora: «Su cita» fija al costado | 8 | M3.02 | ⬜ |
-| [M3.07](../milestones/F3-reserva-publica/M3.07-catalogos-y-sucursales-en-el-celular.md) | Catálogos y sucursales en el celular: detalle y edición a pantalla completa | 16 | M2.10, M3.05 | ⬜ |
+| [M3.07](../milestones/F3-reserva-publica/M3.07-catalogos-y-sucursales-en-el-celular.md) | Catálogos y sucursales en el celular: detalle y edición a pantalla completa | 16 | M2.10, M3.05 | ✅ |
 | [M3.08](../milestones/F3-reserva-publica/M3.08-estilos-de-marca-sugeridos.md) | Marca: tres estilos sugeridos y «Personalizado» | 5 | M2.04 | ⬜ |
 
 ### F4 — Preparación de pilotos
