@@ -175,8 +175,9 @@ function Swatches({ colors }: { colors: BrandColors }) {
       {colors.map((color, index) => (
         <span
           key={index}
+          data-swatch
           className="size-4 rounded-full ring-1 ring-foreground/15 ring-inset"
-          style={{ background: color }}
+          style={{ backgroundColor: color }}
         />
       ))}
     </span>

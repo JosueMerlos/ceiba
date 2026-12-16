@@ -540,6 +540,50 @@ describe("estilos sugeridos", () => {
     expect(document.activeElement).toBe(style(/^Marino/));
   });
 
+  it("adversarial: con una marca guardada, vaciar el principal muestra en Personalizado el color de la plataforma, como la vista previa", async () => {
+    manager();
+    stubBranding(brandingFixture({ primary_color: "#8B2F5C" }));
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+
+    await user.clear(screen.getByLabelText("Color principal"));
+
+    const swatches = style(/^Personalizado/)
+      .closest("label")!
+      .querySelectorAll<HTMLElement>("[data-swatch]");
+    expect([...swatches].map((swatch) => swatch.style.backgroundColor)).toEqual([
+      "var(--palette-canopy-600)",
+      "var(--palette-kapok-100)",
+      "var(--palette-sacuanjoche-400)",
+    ]);
+    expect(scope().style.getPropertyValue("--brand-primary")).toBe("");
+  });
+
+  it("Personalizado solo se puede marcar deduciéndolo: deshabilitado mientras un estilo coincide", async () => {
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    expect(style(/^Personalizado/).disabled).toBe(false);
+
+    await user.click(style(/^Bosque/));
+
+    expect(style(/^Personalizado/).disabled).toBe(true);
+  });
+
+  it("cada estilo se nombra solo con su nombre y su descripción va como descripción accesible", async () => {
+    manager();
+    stubBranding();
+    await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { name: "Marca de la empresa" });
+
+    const ciruela = within(styles()).getByRole("radio", { name: "Ciruela" });
+    expect(ciruela).toHaveProperty("value", "ciruela");
+    expect(
+      document.getElementById(ciruela.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Elegante y cálido. Salones, uñas, estética.");
+  });
+
   it("en el celular la sección está en la pantalla completa y elegir un estilo pide confirmar al salir", async () => {
     phoneScreen();
     manager();
