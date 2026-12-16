@@ -5,7 +5,7 @@ module Access
   #   User         panel (session cookie): permissions from memberships
   #   System       internal jobs
   #   ApiKey       integrations (Bearer): interface only for now
-  #   PublicToken  end customer with a signed link: interface only for now
+  #   PublicToken  end customer with a signed link: one appointment, no permission of the matrix
   module Principal
     def can?(_permission_key, _scope) = raise(NotImplementedError, "#{self.class} debe implementar can?(permission_key, scope)")
     def kind = raise(NotImplementedError, "#{self.class} debe implementar kind")

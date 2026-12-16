@@ -9,7 +9,9 @@ module Api
         # company's branch, and any catalog reason the use case gives (an inactive professional or service, one that does not
         # apply) all answer the same 404. Only what the visitor controls is told apart: their details, the notes, a start in the
         # past or off the minute, and `any` instead of the slot's professional. Order: the company is opened from the slug
-        # (writable), the module gate, the company's doors, the idempotency key, then the shape and the branch's doors.
+        # (writable), the module gate, the company's doors, the idempotency key, then the shape and the branch's doors. The answer
+        # carries the token of a signed link to see, move or cancel the appointment (never its reminders: whoever booked only
+        # proved they know a phone).
         class AppointmentsController < ::Api::BaseController
           include ::Modules::RequiresModule
           include ::Idempotency::Idempotent
@@ -36,10 +38,14 @@ module Api
             company = Current.context.company
             opening = ::Appointments::PublicAvailability::Gate.open!(company:, branch_id: values[:branch_id], service_ids: values[:service_ids],
                                                                     professional_id: values[:professional_id])
-            appointment = ::Appointments::PublicBooking.call(company:, **opening.to_h, starts_at: values[:starts_at], customer: values[:customer],
-                                                             notes: values[:notes], reminders: values[:reminders],
-                                                             evidence: { ip: request.remote_ip, user_agent: evidence_user_agent }.compact)
-            render json: { data: serialize(appointment, opening) }, status: :created
+            # The link is issued with the booking or not at all: an answer without it could not be replayed with one.
+            appointment, manage_token = ApplicationRecord.transaction do
+              booked = ::Appointments::PublicBooking.call(company:, **opening.to_h, starts_at: values[:starts_at], customer: values[:customer],
+                                                          notes: values[:notes], reminders: values[:reminders],
+                                                          evidence: { ip: request.remote_ip, user_agent: evidence_user_agent }.compact)
+              [ booked, ::Appointments::ManageLink.issue!(appointment: booked, origin: "booking", now: Time.current) ]
+            end
+            render json: { data: serialize(appointment, opening), manage_token: }, status: :created
           end
 
           private

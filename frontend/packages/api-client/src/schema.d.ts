@@ -216,6 +216,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/v1/c/{slug}/manage/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slug público de la empresa */
+                slug: string;
+                /** @description Token del enlace firmado (nunca se registra) */
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Muestra la cita del enlace firmado
+         * @description Anónimo. Un enlace alcanza UNA cita. Desconocido, usado, vencido, revocado o de otra empresa: el mismo 404. Solo lectura.
+         */
+        get: operations["getManagedAppointment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/c/{slug}/manage/{token}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Horas libres para reprogramar la cita del enlace firmado
+         * @description Los servicios y la sucursal son los de la cita. `professional_id`: el de la cita o `any`.
+         */
+        get: operations["getManagedAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/c/{slug}/manage/{token}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancela la cita del enlace firmado
+         * @description Dentro de la ventana de la empresa (`cancellation_window_hours`) la cancela con `cancelled_by = customer`; el enlace queda usado. Exige `Idempotency-Key`.
+         */
+        post: operations["cancelManagedAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/c/{slug}/manage/{token}/reminders/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                token: string;
+                channel: "whatsapp" | "email";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vuelve a activar un canal de recordatorios desde el enlace firmado
+         * @description Solo con un enlace enviado al cliente (no con el de la respuesta de la reserva). Consentimiento con `source = self_service`. El correo exige que el cliente tenga correo. No gasta el enlace. Exige `Idempotency-Key`.
+         */
+        put: operations["enableManagedReminder"];
+        post?: never;
+        /**
+         * Retira un canal de recordatorios desde el enlace firmado
+         * @description Revoca el consentimiento con `revoke_source = self_service`. No gasta el enlace. Exige `Idempotency-Key`.
+         */
+        delete: operations["disableManagedReminder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/c/{slug}/manage/{token}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprograma la cita del enlace firmado
+         * @description Mismos servicios y sucursal; `professional_id` es el de la cita o el del hueco elegido con «cualquiera». La cita actual sigue hasta que la nueva queda reservada. Devuelve la cita nueva y un enlace nuevo; el usado deja de servir. Exige `Idempotency-Key`.
+         */
+        post: operations["rescheduleManagedAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -6637,7 +6759,7 @@ export interface components {
              */
             revoked_at: string | null;
             /** @enum {string} */
-            source: "public_booking" | "staff_entry" | "import" | "whatsapp_reply";
+            source: "public_booking" | "staff_entry" | "import" | "whatsapp_reply" | "self_service";
         };
         /** @description Registro, desde el panel, de un consentimiento que el cliente dio al negocio */
         ConsentInput: {
@@ -6851,6 +6973,84 @@ export interface components {
             /** @description Ruta relativa bajo /api/storage */
             x2: string;
         } | null;
+        /** @description La cita del enlace firmado, como la ve su cliente. Del cliente solo sale una pista enmascarada del teléfono, y solo con un enlace enviado a su propio canal. */
+        ManagedAppointment: {
+            branch: {
+                address: string | null;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                phone_e164: string | null;
+                time_zone: string;
+            };
+            can_cancel: boolean;
+            /** @description Además de la ventana, exige la reserva pública abierta en la sucursal */
+            can_reschedule: boolean;
+            /** @description Horas antes del inicio hasta las que el cliente puede cambiar o cancelar */
+            cancellation_window_hours: number;
+            /**
+             * Format: date-time
+             * @description UTC; hasta cuándo el cliente puede cambiar o cancelar
+             */
+            changeable_until: string;
+            /**
+             * Format: date-time
+             * @description UTC
+             */
+            ends_at: string;
+            /** Format: uuid */
+            id: string;
+            professional: {
+                display_name: string;
+                /** Format: uuid */
+                id: string;
+            };
+            /** @description Nulo con el enlace de la respuesta de la reserva: solo un enlace enviado al cliente muestra y cambia sus recordatorios */
+            reminders: components["schemas"]["ManagedReminders"] | null;
+            services: {
+                duration_minutes: number;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** Format: int64 */
+                price_minor: number;
+            }[];
+            /**
+             * Format: date-time
+             * @description UTC
+             */
+            starts_at: string;
+            /** @enum {string} */
+            status: "scheduled" | "confirmed" | "checked_in" | "completed" | "no_show" | "cancelled" | "rescheduled";
+            total: components["schemas"]["AvailabilityPrice"];
+        };
+        /** @description Los recordatorios del cliente por canal. El correo solo aparece si el cliente tiene correo. */
+        ManagedReminders: {
+            channels: {
+                /** @enum {string} */
+                channel: "whatsapp" | "email";
+                enabled: boolean;
+            }[];
+            /** @description Minutos antes de la cita en que se envían */
+            offsets_minutes: number[];
+            /**
+             * @description Teléfono enmascarado: código de país y 4 últimos dígitos
+             * @example +505 •••• 2210
+             */
+            phone: string;
+        };
+        ManagedRescheduleInput: {
+            /**
+             * Format: uuid
+             * @description El profesional de la cita, o el del hueco elegido con «cualquiera»
+             */
+            professional_id: string;
+            /**
+             * Format: date-time
+             * @description Inicio elegido, de la disponibilidad del enlace
+             */
+            starts_at: string;
+        };
         /** @description Respuesta de GET /api/v1/me */
         Me: {
             data: {
@@ -7587,6 +7787,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["PublicAppointment"];
+                        /** @description Token del enlace para ver, cambiar o cancelar la cita (sin los recordatorios) */
+                        manage_token: string;
                     };
                 };
             };
@@ -7641,6 +7843,203 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getManagedAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slug público de la empresa */
+                slug: string;
+                /** @description Token del enlace firmado (nunca se registra) */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description la cita */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ManagedAppointment"];
+                    };
+                };
+            };
+            /** @description el enlace no sirve (public_link.invalid) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getManagedAvailability: {
+        parameters: {
+            query: {
+                professional_id: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description huecos libres */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AvailabilitySlot"][];
+                        meta: {
+                            buffer_after_minutes: number;
+                            buffer_before_minutes: number;
+                            duration_minutes: number;
+                            price: components["schemas"]["AvailabilityPrice"];
+                            step_minutes: number;
+                            time_zone: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    cancelManagedAppointment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description cita cancelada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ManagedAppointment"];
+                    };
+                };
+            };
+            /** @description fuera de la ventana (appointments.outside_window) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    enableManagedReminder: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                slug: string;
+                token: string;
+                channel: "whatsapp" | "email";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description estado de los recordatorios */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ManagedReminders"];
+                    };
+                };
+            };
+        };
+    };
+    disableManagedReminder: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                slug: string;
+                token: string;
+                channel: "whatsapp" | "email";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description estado de los recordatorios */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ManagedReminders"];
+                    };
+                };
+            };
+        };
+    };
+    rescheduleManagedAppointment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagedRescheduleInput"];
+            };
+        };
+        responses: {
+            /** @description cita nueva */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ManagedAppointment"];
+                        manage_token: string;
+                    };
                 };
             };
         };

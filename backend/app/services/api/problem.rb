@@ -32,7 +32,7 @@ module Api
       @title = title
       @detail = detail
       @errors = errors
-      @instance = request.path
+      @instance = Observability::SensitivePath.redact(request.path)
       @request_id = request.request_id
     end
 
