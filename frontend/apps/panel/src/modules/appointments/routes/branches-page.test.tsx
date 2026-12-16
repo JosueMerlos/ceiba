@@ -475,6 +475,18 @@ describe("Sucursales en el celular (360 px)", () => {
 });
 
 describe("Sucursales en la computadora (1280 px)", () => {
+  it("«Nueva sucursal» con una tarjeta abierta abre solo el alta, sin superponer los dos paneles", async () => {
+    editorBackend();
+    const { user, app } = await renderApp({ route: `/branches/${ids.branchA}` });
+
+    await screen.findByRole("complementary", { name: "Sucursal Centro" });
+    await user.click(screen.getByRole("button", { name: "Nueva sucursal" }));
+
+    expect(await screen.findByRole("complementary", { name: "Nueva sucursal" })).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "Sucursal Centro" })).toBeNull();
+    expect(app.router.state.location.pathname).toBe("/branches");
+  });
+
   it("tras crear, el «Atrás» del navegador desde el horario vuelve a la lista sin reabrir el alta", async () => {
     editorBackend();
     const { user, app } = await renderApp({ route: "/branches" });
