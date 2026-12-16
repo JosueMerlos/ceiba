@@ -70,6 +70,14 @@ for (const viewport of [
       await page.getByRole("button", { name: "Cancelar la cita" }).click();
       const sheet = page.getByRole("alertdialog", { name: "¿Cancelar su cita?" });
       await expect(sheet).toBeVisible();
+      // The phone's sheet rises from the bottom edge; from 1024 px the same dialog opens centered.
+      const box = (await sheet.boundingBox())!;
+      if (viewport.width >= 1024) {
+        expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(1);
+        expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(1);
+      } else {
+        expect(Math.round(box.y + box.height)).toBe(viewport.height);
+      }
       await shot(page, testInfo, `mi-cita-${viewport.width}-4-cancelar`);
       await sheet.getByRole("button", { name: "Sí, cancelar la cita" }).click();
       await expect(page.getByRole("heading", { name: "Su cita fue cancelada" })).toBeVisible();
