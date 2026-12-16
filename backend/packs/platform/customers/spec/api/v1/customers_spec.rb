@@ -242,6 +242,9 @@ RSpec.describe "API v1: clientes" do
         let(:body) { { full_name: "Ana López", phone_e164: "123" } }
         schema "$ref" => "#/components/schemas/ValidationProblem"
 
+        # The request id is random: one that happens to contain the typed digits must not read as the phone echoed back.
+        before { allow(SecureRandom).to receive(:uuid).and_return("0198f0a0-1234-7000-8000-000000000123") }
+
         run_test! do |response|
           expect(response.parsed_body["code"]).to eq("validation.failed")
           expect(response.parsed_body["errors"]).to include(a_hash_including("field" => "phone_e164", "code" => "invalid"))
