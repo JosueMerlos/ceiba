@@ -6,7 +6,8 @@ import {
   type TFunction,
 } from "@ceiba/i18n";
 import { ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
 import {
@@ -14,6 +15,7 @@ import {
   useCompanyBranchesQuery,
   useCompanyServiceOverridesQuery,
   useRestoreService,
+  useServiceQuery,
   useServicesQuery,
   type Service,
   type ServiceFilter,
@@ -63,10 +65,13 @@ export function ServicesPage() {
 
   const list = services.data?.data;
   const compact = useCompactScreen();
+  const { id: linkedId } = useParams();
+  const listed = list?.find((item) => item.id === linkedId);
   const route = useCatalogRoute(list, {
     base: "/services",
     canCreate: canManage,
-    canEdit: canManage,
+    // An archived service is only restored, never edited: not even through a link with ?form=edit.
+    canEdit: canManage && listed?.archived_at == null,
   });
   const { selected } = route;
   // Only to name who provides the open service: asked once a service is open, and never by whoever cannot read
@@ -83,6 +88,15 @@ export function ServicesPage() {
   );
 
   const filters = FILTERS.filter((item) => canManage || !MANAGE_ONLY_FILTERS.includes(item));
+  // A link to a service of another state (paused, archived) moves the list to that state, so its detail opens.
+  const linked = useServiceQuery(linkedId, {
+    enabled: services.isSuccess && listed === undefined,
+  });
+  const linkedStatus = linked.data ? statusOf(linked.data.data) : undefined;
+  const linkedFilter = linkedStatus && filters.includes(linkedStatus) ? linkedStatus : undefined;
+  useEffect(() => {
+    if (linkedFilter) setFilter(linkedFilter);
+  }, [linkedFilter]);
   const archivedSelected = selected?.archived_at != null;
   // Paused professionals take no appointments, so they do not provide it. Under "All branches" there is no branch to
   // narrow to: everyone in the company who provides it counts.

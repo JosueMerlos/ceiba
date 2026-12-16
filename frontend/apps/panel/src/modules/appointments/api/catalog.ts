@@ -107,6 +107,23 @@ export function useServicesQuery(filter: ServiceFilter) {
   });
 }
 
+/** One service, archived or not: for a link to a service outside the list's current filter. */
+export function useServiceQuery(id: string | undefined, { enabled = true } = {}) {
+  const client = useApiClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useQuery({
+    queryKey: [...catalogKeys.services(organizationId, companyId), "one", id] as const,
+    queryFn: () =>
+      unwrap(
+        client.GET(
+          "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/services/{id}",
+          { params: { path: { ...path, id: id! } } },
+        ),
+      ),
+    enabled: enabled && id !== undefined,
+  });
+}
+
 function useInvalidateServices() {
   const queryClient = useQueryClient();
   const { organizationId, companyId } = useCatalogScope();
