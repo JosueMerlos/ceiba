@@ -11,6 +11,9 @@ module Access
         before = branch.attributes.slice(*AUDITED_FIELDS)
         updated = ::Tenancy::UpdateBranch.call(branch:, **attributes)
         changed = updated.saved_changes.keys - %w[updated_at]
+        # A request that changes nothing is not audited.
+        next updated if changed.empty?
+
         Audit.record(action: "branch.updated", subject: updated, before:, after: updated.attributes.slice(*AUDITED_FIELDS),
                      metadata: { "changed" => changed })
         updated
