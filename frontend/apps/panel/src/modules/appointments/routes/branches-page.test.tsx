@@ -446,6 +446,24 @@ describe("Sucursales en el celular (360 px)", () => {
     );
   });
 
+  it("guardar los datos vuelve a leer el contexto, que lleva el nombre de la sucursal en uso", async () => {
+    const backend = editorBackend();
+    const { user } = await renderApp({ route: `/branches/${ids.branchA}?form=edit` });
+    const form = await screen.findByRole("dialog", { name: "Datos de la sucursal" });
+    await user.clear(within(form).getByLabelText("Nombre"));
+    await user.type(within(form).getByLabelText("Nombre"), "Sucursal Central");
+    await waitFor(() => expect(backend.patched).toEqual([]));
+    const meReads: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (new URL(request.url).pathname === "/api/v1/me") meReads.push(request.url);
+    });
+    await user.click(within(form).getByRole("button", { name: "Guardar datos" }));
+
+    await waitFor(() => expect(backend.patched).toHaveLength(1));
+    await waitFor(() => expect(meReads.length).toBeGreaterThan(0));
+    server.events.removeAllListeners();
+  });
+
   it("sin platform.branch.update el detalle no ofrece «Editar datos»", async () => {
     editorBackend(MANAGER_PERMISSIONS);
     await renderApp({ route: `/branches/${ids.branchA}` });
