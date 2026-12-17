@@ -548,6 +548,8 @@ test("AC16/AC12/AC13/AC1: crea el profesional, usa el horario de la sucursal y s
       .getByRole("row")
       .filter({ has: page.getByRole("button", { name: `Ver ${professionalName}` }) });
     await expect(row).toHaveAttribute("aria-current", "true");
+    // Measured once the absences have loaded: their placeholder is taller than the empty list.
+    await expect(card.getByText("No hay ausencias registradas.")).toBeVisible();
     const box = (await card.boundingBox())!;
     expect(box.height, "compact: as tall as its content").toBeLessThan(600);
     await settledShot(page, testInfo, "m2.10-01-catalogo-profesional-detalle");
@@ -596,7 +598,7 @@ test("AC3 y regresión: el detalle del servicio resalta su fila; el modal de ser
   expect(problems).toEqual([]);
 });
 
-test("AC2/AC15: un recurso sin franjas dice «Sin horario» y su modal edita el horario en lista", async ({
+test("AC2/AC15: un recurso sin franjas sigue el horario de la sucursal y su modal edita el horario en lista", async ({
   page,
 }, testInfo) => {
   const problems = watch(page);
@@ -609,10 +611,11 @@ test("AC2/AC15: un recurso sin franjas dice «Sin horario» y su modal edita el 
     await page.getByRole("button", { name: "Ver Sillón 1" }).click();
     const card = page.getByRole("complementary", { name: "Sillón 1" });
     const week = card.getByRole("region", { name: "Horario semanal" });
-    await expect(week.getByText("Sin horario", { exact: true })).toBeVisible();
-    await expect(week.getByText("Cerrado")).toHaveCount(0);
-    await expect(week.getByRole("term")).toHaveCount(0);
-    await settledShot(page, testInfo, "m2.10-02-catalogo-recurso-sin-horario");
+    // Without slots of its own a resource follows the branch's week, which the card shows.
+    await expect(card.getByText("Sigue el horario de la sucursal")).toBeVisible();
+    await expect(week.getByRole("term").first()).toBeVisible();
+    await expect(card.getByText("Sin horario", { exact: true })).toHaveCount(0);
+    await settledShot(page, testInfo, "m2.10-02-catalogo-recurso-sigue-la-sucursal");
 
     await card.getByRole("button", { name: "Editar recurso" }).click();
     const dialog = page.getByRole("dialog", { name: "Sillón 1" });
@@ -677,10 +680,14 @@ test("AC18/AC17: la ficha del cliente nuevo y, con citas, la ficha completa", as
     await expect(history.getByRole("link", { name: "Agendar cita" })).toBeVisible();
     await expect(history.getByRole("tablist")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Resumen de citas" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Aceptó por/ })).toHaveCount(0);
-    await expect(page.getByText("Completar la ficha")).toHaveCount(0);
+    // Without consent the reminders card offers to register it; by email only once the customer has one.
+    const newReminders = page.getByRole("region", { name: "Recordatorios" });
+    await expect(newReminders.getByRole("button", { name: "Aceptó por WhatsApp" })).toBeEnabled();
+    await expect(newReminders.getByRole("button", { name: "Aceptó por correo" })).toBeDisabled();
+    await expect(page.getByRole("region", { name: "Completar la ficha" })).toBeVisible();
     await expect(page.getByText("Sin recordatorios", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Agregar correo/ })).toBeVisible();
+    // The header chip; the checklist offers the same as an optional step.
+    await expect(page.getByRole("button", { name: "Agregar correo", exact: true })).toBeVisible();
     await settledShot(page, testInfo, "m2.10-18-ficha-cliente-nuevo");
 
     // Three appointments on the next working day; one is cancelled, which makes it a past one.
@@ -735,7 +742,9 @@ test("AC18/AC17: la ficha del cliente nuevo y, con citas, la ficha completa", as
     const notes = page.getByRole("region", { name: "Notas del negocio" });
     await expect(notes.getByRole("button", { name: "Editar notas" })).toBeVisible();
     const reminders = page.getByRole("region", { name: "Recordatorios" });
-    await expect(reminders.getByText("Sin consentimiento")).toHaveCount(2);
+    await expect(
+      reminders.getByText("No recibe recordatorios hasta que acepte recibirlos."),
+    ).toBeVisible();
     await settledShot(page, testInfo, "m2.10-17a-ficha-cliente-proximas");
 
     await tabs.getByRole("tab", { name: "Pasadas · 1" }).click();

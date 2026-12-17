@@ -1,8 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   brandSession,
   computedContrast,
   restoreDemoBranding,
+  restoreSeededBookingBranding,
   shot,
   signIn,
   solidPng,
@@ -11,10 +12,15 @@ import {
 } from "../tests/helpers";
 
 // UI QA smoke for the company brand. It writes to salon-estilo and restores the demo brand (and removes the uploaded
-// logo) at the end, even on failure.
+// logo) at the end, even on failure. The logo on the public page (AC3) needs a company with one: salon-estilo has no
+// appointments module by design, so AC3 uploads to barberia-guegu and puts it back as seeded (no brand, no images).
 test.describe.configure({ mode: "serial" });
 
 const MARTA = "marta@salud-estilo.ceiba.test";
+const BOOKING_MANAGER = "empresa@barberia-guegu.ceiba.test";
+const BOOKING_SLUG = "barberia-guegu";
+// The server caches the public page for 30 s, so a new logo may take that long to show; the rest is margin.
+const PUBLIC_PAGE_CACHE_WAIT_MS = 45_000;
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegación principal" });
 const save = (page: Page) => page.getByRole("button", { name: "Guardar cambios" }).click();
 const logoInput = (page: Page) => page.locator('input[type="file"]').first();
@@ -24,17 +30,48 @@ async function openBranding(page: Page) {
   await expect(page.getByRole("heading", { name: "Marca de la empresa" })).toBeVisible();
 }
 
-let cleanup: Page;
+/** Signs in as `email` in a fresh context and puts that company's brand back. */
+async function restoreAs(
+  browser: Browser,
+  email: string,
+  restore: (page: Page, session: BrandSession) => Promise<void>,
+) {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await signIn(page, email);
+    await expect(nav(page)).toBeVisible();
+    await restore(page, await brandSession(page));
+  } finally {
+    await context.close();
+  }
+}
 
-test.beforeAll(async ({ browser }) => {
-  cleanup = await (await browser.newContext()).newPage();
-});
+/**
+ * Restores the barbershop and waits for its public page to drop the logo: the cached page would otherwise point the next
+ * smoke at the image just deleted (a 404) until it expires.
+ */
+async function restoreBookingCompany(page: Page, session: BrandSession) {
+  await restoreSeededBookingBranding(page, session);
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get(`/api/public/v1/c/${BOOKING_SLUG}`);
+        return (await response.json()).data.branding.assets.logo;
+      },
+      { timeout: PUBLIC_PAGE_CACHE_WAIT_MS, intervals: [2_000] },
+    )
+    .toBeNull();
+}
 
-test.afterAll(async () => {
-  await signIn(cleanup, MARTA);
-  await expect(nav(cleanup)).toBeVisible();
-  await restoreDemoBranding(cleanup, await brandSession(cleanup));
-  await cleanup.context().close();
+// Each company is restored on its own, so a failure restoring one never leaves the other with the smoke's images.
+test.afterAll(async ({ browser }) => {
+  test.setTimeout(PUBLIC_PAGE_CACHE_WAIT_MS + 30_000);
+  try {
+    await restoreAs(browser, MARTA, restoreDemoBranding);
+  } finally {
+    await restoreAs(browser, BOOKING_MANAGER, restoreBookingCompany);
+  }
 });
 
 test("AC1: #FFFF00 deja texto oscuro con contraste >= 4.5 y anillo de foco canopy-500", async ({
@@ -88,7 +125,9 @@ test("AC3: un logo reemplazado se ve tras recargar sin limpiar la caché", async
   page,
   context,
 }, testInfo) => {
-  await signIn(page, MARTA);
+  // Each logo may wait out the public page's cache.
+  test.setTimeout(2 * PUBLIC_PAGE_CACHE_WAIT_MS + 30_000);
+  await signIn(page, BOOKING_MANAGER);
   await expect(nav(page)).toBeVisible();
   await openBranding(page);
 
@@ -101,10 +140,13 @@ test("AC3: un logo reemplazado se ve tras recargar sin limpiar la caché", async
   await expect(page.getByText("Marca guardada").first()).toBeVisible();
 
   const booking = await context.newPage();
-  await booking.goto("/c/salon-estilo");
   // The logo is decorative (the company name is written next to it), so it is found by place, not by name.
   const logo = booking.locator("header img");
-  await expect(logo).toBeVisible();
+  await booking.goto(`/c/${BOOKING_SLUG}`);
+  await expect(async () => {
+    await booking.reload();
+    await expect(logo).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: PUBLIC_PAGE_CACHE_WAIT_MS });
   const before = await logo.getAttribute("src");
   await shot(booking, testInfo, "ac3-1-logo-a");
 
@@ -117,10 +159,12 @@ test("AC3: un logo reemplazado se ve tras recargar sin limpiar la caché", async
   await save(page);
   await expect(page.getByText("Marca guardada").first()).toBeVisible();
 
-  await booking.reload();
-  const after = await logo.getAttribute("src");
-  expect(after).not.toBeNull();
-  expect(after).not.toBe(before);
+  await expect(async () => {
+    await booking.reload();
+    const after = await logo.getAttribute("src", { timeout: 2_000 });
+    expect(after).not.toBeNull();
+    expect(after).not.toBe(before);
+  }).toPass({ timeout: PUBLIC_PAGE_CACHE_WAIT_MS });
   await expect
     .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);

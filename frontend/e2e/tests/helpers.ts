@@ -126,21 +126,47 @@ export async function brandSession(page: Page): Promise<BrandSession> {
 export const brandingUrl = ({ organizationId, companyId }: BrandSession) =>
   `/api/v1/organizations/${organizationId}/companies/${companyId}/branding`;
 
-/** Puts salon-estilo's demo brand back (colors, font, name, tagline) and drops any uploaded image. */
-export async function restoreDemoBranding(page: Page, session: BrandSession) {
+const BRAND_TEXT_FIELDS = [
+  "brand_name",
+  "tagline",
+  "primary_color",
+  "secondary_color",
+  "accent_color",
+  "font_choice",
+] as const;
+type BrandTexts = Record<(typeof BRAND_TEXT_FIELDS)[number], string>;
+
+/** Writes every text field of the brand ("" clears one) and drops every uploaded image. */
+async function resetBranding(page: Page, session: BrandSession, texts: BrandTexts) {
   const form = new FormData();
-  form.append("brand_name", "Salón Estilo");
-  form.append("tagline", "Su estilo, su momento");
-  form.append("primary_color", "#8B2F5C");
-  form.append("secondary_color", "#F4E4EC");
-  form.append("accent_color", "#C8873A");
-  form.append("font_choice", "nunito");
+  for (const field of BRAND_TEXT_FIELDS) form.append(field, texts[field]);
   for (const file of ["logo", "banner", "favicon"]) form.append("remove[]", file);
   const response = await page.request.patch(brandingUrl(session), {
     headers: { "X-CSRF-Token": session.csrf },
     multipart: form,
   });
-  expect(response.ok(), `restoring the demo brand answered ${response.status()}`).toBe(true);
+  expect(response.ok(), `restoring a seeded brand answered ${response.status()}`).toBe(true);
+}
+
+/** Puts salon-estilo's demo brand back (colors, font, name, tagline) and drops any uploaded image. */
+export async function restoreDemoBranding(page: Page, session: BrandSession) {
+  await resetBranding(page, session, {
+    brand_name: "Salón Estilo",
+    tagline: "Su estilo, su momento",
+    primary_color: "#8B2F5C",
+    secondary_color: "#F4E4EC",
+    accent_color: "#C8873A",
+    font_choice: "nunito",
+  });
+}
+
+/**
+ * Puts barberia-guegu, the demo company with a public booking page, back as seeded: no brand at all and no images. The
+ * state is fixed rather than read at run time, so a run killed before its cleanup does not become the next "before".
+ */
+export async function restoreSeededBookingBranding(page: Page, session: BrandSession) {
+  const texts = Object.fromEntries(BRAND_TEXT_FIELDS.map((field) => [field, ""])) as BrandTexts;
+  await resetBranding(page, session, texts);
 }
 
 /**

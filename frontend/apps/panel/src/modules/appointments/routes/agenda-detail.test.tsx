@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 import {
   PROFESSIONAL_PERMISSIONS,
@@ -8,9 +9,14 @@ import {
 } from "../../../test/agenda-backend";
 import { branch, ids, meFixture } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { catalogKeys } from "../api/catalog";
 import { server, signedInBackend } from "../../../test/server";
 
 const route = "/agenda?date=2026-11-18";
+// Long enough for the cards to be drawn before the hours arrive, as happens on a slow runner.
+const LATE_HOURS_MS = 300;
+// The hours start 200 ms after the appointments and answer LATE_HOURS_MS later: the default 1 s is tight on a slow runner.
+const HOURS_TIMEOUT_MS = 3_000;
 const centro = branch(ids.branchA, ids.companyA, "Sucursal Centro");
 const ana = { id: "c1", full_name: "Ana Ruiz", phone_e164: "+50588123456" };
 // 9:00 to 10:00 a. m. in America/Managua, with Luis Pérez.
@@ -45,6 +51,22 @@ async function openDetail() {
   fireEvent.click(card);
   await new Promise((resolve) => setTimeout(resolve, 50));
   return { card, panel: await screen.findByRole("complementary", { name: "Ana Ruiz" }) };
+}
+
+/**
+ * Waits for the agenda's hours: the branch's week and each column's hours and absences load once the screen is idle after
+ * the appointments (200 ms later in jsdom, which has no requestIdleCallback), and drawing them rebuilds the grid and
+ * replaces its cards. `isFetching() === 0` alone is not enough: it already holds before those queries start.
+ */
+async function hoursLoaded(app: Awaited<ReturnType<typeof renderApp>>["app"]) {
+  const schedule = catalogKeys.schedule(ids.orgA, ids.companyA, ids.branchA);
+  await waitFor(
+    () => {
+      expect(app.queryClient.getQueryState(schedule)?.status).toBe("success");
+      expect(app.queryClient.isFetching()).toBe(0);
+    },
+    { timeout: HOURS_TIMEOUT_MS },
+  );
 }
 
 /** The panel's facts as label → value pairs, in order. */
@@ -241,8 +263,18 @@ describe("Detalle de la cita como en el prototipo", () => {
       customers: [ana],
       services,
     });
-    const { user } = await renderApp({ route });
+    // Returns nothing, so after the delay the request falls through to the agenda backend's handler.
+    server.use(
+      http.get(/\/schedule$/, async () => {
+        await delay(LATE_HOURS_MS);
+      }),
+    );
+    const { app, user } = await renderApp({ route });
 
+    // The card is drawn before the hours (the delay above): opened now, it would be replaced while the detail is open,
+    // so it is opened, and looked up again, once they are drawn.
+    await screen.findByRole("button", { name: /^Ana Ruiz, / });
+    await hoursLoaded(app);
     // A pointer click focuses the card before opening it; jsdom's synthetic click does not.
     const card = await screen.findByRole("button", { name: /^Ana Ruiz, / });
     card.focus();
@@ -256,6 +288,9 @@ describe("Detalle de la cita como en el prototipo", () => {
     await waitFor(() =>
       expect(screen.queryByRole("complementary", { name: "Ana Ruiz" })).toBeNull(),
     );
+    // Asserted after the hours on purpose: if the card were opened before them, the redraw would land before this
+    // check and fail every time, not only on a slow runner.
+    await hoursLoaded(app);
     const again = await screen.findByRole("button", { name: /^Ana Ruiz, / });
     expect(again.getAttribute("aria-current")).toBeNull();
     expect(document.activeElement).toBe(again);
