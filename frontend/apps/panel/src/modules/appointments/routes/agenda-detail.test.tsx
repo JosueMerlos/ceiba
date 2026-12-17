@@ -56,7 +56,7 @@ async function openDetail() {
 /**
  * Waits for the agenda's hours: the branch's week and each column's hours and absences load once the screen is idle after
  * the appointments (200 ms later in jsdom, which has no requestIdleCallback), and drawing them rebuilds the grid and
- * replaces its cards.
+ * replaces its cards. `isFetching() === 0` alone is not enough: it already holds before those queries start.
  */
 async function hoursLoaded(app: Awaited<ReturnType<typeof renderApp>>["app"]) {
   const schedule = catalogKeys.schedule(ids.orgA, ids.companyA, ids.branchA);
@@ -263,6 +263,7 @@ describe("Detalle de la cita como en el prototipo", () => {
       customers: [ana],
       services,
     });
+    // Returns nothing, so after the delay the request falls through to the agenda backend's handler.
     server.use(
       http.get(/\/schedule$/, async () => {
         await delay(LATE_HOURS_MS);
@@ -270,7 +271,8 @@ describe("Detalle de la cita como en el prototipo", () => {
     );
     const { app, user } = await renderApp({ route });
 
-    // Opened before the hours are drawn, the card would be replaced while the detail is open. It is looked up after.
+    // The card is drawn before the hours (the delay above): opened now, it would be replaced while the detail is open,
+    // so it is opened, and looked up again, once they are drawn.
     await screen.findByRole("button", { name: /^Ana Ruiz, / });
     await hoursLoaded(app);
     // A pointer click focuses the card before opening it; jsdom's synthetic click does not.

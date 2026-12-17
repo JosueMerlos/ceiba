@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  brandingUrl,
   brandSession,
   computedContrast,
   horizontalOverflow,
+  restoreSeededBookingBranding,
   shot,
   signIn,
   watch,
@@ -15,20 +15,11 @@ import {
 //   - each style, saved and opened on the public booking page, keeps white text on its primary and the brand's own
 //     focus ring (no contrast correction).
 // It only READS salon-estilo (nothing is saved there). It WRITES the text fields of barberia-guegu's brand, the company
-// with a public booking page, and afterAll puts its seed state back (no brand at all) even when an assertion fails;
-// its images are never touched.
+// with a public booking page, and afterAll puts its seed state back (no brand at all, no images) even when an
+// assertion fails.
 const OWNER = "marta@salud-estilo.ceiba.test";
 const BOOKING_MANAGER = "empresa@barberia-guegu.ceiba.test";
 const SLUG = "barberia-guegu";
-// The seed state, fixed rather than read at run time: a run killed before afterAll must not become the next "before".
-const SEED_BRAND_FIELDS = [
-  "brand_name",
-  "tagline",
-  "primary_color",
-  "secondary_color",
-  "accent_color",
-  "font_choice",
-] as const;
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 360, height: 800 };
 const STYLES = {
@@ -45,14 +36,7 @@ test.afterAll(async ({ browser }) => {
   const manager = await browser.newPage();
   await signIn(manager, BOOKING_MANAGER);
   await expect(manager.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
-  const session = await brandSession(manager);
-  const form = new FormData();
-  for (const field of SEED_BRAND_FIELDS) form.append(field, "");
-  const response = await manager.request.patch(brandingUrl(session), {
-    headers: { "X-CSRF-Token": session.csrf },
-    multipart: form,
-  });
-  expect(response.ok()).toBe(true);
+  await restoreSeededBookingBranding(manager, await brandSession(manager));
   await manager.close();
 });
 
