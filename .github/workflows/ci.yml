@@ -125,7 +125,8 @@ jobs:
 
   backend-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # RSpec alone takes ~10 min (about 4,350 examples) and runners vary up to ~14 min; 15 cancelled healthy runs.
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:18.6-trixie
