@@ -288,7 +288,8 @@ describe("Detalle de la cita como en el prototipo", () => {
     await waitFor(() =>
       expect(screen.queryByRole("complementary", { name: "Ana Ruiz" })).toBeNull(),
     );
-    // The focus must still be on the card once the hours have been drawn, however slow the runner is.
+    // Asserted after the hours on purpose: if the card were opened before them, the redraw would land before this
+    // check and fail every time, not only on a slow runner.
     await hoursLoaded(app);
     const again = await screen.findByRole("button", { name: /^Ana Ruiz, / });
     expect(again.getAttribute("aria-current")).toBeNull();
