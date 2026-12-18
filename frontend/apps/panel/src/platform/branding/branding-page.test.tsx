@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { API, brandingFixture, company, ids, meFixture, problem } from "../../test/fixtures";
 import { renderApp } from "../../test/render-app";
-import { phoneScreen } from "../../test/screen-size";
+import { phoneScreen, rotatingScreen } from "../../test/screen-size";
 import { server, signedInBackend } from "../../test/server";
 
 const PERMISSION = "platform.branding.update";
@@ -23,7 +23,7 @@ const stubBranding = (body = brandingFixture()) =>
     http.get(`${API}/api/public/v1/c/salon-estilo/branding`, () => HttpResponse.json(body)),
   );
 
-const preview = () => screen.getByRole("region", { name: "Vista previa de la marca" });
+const preview = () => screen.getByRole("region", { name: "Vista previa de la reserva" });
 const scope = () => preview().querySelector<HTMLElement>("[data-brand-scope]")!;
 
 let created = 0;
@@ -46,7 +46,7 @@ describe("pantalla de marca", () => {
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
 
-    expect(await screen.findByRole("heading", { name: "Marca de la empresa" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Marca" })).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: "Navegación principal" });
     expect(within(nav).getByRole("link", { name: "Marca" })).toBeTruthy();
 
@@ -59,7 +59,7 @@ describe("pantalla de marca", () => {
     expect(scope().style.getPropertyValue("--ring")).toBe("var(--palette-canopy-500)");
     expect(screen.getByText(/el texto se mostrará oscuro para que se lea/i)).toBeTruthy();
     expect(screen.getByText(/borde de foco usará el verde de Ceiba/i)).toBeTruthy();
-    expect(within(preview()).getByText("Reservar cita")).toBeTruthy();
+    expect(within(preview()).getByText("Continuar")).toBeTruthy();
   });
 
   it("avisa cuando un tono medio no admite texto legible y la vista previa usa el color de la plataforma", async () => {
@@ -67,7 +67,7 @@ describe("pantalla de marca", () => {
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
 
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
     await user.type(screen.getByLabelText("Color principal"), "#777777");
 
     expect(scope().style.getPropertyValue("--brand-primary")).toBe("");
@@ -122,7 +122,7 @@ describe("pantalla de marca", () => {
     await user.type(await screen.findByLabelText("Nombre comercial"), "Salón Estilo");
     await user.type(screen.getByLabelText("Color principal"), "#8B2F5C");
 
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
 
     await waitFor(() => expect(received).toBeDefined());
     expect(received!.csrf).toBe("csrf-de-prueba");
@@ -150,7 +150,7 @@ describe("pantalla de marca", () => {
     const { user } = await renderApp({ route: ROUTE });
     await user.upload(await screen.findByLabelText("Logo"), png("svg-as.png"));
 
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("El archivo no es una imagen PNG, JPG o WebP.");
@@ -170,7 +170,7 @@ describe("pantalla de marca", () => {
     const { user } = await renderApp({ route: ROUTE });
     await user.upload(await screen.findByLabelText("Logo"), png());
 
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe(
@@ -187,7 +187,7 @@ describe("pantalla de marca", () => {
     const { user } = await renderApp({ route: ROUTE });
     await user.type(await screen.findByLabelText("Nombre comercial"), "Salón");
 
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe(
@@ -209,7 +209,7 @@ describe("pantalla de marca", () => {
     const big = new File([new Uint8Array(200 * 1024 + 1)], "favicon.png", { type: "image/png" });
     await user.upload(await screen.findByLabelText("Ícono de pestaña"), big);
 
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("El archivo pesa demasiado. Elija uno más liviano.");
@@ -225,7 +225,7 @@ describe("pantalla de marca", () => {
     const { user } = await renderApp({ route: ROUTE });
     await user.type(await screen.findByLabelText("Color de acento"), "#12");
 
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Use el formato #RRGGBB, por ejemplo #1D6C4E.",
@@ -252,13 +252,13 @@ describe("pantalla de marca", () => {
       }),
     );
     const { user } = await renderApp({ route: ROUTE });
-    await user.click(await screen.findByRole("button", { name: "Quitar Logo" }));
+    await user.click(await screen.findByRole("button", { name: "Quitar logo" }));
     await user.upload(screen.getByLabelText("Banner"), png("a.png"));
     await user.upload(screen.getByLabelText("Banner"), png("b.png"));
-    await user.click(screen.getByRole("button", { name: "Quitar Banner" }));
+    await user.click(screen.getByRole("button", { name: "Quitar banner" }));
 
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview-1");
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
 
     await waitFor(() => expect(form).toBeDefined());
     expect(form!.getAll("remove[]")).toEqual(["logo"]);
@@ -266,48 +266,7 @@ describe("pantalla de marca", () => {
     expect(form!.has("banner")).toBe(false);
   });
 
-  it("el panel de edición se contrae y se expande con aria-expanded", async () => {
-    manager();
-    stubBranding();
-    const { user } = await renderApp({ route: ROUTE });
-    const toggle = await screen.findByRole("button", { name: "Ocultar el panel de edición" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-
-    await user.click(toggle);
-
-    const collapsed = screen.getByRole("button", { name: "Mostrar el panel de edición" });
-    expect(collapsed.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("textbox", { name: "Nombre comercial" })).toBeNull();
-  });
-
-  it("el panel vive en la columna contextual: se cierra desde su botón y conserva lo escrito, el archivo y los errores al reabrirlo", async () => {
-    manager();
-    stubBranding();
-    const { user } = await renderApp({ route: ROUTE });
-    const panel = () => screen.queryByRole("complementary", { name: "Personalizar" });
-    await user.type(await screen.findByLabelText("Color principal"), "#12");
-    await user.upload(screen.getByLabelText("Logo"), png());
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
-    expect(await screen.findByText("Use el formato #RRGGBB, por ejemplo #1D6C4E.")).toBeTruthy();
-
-    await user.click(within(panel()!).getByRole("button", { name: "Cerrar el panel de edición" }));
-
-    expect(panel()).toBeNull();
-    expect(
-      screen
-        .getByRole("button", { name: "Mostrar el panel de edición" })
-        .getAttribute("aria-expanded"),
-    ).toBe("false");
-    expect(within(preview()).getByAltText("Logo de Salon Estilo")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "Mostrar el panel de edición" }));
-
-    expect((screen.getByLabelText("Color principal") as HTMLInputElement).value).toBe("#12");
-    expect(screen.getByText("Use el formato #RRGGBB, por ejemplo #1D6C4E.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Quitar Logo" })).toBeTruthy();
-  });
-
-  it("pulsar Enter en un campo del panel guarda la marca", async () => {
+  it("pulsar Enter en un campo guarda la marca", async () => {
     manager();
     stubBranding();
     let received: FormData | undefined;
@@ -326,6 +285,176 @@ describe("pantalla de marca", () => {
   });
 });
 
+describe("disposición del tablero", () => {
+  const notice = /El texto blanco se lee bien sobre el color principal/;
+  const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+  const saved = () =>
+    brandingFixture({
+      brand_name: "Barbería El Güegüense",
+      tagline: "Tradición y oficio desde 1968",
+      primary_color: "#1D4F7A",
+    });
+
+  it("las secciones van en orden, con la vista previa de la reserva al final", async () => {
+    manager();
+    stubBranding();
+    await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { level: 1, name: "Marca" });
+
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual([
+      "Empresa",
+      "Estilo",
+      "Colores",
+      "Fuente",
+      "Logo",
+      "Banner",
+      "Ícono de pestaña",
+      "Vista previa de la reserva",
+    ]);
+    expect(screen.getByText("Configuración")).toBeTruthy();
+  });
+
+  it("la vista previa es la primera pantalla de la reserva, con iniciales de la primera y la última palabra", async () => {
+    manager();
+    stubBranding(saved());
+    await renderApp({ route: ROUTE });
+    await screen.findByRole("heading", { level: 1, name: "Marca" });
+
+    const sample = within(preview());
+    expect(sample.getByText("BG")).toBeTruthy();
+    expect(sample.getByText("Barbería El Güegüense")).toBeTruthy();
+    expect(sample.getByText("Tradición y oficio desde 1968")).toBeTruthy();
+    expect(sample.getByText("¿Qué se quiere hacer?")).toBeTruthy();
+    expect(sample.getByText(/^40\smin · C\$250\.00$/)).toBeTruthy();
+    expect(sample.getByText(/^45\smin · C\$300\.00$/)).toBeTruthy();
+    expect(sample.getByText("Ver aviso de privacidad")).toBeTruthy();
+  });
+
+  it("las iniciales de la fila Logo usan los colores que se están editando, con texto oscuro si hace falta", async () => {
+    manager();
+    stubBranding(saved());
+    const { user } = await renderApp({ route: ROUTE });
+    const primary = await screen.findByLabelText("Color principal");
+    await user.clear(primary);
+    await user.type(primary, "#FFFF00");
+
+    const mark = document.querySelector<HTMLElement>("[data-slot=brand-mark]")!;
+    expect(mark.textContent).toBe("BG");
+    expect(mark.style.backgroundColor).toBe("rgb(255, 255, 0)");
+    expect(mark.style.color).toBe("var(--palette-kapok-900)");
+  });
+
+  it("avisa que el texto blanco se lee bien solo cuando el principal lleva texto blanco", async () => {
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    const primary = await screen.findByLabelText("Color principal");
+    expect(within(preview()).getByRole("status").textContent).toMatch(notice);
+
+    await user.type(primary, "#FFFF00");
+    expect(within(preview()).getByRole("status").textContent).not.toMatch(notice);
+
+    await user.clear(primary);
+    await user.type(primary, "#777777");
+    expect(within(preview()).getByRole("status").textContent).not.toMatch(notice);
+
+    await user.clear(primary);
+    await user.type(primary, "#6B2D5C");
+    expect(within(preview()).getByRole("status").textContent).toMatch(notice);
+  });
+
+  it("«Descartar cambios» vuelve a lo guardado (textos, estilo, archivos y errores) sin enviar nada ni perder el foco", async () => {
+    manager();
+    stubBranding(
+      brandingFixture({
+        brand_name: "Salón",
+        assets: {
+          logo: { x1: "/api/storage/logo1.webp", x2: "/api/storage/logo2.webp" },
+          banner: null,
+          favicon: null,
+        },
+      }),
+    );
+    const patch = vi.fn();
+    server.use(http.patch(brandingUrl, () => (patch(), HttpResponse.json(brandingFixture()))));
+    const { user } = await renderApp({ route: ROUTE });
+    await user.type(await screen.findByLabelText("Nombre comercial"), " Nuevo");
+    await user.click(screen.getByRole("radio", { name: "Ciruela" }));
+    await user.click(screen.getByRole("button", { name: "Quitar logo" }));
+    await user.upload(screen.getByLabelText("Banner"), png());
+    await user.type(screen.getByLabelText("Color de acento"), "{Backspace}");
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+
+    const discard = screen.getByRole("button", { name: "Descartar cambios" });
+    await user.click(discard);
+
+    expect(value("Nombre comercial")).toBe("Salón");
+    expect(value("Color principal")).toBe("");
+    expect((screen.getByRole("radio", { name: /^Figtree/ }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(screen.getByRole("button", { name: "Quitar logo" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Quitar banner" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(patch).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(discard);
+    expect(discard.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("adversarial: tras guardar, descartar vuelve a lo recién guardado y no a lo anterior", async () => {
+    manager();
+    stubBranding(brandingFixture({ brand_name: "Salón" }));
+    server.use(
+      http.patch(brandingUrl, () =>
+        HttpResponse.json(brandingFixture({ brand_name: "Salón Nuevo" })),
+      ),
+    );
+    const { user } = await renderApp({ route: ROUTE });
+    await user.type(await screen.findByLabelText("Nombre comercial"), " Nuevo");
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
+    expect(await screen.findByText("Marca guardada")).toBeTruthy();
+
+    await user.type(screen.getByLabelText("Nombre comercial"), " Otro");
+    await user.click(screen.getByRole("button", { name: "Descartar cambios" }));
+
+    expect(value("Nombre comercial")).toBe("Salón Nuevo");
+  });
+
+  it("en el celular la pantalla completa lleva las secciones y, debajo, la única vista previa", async () => {
+    phoneScreen();
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+    const form = await screen.findByRole("dialog", { name: "Editar la marca" });
+
+    const titles = within(form)
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(titles.slice(-8, -3)).toEqual(["Empresa", "Estilo", "Colores", "Fuente", "Logo"]);
+    expect(titles.at(-1)).toBe("Vista previa de la reserva");
+    expect(document.querySelectorAll("[data-brand-scope]")).toHaveLength(1);
+  });
+
+  it("adversarial: girar la tableta con la edición abierta no borra lo escrito ni el archivo elegido", async () => {
+    const tablet = rotatingScreen();
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+    await user.type(screen.getByLabelText("Nombre comercial"), "Salón Express");
+    await user.upload(screen.getByLabelText("Logo"), png());
+
+    act(() => tablet.toComputer());
+
+    expect(value("Nombre comercial")).toBe("Salón Express");
+    expect(screen.getByRole("button", { name: "Quitar logo" })).toBeTruthy();
+  });
+});
+
 describe("marca en el celular (360 px)", () => {
   it("la edición va a pantalla completa; salir con cambios pide confirmar y descarta lo escrito", async () => {
     phoneScreen();
@@ -333,11 +462,10 @@ describe("marca en el celular (360 px)", () => {
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
 
-    expect(await screen.findByRole("region", { name: "Vista previa de la marca" })).toBeTruthy();
-    expect(screen.queryByRole("complementary", { name: "Personalizar" })).toBeNull();
+    expect(await screen.findByRole("region", { name: "Vista previa de la reserva" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Editar la marca" }));
 
-    const form = await screen.findByRole("dialog", { name: "Personalizar" });
+    const form = await screen.findByRole("dialog", { name: "Editar la marca" });
     expect(form.getAttribute("data-slot")).toBe("form-screen");
     const field = within(form).getByRole("textbox", { name: "Nombre comercial" });
     const before = (field as HTMLInputElement).value;
@@ -347,14 +475,19 @@ describe("marca en el celular (360 px)", () => {
     await user.click(within(form).getByRole("button", { name: "Cerrar" }));
     const confirm = await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" });
     await user.click(within(confirm).getByRole("button", { name: "Salir sin guardar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personalizar" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Editar la marca" })).toBeNull(),
+    );
 
     await user.click(screen.getByRole("button", { name: "Editar la marca" }));
     expect(
       (
-        within(await screen.findByRole("dialog", { name: "Personalizar" })).getByRole("textbox", {
-          name: "Nombre comercial",
-        }) as HTMLInputElement
+        within(await screen.findByRole("dialog", { name: "Editar la marca" })).getByRole(
+          "textbox",
+          {
+            name: "Nombre comercial",
+          },
+        ) as HTMLInputElement
       ).value,
     ).toBe(before);
   });
@@ -366,12 +499,14 @@ describe("marca en el celular (360 px)", () => {
     const { user, app } = await renderApp({ route: ROUTE });
 
     await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
-    await screen.findByRole("dialog", { name: "Personalizar" });
+    await screen.findByRole("dialog", { name: "Editar la marca" });
     await app.router.navigate(-1);
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personalizar" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Editar la marca" })).toBeNull(),
+    );
     expect(app.router.state.location.pathname).toBe(ROUTE);
-    expect(screen.getByRole("region", { name: "Vista previa de la marca" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Vista previa de la reserva" })).toBeTruthy();
   });
 
   it("con cambios sin guardar, el «Atrás» pide confirmar y al salir descarta y se queda en Marca", async () => {
@@ -381,7 +516,7 @@ describe("marca en el celular (360 px)", () => {
     const { user, app } = await renderApp({ route: ROUTE });
 
     await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
-    const form = await screen.findByRole("dialog", { name: "Personalizar" });
+    const form = await screen.findByRole("dialog", { name: "Editar la marca" });
     const field = within(form).getByRole("textbox", { name: "Nombre comercial" });
     const before = (field as HTMLInputElement).value;
     await user.type(field, " Express");
@@ -389,15 +524,20 @@ describe("marca en el celular (360 px)", () => {
 
     const confirm = await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" });
     await user.click(within(confirm).getByRole("button", { name: "Salir sin guardar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Personalizar" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Editar la marca" })).toBeNull(),
+    );
     expect(app.router.state.location.pathname).toBe(ROUTE);
 
     await user.click(screen.getByRole("button", { name: "Editar la marca" }));
     expect(
       (
-        within(await screen.findByRole("dialog", { name: "Personalizar" })).getByRole("textbox", {
-          name: "Nombre comercial",
-        }) as HTMLInputElement
+        within(await screen.findByRole("dialog", { name: "Editar la marca" })).getByRole(
+          "textbox",
+          {
+            name: "Nombre comercial",
+          },
+        ) as HTMLInputElement
       ).value,
     ).toBe(before);
   });
@@ -425,7 +565,7 @@ describe("estilos sugeridos", () => {
       }),
     );
     const { user } = await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
 
     await user.click(style(/^Ciruela/));
 
@@ -447,7 +587,7 @@ describe("estilos sugeridos", () => {
     manager();
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
     await user.click(style(/^Ciruela/));
 
     const primary = screen.getByLabelText("Color principal");
@@ -462,7 +602,7 @@ describe("estilos sugeridos", () => {
     manager();
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
     await user.click(style(/^Ciruela/));
 
     await user.click(screen.getByRole("radio", { name: /^Nunito/ }));
@@ -482,7 +622,7 @@ describe("estilos sugeridos", () => {
       }),
     );
     await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
 
     await waitFor(() => expect(checkedStyle()).toEqual(["marino"]));
   });
@@ -498,12 +638,12 @@ describe("estilos sugeridos", () => {
       }),
     );
     const { user } = await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
     expect(checkedStyle()).toEqual(["custom"]);
 
     await user.click(style(/^Bosque/));
     expect(font(/^Figtree/)).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
 
     await waitFor(() => expect(received).toBeDefined());
     expect(received!.get("primary_color")).toBe("#1D6C4E");
@@ -517,7 +657,7 @@ describe("estilos sugeridos", () => {
     manager();
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
     await user.click(style(/^Marino/));
 
     await user.click(style(/^Personalizado/));
@@ -530,7 +670,7 @@ describe("estilos sugeridos", () => {
     manager();
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
     await user.click(style(/^Ciruela/));
 
     await user.keyboard("{ArrowDown}");
@@ -544,7 +684,7 @@ describe("estilos sugeridos", () => {
     manager();
     stubBranding(brandingFixture({ primary_color: "#8B2F5C" }));
     const { user } = await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
 
     await user.clear(screen.getByLabelText("Color principal"));
 
@@ -563,7 +703,7 @@ describe("estilos sugeridos", () => {
     manager();
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
     expect(style(/^Personalizado/).disabled).toBe(false);
 
     await user.click(style(/^Bosque/));
@@ -575,7 +715,7 @@ describe("estilos sugeridos", () => {
     manager();
     stubBranding();
     await renderApp({ route: ROUTE });
-    await screen.findByRole("heading", { name: "Marca de la empresa" });
+    await screen.findByRole("heading", { name: "Marca" });
 
     const ciruela = within(styles()).getByRole("radio", { name: "Ciruela" });
     expect(ciruela).toHaveProperty("value", "ciruela");
@@ -590,7 +730,7 @@ describe("estilos sugeridos", () => {
     stubBranding();
     const { user } = await renderApp({ route: ROUTE });
     await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
-    const form = await screen.findByRole("dialog", { name: "Personalizar" });
+    const form = await screen.findByRole("dialog", { name: "Editar la marca" });
 
     await user.click(
       within(within(form).getByRole("group", { name: "Estilo" })).getByRole("radio", {

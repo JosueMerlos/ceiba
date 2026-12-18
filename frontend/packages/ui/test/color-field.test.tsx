@@ -10,6 +10,7 @@ function Controlled({ initial = "" }: { initial?: string }) {
     <ColorField
       aria-label="Color principal"
       pickerLabel="Selector"
+      fallbackColor="var(--palette-canopy-600)"
       value={value}
       onValueChange={setValue}
     />
@@ -44,5 +45,15 @@ describe("ColorField", () => {
 
     expect((screen.getByLabelText("Selector") as HTMLInputElement).value).toBe("#000000");
     expect((screen.getByLabelText("Color principal") as HTMLInputElement).value).toBe("rojo");
+  });
+
+  it("la muestra pinta el color escrito y, mientras no es válido, el de respaldo", async () => {
+    const { container } = render(<Controlled initial="#1D6C4E" />);
+    const swatch = container.querySelector<HTMLElement>("[data-slot=color-swatch]")!;
+    expect(swatch.style.backgroundColor).toBe("rgb(29, 108, 78)");
+
+    await userEvent.type(screen.getByLabelText("Color principal"), "{Backspace}");
+
+    expect(swatch.style.backgroundColor).toBe("var(--palette-canopy-600)");
   });
 });

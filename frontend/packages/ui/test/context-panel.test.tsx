@@ -279,50 +279,5 @@ describe("ContextPanel", () => {
 
       expect(onOpenChange).not.toHaveBeenCalled();
     });
-
-    it("acoplado no recibe el tope de alto ni el ancla de la tarjeta (regresión de Marca)", () => {
-      render(
-        <ContextPanel
-          id="marca"
-          variant="docked"
-          open
-          onOpenChange={() => {}}
-          title="Marca"
-          closeLabel="Cerrar"
-          anchorTop={122}
-        >
-          x
-        </ContextPanel>,
-      );
-
-      const panel = screen.getByRole("complementary", { name: "Marca" });
-      expect(panel.className).not.toContain("max-h-");
-      expect(panel.className).not.toContain("--context-panel-top");
-      expect(panel.style.getPropertyValue("--context-panel-top")).toBe("");
-      expect(classes(panel)).toEqual(expect.arrayContaining(["inset-y-2", "right-2"]));
-    });
-
-    it("acoplado ocupa su columna desde lg, a todo el alto y sin self-start", () => {
-      render(
-        <ContextPanel
-          id="marca"
-          variant="docked"
-          open
-          onOpenChange={() => {}}
-          title="Marca"
-          closeLabel="Cerrar"
-        >
-          x
-        </ContextPanel>,
-      );
-
-      const panel = screen.getByRole("complementary", { name: "Marca" });
-      expect(panel.getAttribute("data-variant")).toBe("docked");
-      expect(classes(panel)).toEqual(
-        expect.arrayContaining(["lg:static", "lg:h-full", "lg:w-80", "lg:shrink-0"]),
-      );
-      expect(panel.className).not.toContain("self-start");
-      expect(panel.className).not.toContain("lg:sticky");
-    });
   });
 });
