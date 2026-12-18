@@ -90,5 +90,43 @@ for (const viewport of [
       expect(await horizontalOverflow(page)).toBe(0);
       await shot(page, testInfo, `mi-cita-${viewport.width}-6-invalido`);
     });
+
+    test("vuelve a la reserva desde la cabecera y con «Reservar otra cita», sin llevar el enlace", async ({
+      page,
+    }, testInfo) => {
+      await bookAndOpen(page, Date.now());
+      const link = page.url();
+      const header = page.getByRole("link", { name: /^Ir a la reserva de / });
+      const again = page.getByRole("link", { name: "Reservar otra cita" });
+
+      // The logo and both lines of text lead there, as one comfortable touch target; the empty rest of the bar does not.
+      const bar = (await page.getByRole("banner").boundingBox())!;
+      await header.focus();
+      await shot(page, testInfo, `mi-cita-${viewport.width}-7-volver`);
+      expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await page.mouse.click(bar.x + bar.width - 8, bar.y + bar.height / 2);
+      await expect(page).toHaveURL(link);
+
+      const leave = async (act: () => Promise<void>) => {
+        const navigation = page.waitForRequest((request) => request.isNavigationRequest());
+        await act();
+        const request = await navigation;
+        await expect(page.getByRole("button", { name: /Corte clásico/ })).toBeVisible();
+        expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(`/c/${SLUG}`);
+        expect((await request.allHeaders()).referer).toBeUndefined();
+        expect(await page.evaluate(() => document.referrer)).toBe("");
+        // A fresh booking: the first step with nothing chosen.
+        await expect(page.getByRole("button", { name: /Corte clásico/ })).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
+      };
+
+      // On the initials, left of the name: the whole block is the link.
+      const name = (await header.boundingBox())!;
+      await leave(() => page.mouse.click(name.x - 20, bar.y + bar.height / 2));
+      await page.goto(link);
+      await leave(() => again.click());
+    });
   });
 }
