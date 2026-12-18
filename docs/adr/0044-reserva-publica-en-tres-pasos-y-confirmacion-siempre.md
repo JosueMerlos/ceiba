@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | aceptada |
-| Fecha | 2026-12-09 (enmendada el 2026-12-15: decisión 13, la reserva en la computadora; y el 2026-12-16: estados dentro de un paso, teléfono y diálogos de la decisión 13) |
+| Fecha | 2026-12-09 (enmendada el 2026-12-15: decisión 13, la reserva en la computadora; y el 2026-12-16: estados dentro de un paso, teléfono y diálogos de la decisión 13; y el 2026-12-17: volver a la reserva desde Mi cita, decisión 11) |
 | Origen | Revisión de diseño previa a F3 en el lienzo del rediseño ([fila «Reserva pública en el celular»](https://claude.ai/artifact/WtdEAxnNRBqKiYPFLY2P4N#artboard-RP-Reserva)), con las respuestas del desarrollador del 2026-12-09 |
 
 ## Contexto
@@ -85,6 +85,10 @@ distinto» y «Después de reservar»), con estas reglas:
       otorga de nuevo, los dos con `source = self_service` (enmienda de M3.04). Hay un bloque por canal (WhatsApp y, si el
       cliente tiene correo, correo). Solo se muestran con un enlace enviado al cliente, no con el de la respuesta de la
       reserva.
+    - **Volver a la reserva** (enmienda del 2026-12-17, arreglo pedido por el desarrollador; el tablero no lo dibuja): en
+      todos los estados la cabecera (logo o iniciales y nombre) lleva a `/c/:slug`, y la vista de la cita tiene «Reservar
+      otra cita» como enlace de texto debajo de la nota de plazo. Al reprogramar, el botón atrás sigue volviendo a la
+      cita. La reserva empieza vacía: ni la URL ni el `Referer` llevan el token.
 12. **Celular primero.** Se diseña a 360 px. La acción principal va fija abajo, con una línea de resumen viva
     (`aria-live`), y las filas deslizables (categorías, profesionales y días) no muestran barra de desplazamiento. Por
     debajo de 1024 px de ancho, esto es todo lo que hay: la computadora se rige por la decisión 13.

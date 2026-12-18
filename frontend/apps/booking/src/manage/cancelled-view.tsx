@@ -3,6 +3,7 @@ import type { ManagedAppointment } from "../api/manage-api";
 import { BookingColumn } from "../booking/booking-column";
 import { CalendarXIcon } from "../booking/icons";
 import { ui } from "../booking/ui";
+import { BookingLink } from "./booking-link";
 import type { ManageContext } from "./manage-app";
 import { appointmentSentence } from "./manage-format";
 import { companyName, ManageHeader } from "./manage-header";
@@ -17,7 +18,7 @@ export function CancelledView({
 }) {
   const { t } = useTranslation("booking");
   return (
-    <BookingColumn header={<ManageHeader page={context.page} subtitle={t("manage.headerView")} />}>
+    <BookingColumn header={<ManageHeader context={context} subtitle={t("manage.headerView")} />}>
       <div role="status" className="flex flex-col items-center gap-4 px-6 pt-12 pb-6 text-center">
         <span className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
           <CalendarXIcon />
@@ -30,9 +31,9 @@ export function CancelledView({
           })}
         </p>
         <p className="m-0 text-[13px] text-muted-foreground">{t("manage.linkSpent")}</p>
-        <a href={`/c/${encodeURIComponent(context.slug)}`} className={`${ui.primary} mt-2`}>
+        <BookingLink slug={context.slug} className={`${ui.primary} mt-2`}>
           {t("manage.bookAnother")}
-        </a>
+        </BookingLink>
       </div>
     </BookingColumn>
   );
