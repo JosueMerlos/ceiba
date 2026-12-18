@@ -1,11 +1,10 @@
-import { ImageIcon } from "lucide-react";
-import type { ChangeEvent, ComponentProps } from "react";
+import type { ChangeEvent, ComponentProps, ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { Button, buttonVariants } from "./button";
 
 interface FileDropProps extends Pick<
   ComponentProps<"input">,
-  "id" | "accept" | "disabled" | "aria-describedby" | "aria-invalid"
+  "ref" | "id" | "accept" | "disabled" | "aria-describedby" | "aria-invalid"
 > {
   /** URL of what is currently chosen or saved (an object URL or a stored image); null = nothing. */
   previewUrl: string | null;
@@ -13,15 +12,18 @@ interface FileDropProps extends Pick<
   chooseLabel: string;
   replaceLabel: string;
   removeLabel: string;
-  emptyLabel: string;
+  /** Drawn in the thumbnail's place when there is no image (initials, an icon). Decorative. */
+  placeholder: ReactNode;
   onSelect: (file: File) => void;
   onRemove: () => void;
   className?: string;
+  /** What the image is: its title, help and error, between the thumbnail and the actions. */
+  children?: ReactNode;
 }
 
 /**
- * Image chooser with a thumbnail. The native file input stays in the tab order (visually hidden) and the visible
- * label shows its focus, so it works by keyboard without a custom widget.
+ * Image chooser as a row: thumbnail, what it is, and its actions. The native file input stays in the tab order (visually
+ * hidden) and the visible label shows its focus, so it works by keyboard without a custom widget.
  */
 function FileDrop({
   previewUrl,
@@ -29,11 +31,12 @@ function FileDrop({
   chooseLabel,
   replaceLabel,
   removeLabel,
-  emptyLabel,
+  placeholder,
   onSelect,
   onRemove,
   className,
   disabled,
+  children,
   ...inputProps
 }: FileDropProps) {
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -46,26 +49,21 @@ function FileDrop({
   return (
     <div
       data-slot="file-drop"
-      className={cn(
-        "flex items-center gap-3 rounded-lg border border-dashed bg-card p-3",
-        className,
-      )}
+      className={cn("flex flex-wrap items-center gap-x-3.5 gap-y-2.5", className)}
     >
-      <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted text-muted-foreground">
+      <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl">
         {previewUrl ? (
           <img src={previewUrl} alt={previewAlt} className="size-full object-contain" />
         ) : (
-          <>
-            <ImageIcon className="size-5" aria-hidden="true" />
-            <span className="sr-only">{emptyLabel}</span>
-          </>
+          placeholder
         )}
       </div>
+      <div className="min-w-0 flex-[1_1_13.75rem]">{children}</div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <label
           className={cn(
-            buttonVariants({ variant: "outline", size: "sm" }),
-            "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+            buttonVariants({ variant: "outline" }),
+            "relative cursor-pointer font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
             disabled && "pointer-events-none opacity-50",
           )}
         >
@@ -79,7 +77,7 @@ function FileDrop({
           {previewUrl ? replaceLabel : chooseLabel}
         </label>
         {previewUrl ? (
-          <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onRemove}>
+          <Button type="button" variant="ghost" disabled={disabled} onClick={onRemove}>
             {removeLabel}
           </Button>
         ) : null}

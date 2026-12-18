@@ -42,7 +42,7 @@ test("dueña: el arranque no trae namespaces de módulo; Marca, Clientes e Impor
   expect([...requested]).toEqual([]);
   await shot(page, testInfo, "01-inicio-sin-namespaces-de-modulo");
 
-  await open(page, "Marca", "Marca de la empresa");
+  await open(page, "Marca", "Marca");
   expect(requested).toContain("branding");
   await shot(page, testInfo, "02-marca");
 

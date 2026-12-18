@@ -6,11 +6,10 @@ import {
   RECEPTION,
   sidePanel,
 } from "../tests/agenda-helpers";
-import { shot, signIn } from "../tests/helpers";
+import { shot } from "../tests/helpers";
 
-// UI QA smoke for the shared layout and fields of the redesign: fixed-height frame, floating context panel, docked
-// panel on the brand screen, and the new date and time fields. Read-only: it opens panels but saves nothing.
-const MARTA = "marta@salud-estilo.ceiba.test";
+// UI QA smoke for the shared layout and fields of the redesign: fixed-height frame, floating context panel
+// and the new date and time fields. Read-only: it opens panels but saves nothing.
 
 const sheet = (page: Page) => page.locator("#contenido-principal");
 const width = async (page: Page) => (await sheet(page).boundingBox())!.width;
@@ -70,22 +69,6 @@ for (const viewport of [
     await shot(page, testInfo, `ac7-hoja-desplazada-${viewport.name}`);
   });
 }
-
-test("Marca conserva el panel acoplado: no tapa la vista previa", async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page, MARTA);
-  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
-  await page.goto("/settings/branding");
-  await expect(page.getByRole("heading", { name: "Marca de la empresa" })).toBeVisible();
-
-  const panel = page.getByRole("complementary", { name: "Personalizar" });
-  await expect(panel).toHaveAttribute("data-variant", "docked");
-  const panelBox = (await panel.boundingBox())!;
-  const sheetBox = (await sheet(page).boundingBox())!;
-  expect(panelBox.x).toBeGreaterThanOrEqual(sheetBox.x + sheetBox.width);
-  expect(await noDocumentScroll(page)).toBe(true);
-  await shot(page, testInfo, "marca-panel-acoplado");
-});
 
 test("campos nuevos: fecha con calendario y hora «9:00 a. m.» sin inputs nativos", async ({
   page,

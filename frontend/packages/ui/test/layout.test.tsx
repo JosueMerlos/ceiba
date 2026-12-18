@@ -222,7 +222,7 @@ describe("AppLayout (marco y hoja)", () => {
         expandLabel="Expandir"
       >
         <PageFrame>
-          <PageHeader title="Agenda" />
+          <PageHeader eyebrow="Citas" title="Agenda" />
           <PageBody>
             <p>Filas</p>
           </PageBody>
@@ -230,6 +230,8 @@ describe("AppLayout (marco y hoja)", () => {
       </AppLayout>,
     );
 
+    const title = screen.getByRole("heading", { level: 1, name: "Agenda" });
+    expect(title.previousElementSibling?.textContent).toBe("Citas");
     const body = screen.getByText("Filas").parentElement!;
     expect(body.getAttribute("data-slot")).toBe("page-body");
     expect(body.className.split(" ")).toEqual(

@@ -38,13 +38,13 @@ test.describe("branding por empresa", () => {
       .getByRole("navigation", { name: "Navegación principal" })
       .getByRole("link", { name: "Marca" })
       .click();
-    await expect(page.getByRole("heading", { name: "Marca de la empresa" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Marca", level: 1 })).toBeVisible();
 
     await page.getByLabel("Color principal", { exact: true }).fill("#FFFF00");
-    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await page.getByRole("button", { name: "Guardar marca" }).click();
     await expect(page.getByText("Marca guardada").first()).toBeVisible();
 
-    const cta = page.getByRole("button", { name: "Reservar cita" });
+    const cta = page.getByRole("button", { name: "Continuar" });
     expect(await computedContrast(cta)).toBeGreaterThanOrEqual(4.5);
 
     const ring = await page.evaluate(() => {
@@ -59,7 +59,7 @@ test.describe("branding por empresa", () => {
     await shot(page, testInfo, "branding-amarillo");
   });
 
-  test("en 1280 × 800 la pantalla de marca no tiene scroll de documento y conserva el panel acoplado", async ({
+  test("en 1280 × 800 la pantalla de marca no tiene scroll de documento: solo se desplaza la hoja", async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -68,9 +68,9 @@ test.describe("branding por empresa", () => {
       .getByRole("navigation", { name: "Navegación principal" })
       .getByRole("link", { name: "Marca" })
       .click();
-    await expect(page.getByRole("heading", { name: "Marca de la empresa" })).toBeVisible();
-    await expect(page.locator("#branding-edit-panel")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Reservar cita" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Marca", level: 1 })).toBeVisible();
+    await expect(page.getByLabel("Nombre comercial")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeVisible();
 
     const scroll = await page.evaluate(() => ({
       scrollHeight: document.scrollingElement!.scrollHeight,

@@ -22,12 +22,12 @@ const BOOKING_SLUG = "barberia-guegu";
 // The server caches the public page for 30 s, so a new logo may take that long to show; the rest is margin.
 const PUBLIC_PAGE_CACHE_WAIT_MS = 45_000;
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegación principal" });
-const save = (page: Page) => page.getByRole("button", { name: "Guardar cambios" }).click();
+const save = (page: Page) => page.getByRole("button", { name: "Guardar marca" }).click();
 const logoInput = (page: Page) => page.locator('input[type="file"]').first();
 
 async function openBranding(page: Page) {
   await page.goto("/settings/branding");
-  await expect(page.getByRole("heading", { name: "Marca de la empresa" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Marca", level: 1 })).toBeVisible();
 }
 
 /** Signs in as `email` in a fresh context and puts that company's brand back. */
@@ -80,15 +80,15 @@ test("AC1: #FFFF00 deja texto oscuro con contraste >= 4.5 y anillo de foco canop
   await signIn(page, MARTA);
   await expect(nav(page)).toBeVisible();
   await nav(page).getByRole("link", { name: "Marca" }).click();
-  await expect(page.getByRole("heading", { name: "Marca de la empresa" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Marca", level: 1 })).toBeVisible();
   await shot(page, testInfo, "ac1-1-pantalla-de-marca");
 
   await page.getByLabel("Color principal", { exact: true }).fill("#FFFF00");
   await expect(page.getByText(/el texto se mostrará oscuro/)).toBeVisible();
-  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page.getByRole("button", { name: "Guardar marca" }).click();
   await expect(page.getByText("Marca guardada").first()).toBeVisible();
 
-  const cta = page.getByRole("button", { name: "Reservar cita" });
+  const cta = page.getByRole("button", { name: "Continuar" });
   const ratio = await computedContrast(cta);
   testInfo.annotations.push({ type: "contraste", description: ratio.toFixed(2) });
   expect(ratio).toBeGreaterThanOrEqual(4.5);

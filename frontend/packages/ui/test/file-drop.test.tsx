@@ -8,7 +8,7 @@ const labels = {
   replaceLabel: "Cambiar imagen",
   removeLabel: "Quitar logo",
   previewAlt: "Vista previa del logo",
-  emptyLabel: "Sin imagen",
+  placeholder: <span>BG</span>,
 };
 const png = new File([new Uint8Array([1])], "logo.png", { type: "image/png" });
 
@@ -26,6 +26,7 @@ describe("FileDrop", () => {
     );
 
     expect(screen.getByText("Elegir imagen")).toBeTruthy();
+    expect(screen.getByText("BG")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Quitar logo" })).toBeNull();
   });
 
@@ -64,6 +65,7 @@ describe("FileDrop", () => {
       "blob:x",
     );
     expect(screen.getByText("Cambiar imagen")).toBeTruthy();
+    expect(screen.queryByText("BG")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Quitar logo" }));
 
     expect(onRemove).toHaveBeenCalledOnce();

@@ -13,6 +13,17 @@ export const FILE_MAX_BYTES: Record<BrandingFile, number> = {
 export const COLOR_FIELDS = ["primaryColor", "secondaryColor", "accentColor"] as const;
 export type ColorField = (typeof COLOR_FIELDS)[number];
 
+// Not --brand-*: on the page root those hold the saved brand.
+const PLATFORM_COLORS: Record<ColorField, string> = {
+  primaryColor: "var(--palette-canopy-600)",
+  secondaryColor: "var(--palette-kapok-100)",
+  accentColor: "var(--palette-sacuanjoche-400)",
+};
+
+/** The color a sample paints: an empty or half-typed one falls back to the platform's, as saving it empty would. */
+export const shownColor = (name: ColorField, value: string): string =>
+  isHexColor(value) ? value : PLATFORM_COLORS[name];
+
 export interface BrandingFormValues {
   brandName: string;
   tagline: string;

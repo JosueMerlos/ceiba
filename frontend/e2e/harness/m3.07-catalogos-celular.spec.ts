@@ -252,10 +252,10 @@ test.describe("360 px", () => {
     await signIn(page, MANAGER);
     await expect(nav(page)).toBeVisible();
     await page.goto("/settings/branding");
-    await expect(page.getByRole("region", { name: "Vista previa de la marca" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Vista previa de la reserva" })).toBeVisible();
     await page.getByRole("button", { name: "Editar la marca" }).click();
 
-    const form = page.getByRole("dialog", { name: "Personalizar" });
+    const form = page.getByRole("dialog", { name: "Editar la marca" });
     await expect(form).toHaveAttribute("data-slot", "form-screen");
     await noHorizontalOverflow(page);
     await shot(page, testInfo, "18-360-marca-pantalla-completa");

@@ -1,30 +1,20 @@
 import {
   BRAND_PRESETS,
   FONT_FAMILIES,
-  isHexColor,
   matchBrandPreset,
   type BrandPreset,
   type BrandPresetId,
 } from "@ceiba/branding";
-import { loadBrandFont } from "@ceiba/branding/react";
 import { useTranslation } from "@ceiba/i18n";
 import { cn } from "@ceiba/ui";
 import { Check } from "lucide-react";
-import { useEffect } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { fromFontField, toFontField, type BrandingFormValues } from "./branding-form";
+import { fromFontField, shownColor, toFontField, type BrandingFormValues } from "./branding-form";
+import { sectionTitle } from "./section-title";
 
 type StyleId = BrandPresetId | "custom";
 /** Primary, secondary and accent, in that order. */
 type BrandColors = readonly [string, string, string];
-
-// An empty or half-typed color falls back to the platform palette, as the preview shows and as saving it empty would.
-// Not --brand-*: on the page root those hold the saved brand.
-const PLATFORM_BRAND: BrandColors = [
-  "var(--palette-canopy-600)",
-  "var(--palette-kapok-100)",
-  "var(--palette-sacuanjoche-400)",
-];
 
 const presetColors = (preset: BrandPreset): BrandColors => [
   preset.primaryColor,
@@ -51,11 +41,6 @@ export function BrandStylePicker() {
       fontChoice: fromFontField(fontChoice),
     }) ?? "custom";
 
-  // Every sample is drawn in its own face, so the on-demand faces are needed as soon as the section shows.
-  useEffect(() => {
-    BRAND_PRESETS.forEach((preset) => void loadBrandFont(preset.fontChoice));
-  }, []);
-
   const apply = (preset: BrandPreset) => {
     const options = { shouldDirty: true, shouldValidate: true };
     form.setValue("primaryColor", preset.primaryColor, options);
@@ -64,21 +49,22 @@ export function BrandStylePicker() {
     form.setValue("fontChoice", toFontField(preset.fontChoice), options);
   };
 
-  const shown = (value: string, index: 0 | 1 | 2) =>
-    isHexColor(value) ? value : PLATFORM_BRAND[index];
   const current: BrandColors = [
-    shown(primaryColor, 0),
-    shown(secondaryColor, 1),
-    shown(accentColor, 2),
+    shownColor("primaryColor", primaryColor),
+    shownColor("secondaryColor", secondaryColor),
+    shownColor("accentColor", accentColor),
   ];
 
   return (
-    <fieldset className="grid gap-2" aria-describedby="branding-style-hint">
-      <legend className="text-sm leading-none font-medium">{t("style.legend")}</legend>
-      <p id="branding-style-hint" className="text-sm text-muted-foreground">
+    <fieldset aria-describedby="branding-style-hint">
+      <legend>
+        <h2 className={sectionTitle}>{t("style.legend")}</h2>
+      </legend>
+      <p id="branding-style-hint" className="mt-0.5 mb-2.5 text-sm text-muted-foreground">
         {t("style.hint")}
       </p>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(11.875rem,1fr))] gap-3">
+      {/* Four in a row or two by two, never three and an orphan. */}
+      <div className="grid gap-3 @min-[25rem]:grid-cols-2 @min-[42rem]:grid-cols-4">
         {BRAND_PRESETS.map((preset) => (
           <StyleOption
             key={preset.id}
@@ -123,7 +109,9 @@ function StyleOption({ id, checked, disabled, onSelect, colors, sampleFont }: St
     <label
       className={cn(
         "relative flex min-h-33 cursor-pointer flex-col has-disabled:cursor-default overflow-hidden rounded-xl border bg-card text-left transition-colors",
-        "has-checked:border-primary has-checked:ring-1 has-checked:ring-primary has-checked:ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+        "has-checked:border-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+        // Drawn over the card: the colored band would cover an inset ring.
+        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] has-checked:after:ring-1 has-checked:after:ring-primary has-checked:after:ring-inset",
       )}
     >
       <input
@@ -140,9 +128,9 @@ function StyleOption({ id, checked, disabled, onSelect, colors, sampleFont }: St
       {sampleFont === null ? (
         <span
           aria-hidden="true"
-          className="flex h-14 items-center gap-2.5 bg-[repeating-linear-gradient(135deg,var(--muted)_0_8px,var(--card)_8px_16px)] px-3"
+          className="flex h-14 items-center gap-2.5 bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--muted)_50%,var(--card))_0_8px,var(--card)_8px_16px)] px-3"
         >
-          <span className="grid size-9 place-items-center rounded-lg border-[1.5px] border-dashed border-border text-base font-bold text-muted-foreground">
+          <span className="grid size-9 place-items-center rounded-lg border-[1.5px] border-dashed border-input text-base font-bold text-muted-foreground">
             {t("style.sample")}
           </span>
           <Swatches colors={colors} />

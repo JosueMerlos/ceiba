@@ -181,7 +181,7 @@ describe("ContextPanel", () => {
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
-  describe("variantes", () => {
+  describe("tarjeta flotante", () => {
     const classes = (element: HTMLElement) => element.className.split(" ");
 
     it("por defecto flota sobre la hoja: posición absoluta, sin ancho propio en el flujo", () => {
@@ -190,7 +190,7 @@ describe("ContextPanel", () => {
       const panel = screen.getByRole("complementary", { name: "Corte de cabello" });
       expect(panel.getAttribute("data-variant")).toBe("floating");
       expect(classes(panel)).toEqual(expect.arrayContaining(["absolute", "right-4", "shadow-lg"]));
-      // A docked column would take width from the sheet in every breakpoint.
+      // A column in the flow would take width from the sheet.
       expect(panel.className).not.toMatch(/(^|\s)(lg:)?(sticky|shrink-0|w-80)(\s|$)/);
       expect(panel.className).not.toMatch(/lg:(sticky|static|w-80|shadow-none)/);
     });
@@ -278,51 +278,6 @@ describe("ContextPanel", () => {
       await user.keyboard("{Escape}");
 
       expect(onOpenChange).not.toHaveBeenCalled();
-    });
-
-    it("acoplado no recibe el tope de alto ni el ancla de la tarjeta (regresión de Marca)", () => {
-      render(
-        <ContextPanel
-          id="marca"
-          variant="docked"
-          open
-          onOpenChange={() => {}}
-          title="Marca"
-          closeLabel="Cerrar"
-          anchorTop={122}
-        >
-          x
-        </ContextPanel>,
-      );
-
-      const panel = screen.getByRole("complementary", { name: "Marca" });
-      expect(panel.className).not.toContain("max-h-");
-      expect(panel.className).not.toContain("--context-panel-top");
-      expect(panel.style.getPropertyValue("--context-panel-top")).toBe("");
-      expect(classes(panel)).toEqual(expect.arrayContaining(["inset-y-2", "right-2"]));
-    });
-
-    it("acoplado ocupa su columna desde lg, a todo el alto y sin self-start", () => {
-      render(
-        <ContextPanel
-          id="marca"
-          variant="docked"
-          open
-          onOpenChange={() => {}}
-          title="Marca"
-          closeLabel="Cerrar"
-        >
-          x
-        </ContextPanel>,
-      );
-
-      const panel = screen.getByRole("complementary", { name: "Marca" });
-      expect(panel.getAttribute("data-variant")).toBe("docked");
-      expect(classes(panel)).toEqual(
-        expect.arrayContaining(["lg:static", "lg:h-full", "lg:w-80", "lg:shrink-0"]),
-      );
-      expect(panel.className).not.toContain("self-start");
-      expect(panel.className).not.toContain("lg:sticky");
     });
   });
 });

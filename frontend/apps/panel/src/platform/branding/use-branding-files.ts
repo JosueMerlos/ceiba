@@ -38,11 +38,11 @@ export function useBrandingFiles() {
     setRemoved((current) => (current.includes(name) ? current : [...current, name]));
   };
 
-  const reset = () => {
+  const reset = useCallback(() => {
     for (const entry of Object.values(latest.current)) URL.revokeObjectURL(entry.url);
     commit({});
     setRemoved([]);
-  };
+  }, [commit]);
 
   useEffect(
     () => () => {

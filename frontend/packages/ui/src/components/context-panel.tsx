@@ -5,12 +5,6 @@ import { Button } from "./button";
 
 const DEFAULT_ANCHOR_TOP_PX = 16;
 
-// The floating card is tighter than the docked column, which has a whole screen side to breathe in.
-const SPACING = {
-  floating: { header: "px-4 pt-4", body: "gap-3 px-4 pt-3 pb-4", footer: "px-4 py-3" },
-  docked: { header: "px-5 pt-5", body: "gap-4 px-5 py-4", footer: "px-5 py-4" },
-} as const;
-
 interface ContextPanelProps {
   /** Also the target of the close button's `aria-controls`. */
   id: string;
@@ -25,10 +19,8 @@ interface ContextPanelProps {
   closeLabel: string;
   /** Pinned under the content, e.g. save / discard. */
   footer?: ReactNode;
-  /** `floating` (default) overlays the sheet without taking its width; `docked` is a column beside it from `lg`. */
-  variant?: "floating" | "docked";
   /**
-   * Floating only: pixels from the top of the sheet's area to the card's top edge (default 16). A screen whose own
+   * Pixels from the top of the sheet's area to the card's top edge (default 16). A screen whose own
    * header holds the panel's toggles passes where its content starts, so the card never covers them.
    */
   anchorTop?: number;
@@ -39,8 +31,7 @@ interface ContextPanelProps {
 /**
  * Non-modal side panel for the context of the current screen (upcoming arrivals, an appointment's detail). It never
  * traps focus and leaves the sheet usable. Pass it to `AppLayout` as `aside`: it floats over the sheet's right edge so
- * the screen keeps its width; `docked` is for editors that need to see the screen and the panel side by side.
- * Closing returns focus to whatever opened it.
+ * the screen keeps its width. Closing returns focus to whatever opened it.
  */
 function ContextPanel({
   id,
@@ -51,13 +42,10 @@ function ContextPanel({
   eyebrow,
   closeLabel,
   footer,
-  variant = "floating",
   anchorTop = DEFAULT_ANCHOR_TOP_PX,
   className,
   children,
 }: ContextPanelProps) {
-  const floating = variant === "floating";
-  const spacing = SPACING[variant];
   const titleId = `${id}-title`;
   const subtitleId = `${id}-subtitle`;
 
@@ -89,27 +77,18 @@ function ContextPanel({
       aria-labelledby={titleId}
       aria-describedby={subtitle ? subtitleId : undefined}
       data-slot="context-panel"
-      data-variant={variant}
+      data-variant="floating"
       onKeyDown={onKeyDown}
-      style={floating ? ({ "--context-panel-top": `${anchorTop}px` } as CSSProperties) : undefined}
+      style={{ "--context-panel-top": `${anchorTop}px` } as CSSProperties}
       className={cn(
         "z-40 flex flex-col rounded-2xl border bg-background",
-        floating
-          ? // A card as tall as its content, capped by the sheet: only its body scrolls past the cap.
-            "absolute top-(--context-panel-top) right-4 max-h-[calc(100%-var(--context-panel-top)-1rem)] w-[min(20rem,calc(100%-2rem))] shadow-lg"
-          : [
-              "fixed inset-y-2 right-2 w-[min(22rem,calc(100vw-1rem))] shadow-lg",
-              "lg:static lg:inset-y-auto lg:right-auto lg:z-auto lg:h-full lg:w-80 lg:shrink-0 lg:shadow-none",
-            ],
+        // A card as tall as its content, capped by the sheet: only its body scrolls past the cap.
+        "absolute top-(--context-panel-top) right-4 max-h-[calc(100%-var(--context-panel-top)-1rem)] w-[min(20rem,calc(100%-2rem))] shadow-lg",
         className,
       )}
     >
       <div
-        className={cn(
-          "flex gap-2",
-          eyebrow || subtitle ? "items-start" : "items-center",
-          spacing.header,
-        )}
+        className={cn("flex gap-2 px-4 pt-4", eyebrow || subtitle ? "items-start" : "items-center")}
       >
         <div
           className={cn("flex min-w-0 flex-1 flex-col items-start", subtitle ? "gap-0.5" : "gap-1")}
@@ -142,12 +121,12 @@ function ContextPanel({
       </div>
       <div
         data-slot="context-panel-body"
-        className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", spacing.body)}
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-4"
       >
         {children}
       </div>
       {footer ? (
-        <div data-slot="context-panel-footer" className={cn("flex gap-2 border-t", spacing.footer)}>
+        <div data-slot="context-panel-footer" className="flex gap-2 border-t px-4 py-3">
           {footer}
         </div>
       ) : null}
