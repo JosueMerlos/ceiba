@@ -46,7 +46,7 @@ async function openBranding(page: Page, email = OWNER) {
     .getByRole("navigation", { name: "Navegación principal" })
     .getByRole("link", { name: "Marca" })
     .click();
-  await expect(page.getByRole("heading", { name: "Marca de la empresa" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Marca", level: 1 })).toBeVisible();
 }
 
 const styleGroup = (page: Page) => page.getByRole("group", { name: "Estilo" });
@@ -105,7 +105,7 @@ test("360: la sección Estilo está en la pantalla completa de edición, sin des
   await page.setViewportSize(PHONE);
   await openBranding(page);
   await page.getByRole("button", { name: "Editar la marca" }).click();
-  const form = page.getByRole("dialog", { name: "Personalizar" });
+  const form = page.getByRole("dialog", { name: "Editar la marca" });
   await expect(form.getByRole("group", { name: "Estilo" })).toBeVisible();
   await form.getByRole("group", { name: "Estilo" }).scrollIntoViewIfNeeded();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
@@ -128,7 +128,7 @@ for (const name of Object.keys(STYLES) as StyleName[]) {
     await page.setViewportSize(DESKTOP);
     await openBranding(page, BOOKING_MANAGER);
     await pickStyle(page, name);
-    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await page.getByRole("button", { name: "Guardar marca" }).click();
     await expect(page.getByText("Marca guardada").first()).toBeVisible();
 
     await page.reload();

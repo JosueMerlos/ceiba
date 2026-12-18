@@ -48,7 +48,7 @@ interface AppLayoutProps {
   onCollapsedChange(collapsed: boolean): void;
   collapseLabel: string;
   expandLabel: string;
-  /** Contextual panel (`ContextPanel`): floats over the sheet's right edge (docked: a column beside it). */
+  /** Contextual panel (`ContextPanel`): floats over the sheet's right edge. */
   aside?: ReactNode;
   children: ReactNode;
 }
@@ -181,15 +181,18 @@ function NavItem({ className, asChild = false, icon, label, children, ...props }
 }
 
 interface PageHeaderProps {
+  /** Where the screen belongs (e.g. "Settings"), above the title and left out of its name. */
+  eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
 }
 
-function PageHeader({ title, description, actions }: PageHeaderProps) {
+function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
   return (
     <div data-slot="page-header" className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="grid gap-1">
+        {eyebrow ? <p className="text-[0.8125rem] text-muted-foreground">{eyebrow}</p> : null}
         <h1 className="font-display text-2xl font-semibold md:text-3xl">{title}</h1>
         {description ? <p className="max-w-prose text-muted-foreground">{description}</p> : null}
       </div>

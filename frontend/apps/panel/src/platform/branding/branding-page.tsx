@@ -8,21 +8,19 @@ import {
 import { analyzeBranding, readSurfaces } from "@ceiba/branding";
 import { loadBrandFont } from "@ceiba/branding/react";
 import { translator, useTranslation } from "@ceiba/i18n";
-import { Button, ContextPanel, Form, FormScreen, LoadingState, PageHeader, toast } from "@ceiba/ui";
-import { Paintbrush, PanelRightClose, PanelRightOpen } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Button, Form, FormScreen, LoadingState, PageHeader, toast } from "@ceiba/ui";
+import { Paintbrush } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useForm, useWatch } from "react-hook-form";
 import { describeError } from "../errors/global-errors";
 import { ForbiddenPage, NotFoundPage } from "../errors/status-pages";
 import { useCan } from "../permissions/can";
-import { AsidePortal } from "../shell/aside-slot";
 import { LeaveConfirm } from "../ui/leave-confirm";
 import { useLeaveGuard } from "../ui/use-leave-guard";
-import { useCompactScreen } from "../ui/use-compact-screen";
+import { useCompactScreenWhileOpen } from "../ui/use-compact-screen";
 import { useFormDialogLabels } from "../ui/use-form-dialog-labels";
 import { useMe } from "../me/me-provider";
-import { BrandingEditPanel } from "./branding-edit-panel";
 import {
   FILE_MAX_BYTES,
   formFieldFor,
@@ -33,10 +31,10 @@ import {
   type BrandingFormValues,
 } from "./branding-form";
 import { BrandingPreview } from "./branding-preview";
+import { BrandingSections } from "./branding-sections";
 import { useBrandingFiles } from "./use-branding-files";
 
 export const BRANDING_PERMISSION = "platform.branding.update";
-const PANEL_ID = "branding-edit-panel";
 const FORM_ID = "branding-form";
 
 /** /settings/branding: guards on the permission (the API checks it again) and loads what is saved. */
@@ -71,15 +69,15 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   const form = useForm<BrandingFormValues>({ defaultValues: toFormValues(saved) });
   const files = useBrandingFiles();
   const update = useUpdateBrandingMutation(target);
-  const compact = useCompactScreen();
   const labels = useFormDialogLabels();
-  // The computer's side panel starts open; a phone shows the preview first and opens the fields over the whole screen.
-  const [expanded, setExpanded] = useState(true);
-  // The phone's full screen lives in the URL (`?form=edit`), so the browser's Back closes it without leaving Marca.
+  // A phone shows the preview first and opens the fields over the whole screen. That screen lives in the URL
+  // (`?form=edit`), so the browser's Back closes it without leaving Marca.
   const navigate = useNavigate();
   const location = useLocation();
   const [search] = useSearchParams();
-  const screenOpen = compact && search.get("form") === "edit";
+  const editing = search.get("form") === "edit";
+  const compact = useCompactScreenWhileOpen(editing);
+  const screenOpen = compact && editing;
   const pushed = (location.state as { pushed?: boolean } | null)?.pushed === true;
   const leaveGuard = useLeaveGuard();
   const openScreen = () => void navigate({ search: "?form=edit" }, { state: { pushed: true } });
@@ -103,14 +101,14 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
     if (font) void loadBrandFont(font);
   }, [font]);
 
-  const preview = (name: "logo" | "banner" | "favicon") => {
+  const fileUrl = (name: BrandingFile) => {
     if (files.chosen[name]) return files.chosen[name].url;
     return files.removed.includes(name) ? null : savedAssetUrl(saved, name);
   };
   const previews = {
-    logo: preview("logo"),
-    banner: preview("banner"),
-    favicon: preview("favicon"),
+    logo: fileUrl("logo"),
+    banner: fileUrl("banner"),
+    favicon: fileUrl("favicon"),
   };
 
   const onSubmit = form.handleSubmit((submitted) => {
@@ -174,148 +172,121 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   const { setDirty: setLeaveDirty, reset: resetLeave, blocker } = leaveGuard;
   useEffect(() => setLeaveDirty(screenOpen && dirty), [screenOpen, dirty, setLeaveDirty]);
 
+  const { reset: resetForm } = form;
+  const { reset: resetFiles } = files;
+  const discardChanges = useCallback(() => {
+    resetForm();
+    resetFiles();
+    setUnmapped(null);
+  }, [resetForm, resetFiles]);
+
   // However the full screen closes (its own close, Back, a save), what was not saved is dropped: it asked first when
   // there was something.
   const wasOpen = useRef(false);
   useEffect(() => {
     if (wasOpen.current && !screenOpen) {
-      form.reset();
-      files.reset();
-      setUnmapped(null);
+      discardChanges();
       resetLeave();
     }
     wasOpen.current = screenOpen;
-  }, [screenOpen, form, files, resetLeave]);
+  }, [screenOpen, discardChanges, resetLeave]);
 
   const fields = (
     // Native form so Enter in a field saves; Form above is only the react-hook-form context.
     <form id={FORM_ID} onSubmit={onSubmit} noValidate>
       {/* A form with several text fields only submits on Enter when it has a submit button. */}
       <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only" />
-      <BrandingEditPanel
+      <BrandingSections
+        name={name}
+        vars={analysis.vars}
         previews={previews}
         onSelectFile={(name, file) => files.select(name, file)}
         onRemoveFile={files.remove}
       />
     </form>
   );
-  const roles = analysis.notices.darkText;
+  const preview = {
+    analysis,
+    name,
+    tagline: values.tagline ?? "",
+    logoUrl: previews.logo,
+  };
+  const generalError = unmapped ? (
+    <p
+      role="alert"
+      className="rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
+    >
+      {describeError(unmapped, t)}
+    </p>
+  ) : null;
+  const saveButton = (
+    <Button type="submit" form={FORM_ID} loading={update.isPending} className="font-bold">
+      {update.isPending ? t("branding:actions.saving") : t("branding:actions.save")}
+    </Button>
+  );
+  const canDiscard = dirty && !update.isPending;
 
   return (
     <Form {...form}>
       <PageHeader
+        eyebrow={t("branding:section")}
         title={t("branding:title")}
-        description={t("branding:description", { company: companyName })}
+        description={t("branding:description")}
         actions={
           compact ? (
             <Button type="button" onClick={openScreen}>
               <Paintbrush aria-hidden="true" />
-              {t("branding:panel.edit")}
+              {t("branding:edit")}
             </Button>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* aria-disabled, not disabled: discarding leaves nothing to discard, and the focus must not be lost. */}
               <Button
                 type="button"
                 variant="outline"
-                aria-expanded={expanded}
-                aria-controls={PANEL_ID}
-                onClick={() => setExpanded((current) => !current)}
+                aria-disabled={!canDiscard}
+                onClick={() => canDiscard && discardChanges()}
+                className="font-semibold aria-disabled:cursor-default aria-disabled:opacity-50"
               >
-                {expanded ? (
-                  <PanelRightClose aria-hidden="true" />
-                ) : (
-                  <PanelRightOpen aria-hidden="true" />
-                )}
-                {expanded ? t("branding:panel.collapse") : t("branding:panel.expand")}
+                {t("branding:actions.discard")}
               </Button>
-              {/* The fields live in the aside, outside this DOM subtree, so the button calls the submit itself. */}
-              <Button type="button" loading={update.isPending} onClick={onSubmit}>
-                {update.isPending ? t("branding:actions.saving") : t("branding:actions.save")}
-              </Button>
+              {saveButton}
             </div>
           )
         }
       />
 
-      <div className="grid min-w-0 gap-6">
-        <BrandingPreview
-          vars={analysis.vars}
-          name={name}
-          tagline={values.tagline ?? ""}
-          logoUrl={previews.logo}
-          bannerUrl={previews.banner}
-        />
-
-        <div role="status" className="grid gap-2 empty:hidden">
-          {roles.map((role) => (
-            <p
-              key={role}
-              className="rounded-lg border bg-secondary px-3.5 py-2.5 text-sm text-secondary-foreground"
-            >
-              {t("branding:notices.darkText", { role: t(`branding:notices.roles.${role}`) })}
-            </p>
-          ))}
-          {analysis.notices.unreadable.map((role) => (
-            <p
-              key={`unreadable-${role}`}
-              className="rounded-lg border bg-secondary px-3.5 py-2.5 text-sm text-secondary-foreground"
-            >
-              {t("branding:notices.unreadable", { role: t(`branding:notices.roles.${role}`) })}
-            </p>
-          ))}
-          {analysis.notices.ringFallback ? (
-            <p className="rounded-lg border bg-secondary px-3.5 py-2.5 text-sm text-secondary-foreground">
-              {t("branding:notices.ringFallback")}
-            </p>
-          ) : null}
-        </div>
-
-        {unmapped ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
-          >
-            {describeError(unmapped, t)}
-          </p>
-        ) : null}
-      </div>
-
-      {/* Unmounted when closed: values and errors live in the form and the files in `files`, so reopening restores them. */}
       {compact ? (
-        <FormScreen
-          open={screenOpen}
-          onOpenChange={(open) => (open ? openScreen() : closeScreen())}
-          {...labels.plain}
-          screenLabels={labels.screen}
-          dirty={dirty}
-          title={t("branding:panel.title")}
-          footer={
-            <Button type="submit" form={FORM_ID} loading={update.isPending}>
-              {update.isPending ? t("branding:actions.saving") : t("branding:actions.save")}
-            </Button>
-          }
-        >
-          {fields}
-          {unmapped ? (
-            <p role="alert" className="text-sm font-medium text-destructive">
-              {describeError(unmapped, t)}
-            </p>
-          ) : null}
-        </FormScreen>
-      ) : expanded ? (
-        <AsidePortal>
-          <ContextPanel
-            id={PANEL_ID}
-            variant="docked"
-            open
-            onOpenChange={(open) => setExpanded(open)}
-            title={t("branding:panel.title")}
-            closeLabel={t("branding:panel.close")}
+        <>
+          {/* Only one preview at a time: while the full screen is open, it shows its own. */}
+          {screenOpen ? null : <BrandingPreview {...preview} />}
+          <FormScreen
+            open={screenOpen}
+            onOpenChange={(open) => (open ? openScreen() : closeScreen())}
+            {...labels.plain}
+            screenLabels={labels.screen}
+            dirty={dirty}
+            title={t("branding:edit")}
+            footer={saveButton}
           >
+            {generalError}
             {fields}
-          </ContextPanel>
-        </AsidePortal>
-      ) : null}
+            <BrandingPreview {...preview} />
+          </FormScreen>
+        </>
+      ) : (
+        <div className="@container grid gap-5">
+          {generalError}
+          {/* By the sheet's own width, not the window's: the sidebar may be open or collapsed. */}
+          <div className="grid items-start gap-7 @min-[56.75rem]:grid-cols-[minmax(0,1fr)_22.5rem]">
+            {fields}
+            <BrandingPreview
+              {...preview}
+              className="w-full max-w-110 @min-[56.75rem]:sticky @min-[56.75rem]:top-0"
+            />
+          </div>
+        </div>
+      )}
       <LeaveConfirm blocker={blocker} />
     </Form>
   );
