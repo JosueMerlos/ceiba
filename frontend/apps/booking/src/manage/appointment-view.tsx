@@ -9,6 +9,7 @@ import { ui } from "../booking/ui";
 import { dayWithMonth, longDay, nationalPhone, telLink, whatsappLink } from "../flow/format";
 import { localDay } from "../flow/model";
 import { newIdempotencyKey } from "../flow/use-booking-flow";
+import { BookingLink } from "./booking-link";
 import type { ManageContext } from "./manage-app";
 import { appointmentSentence, limitWhen } from "./manage-format";
 import { companyName, ManageHeader } from "./manage-header";
@@ -39,7 +40,7 @@ export function AppointmentView({
   const changeable = appointment.can_cancel;
 
   return (
-    <BookingColumn header={<ManageHeader page={context.page} subtitle={t("manage.headerView")} />}>
+    <BookingColumn header={<ManageHeader context={context} subtitle={t("manage.headerView")} />}>
       <div className="flex flex-col gap-4 px-4 pt-5 pb-6">
         {justMoved && (
           <p
@@ -110,6 +111,13 @@ export function AppointmentView({
             {phone && <ContactButtons phone={phone} />}
           </div>
         )}
+
+        <BookingLink
+          slug={context.slug}
+          className={`${ui.link} flex items-center justify-center self-center`}
+        >
+          {t("manage.bookAnother")}
+        </BookingLink>
 
         {appointment.reminders && (
           <RemindersSection context={context} reminders={appointment.reminders} />

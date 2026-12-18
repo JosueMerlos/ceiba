@@ -190,6 +190,7 @@ export const booking = {
     headerView: "Su cita",
     headerMove: "Cambiar día u hora",
     back: "Volver a mi cita",
+    goToBooking: "Ir a la reserva de {{name}}",
     status: { scheduled: "Reservada", confirmed: "Confirmada" },
     todayDay: "Hoy, {{day}}",
     timeRange: "{{start}} – {{end}}",

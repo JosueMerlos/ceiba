@@ -180,7 +180,7 @@ export function RescheduleView({
       <BookingColumn
         header={
           <ManageHeader
-            page={context.page}
+            context={context}
             subtitle={t("manage.headerMove")}
             onBack={context.reload}
           />
@@ -200,9 +200,7 @@ export function RescheduleView({
 
   return (
     <BookingColumn
-      header={
-        <ManageHeader page={context.page} subtitle={t("manage.headerMove")} onBack={onBack} />
-      }
+      header={<ManageHeader context={context} subtitle={t("manage.headerMove")} onBack={onBack} />}
       footer={footer}
     >
       <div className="flex flex-col gap-5 px-4 pt-5 pb-6">

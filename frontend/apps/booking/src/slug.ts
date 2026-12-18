@@ -17,6 +17,8 @@ export function manageTokenFromPath(pathname: string): string | null {
   return /^\/c\/[^/]+\/manage\/([A-Za-z0-9_-]+)\/?$/.exec(pathname)?.[1] ?? null;
 }
 
+/** The company's booking page. */
+export const bookingPath = (slug: string) => `/c/${encodeURIComponent(slug)}`;
+
 /** The page of a signed appointment link. */
-export const managePath = (slug: string, token: string) =>
-  `/c/${encodeURIComponent(slug)}/manage/${token}`;
+export const managePath = (slug: string, token: string) => `${bookingPath(slug)}/manage/${token}`;
