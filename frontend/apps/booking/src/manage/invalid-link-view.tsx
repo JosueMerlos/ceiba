@@ -3,6 +3,7 @@ import { BookingColumn } from "../booking/booking-column";
 import { LinkOffIcon } from "../booking/icons";
 import { ui } from "../booking/ui";
 import { ContactButtons } from "./appointment-view";
+import { BookingLink } from "./booking-link";
 import type { ManageContext } from "./manage-app";
 import { companyName, ManageHeader } from "./manage-header";
 
@@ -14,7 +15,7 @@ export function InvalidLinkView({ context }: { context: ManageContext }) {
   const { t } = useTranslation("booking");
   const phone = context.page?.branches.find((branch) => branch.phone_e164)?.phone_e164 ?? null;
   return (
-    <BookingColumn header={<ManageHeader page={context.page} subtitle={t("manage.headerView")} />}>
+    <BookingColumn header={<ManageHeader context={context} subtitle={t("manage.headerView")} />}>
       <div className="flex flex-col items-center gap-4 px-6 pt-12 pb-6 text-center">
         <span className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
           <LinkOffIcon />
@@ -25,9 +26,9 @@ export function InvalidLinkView({ context }: { context: ManageContext }) {
         </p>
         <div className="mt-2 flex w-full flex-col gap-2.5">
           {phone && <ContactButtons phone={phone} />}
-          <a href={`/c/${encodeURIComponent(context.slug)}`} className={ui.ghost}>
+          <BookingLink slug={context.slug} className={ui.ghost}>
             {t("manage.bookNew")}
-          </a>
+          </BookingLink>
         </div>
       </div>
     </BookingColumn>

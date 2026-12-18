@@ -385,4 +385,79 @@ describe("Mi cita", () => {
     await screen.findByRole("heading", { name: "Jueves 10 de diciembre" });
     expect(screen.queryByRole("region", { name: /Recordatorios/ })).toBeNull();
   });
+
+  describe("volver a la reserva de la empresa", () => {
+    const headerLink = (name = "Estética Rosa") =>
+      screen.findByRole("link", { name: `Ir a la reserva de ${name}` });
+    // The page's own URL carries the link's token, so the way out must not send it as the referrer.
+    const expectCleanWayOut = (link: HTMLElement) => {
+      expect(link.getAttribute("href")).toBe(`/c/${SLUG}`);
+      expect(link.getAttribute("rel")).toBe("noreferrer");
+    };
+
+    test("con la cita a la vista, desde la cabecera y con «Reservar otra cita»", async () => {
+      await open();
+
+      expectCleanWayOut(await headerLink());
+      expectCleanWayOut(screen.getByRole("link", { name: "Reservar otra cita" }));
+    });
+
+    test("fuera de la ventana, desde la cabecera y con «Reservar otra cita»", async () => {
+      serve({ can_cancel: false, can_reschedule: false });
+      await open();
+
+      expectCleanWayOut(await headerLink());
+      expectCleanWayOut(screen.getByRole("link", { name: "Reservar otra cita" }));
+    });
+
+    test("al cambiar la hora, desde la cabecera; el botón atrás sigue volviendo a la cita", async () => {
+      await open();
+      fireEvent.click(await screen.findByRole("button", { name: "Cambiar día u hora" }));
+
+      expectCleanWayOut(await headerLink());
+      expect(screen.queryByRole("link", { name: "Reservar otra cita" })).toBeNull();
+      press("Volver a mi cita");
+      expect(await screen.findByRole("heading", { name: "Jueves 10 de diciembre" })).toBeTruthy();
+    });
+
+    test("con la cita cancelada, desde la cabecera y con el botón", async () => {
+      serve({ status: "cancelled", can_cancel: false, can_reschedule: false });
+      await open();
+
+      expectCleanWayOut(await headerLink());
+      expectCleanWayOut(screen.getByRole("link", { name: "Reservar otra cita" }));
+    });
+
+    test("con un enlace que no sirve, desde la cabecera y con el enlace", async () => {
+      serve("invalid");
+      await open();
+
+      expectCleanWayOut(await headerLink());
+      expectCleanWayOut(screen.getByRole("link", { name: "Reservar una cita nueva" }));
+    });
+
+    test("la cabecera nombra la empresa como su marca", async () => {
+      const branding = { ...page.branding, brand_name: "Rosa Estudio" };
+      server.use(http.get(`*${API}`, () => HttpResponse.json({ data: { ...page, branding } })));
+      await open();
+
+      expect((await headerLink("Rosa Estudio")).textContent).toBe("Rosa Estudio");
+    });
+
+    test("sin los datos de la empresa no hay enlace en la cabecera y la cita se ve igual", async () => {
+      let answered = false;
+      server.use(
+        http.get(`*${API}`, () => {
+          answered = true;
+          return HttpResponse.json({ code: "resource.not_found" }, { status: 404 });
+        }),
+      );
+      await open();
+
+      expect(await screen.findByRole("heading", { name: "Jueves 10 de diciembre" })).toBeTruthy();
+      await waitFor(() => expect(answered).toBe(true));
+      expect(screen.queryByRole("link", { name: /^Ir a la reserva/ })).toBeNull();
+      expect(screen.getByRole("link", { name: "Reservar otra cita" })).toBeTruthy();
+    });
+  });
 });

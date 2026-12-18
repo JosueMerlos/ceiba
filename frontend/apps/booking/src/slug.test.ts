@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { slugFromPath } from "./slug";
+import { bookingPath, slugFromPath } from "./slug";
 
 describe("slugFromPath", () => {
   it("decodifica el slug de /c/:slug", () => {
@@ -13,5 +13,12 @@ describe("slugFromPath", () => {
 
   it("sin empresa en la ruta no hay slug", () => {
     expect([slugFromPath("/c/"), slugFromPath("/")]).toEqual([null, null]);
+  });
+});
+
+describe("bookingPath", () => {
+  it("lleva a la reserva de la empresa y vuelve a leerse como su slug", () => {
+    expect(bookingPath("salon estilo")).toBe("/c/salon%20estilo");
+    expect(slugFromPath(bookingPath("salon estilo"))).toBe("salon estilo");
   });
 });
