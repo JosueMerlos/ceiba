@@ -1,5 +1,6 @@
 import type { BrandVars } from "@ceiba/branding";
 import { cn } from "@ceiba/ui";
+import { shownColor } from "./branding-form";
 
 // First and last word, as the booking page draws them; the panel's avatars take the first two words instead.
 function brandInitials(name: string): string {
@@ -23,7 +24,7 @@ export function BrandMark({ name, vars, className }: BrandMarkProps) {
       data-slot="brand-mark"
       className={cn("grid shrink-0 place-items-center font-bold", className)}
       style={{
-        backgroundColor: vars["--brand-primary"] ?? "var(--palette-canopy-600)",
+        backgroundColor: vars["--brand-primary"] ?? shownColor("primaryColor", ""),
         color: vars["--brand-primary-foreground"] ?? "var(--palette-kapok-0)",
         fontFamily: vars["--brand-font"] ?? "var(--palette-font-body)",
       }}

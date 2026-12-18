@@ -5,11 +5,9 @@ import {
   type BrandPreset,
   type BrandPresetId,
 } from "@ceiba/branding";
-import { loadBrandFont } from "@ceiba/branding/react";
 import { useTranslation } from "@ceiba/i18n";
 import { cn } from "@ceiba/ui";
 import { Check } from "lucide-react";
-import { useEffect } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { fromFontField, shownColor, toFontField, type BrandingFormValues } from "./branding-form";
 import { sectionTitle } from "./section-title";
@@ -42,11 +40,6 @@ export function BrandStylePicker() {
       accentColor,
       fontChoice: fromFontField(fontChoice),
     }) ?? "custom";
-
-  // Every sample is drawn in its own face, so the on-demand faces are needed as soon as the section shows.
-  useEffect(() => {
-    BRAND_PRESETS.forEach((preset) => void loadBrandFont(preset.fontChoice));
-  }, []);
 
   const apply = (preset: BrandPreset) => {
     const options = { shouldDirty: true, shouldValidate: true };

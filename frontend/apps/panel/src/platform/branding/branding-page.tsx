@@ -6,7 +6,6 @@ import {
   type BrandingFile,
 } from "@ceiba/api-client";
 import { analyzeBranding, readSurfaces } from "@ceiba/branding";
-import { loadBrandFont } from "@ceiba/branding/react";
 import { translator, useTranslation } from "@ceiba/i18n";
 import { Button, Form, FormScreen, LoadingState, PageHeader, toast } from "@ceiba/ui";
 import { Paintbrush } from "lucide-react";
@@ -58,6 +57,9 @@ export function BrandingPage() {
   );
 }
 
+// The save button may be far from where a general error shows: focusing it brings it into view.
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
 interface BrandingEditorProps {
   saved: Branding;
   target: { organizationId: string; companyId: string; slug: string };
@@ -78,6 +80,11 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   const editing = search.get("form") === "edit";
   const compact = useCompactScreenWhileOpen(editing);
   const screenOpen = compact && editing;
+  // A computer has no full screen to show: the leftover parameter would keep a later narrowing from offering it.
+  const strayEditing = editing && !compact;
+  useEffect(() => {
+    if (strayEditing) void navigate({ search: "" }, { replace: true });
+  }, [strayEditing, navigate]);
   const pushed = (location.state as { pushed?: boolean } | null)?.pushed === true;
   const leaveGuard = useLeaveGuard();
   const openScreen = () => void navigate({ search: "?form=edit" }, { state: { pushed: true } });
@@ -95,12 +102,6 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
     [values, surfaces],
   );
 
-  // Fonts the user already chose are needed by the preview as soon as they are picked.
-  const font = values.fontChoice;
-  useEffect(() => {
-    if (font) void loadBrandFont(font);
-  }, [font]);
-
   const fileUrl = (name: BrandingFile) => {
     if (files.chosen[name]) return files.chosen[name].url;
     return files.removed.includes(name) ? null : savedAssetUrl(saved, name);
@@ -111,11 +112,13 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
     favicon: fileUrl("favicon"),
   };
 
+  // Removing a file that was only chosen, never saved, changes nothing.
+  const removedSaved = files.removed.filter((name) => saved.assets[name] !== null);
+
   const onSubmit = form.handleSubmit((submitted) => {
     setUnmapped(null);
     if (!withinSizeLimits()) return;
-    const removed = files.removed.filter((name) => saved.assets[name] !== null);
-    update.mutate(toChanges(submitted, files.files, removed), {
+    update.mutate(toChanges(submitted, files.files, removedSaved), {
       onSuccess: (response) => {
         form.reset(toFormValues(response.data));
         files.reset();
@@ -167,7 +170,7 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
 
   const name = (values.brandName ?? "").trim() || companyName;
   const dirty =
-    form.formState.isDirty || Object.keys(files.files).length > 0 || files.removed.length > 0;
+    form.formState.isDirty || Object.keys(files.files).length > 0 || removedSaved.length > 0;
   // The phone's full screen holds the browser's Back while it has unsaved changes, as the catalog forms do.
   const { setDirty: setLeaveDirty, reset: resetLeave, blocker } = leaveGuard;
   useEffect(() => setLeaveDirty(screenOpen && dirty), [screenOpen, dirty, setLeaveDirty]);
@@ -213,6 +216,8 @@ function BrandingEditor({ saved, target, companyName }: BrandingEditorProps) {
   };
   const generalError = unmapped ? (
     <p
+      ref={focusOnMount}
+      tabIndex={-1}
       role="alert"
       className="rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm font-medium text-destructive"
     >

@@ -43,6 +43,8 @@ interface BrandingSectionsProps {
 
 /** Fields of the brand, by section. It only renders inputs: state lives in the form and in `useBrandingFiles`. */
 export function BrandingSections(props: BrandingSectionsProps) {
+  // Every style and font sample is drawn in its own face, and the preview needs the one that gets picked.
+  useEffect(() => FONT_CHOICES.forEach((choice) => void loadBrandFont(choice)), []);
   return (
     <div className="@container grid gap-5.5">
       <CompanySection />
@@ -186,12 +188,10 @@ interface FontOptionProps {
 
 function FontOption({ choice, checked, onSelect }: FontOptionProps) {
   const { t } = useTranslation("branding");
-  // Its sample is drawn in its own face.
-  useEffect(() => void loadBrandFont(choice), [choice]);
   return (
     <label
       className={cn(
-        "flex h-14 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3.5 transition-colors hover:bg-muted",
+        "relative flex h-14 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3.5 transition-colors hover:bg-muted",
         "has-checked:border-primary has-checked:bg-accent has-checked:ring-1 has-checked:ring-primary has-checked:ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
       )}
     >
@@ -229,10 +229,11 @@ function FilesSection({ name, vars, previews, onSelectFile, onRemoveFile }: Bran
         key={file}
         control={form.control}
         name={file}
-        render={() => (
+        render={({ field }) => (
           <FormItem>
             <FormControl>
               <FileDrop
+                ref={field.ref}
                 accept={FILE_ACCEPT}
                 previewUrl={previews[file]}
                 previewAlt={t("files.previewAlt", label)}

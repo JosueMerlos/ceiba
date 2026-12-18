@@ -13,9 +13,9 @@ interface ColorFieldProps extends Omit<ComponentProps<"input">, "type" | "value"
 }
 
 /**
- * A color as a hex text field with a swatch that opens the native picker. The text field is the source of truth (it accepts partial input
- * while typing); the picker only mirrors it when it holds a complete #RRGGBB. Props such as `id` and `aria-*` go to
- * the text field, so it composes with `FormControl`.
+ * A color as a hex text field with a swatch that opens the native picker. The text field is the source of truth (it
+ * accepts partial input while typing); the picker only mirrors it when it holds a complete #RRGGBB. Props such as `id`
+ * and `aria-*` go to the text field, so it composes with `FormControl`.
  */
 function ColorField({
   value,

@@ -4,7 +4,7 @@ import { Button, buttonVariants } from "./button";
 
 interface FileDropProps extends Pick<
   ComponentProps<"input">,
-  "id" | "accept" | "disabled" | "aria-describedby" | "aria-invalid"
+  "ref" | "id" | "accept" | "disabled" | "aria-describedby" | "aria-invalid"
 > {
   /** URL of what is currently chosen or saved (an object URL or a stored image); null = nothing. */
   previewUrl: string | null;
@@ -22,8 +22,8 @@ interface FileDropProps extends Pick<
 }
 
 /**
- * Image chooser as a row: thumbnail, what it is, and its actions. The native file input stays in the tab order (visually hidden) and the visible
- * label shows its focus, so it works by keyboard without a custom widget.
+ * Image chooser as a row: thumbnail, what it is, and its actions. The native file input stays in the tab order (visually
+ * hidden) and the visible label shows its focus, so it works by keyboard without a custom widget.
  */
 function FileDrop({
   previewUrl,
@@ -63,7 +63,7 @@ function FileDrop({
         <label
           className={cn(
             buttonVariants({ variant: "outline" }),
-            "cursor-pointer font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+            "relative cursor-pointer font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
             disabled && "pointer-events-none opacity-50",
           )}
         >
