@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { uniquePhone } from "./agenda-helpers";
+import { confirmBooking } from "./booking-helpers";
 import { horizontalOverflow, shot } from "./helpers";
 
 // "Mi cita" from the button of the booked screen, against the demo seeds, on a phone and on a computer. It WRITES:
@@ -25,8 +26,7 @@ async function bookAndOpen(page: Page, stamp: number) {
   await footerAction(page).click();
   await page.getByLabel("Nombre y apellido").fill("Mariela Castro");
   await page.getByLabel("Teléfono").fill(uniquePhone(stamp));
-  await footerAction(page).click();
-  await expect(page.getByRole("heading", { name: "¡Listo, Mariela!" })).toBeVisible();
+  await confirmBooking(page, { name: "Mariela Castro" });
   await page.getByRole("link", { name: "Ver o cambiar mi cita" }).click();
   await expect(page).toHaveURL(new RegExp(`/c/${SLUG}/manage/[A-Za-z0-9_-]{43}$`));
   await expect(page.getByRole("button", { name: "Cambiar día u hora" })).toBeVisible();
@@ -101,11 +101,18 @@ for (const viewport of [
 
       // The logo and both lines of text lead there, as one comfortable touch target; the empty rest of the bar does not.
       const bar = (await page.getByRole("banner").boundingBox())!;
+      const block = (await header.locator("xpath=ancestor::div[1]").boundingBox())!;
+      expect(block.height).toBeGreaterThanOrEqual(44);
+      expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const leadsAway = (x: number) =>
+        page.evaluate(
+          ([left, top]) => document.elementFromPoint(left!, top!)?.closest("a") != null,
+          [x, bar.y + bar.height / 2],
+        );
+      expect(await leadsAway(block.x + block.width - 2)).toBe(true);
+      expect(await leadsAway(bar.x + bar.width - 8)).toBe(false);
       await header.focus();
       await shot(page, testInfo, `mi-cita-${viewport.width}-7-volver`);
-      expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await page.mouse.click(bar.x + bar.width - 8, bar.y + bar.height / 2);
-      await expect(page).toHaveURL(link);
 
       const leave = async (act: () => Promise<void>) => {
         const navigation = page.waitForRequest((request) => request.isNavigationRequest());
@@ -122,11 +129,16 @@ for (const viewport of [
         );
       };
 
-      // On the initials, left of the name: the whole block is the link.
-      const name = (await header.boundingBox())!;
-      await leave(() => page.mouse.click(name.x - 20, bar.y + bar.height / 2));
+      // On the initials: the whole block is the link.
+      await leave(() => page.mouse.click(block.x + 16, bar.y + bar.height / 2));
       await page.goto(link);
       await leave(() => again.click());
+
+      // Leaves the hour free for the next run.
+      await page.goto(link);
+      await page.getByRole("button", { name: "Cancelar la cita" }).click();
+      await page.getByRole("button", { name: "Sí, cancelar la cita" }).click();
+      await expect(page.getByRole("heading", { name: "Su cita fue cancelada" })).toBeVisible();
     });
   });
 }

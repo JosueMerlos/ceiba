@@ -86,9 +86,10 @@ distinto» y «Después de reservar»), con estas reglas:
       cliente tiene correo, correo). Solo se muestran con un enlace enviado al cliente, no con el de la respuesta de la
       reserva.
     - **Volver a la reserva** (enmienda del 2026-12-17, arreglo pedido por el desarrollador; el tablero no lo dibuja): en
-      todos los estados la cabecera (logo o iniciales y nombre) lleva a `/c/:slug`, y la vista de la cita tiene «Reservar
-      otra cita» como enlace de texto debajo de la nota de plazo. Al reprogramar, el botón atrás sigue volviendo a la
-      cita. La reserva empieza vacía: ni la URL ni el `Referer` llevan el token.
+      todas las vistas con cabecera, la empresa (logo o iniciales y nombre) lleva a `/c/:slug` cuando se conocen sus
+      datos, y la vista de la cita tiene «Reservar otra cita» como enlace de texto debajo de la nota de plazo. Al
+      reprogramar, el botón atrás sigue volviendo a la cita. La reserva empieza vacía: ni la URL ni el `Referer` de esa
+      navegación llevan el token.
 12. **Celular primero.** Se diseña a 360 px. La acción principal va fija abajo, con una línea de resumen viva
     (`aria-live`), y las filas deslizables (categorías, profesionales y días) no muestran barra de desplazamiento. Por
     debajo de 1024 px de ancho, esto es todo lo que hay: la computadora se rige por la decisión 13.
