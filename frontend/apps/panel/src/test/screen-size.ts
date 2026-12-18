@@ -22,7 +22,7 @@ export function phoneScreen() {
 
 /**
  * A screen whose width can change mid-test, as a tablet rotating across the panel's breakpoint: starts as a phone and
- * `toComputer()` notifies every listener.
+ * `toComputer()` and `toPhone()` notify every listener.
  */
 export function rotatingScreen() {
   let phone = true;
@@ -42,10 +42,9 @@ export function rotatingScreen() {
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList,
   );
-  return {
-    toComputer() {
-      phone = false;
-      listeners.forEach((listener) => listener());
-    },
+  const turn = (toPhone: boolean) => {
+    phone = toPhone;
+    listeners.forEach((listener) => listener());
   };
+  return { toComputer: () => turn(false), toPhone: () => turn(true) };
 }

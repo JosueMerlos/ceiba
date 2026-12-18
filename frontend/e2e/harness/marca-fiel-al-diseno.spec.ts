@@ -125,6 +125,21 @@ test("1280: los cambios se ven en vivo y «Descartar cambios» vuelve a lo guard
   expect(problems).toEqual([]);
 });
 
+test("1280: un archivo demasiado pesado deja a la vista su error, aunque «Guardar marca» esté arriba", async ({
+  page,
+}, testInfo) => {
+  await openBranding(page, { width: 1280, height: 800 });
+  await page
+    .locator('input[type="file"]')
+    .last()
+    .setInputFiles({ name: "icono.png", mimeType: "image/png", buffer: Buffer.alloc(201 * 1024) });
+  await page.locator("main").evaluate((main) => main.scrollTo(0, 0));
+  await page.getByRole("button", { name: "Guardar marca" }).click();
+
+  await expect(page.getByText(/^El archivo pesa demasiado/)).toBeInViewport();
+  await shot(page, testInfo, "1280-6-error-de-archivo");
+});
+
 test("360: la pantalla completa lleva las secciones y, debajo, la vista previa", async ({
   page,
 }, testInfo) => {

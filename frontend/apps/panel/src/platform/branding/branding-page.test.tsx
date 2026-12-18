@@ -157,6 +157,7 @@ describe("pantalla de marca", () => {
     const input = screen.getByLabelText("Logo");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(input.getAttribute("aria-describedby")).toContain(alert.id);
+    expect(document.activeElement).toBe(input);
   });
 
   it("un 413 problem+json se muestra como alerta en el formulario", async () => {
@@ -176,6 +177,7 @@ describe("pantalla de marca", () => {
     expect(alert.textContent).toBe(
       "Los archivos pesan demasiado en total. Elija unos más livianos.",
     );
+    expect(document.activeElement).toBe(alert);
   });
 
   it("un 413 del proxy que no es problem+json también se muestra como alerta", async () => {
@@ -214,6 +216,7 @@ describe("pantalla de marca", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("El archivo pesa demasiado. Elija uno más liviano.");
     expect(screen.getByLabelText("Ícono de pestaña").getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByLabelText("Ícono de pestaña"));
     expect(requests).toBe(0);
   });
 
@@ -340,7 +343,9 @@ describe("disposición del tablero", () => {
     await user.clear(primary);
     await user.type(primary, "#FFFF00");
 
-    const mark = document.querySelector<HTMLElement>("[data-slot=brand-mark]")!;
+    const mark = document.querySelector<HTMLElement>(
+      "[data-slot=file-drop] [data-slot=brand-mark]",
+    )!;
     expect(mark.textContent).toBe("BG");
     expect(mark.style.backgroundColor).toBe("rgb(255, 255, 0)");
     expect(mark.style.color).toBe("var(--palette-kapok-900)");
@@ -421,6 +426,71 @@ describe("disposición del tablero", () => {
     await user.click(screen.getByRole("button", { name: "Descartar cambios" }));
 
     expect(value("Nombre comercial")).toBe("Salón Nuevo");
+  });
+
+  it("adversarial: elegir un archivo y quitarlo no deja cambios que descartar", async () => {
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    const discard = await screen.findByRole("button", { name: "Descartar cambios" });
+    await user.upload(screen.getByLabelText("Logo"), png());
+    expect(discard.getAttribute("aria-disabled")).toBe("false");
+
+    await user.click(screen.getByRole("button", { name: "Quitar logo" }));
+
+    expect(discard.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("adversarial: mientras guarda, «Descartar cambios» no hace nada", async () => {
+    manager();
+    stubBranding();
+    let finish = () => {};
+    const held = new Promise<void>((resolve) => (finish = resolve));
+    server.use(
+      http.patch(brandingUrl, async () => {
+        await held;
+        return HttpResponse.json(brandingFixture({ brand_name: "Salón" }));
+      }),
+    );
+    const { user } = await renderApp({ route: ROUTE });
+    await user.type(await screen.findByLabelText("Nombre comercial"), "Salón");
+    await user.click(screen.getByRole("button", { name: "Guardar marca" }));
+    await screen.findByRole("button", { name: "Guardando…" });
+
+    await user.click(screen.getByRole("button", { name: "Descartar cambios" }));
+
+    expect(value("Nombre comercial")).toBe("Salón");
+    finish();
+    expect(await screen.findByText("Marca guardada")).toBeTruthy();
+  });
+
+  it("adversarial: estrechar la pantalla con cambios los conserva al abrir la edición", async () => {
+    const tablet = rotatingScreen();
+    tablet.toComputer();
+    manager();
+    stubBranding();
+    const { user } = await renderApp({ route: ROUTE });
+    await user.type(await screen.findByLabelText("Nombre comercial"), "Salón Express");
+
+    act(() => tablet.toPhone());
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+
+    expect(value("Nombre comercial")).toBe("Salón Express");
+  });
+
+  it("adversarial: abrir ?form=edit en la computadora no impide la pantalla completa al estrechar", async () => {
+    const tablet = rotatingScreen();
+    tablet.toComputer();
+    manager();
+    stubBranding();
+    const { user, app } = await renderApp({ route: `${ROUTE}?form=edit` });
+    await screen.findByLabelText("Nombre comercial");
+    await waitFor(() => expect(app.router.state.location.search).toBe(""));
+
+    act(() => tablet.toPhone());
+    await user.click(await screen.findByRole("button", { name: "Editar la marca" }));
+
+    expect(await screen.findByRole("dialog", { name: "Editar la marca" })).toBeTruthy();
   });
 
   it("en el celular la pantalla completa lleva las secciones y, debajo, la única vista previa", async () => {
