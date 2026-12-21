@@ -525,6 +525,26 @@ RSpec.describe "API v1: profesionales" do
         end
       end
 
+      response "422", "con citas por delante no se archiva: cuántas, cuándo y dónde es la próxima, sin datos de clientes" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:customer) { create_in(world.organization, :customer, company: world.company_a, full_name: "Clienta Reservada", phone_e164: "+50588887777") }
+        let!(:upcoming) do
+          [ [ world.branch_a1, 3.days ], [ world.branch_a1, 2.days ], [ world.branch_a2, 4.days ], [ world.branch_a2, 1.day ] ].map do |branch, ahead|
+            create_in(world.organization, :appointment, professional:, branch:, customer:, starts_at: (Time.current + ahead).beginning_of_hour)
+          end
+        end
+        schema "$ref" => "#/components/schemas/UpcomingAppointmentsProblem"
+
+        run_test! do |response|
+          expect(response.parsed_body).to include("code" => "appointments.has_upcoming_appointments", "status" => 422)
+          expect(response.parsed_body["details"]).to eq("upcoming_count" => 4, "next_starts_at" => upcoming.last.starts_at.utc.iso8601,
+                                                        "next_branch_id" => world.branch_a2.id)
+          expect(response.body).not_to include("Clienta", "88887777", customer.id)
+          expect(stored(professional.id).archived_at).to be_nil
+          expect(audit_events("professional.archived")).to be_empty
+        end
+      end
+
       response "403", "el branch_manager no archiva" do
         let!(:signed_in) { sign_in(user_with_role("branch_manager", world, branch: world.branch_a1)) }
         schema "$ref" => "#/components/schemas/Problem"

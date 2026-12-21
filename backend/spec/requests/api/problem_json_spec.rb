@@ -161,6 +161,25 @@ RSpec.describe "Errores de la API (problem+json)" do
       Api::ErrorRegistry.unregister(child)
     end
 
+    it "emite details solo cuando el registro lo define, calculado a partir de la excepción", :aggregate_failures do
+      Api::ErrorRegistry.register(ApiProbes::ProbeDomainError, status: :unprocessable_content, code: "probe.with_details",
+        details: ->(error) { { kind: error.class.name.demodulize, upcoming_count: 2 } })
+
+      get "/api/v1/probes/unregistered"
+
+      expect_problem(status: :unprocessable_content, code: "probe.with_details")
+      expect(problem["details"]).to eq("kind" => "ProbeDomainError", "upcoming_count" => 2)
+      expect(response.body).not_to include("detalle interno")
+    end
+
+    it "un error registrado sin details no emite el miembro" do
+      Api::ErrorRegistry.register(ApiProbes::ProbeDomainError, status: :conflict, code: "probe.domain_error")
+
+      get "/api/v1/probes/unregistered"
+
+      expect(problem).not_to have_key("details")
+    end
+
     it "rechaza registrar el mismo código para dos clases (el code es estable y único)" do
       Api::ErrorRegistry.register(ApiProbes::ProbeDomainError, status: :conflict, code: "probe.dup")
 

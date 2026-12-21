@@ -48,4 +48,61 @@ RSpec.describe Appointments::Staff::ArchiveResource do
       expect(Appointments::TimeOff.where(resource_id: resource.id).count).to eq(1)
     end
   end
+
+  describe "con citas por delante" do
+    let(:now) { Time.utc(2026, 11, 10, 15) }
+    let(:professional) { create_in(organization, :professional, company:) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def appointment_on(resource, starts_at:, status: "scheduled")
+      create(:appointment, professional:, branch:, resource:, starts_at:, status:)
+    end
+
+    def refusal(resource)
+      described_class.call(resource:)
+      nil
+    rescue Appointments::HasUpcomingAppointments => error
+      error
+    end
+
+    it "una cita agendada para mañana en el recurso: no archiva, no audita y dice cuántas, cuándo y dónde es la próxima", :aggregate_failures do
+      with_tenant(organization) do
+        resource = create(:resource, branch:)
+        appointment_on(resource, starts_at: now + 2.days)
+        appointment_on(resource, starts_at: now + 1.day, status: "confirmed")
+
+        error = refusal(resource)
+
+        expect(error).to have_attributes(upcoming_count: 2, next_starts_at: now + 1.day, next_branch_id: branch.id)
+        expect(resource.reload.archived_at).to be_nil
+        expect(events("resource.archived")).to be_empty
+      end
+    end
+
+    it "sin citas por delante (pasadas, canceladas, o que empiezan justo ahora): archiva", :aggregate_failures do
+      with_tenant(organization) do
+        resource = create(:resource, branch:)
+        appointment_on(resource, starts_at: now - 1.day)
+        appointment_on(resource, starts_at: now)
+        appointment_on(resource, starts_at: now + 1.day, status: "cancelled")
+
+        described_class.call(resource:)
+
+        expect(resource.reload.archived_at).to eq(now)
+        expect(events("resource.archived").size).to eq(1)
+      end
+    end
+
+    it "las citas de otro recurso no cuentan" do
+      with_tenant(organization) do
+        resource = create(:resource, branch:)
+        appointment_on(create(:resource, branch:), starts_at: now + 1.day)
+
+        described_class.call(resource:)
+
+        expect(resource.reload.archived_at).to eq(now)
+      end
+    end
+  end
 end
