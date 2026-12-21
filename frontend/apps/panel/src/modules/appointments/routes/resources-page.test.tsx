@@ -672,14 +672,17 @@ describe("Recursos: archivar con confirmación", () => {
     let answer!: () => void;
     const answered = new Promise<void>((resolve) => (answer = resolve));
     server.use(
-      http.delete(`${CATALOG}/appointments/branches/:branchId/resources/:id`, async ({ params }) => {
-        await answered;
-        backend.archivedResources.push(String(params.id));
-        backend.resources = backend.resources.map((item) =>
-          item.id === params.id ? { ...item, archived_at: "2026-11-17T10:00:00.000Z" } : item,
-        );
-        return new HttpResponse(null, { status: 204 });
-      }),
+      http.delete(
+        `${CATALOG}/appointments/branches/:branchId/resources/:id`,
+        async ({ params }) => {
+          await answered;
+          backend.archivedResources.push(String(params.id));
+          backend.resources = backend.resources.map((item) =>
+            item.id === params.id ? { ...item, archived_at: "2026-11-17T10:00:00.000Z" } : item,
+          );
+          return new HttpResponse(null, { status: 204 });
+        },
+      ),
     );
     const { user } = await openResources();
 

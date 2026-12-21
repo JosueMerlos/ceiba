@@ -1,5 +1,6 @@
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
+import { useFocusOnChange } from "../lib/use-focus-on-change";
 import { buttonVariants } from "./button";
 
 interface ConfirmDialogProps {
@@ -66,6 +67,8 @@ interface ActionDialogProps {
   actions: ReactNode;
   /** An answer is in flight: Cancel, Escape and dismissing wait for it, so its outcome is never lost behind a closed dialog. */
   busy?: boolean;
+  /** What the dialog is asking now; when it changes while open, focus moves to the new title. */
+  step?: string;
 }
 
 /**
@@ -80,7 +83,9 @@ function ActionDialog({
   cancelLabel,
   actions,
   busy = false,
+  step,
 }: ActionDialogProps) {
+  const titleRef = useFocusOnChange<HTMLHeadingElement>(step);
   return (
     <AlertDialogPrimitive.Root
       open={open}
@@ -98,7 +103,11 @@ function ActionDialog({
           className="fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-(--dialog-radius) border bg-popover p-6 text-popover-foreground shadow-lg sm:max-w-[460px]"
         >
           <div className="grid gap-3">
-            <AlertDialogPrimitive.Title className="font-display text-xl leading-snug font-semibold">
+            <AlertDialogPrimitive.Title
+              ref={titleRef}
+              tabIndex={-1}
+              className="font-display text-xl leading-snug font-semibold outline-none"
+            >
               {title}
             </AlertDialogPrimitive.Title>
             <AlertDialogPrimitive.Description asChild>

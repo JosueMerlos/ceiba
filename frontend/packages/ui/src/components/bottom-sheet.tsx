@@ -1,6 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive, Dialog as DialogPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
+import { useFocusOnChange } from "../lib/use-focus-on-change";
 import { buttonVariants } from "./button";
 
 const OVERLAY =
@@ -107,6 +108,8 @@ interface ActionSheetProps {
   actions: ReactNode;
   /** An answer is in flight: Cancel, Escape and dismissing wait for it, so its outcome is never lost behind a closed dialog. */
   busy?: boolean;
+  /** What the dialog is asking now; when it changes while open, focus moves to the new title. */
+  step?: string;
 }
 
 /** ActionDialog's phone form: the answers stack full width from the bottom, Cancel last. */
@@ -118,7 +121,9 @@ function ActionSheet({
   cancelLabel,
   actions,
   busy = false,
+  step,
 }: ActionSheetProps) {
+  const titleRef = useFocusOnChange<HTMLHeadingElement>(step);
   return (
     <AlertDialogPrimitive.Root
       open={open}
@@ -135,7 +140,13 @@ function ActionSheet({
           }}
           className={SHEET}
         >
-          <AlertDialogPrimitive.Title className={TITLE}>{title}</AlertDialogPrimitive.Title>
+          <AlertDialogPrimitive.Title
+            ref={titleRef}
+            tabIndex={-1}
+            className={cn(TITLE, "outline-none")}
+          >
+            {title}
+          </AlertDialogPrimitive.Title>
           <AlertDialogPrimitive.Description asChild>
             <div className="text-foreground/85">{description}</div>
           </AlertDialogPrimitive.Description>
