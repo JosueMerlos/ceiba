@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { shot, signIn, watch } from "../tests/helpers";
+import { confirmArchive, shot, signIn, watch } from "../tests/helpers";
 
 // UI QA smoke for the catalogs in modals, one pass per role in Barbería Güegüence. It CREATES a professional and a
 // service and archives both at the end, even when an assertion fails.
@@ -60,7 +60,10 @@ async function archiveIfPresent(page: Page, section: string, name: string) {
   await expect(page.getByRole("heading", { level: 1, name: section })).toBeVisible();
   const archive = page.getByRole("button", { name: `Archivar ${name}` });
   await archive.waitFor({ timeout: 5_000 }).then(
-    () => archive.click(),
+    async () => {
+      await archive.click();
+      await confirmArchive(page);
+    },
     () => undefined,
   );
   await expect(page.getByRole("button", { name: `Ver ${name}` })).toHaveCount(0);

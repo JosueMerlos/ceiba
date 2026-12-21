@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { brandSession } from "./helpers";
+import { brandSession, createBranchWithoutHours } from "./helpers";
 
 // The weekly schedule grid shared by the schedule smokes: where its hours and days are on screen, and a branch to draw
 // on that every run reuses and leaves closed again (branches cannot be deleted, so creating one per run would pile up).
@@ -52,10 +52,7 @@ export async function openBranch(page: Page, name: string) {
   if ((await existing.count()) > 0) {
     await existing.click();
   } else {
-    await page.getByRole("button", { name: "Nueva sucursal" }).click();
-    const panel = page.getByRole("complementary", { name: "Nueva sucursal" });
-    await panel.getByLabel("Nombre").fill(name);
-    await panel.getByRole("button", { name: "Crear sucursal" }).click();
+    await createBranchWithoutHours(page, name);
   }
   await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);
   await expect(page.getByRole("heading", { level: 1, name: "Horario de atención" })).toBeVisible();
