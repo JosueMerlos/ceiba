@@ -1642,6 +1642,12 @@ describe("Profesionales: el detalle sigue al registro entre filtros", () => {
     const blocked = await screen.findByRole("alertdialog", {
       name: "Todavía no se puede archivar a Don Efraín",
     });
+    expect(blocked.getAttribute("data-slot")).toBe("action-sheet");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(blocked).getByRole("heading", { name: "Todavía no se puede archivar a Don Efraín" }),
+      ),
+    );
     await user.click(within(blocked).getByRole("button", { name: "Pausar ahora" }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());

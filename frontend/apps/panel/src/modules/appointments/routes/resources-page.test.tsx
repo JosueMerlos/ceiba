@@ -653,6 +653,11 @@ describe("Recursos: archivar con confirmación", () => {
     });
     expect(blocked.textContent).toContain("3 citas");
     expect(backend.archivedResources).toEqual([]);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(blocked).getByRole("heading", { name: "Todavía no se puede archivar Sillón 1" }),
+      ),
+    );
 
     await user.click(within(blocked).getByRole("button", { name: "Pausar ahora" }));
     await waitFor(() =>

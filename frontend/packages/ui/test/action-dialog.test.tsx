@@ -49,4 +49,37 @@ describe.each(frames)("%s", (_name, Frame) => {
     await user.keyboard("{Escape}");
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("al cambiar de paso con el diálogo abierto, el foco pasa al título nuevo", async () => {
+    const user = userEvent.setup();
+    function Steps() {
+      const [step, setStep] = useState<"confirm" | "blocked">("confirm");
+      return (
+        <Frame
+          open
+          onOpenChange={() => undefined}
+          step={step}
+          title={step === "confirm" ? "¿Archivar Sillón 1?" : "Todavía no se puede archivar"}
+          description="Deja de usarse."
+          cancelLabel="Cancelar"
+          actions={
+            step === "confirm" ? (
+              <Button type="button" onClick={() => setStep("blocked")}>
+                Archivar
+              </Button>
+            ) : (
+              <Button type="button">Pausar ahora</Button>
+            )
+          }
+        />
+      );
+    }
+    render(<Steps />);
+
+    await user.click(screen.getByRole("button", { name: "Archivar" }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Todavía no se puede archivar" }),
+    );
+  });
 });
