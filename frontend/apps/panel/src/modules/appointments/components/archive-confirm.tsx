@@ -45,12 +45,12 @@ export function ArchiveConfirm({
 
   const blocked =
     state?.step === "blocked" && entity !== "services"
-      ? { upcoming: state.upcoming, copy: refusedCopy(entity) }
+      ? { upcoming: state.upcoming, copy: refusedCopy(entity), paused: !state.target.active }
       : null;
   const lines = blocked
     ? [
         t(`${blocked.copy}.count`, { count: blocked.upcoming.upcoming_count }),
-        t("catalog.archiveBlocked.pauseHint"),
+        t(blocked.paused ? "catalog.archiveBlocked.alreadyPaused" : "catalog.archiveBlocked.pauseHint"),
       ]
     : [
         t(`${copy}.effect`, { branch: branchName ?? "" }),
@@ -70,9 +70,11 @@ export function ArchiveConfirm({
       >
         {t("catalog.archiveBlocked.seeAgenda")}
       </Button>
-      <Button type="button" loading={pausing} onClick={onPause}>
-        {t("catalog.archiveBlocked.pauseNow")}
-      </Button>
+      {blocked.paused ? null : (
+        <Button type="button" loading={pausing} onClick={onPause}>
+          {t("catalog.archiveBlocked.pauseNow")}
+        </Button>
+      )}
     </>
   ) : (
     <Button type="button" variant="destructive" loading={pending} onClick={onConfirm}>

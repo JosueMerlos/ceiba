@@ -4031,7 +4031,7 @@ export interface paths {
         put?: never;
         /**
          * Restaura un profesional archivado
-         * @description Exige `appointments.professional.manage` en la empresa. Pone `archived_at` en null y el profesional vuelve al listado con el mismo `id`, sus asignaciones y sus servicios; el estado `active` no cambia (uno pausado vuelve pausado). Sobre uno vigente no hace nada (200, sin auditoría nueva). Un profesional de otra empresa responde 404.
+         * @description Exige `appointments.professional.manage` en la empresa. Pone `archived_at` en null y el profesional vuelve al listado con el mismo `id`, sus asignaciones y sus servicios; el estado `active` no cambia (uno pausado vuelve pausado). Sobre uno vigente no hace nada (200, sin auditoría nueva). Si su persona ya está vinculada a otro profesional vigente de la empresa, no se restaura: 422 `validation.failed` con `user_id: taken`. Un profesional de otra empresa responde 404.
          */
         post: {
             parameters: {
@@ -4086,6 +4086,15 @@ export interface paths {
                     };
                     content: {
                         "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description su persona ya está en otro profesional vigente de la empresa (`user_id: taken`) y sigue archivado */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
                     };
                 };
             };

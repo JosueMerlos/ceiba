@@ -293,6 +293,10 @@ export const appointments = {
       undo: "Deshacer",
       cancel: "Cancelar",
       restoreHint: "Puede restaurarlo desde «Archivados».",
+      restoreRefused: "{{name}} no se pudo restaurar: {{reason}}",
+      restoreRefusedUserTaken:
+        "{{name}} no se pudo restaurar: la persona vinculada ya tiene otro profesional vigente en la empresa.",
+      archiveRefused: "{{name}} no se pudo archivar: {{reason}}",
     },
     archiveBlocked: {
       professionals: {
@@ -313,6 +317,7 @@ export const appointments = {
         "Mientras tanto, pausarlo evita citas nuevas: deja de ofrecerse en la agenda y en la reserva en línea, y sus citas actuales siguen en pie.",
       seeAgenda: "Ver sus citas en la agenda",
       pauseNow: "Pausar ahora",
+      alreadyPaused: "Ya está pausado: no recibe citas nuevas y sus citas actuales siguen en pie.",
     },
     branchScope: {
       resources: "los recursos de una sucursal",

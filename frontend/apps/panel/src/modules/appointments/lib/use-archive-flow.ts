@@ -3,12 +3,15 @@ import { useTranslation } from "@ceiba/i18n";
 import { toast } from "@ceiba/ui";
 import { useState } from "react";
 import { describeError } from "../../../platform/errors/global-errors";
+import { validationMessage } from "../../../platform/forms/api-error-messages";
 
 type UpcomingDetails = components["schemas"]["UpcomingAppointmentsProblem"]["details"];
 
 export interface Archivable {
   id: string;
   name: string;
+  /** False when already paused: the blocked step then has no pause to offer. */
+  active: boolean;
 }
 
 interface Mutation<TResult> {
@@ -40,6 +43,10 @@ export type ArchiveFlowState =
 
 const UPCOMING = "appointments.has_upcoming_appointments";
 
+const userTaken = (error: unknown) =>
+  isApiError(error) &&
+  error.errors.some((item) => item.field === "user_id" && item.code === "taken");
+
 function upcomingOf(error: unknown): UpcomingDetails | null {
   if (!isApiError(error) || error.code !== UPCOMING || !error.details) return null;
   const { upcoming_count, next_starts_at, next_branch_id } = error.details;
@@ -69,6 +76,16 @@ export function useArchiveFlow({ archive, restore, blockable, onArchived }: Arch
             filter: t(`catalog.statusFilters.${data.active ? "active" : "paused"}`),
           }),
         ),
+      onError: (error) => {
+        // A 422 is left to the screen by the global error policy; any other failure is already reported there.
+        const reason = validationMessage(error, t);
+        if (reason === null) return;
+        toast.error(
+          userTaken(error)
+            ? t("catalog.archive.restoreRefusedUserTaken", { name: target.name })
+            : t("catalog.archive.restoreRefused", { name: target.name, reason }),
+        );
+      },
     });
 
   const confirm = () => {
@@ -84,10 +101,14 @@ export function useArchiveFlow({ archive, restore, blockable, onArchived }: Arch
       },
       onError: (error) => {
         const upcoming = upcomingOf(error);
-        // That refusal is a 422, which the global error policy leaves to the screen: without a blocked step to explain
-        // it, it is reported here. Any other failure is already reported globally. A refusal that lands after Cancel
-        // does not reopen the dialog.
+        // Refusals are 422s, which the global error policy leaves to the screen: unless the blocked step explains one,
+        // it is reported here. Any other failure is already reported globally. A refusal that lands after Cancel does
+        // not reopen the dialog.
+        const reason = upcoming ? null : validationMessage(error, t);
         if (upcoming && !blockable) toast.error(describeError(error, t));
+        if (reason !== null) {
+          toast.error(t("catalog.archive.archiveRefused", { name: target.name, reason }));
+        }
         setState((current) =>
           upcoming && blockable && current?.target.id === target.id
             ? { step: "blocked", target, upcoming }
@@ -109,7 +130,7 @@ export function useArchiveFlow({ archive, restore, blockable, onArchived }: Arch
   };
 
   const pause = async () => {
-    if (state?.step !== "blocked") return;
+    if (state?.step !== "blocked" || !state.target.active) return;
     const { target } = state;
     setPausing(true);
     const paused = await changeActive(target, false);

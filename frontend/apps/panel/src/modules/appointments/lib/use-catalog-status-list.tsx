@@ -84,7 +84,11 @@ export function useCatalogStatusList<T extends CatalogRecord>({
       if (selected?.id === id) route.close();
     },
   });
-  const named = (record: T): Archivable => ({ id: record.id, name: nameOf(record) });
+  const named = (record: T): Archivable => ({
+    id: record.id,
+    name: nameOf(record),
+    active: record.active,
+  });
   const archiveRecord = (record: T) => archiveFlow.request(named(record));
   const restoreRecord = (record: T) => archiveFlow.restore(named(record));
 
