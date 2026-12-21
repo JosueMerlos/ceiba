@@ -56,6 +56,7 @@ module Appointments
         eligibility = Availability.ensure_eligible!(company: @company, branch: @branch, services: @services, professional: @choice,
                                                     from_date: local_date, to_date: local_date, now: @now)
         lock_person
+        ensure_still_bookable
         lock_resource(eligibility.required_kind)
         slot, plan = revalidate(eligibility)
         ensure_person_free(slot, plan)
@@ -95,6 +96,12 @@ module Appointments
     end
 
     def lock_person = BookingLocks.person(professional)
+
+    # Eligibility read the professional before waiting for the lock. Archiving takes that same lock, so once it is held this
+    # re-read sees any archive that got there first (and any pause committed meanwhile).
+    def ensure_still_bookable
+      raise SlotUnavailable unless Professional.active.exists?(id: professional.id)
+    end
 
     def lock_resource(kind) = (BookingLocks.resource_kind(organization_id: @company.organization_id, branch_id: @branch.id, kind:) if kind)
 
