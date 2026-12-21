@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | aceptada |
-| Fecha | 2026-12-09 (enmendada el 2026-12-15: decisión 13, la reserva en la computadora; y el 2026-12-16: estados dentro de un paso, teléfono y diálogos de la decisión 13; y el 2026-12-17: volver a la reserva desde Mi cita, decisión 11) |
+| Fecha | 2026-12-09 (enmendada el 2026-12-15: decisión 13, la reserva en la computadora; y el 2026-12-16: estados dentro de un paso, teléfono y diálogos de la decisión 13; y el 2026-12-17: volver a la reserva desde Mi cita, decisión 11; y el 2026-12-21 por [ADR-0048](0048-mi-cita-en-dos-columnas-alta-de-sucursal-en-modal-y-archivado-seguro.md): Mi cita en dos columnas en la computadora) |
 | Origen | Revisión de diseño previa a F3 en el lienzo del rediseño ([fila «Reserva pública en el celular»](https://claude.ai/artifact/WtdEAxnNRBqKiYPFLY2P4N#artboard-RP-Reserva)), con las respuestas del desarrollador del 2026-12-09 |
 
 ## Contexto
@@ -104,8 +104,9 @@ distinto» y «Después de reservar»), con estas reglas:
       falta, que es la región viva (`aria-live`) de la decisión 12: no hay barra inferior ni un segundo resumen vivo.
     - **Cada paso aprovecha el ancho:** los servicios en una rejilla; los días de la semana en una fila de siete, con
       flechas para pasar a la siguiente (siguen siendo 14 días); las horas en una rejilla; los datos en dos columnas.
-    - **Cita reservada, estados de página completa y Mi cita** (decisiones 8 y 11): una sola columna centrada de hasta
-      760 px, sin tarjeta lateral. Los estados de página completa son cargando, reservas apagadas, no encontrado y error
+    - **Cita reservada y estados de página completa** (decisiones 8 y 11): una sola columna centrada de hasta 760 px, sin
+      tarjeta lateral. **Mi cita** va en dos columnas, con la tarjeta «Qué puede hacer» fija a la derecha (enmienda del
+      2026-12-21, [ADR-0048](0048-mi-cita-en-dos-columnas-alta-de-sucursal-en-modal-y-archivado-seguro.md), decisión 1). Los estados de página completa son cargando, reservas apagadas, no encontrado y error
       de carga. El `409`, sin horas y el `429` son avisos dentro de su paso, que conserva la tarjeta y su botón: el `409`
       vuelve al paso 2 (enmienda del 2026-12-16, decisión del desarrollador).
     - **Hojas:** las hojas inferiores del celular (sucursal, contacto, aviso de privacidad y cancelar de Mi cita) se abren
