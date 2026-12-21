@@ -29,6 +29,8 @@ Puntos que el diseño debe soportar (según las fuentes revisadas):
 
 Consecuencia: el **acuerdo de tratamiento de datos** con cada organización es un documento necesario antes del piloto (F5), no un detalle.
 
+**Acceso del operador de plataforma (encargado) a los datos de un negocio** (M4.01a, [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md)): solo con un grant just-in-time (motivo, 30 min, 1 h o 4 h), en solo lectura, con teléfono y correo de los clientes enmascarados por defecto. Cada lectura y cada dato revelado quedan en `platform_audit_events` y el historial de grants se conserva 12 meses: es lo que la empresa puede pedir que se le muestre.
+
 ## Diseño técnico
 
 ### Consentimientos (M3.01)
