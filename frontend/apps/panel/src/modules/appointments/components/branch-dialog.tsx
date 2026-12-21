@@ -17,8 +17,9 @@ type Step = "data" | "schedule";
 const STEPS: readonly Step[] = ["data", "schedule"];
 
 /**
- * Creating a branch on a phone: the data creates it, and its weekly hours follow (a branch without hours takes no
- * bookings). Going back to the data after creating edits the branch already created, never a second one.
+ * Creating a branch in two steps, a centered modal on a computer and the whole screen on a phone: the data creates it,
+ * and its weekly hours follow (a branch without hours takes no bookings). Going back to the data after creating edits
+ * the branch already created, never a second one.
  */
 export function NewBranchScreen({
   defaultTimeZone,
@@ -87,6 +88,8 @@ export function NewBranchScreen({
         optional: id === "schedule",
       }))}
       step={step}
+      // Where the flow stands, as the phone's header says it; the modal shows it at the start of its footer.
+      note={labels.screen.stepCounter(STEPS.indexOf(step) + 1, STEPS.length)}
       onBack={() => setStep("data")}
       formId={step === "data" ? dataFormId : scheduleFormId}
       dirty={dirty}

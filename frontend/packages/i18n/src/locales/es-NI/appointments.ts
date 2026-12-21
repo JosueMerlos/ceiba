@@ -590,7 +590,12 @@ export const appointments = {
       title: "Sucursales",
       description: "Los locales de su empresa y su horario de atención.",
       new: "Nueva sucursal",
-      columns: { name: "Sucursal", timeZone: "Zona horaria", schedule: "Horario" },
+      columns: {
+        name: "Sucursal",
+        address: "Dirección",
+        timeZone: "Zona horaria",
+        schedule: "Horario",
+      },
       scheduleStatus: { configured: "Con horario", closed: "Cerrada: sin horario" },
       scheduleLink: "Horario",
       scheduleLinkLabel: "Horario de {{name}}",
@@ -598,7 +603,6 @@ export const appointments = {
         title: "Aún no hay sucursales",
         description: "Cree la primera sucursal y configure su horario para empezar a reservar.",
       },
-      panelNewTitle: "Nueva sucursal",
       viewLabel: "Ver {{name}}",
       card: {
         open: "Abierta",
