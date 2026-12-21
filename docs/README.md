@@ -72,7 +72,7 @@
 7. "Encolar después del commit" no es un outbox con Sidekiq → `outbox_events` ([ADR-0009](adr/0009-sidekiq-con-outbox.md)).
 8. Notificaciones dentro de `appointments` → `platform/notifications` ([ADR-0023](adr/0023-notificaciones-como-plataforma.md)).
 9. Rack::Attack con claves `user_id` antes de autenticar → dos capas ([ADR-0027](adr/0027-rate-limiting-en-dos-capas.md)).
-10. Faltaba el operador de plataforma → `PlatformStaff` + back-office (M4.01).
+10. Faltaba el operador de plataforma → `PlatformStaff` + back-office (M4.01a y M4.01b, [ADR-0049](adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md)).
 11. Entitlement, activación y flag mezclados → separados ([05](architecture/05-module-system.md)).
 12. Prefijo de API key `ok_live_` → `cb_live_` / `cb_test_` (prefijo de Ceiba; distingue los entornos).
 
@@ -91,7 +91,7 @@ Cada decisión cerrada en `plans/` y dónde vive ahora.
 | 5 | Persona separada del profesional; asignación por sucursal | [ADR-0020](adr/0020-persona-separada-de-profesional.md) |
 | 6 | `branch_manager` no edita precios | [04 §Matriz](architecture/04-access-control.md) |
 | 7 | `org_admin` solo conteos; soporte just-in-time | [04](architecture/04-access-control.md) |
-| 8 | Invitaciones sin doble aprobación | [04 §Matriz](architecture/04-access-control.md), M4.01 |
+| 8 | Invitaciones sin doble aprobación | [04 §Matriz](architecture/04-access-control.md), M4.01b |
 | 9 | Usuario en varias organizaciones | [ADR-0028](adr/0028-usuario-multi-organizacion.md) |
 | 10 | Facturación a la organización por sucursal activa | [ADR-0026](adr/0026-facturacion-a-la-organizacion.md) |
 | 11 | Prorrateo y piloto de 3 meses | [ADR-0026](adr/0026-facturacion-a-la-organizacion.md) |

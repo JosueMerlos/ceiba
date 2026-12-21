@@ -19,12 +19,12 @@
 | **F1 — Citas: dominio** | Modelo de citas y motor de disponibilidad, solo backend | 6 | ~77 | 7 | Se puede reservar, reprogramar y cancelar vía API sin dobles reservas |
 | **F2 — Agenda interna** | El staff opera su agenda desde el panel | 12 | ~154 | 12–13 | Piloto interno con datos de prueba; panel rediseñado tras probarlo con datos reales ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)) |
 | **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios; se paga la deuda de F2 y el panel se usa desde el celular | 8 | ~97 | 6 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
-| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787; pulir la UI antes de los pilotos | 7 | ~95 | 6–7 | Producción y staging listos para 2–3 negocios reales |
+| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787; pulir la UI antes de los pilotos | 8 | ~116 | 7–8 | Producción y staging listos para 2–3 negocios reales |
 | F5 — Pilotos | 2–3 negocios en Nicaragua, 3 meses | — | operativo | 12 | Uso diario medido, feedback priorizado |
 | F6 — Producto vendible | Planes, entitlements y cobro | — | por definir | — | Primer cliente pagando |
 | F7 — Segundo módulo | Validar el playbook de módulos de punta a punta | — | por definir | — | Un módulo nuevo sin tocar `platform/` (o con cambios justificados) |
 
-**Total F0–F4: ~570 h, unos 9–10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
+**Total F0–F4: ~590 h, unos 10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
 
 > F5–F7 se detallan en hitos **cuando F4 cierre**. Planificarlos hoy sería planificar sobre suposiciones que los pilotos van a corregir.
 
@@ -97,8 +97,9 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 
 | Hito | Título | h | Depende de | Estado |
 | --- | --- | --- | --- | --- |
-| [M4.01](../milestones/F4-preparacion-pilotos/M4.01-backoffice-onboarding-e-invitaciones.md) | Back-office de plataforma, onboarding asistido e invitaciones | 15 | M0.08, M3.01 | ⬜ |
-| [M4.02](../milestones/F4-preparacion-pilotos/M4.02-seguridad-completa.md) | Seguridad completa (2FA, lockout, HIBP, límites) | 14 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md) | ⬜ |
+| [M4.01a](../milestones/F4-preparacion-pilotos/M4.01a-backoffice-staff-y-soporte.md) | Back-office de plataforma: operador con 2FA, alta de organizaciones y soporte de solo lectura | 24 | [M0.08](../milestones/F0-cimientos/M0.08-control-de-acceso.md), [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md), [M3.01](../milestones/F3-reserva-publica/M3.01-notificaciones-y-consentimiento.md) | ⬜ |
+| [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md) | Invitaciones, usuarios y roles, y un solo dueño | 18 | [M4.01a](../milestones/F4-preparacion-pilotos/M4.01a-backoffice-staff-y-soporte.md) | ⬜ |
+| [M4.02](../milestones/F4-preparacion-pilotos/M4.02-seguridad-completa.md) | Seguridad completa (2FA exigido en el panel, lockout, HIBP, límites) | 8 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md), [M4.01a](../milestones/F4-preparacion-pilotos/M4.01a-backoffice-staff-y-soporte.md), [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md) | ⬜ |
 | [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md) | Activación de RLS y pruebas de bypass | 10 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | ⬜ |
 | [M4.04](../milestones/F4-preparacion-pilotos/M4.04-produccion-y-staging.md) | Producción y staging (Kamal, WAL-G/PITR, simulacro) | 15 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md) | ⬜ _adelantable_ |
 | [M4.05](../milestones/F4-preparacion-pilotos/M4.05-privacidad-ley-787.md) | Privacidad Ley 787 (aviso, exportación, borrado) | 12 | [M3.01](../milestones/F3-reserva-publica/M3.01-notificaciones-y-consentimiento.md) | ⬜ |
@@ -180,7 +181,8 @@ flowchart LR
   M212 --> M305
 
   subgraph F4[F4 Pre-piloto]
-    M401[M4.01 Back-office]
+    M401a[M4.01a Back-office y soporte]
+    M401b[M4.01b Invitaciones y usuarios]
     M402[M4.02 Seguridad]
     M403[M4.03 RLS]
     M404[M4.04 Producción]
@@ -188,9 +190,13 @@ flowchart LR
     M406[M4.06 Métricas]
     M407[M4.07 Mejoras de UI]
   end
-  M008 --> M401
-  M301 --> M401
+  M008 --> M401a
+  M013 --> M401a
+  M301 --> M401a
+  M401a --> M401b
   M013 --> M402
+  M401a --> M402
+  M401b --> M402
   M304 --> M403
   M013 --> M404
   M301 --> M405

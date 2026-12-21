@@ -52,3 +52,4 @@ Cada decisión relevante tiene su ADR ([plantilla](../templates/adr.md)). Un ADR
 | [0046](0046-recordatorios-por-escaner-y-whatsapp-enrutado-por-huella.md) | Recordatorios por escáner con guarda al enviar, y webhook de WhatsApp enrutado por huella del teléfono | aceptada |
 | [0047](0047-panel-en-el-celular-estilos-de-marca-e-inicio-por-permiso.md) | Panel en el celular a pantalla completa, estilos de marca sugeridos e inicio por permiso | aceptada |
 | [0048](0048-mi-cita-en-dos-columnas-alta-de-sucursal-en-modal-y-archivado-seguro.md) | Mi cita en dos columnas, alta de sucursal en modal y archivado seguro de profesionales y recursos | aceptada |
+| [0049](0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md) | Back-office de plataforma dentro del panel, soporte de solo lectura sin bypass de RLS, invitaciones y un solo dueño | aceptada |
