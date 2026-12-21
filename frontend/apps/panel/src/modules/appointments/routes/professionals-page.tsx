@@ -1,5 +1,4 @@
 import { useTranslation } from "@ceiba/i18n";
-import { toast } from "@ceiba/ui";
 import { useMemo, useState } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
@@ -9,6 +8,7 @@ import {
   useArchiveProfessional,
   useProfessionalsQuery,
   useRestoreProfessional,
+  useUpdateProfessional,
   type Professional,
 } from "../api/professionals";
 import { catalogStatusOf, type CatalogFilter } from "../api/shared";
@@ -31,6 +31,9 @@ import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { CatalogRowList } from "../components/catalog-row-list";
 import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
 import { useCatalogRoute } from "../lib/use-catalog-route";
+import { ArchiveConfirm } from "../components/archive-confirm";
+import { useArchiveFlow } from "../lib/use-archive-flow";
+import { useOpenAgenda } from "../lib/use-open-agenda";
 import { initials } from "../../../platform/shell/initials";
 import { CatalogListLayout } from "../components/catalog-list-layout";
 
@@ -62,20 +65,24 @@ export function ProfessionalsPage() {
     [branches],
   );
 
+  const update = useUpdateProfessional();
+  const openAgenda = useOpenAgenda();
+  const archiveFlow = useArchiveFlow({
+    archive,
+    restore,
+    setActive: (id, active) => update.mutateAsync({ id, body: { active } }),
+    onArchived: (id) => {
+      if (selected?.id === id) route.close();
+    },
+  });
+  const named = (professional: Professional) => ({
+    id: professional.id,
+    name: professional.display_name,
+  });
   const archiveProfessional = (professional: Professional) =>
-    archive.mutate(professional.id, {
-      onSuccess: () => toast.success(t("catalog.professionals.archived")),
-    });
+    archiveFlow.request(named(professional));
   const restoreProfessional = (professional: Professional) =>
-    restore.mutate(professional.id, {
-      onSuccess: ({ data }) =>
-        toast.success(
-          t("catalog.archive.restored", {
-            name: data.display_name,
-            filter: t(`catalog.statusFilters.${data.active ? "active" : "paused"}`),
-          }),
-        ),
-    });
+    archiveFlow.restore(named(professional));
 
   const changeFilter = (next: CatalogFilter) => {
     setFilter(next);
@@ -191,10 +198,19 @@ export function ProfessionalsPage() {
                   {t("catalog.professionals.restore")}
                 </CatalogPanelAction>
               ) : undefined
-            ) : canEdit ? (
-              <CatalogPanelAction onClick={() => route.openEdit(selected)}>
-                {t("catalog.professionals.edit")}
-              </CatalogPanelAction>
+            ) : canEdit || canManage ? (
+              <>
+                {canEdit ? (
+                  <CatalogPanelAction onClick={() => route.openEdit(selected)}>
+                    {t("catalog.professionals.edit")}
+                  </CatalogPanelAction>
+                ) : null}
+                {canManage ? (
+                  <CatalogPanelAction secondary onClick={() => archiveProfessional(selected)}>
+                    {t("catalog.professionals.archive")}
+                  </CatalogPanelAction>
+                ) : null}
+              </>
             ) : undefined
           }
         />
@@ -215,6 +231,7 @@ export function ProfessionalsPage() {
           onDirtyChange={route.setFormDirty}
         />
       ) : null}
+      <ArchiveConfirm entity="professionals" {...archiveFlow.dialog} onSeeAgenda={openAgenda} />
       <LeaveConfirm blocker={route.blocker} />
     </>
   );

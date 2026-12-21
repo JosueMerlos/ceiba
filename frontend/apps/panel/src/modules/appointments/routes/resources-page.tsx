@@ -1,5 +1,5 @@
 import { useTranslation } from "@ceiba/i18n";
-import { PageHeader, toast } from "@ceiba/ui";
+import { PageHeader } from "@ceiba/ui";
 import { initials } from "../../../platform/shell/initials";
 import { ContextBranchGate } from "../../../platform/context/context-branch-gate";
 import { useCan } from "../../../platform/permissions/can";
@@ -9,6 +9,7 @@ import {
   useArchiveResource,
   useResourcesQuery,
   useRestoreResource,
+  useUpdateResource,
   type Resource,
 } from "../api/resources";
 import { catalogStatusOf, type CatalogFilter } from "../api/shared";
@@ -34,6 +35,9 @@ import {
 import { ResourcesTable } from "../components/resources-table";
 import { CatalogListLayout } from "../components/catalog-list-layout";
 import { useCatalogRoute } from "../lib/use-catalog-route";
+import { ArchiveConfirm } from "../components/archive-confirm";
+import { useArchiveFlow } from "../lib/use-archive-flow";
+import { useOpenAgenda } from "../lib/use-open-agenda";
 
 /** Resources belong to a branch: under "All branches" (several of them) the page asks to pick one up top. */
 export function ResourcesPage() {
@@ -73,16 +77,20 @@ function BranchResources({ branch }: { branch: Branch }) {
   });
   const { selected } = route;
 
+  const update = useUpdateResource(branch.id);
+  const openAgenda = useOpenAgenda();
+  const archiveFlow = useArchiveFlow({
+    archive,
+    restore,
+    setActive: (id, active) => update.mutateAsync({ id, body: { active } }),
+    onArchived: (id) => {
+      if (selected?.id === id) route.close();
+    },
+  });
+  const archiveResource = (resource: Resource) =>
+    archiveFlow.request({ id: resource.id, name: resource.name });
   const restoreResource = (resource: Resource) =>
-    restore.mutate(resource.id, {
-      onSuccess: ({ data }) =>
-        toast.success(
-          t("catalog.archive.restored", {
-            name: data.name,
-            filter: t(`catalog.statusFilters.${data.active ? "active" : "paused"}`),
-          }),
-        ),
-    });
+    archiveFlow.restore({ id: resource.id, name: resource.name });
   const changeFilter = (next: CatalogFilter) => {
     setFilter(next);
     if (selected) route.close();
@@ -165,11 +173,7 @@ function BranchResources({ branch }: { branch: Branch }) {
               selectedId={selected?.id ?? null}
               canManage={canManage}
               onSelect={route.select}
-              onArchive={(resource: Resource) =>
-                archive.mutate(resource.id, {
-                  onSuccess: () => toast.success(t("catalog.resources.archived")),
-                })
-              }
+              onArchive={archiveResource}
               onRestore={restoreResource}
             />
             {archivedNote}
@@ -204,10 +208,19 @@ function BranchResources({ branch }: { branch: Branch }) {
                   {t("catalog.resources.restore")}
                 </CatalogPanelAction>
               ) : undefined
-            ) : canEdit ? (
-              <CatalogPanelAction onClick={() => route.openEdit(selected)}>
-                {t("catalog.resources.edit")}
-              </CatalogPanelAction>
+            ) : canEdit || canManage ? (
+              <>
+                {canEdit ? (
+                  <CatalogPanelAction onClick={() => route.openEdit(selected)}>
+                    {t("catalog.resources.edit")}
+                  </CatalogPanelAction>
+                ) : null}
+                {canManage ? (
+                  <CatalogPanelAction secondary onClick={() => archiveResource(selected)}>
+                    {t("catalog.resources.archive")}
+                  </CatalogPanelAction>
+                ) : null}
+              </>
             ) : undefined
           }
         >
@@ -236,6 +249,12 @@ function BranchResources({ branch }: { branch: Branch }) {
           onDirtyChange={route.setFormDirty}
         />
       ) : null}
+      <ArchiveConfirm
+        entity="resources"
+        branchName={branch.name}
+        {...archiveFlow.dialog}
+        onSeeAgenda={openAgenda}
+      />
       <LeaveConfirm blocker={route.blocker} />
     </>
   );

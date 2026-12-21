@@ -113,7 +113,10 @@ export function servicesBackend({
     }),
     http.post(`${CATALOG}/appointments/services/:id/restore`, ({ params }) => {
       if (restoreFails) {
-        return HttpResponse.json({ code: "http.500", title: "Error", status: 500 }, { status: 500 });
+        return HttpResponse.json(
+          { code: "http.500", title: "Error", status: 500 },
+          { status: 500 },
+        );
       }
       state.restored.push(String(params.id));
       state.services = state.services.map((item) =>

@@ -13,6 +13,7 @@ import {
   timeOff,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
 import { fillWallClock } from "../../../test/date-time-fields";
 import { rangeName } from "../../../test/schedule-blocks";
@@ -625,8 +626,7 @@ describe("Recursos: archivar con confirmación", () => {
 
     await waitFor(() => expect(backend.archivedResources).toEqual(["r1"]));
     await waitFor(() => expect(screen.queryByRole("row", { name: /Sillón 1/ })).toBeNull());
-    expect(await screen.findByText("Sillón 1 se archivó.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Deshacer" }));
+    await user.click(await toastAction("Sillón 1 se archivó.", "Deshacer"));
     await waitFor(() => expect(backend.restoredResources).toEqual(["r1"]));
     expect(await screen.findByRole("row", { name: /Sillón 1/ })).toBeTruthy();
   });

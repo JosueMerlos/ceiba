@@ -14,6 +14,7 @@ import {
   timeOff,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
 import { fillWallClock } from "../../../test/date-time-fields";
 import { rangeName } from "../../../test/schedule-blocks";
@@ -1366,11 +1367,11 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
     await user.click(within(dialog).getByRole("button", { name: "Archivar profesional" }));
 
     await waitFor(() => expect(backend.archivedProfessionals).toEqual(["p1"]));
-    expect(await screen.findByText("Don Efraín se archivó.")).toBeTruthy();
+    const undo = await toastAction("Don Efraín se archivó.", "Deshacer");
     await waitFor(() => expect(screen.queryByRole("row", { name: /Don Efraín/ })).toBeNull());
     expect(screen.queryByRole("alertdialog")).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Deshacer" }));
+    await user.click(undo);
     await waitFor(() => expect(backend.restoredProfessionals).toEqual(["p1"]));
     expect(await screen.findByRole("row", { name: /Don Efraín/ })).toBeTruthy();
   });
@@ -1384,7 +1385,7 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
     await user.click(await screen.findByRole("button", { name: "Archivar Don Efraín" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar a Don Efraín?" });
     await user.click(within(dialog).getByRole("button", { name: "Archivar profesional" }));
-    await user.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await user.click(await toastAction("Don Efraín se archivó.", "Deshacer"));
 
     expect(
       await screen.findAllByText("Ocurrió un problema. Intente de nuevo en unos minutos."),
@@ -1416,13 +1417,13 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
     await waitFor(() =>
       expect(backend.patchedProfessionals).toEqual([{ id: "p2", body: { active: false } }]),
     );
-    expect(await screen.findByText("Ramiro Salinas quedó pausado.")).toBeTruthy();
+    const undo = await toastAction("Ramiro Salinas quedó pausado.", "Deshacer");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await waitFor(() => expect(screen.queryByRole("row", { name: /Ramiro Salinas/ })).toBeNull());
     await user.click(screen.getByRole("button", { name: "Pausados" }));
     expect(await screen.findByRole("row", { name: /Ramiro Salinas/ })).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Deshacer" }));
+    await user.click(undo);
     await waitFor(() =>
       expect(backend.patchedProfessionals).toEqual([
         { id: "p2", body: { active: false } },

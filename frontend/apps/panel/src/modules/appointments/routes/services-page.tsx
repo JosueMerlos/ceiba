@@ -5,7 +5,6 @@ import {
   useTranslation,
   type TFunction,
 } from "@ceiba/i18n";
-import { toast } from "@ceiba/ui";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
@@ -35,6 +34,8 @@ import { initials } from "../../../platform/shell/initials";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { CatalogListLayout } from "../components/catalog-list-layout";
 import { CatalogFilterChips, visibleFilters } from "../components/catalog-filter-chips";
+import { ArchiveConfirm } from "../components/archive-confirm";
+import { useArchiveFlow } from "../lib/use-archive-flow";
 import { ServiceOverrideSection } from "./service-override-section";
 
 export function ServicesPage() {
@@ -113,10 +114,17 @@ export function ServicesPage() {
     if (selected) route.close();
   };
 
+  const archiveFlow = useArchiveFlow({
+    archive,
+    restore,
+    onArchived: (id) => {
+      if (selected?.id === id) route.close();
+    },
+  });
   const archiveService = (service: Service) =>
-    archive.mutate(service.id, { onSuccess: () => toast.success(t("catalog.services.archived")) });
+    archiveFlow.request({ id: service.id, name: service.name });
   const restoreService = (service: Service) =>
-    restore.mutate(service.id, { onSuccess: () => toast.success(t("catalog.services.restored")) });
+    archiveFlow.restore({ id: service.id, name: service.name });
 
   const filterChips = (
     <CatalogFilterChips
@@ -218,9 +226,14 @@ export function ServicesPage() {
                 {t("catalog.services.restore")}
               </CatalogPanelAction>
             ) : (
-              <CatalogPanelAction onClick={() => route.openEdit(selected)}>
-                {t("catalog.services.edit")}
-              </CatalogPanelAction>
+              <>
+                <CatalogPanelAction onClick={() => route.openEdit(selected)}>
+                  {t("catalog.services.edit")}
+                </CatalogPanelAction>
+                <CatalogPanelAction secondary onClick={() => archiveService(selected)}>
+                  {t("catalog.services.archive")}
+                </CatalogPanelAction>
+              </>
             )
           }
         >
@@ -247,6 +260,7 @@ export function ServicesPage() {
           onDirtyChange={route.setFormDirty}
         />
       ) : null}
+      <ArchiveConfirm entity="services" {...archiveFlow.dialog} />
       <LeaveConfirm blocker={route.blocker} />
     </>
   );

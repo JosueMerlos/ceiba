@@ -1,0 +1,132 @@
+import { isApiError, type components } from "@ceiba/api-client";
+import { useTranslation } from "@ceiba/i18n";
+import { toast } from "@ceiba/ui";
+import { useState } from "react";
+import { describeError } from "../../../platform/errors/global-errors";
+
+type UpcomingDetails = components["schemas"]["UpcomingAppointmentsProblem"]["details"];
+
+export interface Archivable {
+  id: string;
+  name: string;
+}
+
+interface Mutation<TResult> {
+  mutate(
+    id: string,
+    options: { onSuccess?(result: TResult): void; onError?(error: unknown): void },
+  ): void;
+  isPending: boolean;
+}
+
+interface ArchiveFlowOptions {
+  archive: Mutation<unknown>;
+  restore: Mutation<{ data: { active: boolean } }>;
+  /** Sets `active`; only catalogs whose archive the API may refuse for appointments ahead offer it. */
+  setActive?(id: string, active: boolean): Promise<unknown>;
+  /** The record just left the list: the page closes its detail if it was open. */
+  onArchived?(id: string): void;
+}
+
+export type ArchiveFlowState =
+  | { step: "confirm"; target: Archivable }
+  | { step: "blocked"; target: Archivable; upcoming: UpcomingDetails };
+
+const UPCOMING = "appointments.has_upcoming_appointments";
+
+function upcomingOf(error: unknown): UpcomingDetails | null {
+  if (!isApiError(error) || error.code !== UPCOMING || !error.details) return null;
+  const { upcoming_count, next_starts_at, next_branch_id } = error.details;
+  return typeof upcoming_count === "number" &&
+    typeof next_starts_at === "string" &&
+    typeof next_branch_id === "string"
+    ? { upcoming_count, next_starts_at, next_branch_id }
+    : null;
+}
+
+/**
+ * Archiving a catalog record: ask first, archive only on confirmation, and offer «Deshacer» afterwards. When the API
+ * refuses because appointments still count on it, the same dialog explains why and offers pausing instead.
+ */
+export function useArchiveFlow({ archive, restore, setActive, onArchived }: ArchiveFlowOptions) {
+  const { t } = useTranslation(["appointments", "errors"]);
+  const [state, setState] = useState<ArchiveFlowState | null>(null);
+  const [pausing, setPausing] = useState(false);
+  const close = () => setState(null);
+
+  const restoreRecord = (target: Archivable) =>
+    restore.mutate(target.id, {
+      onSuccess: ({ data }) =>
+        toast.success(
+          t("catalog.archive.restored", {
+            name: target.name,
+            filter: t(`catalog.statusFilters.${data.active ? "active" : "paused"}`),
+          }),
+        ),
+    });
+
+  const confirm = () => {
+    if (state?.step !== "confirm") return;
+    const { target } = state;
+    archive.mutate(target.id, {
+      onSuccess: () => {
+        close();
+        onArchived?.(target.id);
+        toast.success(t("catalog.archive.archived", { name: target.name }), {
+          action: { label: t("catalog.archive.undo"), onClick: () => restoreRecord(target) },
+        });
+      },
+      onError: (error) => {
+        const upcoming = upcomingOf(error);
+        // Any other failure is already reported by the global error policy.
+        if (upcoming) setState({ step: "blocked", target, upcoming });
+        else close();
+      },
+    });
+  };
+
+  const changeActive = async (target: Archivable, active: boolean) => {
+    try {
+      await setActive?.(target.id, active);
+      return true;
+    } catch (error) {
+      toast.error(describeError(error, t));
+      return false;
+    }
+  };
+
+  const pause = async () => {
+    if (state?.step !== "blocked") return;
+    const { target } = state;
+    setPausing(true);
+    const paused = await changeActive(target, false);
+    setPausing(false);
+    if (!paused) return;
+    close();
+    toast.success(t("catalog.archive.paused", { name: target.name }), {
+      action: {
+        label: t("catalog.archive.undo"),
+        onClick: () =>
+          void changeActive(target, true).then(
+            (resumed) =>
+              resumed && toast.success(t("catalog.archive.resumed", { name: target.name })),
+          ),
+      },
+    });
+  };
+
+  return {
+    /** Opens the question; nothing reaches the API until it is confirmed. */
+    request: (target: Archivable) => setState({ step: "confirm", target }),
+    restore: restoreRecord,
+    restoring: restore.isPending,
+    dialog: {
+      state,
+      pending: archive.isPending,
+      pausing,
+      onCancel: close,
+      onConfirm: confirm,
+      onPause: () => void pause(),
+    },
+  };
+}

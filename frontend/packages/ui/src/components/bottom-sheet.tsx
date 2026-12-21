@@ -97,5 +97,47 @@ function ConfirmSheet({
   );
 }
 
-export { BottomSheet, ConfirmSheet };
-export type { BottomSheetProps, ConfirmSheetProps };
+interface ActionSheetProps {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  title: ReactNode;
+  description: ReactNode;
+  cancelLabel: string;
+  /** The answers besides Cancel, first at thumb reach; each decides when the sheet closes. */
+  actions: ReactNode;
+}
+
+/** ActionDialog's phone form: the answers stack full width from the bottom, Cancel last. */
+function ActionSheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  cancelLabel,
+  actions,
+}: ActionSheetProps) {
+  return (
+    <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <AlertDialogPrimitive.Portal>
+        <AlertDialogPrimitive.Overlay className={OVERLAY} />
+        <AlertDialogPrimitive.Content data-slot="action-sheet" className={SHEET}>
+          <AlertDialogPrimitive.Title className={TITLE}>{title}</AlertDialogPrimitive.Title>
+          <AlertDialogPrimitive.Description asChild>
+            <div className="text-foreground/85">{description}</div>
+          </AlertDialogPrimitive.Description>
+          <div className="grid gap-2 pt-1 [&>button]:h-[52px] [&>button]:w-full [&>button]:rounded-xl [&>button]:text-base [&>button]:font-bold">
+            {actions}
+          </div>
+          <AlertDialogPrimitive.Cancel
+            className={cn(buttonVariants({ variant: "outline" }), ACTION, "font-semibold")}
+          >
+            {cancelLabel}
+          </AlertDialogPrimitive.Cancel>
+        </AlertDialogPrimitive.Content>
+      </AlertDialogPrimitive.Portal>
+    </AlertDialogPrimitive.Root>
+  );
+}
+
+export { ActionSheet, BottomSheet, ConfirmSheet };
+export type { ActionSheetProps, BottomSheetProps, ConfirmSheetProps };

@@ -19,6 +19,7 @@ import {
   serviceOverride,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
 import { server, signedInBackend } from "../../../test/server";
 import { staffBackend } from "../../../test/staff-backend";
@@ -202,9 +203,7 @@ describe("Servicios", () => {
     const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
     await user.click(within(dialog).getByRole("button", { name: "Archivar servicio" }));
     await waitFor(() => expect(backend.archived).toEqual(["s1"]));
-    expect(await screen.findByText("Corte clásico se archivó.")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "Deshacer" }));
+    await user.click(await toastAction("Corte clásico se archivó.", "Deshacer"));
     await waitFor(() => expect(backend.restored).toEqual(["s1"]));
     expect(await screen.findByRole("row", { name: /Corte clásico/ })).toBeTruthy();
   });
@@ -217,7 +216,7 @@ describe("Servicios", () => {
     await user.click(await screen.findByRole("button", { name: "Archivar Corte clásico" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
     await user.click(within(dialog).getByRole("button", { name: "Archivar servicio" }));
-    await user.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await user.click(await toastAction("Corte clásico se archivó.", "Deshacer"));
 
     expect(
       await screen.findAllByText("Ocurrió un problema. Intente de nuevo en unos minutos."),

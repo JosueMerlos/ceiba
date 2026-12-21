@@ -287,6 +287,32 @@ export const appointments = {
       archivedNote:
         "Los archivados no aparecen en la agenda ni en la reserva en línea. Al restaurar, vuelven con el estado que tenían: activos o pausados.",
       restored: "{{name}} volvió a «{{filter}}».",
+      archived: "{{name}} se archivó.",
+      paused: "{{name}} quedó pausado.",
+      resumed: "{{name}} volvió a «Activos».",
+      undo: "Deshacer",
+      cancel: "Cancelar",
+      restoreHint: "Puede restaurarlo desde «Archivados».",
+    },
+    archiveBlocked: {
+      professionals: {
+        title: "Todavía no se puede archivar a {{name}}",
+        count_one:
+          "Tiene {{count}} cita agendada desde hoy. Reasígnela o cancélela en la agenda y luego podrá archivarlo.",
+        count_other:
+          "Tiene {{count}} citas agendadas desde hoy. Reasígnelas o cancélelas en la agenda y luego podrá archivarlo.",
+      },
+      resources: {
+        title: "Todavía no se puede archivar {{name}}",
+        count_one:
+          "Lo usa {{count}} cita agendada desde hoy. Reasígnela o cancélela en la agenda y luego podrá archivarlo.",
+        count_other:
+          "Lo usan {{count}} citas agendadas desde hoy. Reasígnelas o cancélelas en la agenda y luego podrá archivarlo.",
+      },
+      pauseHint:
+        "Mientras tanto, pausarlo evita citas nuevas: deja de ofrecerse en la agenda y en la reserva en línea, y sus citas actuales siguen en pie.",
+      seeAgenda: "Ver sus citas en la agenda",
+      pauseNow: "Pausar ahora",
     },
     branchScope: {
       resources: "los recursos de una sucursal",
@@ -331,8 +357,12 @@ export const appointments = {
       restore: "Restaurar",
       archiveLabel: "Archivar {{name}}",
       restoreLabel: "Restaurar {{name}}",
-      archived: "Servicio archivado.",
-      restored: "Servicio restaurado.",
+      archiveConfirm: {
+        title: "¿Archivar {{name}}?",
+        effect: "Deja de ofrecerse en la agenda y en la reserva en línea.",
+        history: "Su historial se guarda.",
+        confirm: "Archivar servicio",
+      },
       actionError: "No se pudo completar la acción sobre el servicio.",
       panelNewTitle: "Nuevo servicio",
       selectLabel: "Ver {{name}}",
@@ -676,7 +706,12 @@ export const appointments = {
       archiveLabel: "Archivar {{name}}",
       restore: "Restaurar",
       restoreLabel: "Restaurar {{name}}",
-      archived: "Profesional archivado.",
+      archiveConfirm: {
+        title: "¿Archivar a {{name}}?",
+        effect: "Deja de aparecer en la agenda y en la reserva en línea.",
+        history: "Solo se archiva si no tiene citas agendadas desde hoy. Su historial se guarda.",
+        confirm: "Archivar profesional",
+      },
       viewLabel: "Ver {{name}}",
       edit: "Editar profesional",
       updated: "Profesional actualizado.",
@@ -762,7 +797,12 @@ export const appointments = {
       archiveLabel: "Archivar {{name}}",
       restore: "Restaurar",
       restoreLabel: "Restaurar {{name}}",
-      archived: "Recurso archivado.",
+      archiveConfirm: {
+        title: "¿Archivar {{name}}?",
+        effect: "Deja de usarse para citas nuevas en {{branch}}.",
+        history: "Solo se archiva si ninguna cita agendada desde hoy lo usa.",
+        confirm: "Archivar recurso",
+      },
       panelNewTitle: "Nuevo recurso",
       selectLabel: "Ver {{name}}",
       edit: "Editar recurso",

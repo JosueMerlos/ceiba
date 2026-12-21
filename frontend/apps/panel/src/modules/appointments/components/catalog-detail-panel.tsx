@@ -90,14 +90,20 @@ export function CatalogDetailPanel({
   );
 }
 
-/** The detail's single action: as wide as the card, or the phone's main button fixed at the bottom. */
-export function CatalogPanelAction(props: Omit<ComponentProps<typeof Button>, "variant" | "type">) {
+/**
+ * The detail's action: as wide as the card, or the phone's main button fixed at the bottom. A `secondary` one (archive,
+ * next to edit) never takes the phone's primary color.
+ */
+export function CatalogPanelAction({
+  secondary = false,
+  ...props
+}: Omit<ComponentProps<typeof Button>, "variant" | "type"> & { secondary?: boolean }) {
   const compact = useCompactScreen();
   return (
     <Button
       {...props}
       type="button"
-      variant={compact ? "default" : "outline"}
+      variant={compact && !secondary ? "default" : "outline"}
       className={cn(!compact && "h-9 w-full rounded-[10px] font-semibold", props.className)}
     />
   );
