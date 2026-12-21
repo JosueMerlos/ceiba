@@ -7,6 +7,7 @@ import type { Branch } from "../api/catalog";
 import { resourceOwnerApi } from "../api/owners";
 import {
   useArchiveResource,
+  useResourceQuery,
   useResourcesQuery,
   useRestoreResource,
   useUpdateResource,
@@ -17,7 +18,9 @@ import {
   CatalogArchivedNote,
   CatalogFilterChips,
   FilterEmpty,
+  visibleFilters,
 } from "../components/catalog-filter-chips";
+import { useFollowLinkedFilter } from "../lib/use-follow-linked-filter";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -69,11 +72,16 @@ function BranchResources({ branch }: { branch: Branch }) {
   const restore = useRestoreResource(branch.id);
   const list = resources.data?.data;
   const { id: linkedId } = useParams();
+  const listed = list?.find((item) => item.id === linkedId);
+  const linked = useResourceQuery(branch.id, linkedId, {
+    enabled: resources.isSuccess && listed === undefined,
+  });
+  useFollowLinkedFilter(linkedId, linked.data?.data, visibleFilters(canManage), setFilter);
   const route = useCatalogRoute(list, {
     base: "/resources",
     canCreate: canManage,
     // An archived resource is only restored, never edited: not even through a link with ?form=edit.
-    canEdit: canEdit && list?.find((item) => item.id === linkedId)?.archived_at == null,
+    canEdit: canEdit && listed?.archived_at == null,
   });
   const { selected } = route;
 

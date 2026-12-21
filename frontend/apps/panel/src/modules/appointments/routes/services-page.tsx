@@ -36,6 +36,7 @@ import { CatalogListLayout } from "../components/catalog-list-layout";
 import { CatalogFilterChips, visibleFilters } from "../components/catalog-filter-chips";
 import { ArchiveConfirm } from "../components/archive-confirm";
 import { useArchiveFlow } from "../lib/use-archive-flow";
+import { useFollowLinkedFilter } from "../lib/use-follow-linked-filter";
 import { ServiceOverrideSection } from "./service-override-section";
 
 export function ServicesPage() {
@@ -87,14 +88,7 @@ export function ServicesPage() {
   const linked = useServiceQuery(linkedId, {
     enabled: services.isSuccess && listed === undefined,
   });
-  const linkedStatus = linked.data ? statusOf(linked.data.data) : undefined;
-  const linkedFilter = linkedStatus && filters.includes(linkedStatus) ? linkedStatus : undefined;
-  // Adjusted during render, once per linked service: the person can still change the filter afterwards.
-  const [followedLink, setFollowedLink] = useState<string | undefined>();
-  if (linkedFilter && followedLink !== linkedId) {
-    setFollowedLink(linkedId);
-    setFilter(linkedFilter);
-  }
+  useFollowLinkedFilter(linkedId, linked.data?.data, filters, setFilter);
   const archivedSelected = selected?.archived_at != null;
   // Paused professionals take no appointments, so they do not provide it. Under "All branches" there is no branch to
   // narrow to: everyone in the company who provides it counts.

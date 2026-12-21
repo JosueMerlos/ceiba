@@ -6,6 +6,7 @@ import { useParams } from "react-router";
 import { useCompanyBranchesQuery } from "../api/catalog";
 import {
   useArchiveProfessional,
+  useProfessionalQuery,
   useProfessionalsQuery,
   useRestoreProfessional,
   useUpdateProfessional,
@@ -16,7 +17,9 @@ import {
   CatalogArchivedNote,
   CatalogFilterChips,
   FilterEmpty,
+  visibleFilters,
 } from "../components/catalog-filter-chips";
+import { useFollowLinkedFilter } from "../lib/use-follow-linked-filter";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
@@ -53,11 +56,16 @@ export function ProfessionalsPage() {
   const restore = useRestoreProfessional();
   const list = professionals.data?.data;
   const { id: linkedId } = useParams();
+  const listed = list?.find((item) => item.id === linkedId);
+  const linked = useProfessionalQuery(linkedId ?? "", {
+    enabled: linkedId !== undefined && professionals.isSuccess && listed === undefined,
+  });
+  useFollowLinkedFilter(linkedId, linked.data?.data, visibleFilters(canManage), setFilter);
   const route = useCatalogRoute(list, {
     base: "/professionals",
     canCreate: canManage,
     // An archived professional is only restored, never edited: not even through a link with ?form=edit.
-    canEdit: canEdit && list?.find((item) => item.id === linkedId)?.archived_at == null,
+    canEdit: canEdit && listed?.archived_at == null,
   });
   const { selected } = route;
   const branchNames = useMemo(

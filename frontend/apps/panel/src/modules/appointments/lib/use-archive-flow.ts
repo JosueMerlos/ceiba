@@ -78,9 +78,13 @@ export function useArchiveFlow({ archive, restore, setActive, onArchived }: Arch
       },
       onError: (error) => {
         const upcoming = upcomingOf(error);
-        // Any other failure is already reported by the global error policy.
-        if (upcoming) setState({ step: "blocked", target, upcoming });
-        else close();
+        // Any other failure is already reported by the global error policy. A refusal that lands after Cancel does not
+        // reopen the dialog.
+        setState((current) =>
+          upcoming && current?.target.id === target.id
+            ? { step: "blocked", target, upcoming }
+            : null,
+        );
       },
     });
   };

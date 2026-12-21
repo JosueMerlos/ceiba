@@ -111,6 +111,26 @@ export function useResourcesQuery(branchId: string | undefined, filter?: Catalog
   });
 }
 
+/** One resource of the branch, whatever its state: for a link to one outside the list's current filter. */
+export function useResourceQuery(
+  branchId: string,
+  id: string | undefined,
+  { enabled = true } = {},
+) {
+  const client = useApiClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useQuery({
+    queryKey: [...resourceKeys.all(organizationId, companyId, branchId), "one", id] as const,
+    queryFn: () =>
+      unwrap(
+        client.GET(`${BASE}/branches/{branch_id}/resources/{resource_id}`, {
+          params: { path: { ...path, branch_id: branchId, resource_id: id! } },
+        }),
+      ),
+    enabled: enabled && id !== undefined,
+  });
+}
+
 function useInvalidateResources(branchId: string) {
   const queryClient = useQueryClient();
   const { organizationId, companyId } = useCatalogScope();
