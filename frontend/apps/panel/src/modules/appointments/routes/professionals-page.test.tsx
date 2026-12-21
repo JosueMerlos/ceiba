@@ -1477,7 +1477,9 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
       name: "Todavía no se puede archivar a Julio Pérez",
     });
     expect(within(blocked).queryByRole("button", { name: "Pausar ahora" })).toBeNull();
-    expect(within(blocked).getByRole("button", { name: "Ver sus citas en la agenda" })).toBeTruthy();
+    expect(
+      within(blocked).getByRole("button", { name: "Ver sus citas en la agenda" }),
+    ).toBeTruthy();
     expect(blocked.textContent).toContain(
       "Ya está pausado: no recibe citas nuevas y sus citas actuales siguen en pie.",
     );

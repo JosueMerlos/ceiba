@@ -50,7 +50,11 @@ export function ArchiveConfirm({
   const lines = blocked
     ? [
         t(`${blocked.copy}.count`, { count: blocked.upcoming.upcoming_count }),
-        t(blocked.paused ? "catalog.archiveBlocked.alreadyPaused" : "catalog.archiveBlocked.pauseHint"),
+        t(
+          blocked.paused
+            ? "catalog.archiveBlocked.alreadyPaused"
+            : "catalog.archiveBlocked.pauseHint",
+        ),
       ]
     : [
         t(`${copy}.effect`, { branch: branchName ?? "" }),
