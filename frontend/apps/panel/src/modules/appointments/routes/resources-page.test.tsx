@@ -661,6 +661,38 @@ describe("Recursos: archivar con confirmación", () => {
     expect(await screen.findByText("Sillón 1 quedó pausado.")).toBeTruthy();
   });
 
+  it("mientras archiva, «Cancelar» queda deshabilitado y Escape no cierra; al responder, sigue lo de siempre", async () => {
+    asManager();
+    const backend = staffBackend({ resources: [sillon] });
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.delete(`${CATALOG}/appointments/branches/:branchId/resources/:id`, async ({ params }) => {
+        await answered;
+        backend.archivedResources.push(String(params.id));
+        backend.resources = backend.resources.map((item) =>
+          item.id === params.id ? { ...item, archived_at: "2026-11-17T10:00:00.000Z" } : item,
+        );
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar recurso" }));
+
+    const cancel = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Cancelar" });
+    await waitFor(() => expect(cancel.disabled).toBe(true));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog", { name: "¿Archivar Sillón 1?" })).toBeTruthy();
+
+    answer();
+    await waitFor(() => expect(backend.archivedResources).toEqual(["r1"]));
+    expect(await screen.findByText("Sillón 1 se archivó.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
   it("si una reserva en curso se cruza con el archivado (409), avisa que lo intente de nuevo y no lo archiva", async () => {
     asManager();
     staffBackend({ resources: [sillon] });
