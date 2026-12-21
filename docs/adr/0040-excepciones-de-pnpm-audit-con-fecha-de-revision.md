@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | aceptada |
-| Fecha | 2026-11-18 |
+| Fecha | 2026-11-18 (renovada el 2026-12-21: revisión hasta el 2027-01-18) |
 | Origen | Fallo de `frontend-security` en `main` desde el 2026-11-17, que bloqueaba todos los PR. El desarrollador eligió esta opción el 2026-11-18 |
 
 ## Contexto
@@ -20,6 +20,8 @@
 Los avisos de `pnpm audit` se ignoran uno por uno en `audit.ignore` de `frontend/pnpm-workspace.yaml`, cada uno en su línea con `# revisar: AAAA-MM-DD | motivo: ...`. Antes del audit, `frontend/bin/ci-security` pasa la configuración efectiva (`pnpm config get audit --json`) a `packages/config/audit-ignores.mjs`: cada aviso de esa configuración debe tener una única entrada en ese bloque, con motivo y con una fecha válida y no vencida. Si no, o si la configuración no se puede leer, el check falla.
 
 Se ignora GHSA-fc5q-39xc-vjpf con revisión el 2026-12-18. El nivel del audit y su alcance no cambian.
+
+**Renovación del 2026-12-21.** La fecha venció y el aviso sigue sin parche: picomatch 4.0.7 es la última versión publicada y el aviso no tiene versión corregida. `pnpm why picomatch --prod` en `panel` y `booking` muestra que solo llega por `@ceiba/config` (vite, vitest, typescript-eslint). Se renueva con revisión el 2027-01-18.
 
 ## Alternativas consideradas
 
