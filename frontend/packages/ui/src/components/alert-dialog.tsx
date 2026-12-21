@@ -64,6 +64,8 @@ interface ActionDialogProps {
   cancelLabel: string;
   /** The answers besides Cancel, as buttons; they do not close the dialog by themselves, so one can stay pending. */
   actions: ReactNode;
+  /** An answer is in flight: Cancel, Escape and dismissing wait for it, so its outcome is never lost behind a closed dialog. */
+  busy?: boolean;
 }
 
 /**
@@ -77,13 +79,22 @@ function ActionDialog({
   description,
   cancelLabel,
   actions,
+  busy = false,
 }: ActionDialogProps) {
   return (
-    <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+    <AlertDialogPrimitive.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !busy) onOpenChange(next);
+      }}
+    >
       <AlertDialogPrimitive.Portal>
         <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/40 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <AlertDialogPrimitive.Content
           data-slot="action-dialog"
+          onEscapeKeyDown={(event) => {
+            if (busy) event.preventDefault();
+          }}
           className="fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-(--dialog-radius) border bg-popover p-6 text-popover-foreground shadow-lg sm:max-w-[460px]"
         >
           <div className="grid gap-3">
@@ -95,7 +106,10 @@ function ActionDialog({
             </AlertDialogPrimitive.Description>
           </div>
           <div className="flex flex-col-reverse flex-wrap gap-2 sm:flex-row sm:justify-end">
-            <AlertDialogPrimitive.Cancel className={buttonVariants({ variant: "outline" })}>
+            <AlertDialogPrimitive.Cancel
+              disabled={busy}
+              className={buttonVariants({ variant: "outline" })}
+            >
               {cancelLabel}
             </AlertDialogPrimitive.Cancel>
             {actions}

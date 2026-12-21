@@ -108,6 +108,7 @@ export function ArchiveConfirm({
       }
       cancelLabel={t("catalog.archive.cancel")}
       actions={actions}
+      busy={pending}
     />
   );
 }

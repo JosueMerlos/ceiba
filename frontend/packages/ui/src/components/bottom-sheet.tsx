@@ -105,6 +105,8 @@ interface ActionSheetProps {
   cancelLabel: string;
   /** The answers besides Cancel, first at thumb reach; each decides when the sheet closes. */
   actions: ReactNode;
+  /** An answer is in flight: Cancel, Escape and dismissing wait for it, so its outcome is never lost behind a closed dialog. */
+  busy?: boolean;
 }
 
 /** ActionDialog's phone form: the answers stack full width from the bottom, Cancel last. */
@@ -115,12 +117,24 @@ function ActionSheet({
   description,
   cancelLabel,
   actions,
+  busy = false,
 }: ActionSheetProps) {
   return (
-    <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+    <AlertDialogPrimitive.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !busy) onOpenChange(next);
+      }}
+    >
       <AlertDialogPrimitive.Portal>
         <AlertDialogPrimitive.Overlay className={OVERLAY} />
-        <AlertDialogPrimitive.Content data-slot="action-sheet" className={SHEET}>
+        <AlertDialogPrimitive.Content
+          data-slot="action-sheet"
+          onEscapeKeyDown={(event) => {
+            if (busy) event.preventDefault();
+          }}
+          className={SHEET}
+        >
           <AlertDialogPrimitive.Title className={TITLE}>{title}</AlertDialogPrimitive.Title>
           <AlertDialogPrimitive.Description asChild>
             <div className="text-foreground/85">{description}</div>
@@ -129,6 +143,7 @@ function ActionSheet({
             {actions}
           </div>
           <AlertDialogPrimitive.Cancel
+            disabled={busy}
             className={cn(buttonVariants({ variant: "outline" }), ACTION, "font-semibold")}
           >
             {cancelLabel}
