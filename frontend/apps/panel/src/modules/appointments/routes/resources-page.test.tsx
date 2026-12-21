@@ -62,7 +62,7 @@ describe("Recursos", () => {
     expect(screen.queryByRole("button", { name: "Nuevo recurso" })).toBeNull();
   });
 
-  it("lista solo los recursos de la sucursal de trabajo con nombre, tipo y estado", async () => {
+  it("lista solo los recursos de la sucursal de trabajo con nombre, tipo y estado; los pausados, en «Pausados»", async () => {
     asManager();
     staffBackend({
       resources: [
@@ -71,14 +71,17 @@ describe("Recursos", () => {
         resource("r3", "Sillón de otra sucursal", { branch_id: ids.branchA2 }),
       ],
     });
-    await openResources();
+    const { user } = await openResources();
 
     const row = (await screen.findByText("Sillón 1")).closest("tr")!;
     expect(within(row).getByText("Sillón")).toBeTruthy();
     expect(within(row).getByText("Activo")).toBeTruthy();
-    const paused = screen.getByText("Sala de color").closest("tr")!;
-    expect(within(paused).getByText("Pausado")).toBeTruthy();
+    expect(screen.queryByText("Sala de color")).toBeNull();
     expect(screen.queryByText("Sillón de otra sucursal")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Pausados" }));
+    const paused = (await screen.findByText("Sala de color")).closest("tr")!;
+    expect(within(paused).getByText("Pausado")).toBeTruthy();
   });
 
   describe("modal de alta en dos pasos", () => {
@@ -243,7 +246,9 @@ describe("Recursos", () => {
       });
 
       await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
-      await user.click(screen.getByRole("button", { name: "Archivar Sillón 1" }));
+      // Paused by the save above, it now lives under «Pausados».
+      await user.click(screen.getByRole("button", { name: "Pausados" }));
+      await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
       await waitFor(() => expect(backend.archivedResources).toEqual(["r1"]));
     });
 
@@ -533,9 +538,9 @@ describe("Recursos en el celular (360 px)", () => {
     expect(within(list).getByRole("button", { name: "Ver Sillón 1" }).textContent).toContain(
       "Sillón",
     );
-    expect(within(list).getByRole("button", { name: "Ver Sala de color" }).textContent).toContain(
-      "Pausado",
-    );
+    expect(within(list).queryByRole("button", { name: "Ver Sala de color" })).toBeNull();
+    const filters = screen.getByRole("group", { name: "Estado de los recursos" });
+    expect(filters.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(within(list).getByRole("button", { name: "Ver Sillón 1" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sillón 1" })).toBeTruthy();
@@ -554,5 +559,50 @@ describe("Recursos en el celular (360 px)", () => {
     expect(
       (await screen.findByRole("button", { name: "Nuevo recurso" })).getAttribute("data-slot"),
     ).toBe("catalog-fab");
+  });
+});
+
+describe("Recursos: activos, pausados y archivados", () => {
+  const lavacabezas = resource("r4", "Lavacabezas", {
+    kind: "equipment",
+    archived_at: "2026-11-01T10:00:00.000Z",
+  });
+
+  it("«Archivados» lista los archivados de la sucursal con «Restaurar»; restaurar uno activo lo devuelve a «Activos»", async () => {
+    asManager();
+    const backend = staffBackend({
+      resources: [
+        sillon,
+        lavacabezas,
+        resource("r5", "Lavacabezas de Norte", {
+          branch_id: ids.branchA2,
+          archived_at: "2026-11-01T10:00:00.000Z",
+        }),
+      ],
+    });
+    const { user } = await openResources();
+
+    await screen.findByText("Sillón 1");
+    await user.click(screen.getByRole("button", { name: "Archivados" }));
+    const row = (await screen.findByText("Lavacabezas")).closest("tr")!;
+    expect(within(row).getByText("Archivado")).toBeTruthy();
+    expect(screen.queryByText("Lavacabezas de Norte")).toBeNull();
+    expect(screen.queryByText("Sillón 1")).toBeNull();
+    expect(backend.listQueries).toContain("archived=true&limit=100");
+
+    await user.click(within(row).getByRole("button", { name: "Restaurar Lavacabezas" }));
+    await waitFor(() => expect(backend.restoredResources).toEqual(["r4"]));
+    expect(await screen.findByText("Lavacabezas volvió a «Activos».")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Activos" }));
+    expect(await screen.findByRole("row", { name: /Lavacabezas/ })).toBeTruthy();
+  });
+
+  it("sin resource.manage no aparece «Archivados» (gate)", async () => {
+    asManager(STAFF_READER_PERMISSIONS);
+    staffBackend({ resources: [sillon] });
+    await openResources();
+
+    expect(await screen.findByRole("button", { name: "Pausados" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Archivados" })).toBeNull();
   });
 });

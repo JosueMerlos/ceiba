@@ -111,21 +111,25 @@ describe("Profesionales: lista y gates", () => {
     expect(screen.queryByRole("button", { name: "Nuevo profesional" })).toBeNull();
   });
 
-  it("la tabla muestra nombre, estado, nombres de sucursal y cantidad de servicios", async () => {
+  it("la tabla muestra nombre, estado, nombres de sucursal y cantidad de servicios; los pausados, en «Pausados»", async () => {
     asCompanyManager();
     servicesBackend({ services: [corte, barba] });
     staffBackend({
       professionals: [efrain, professional("p3", "Julio Pérez", { active: false })],
     });
-    await openProfessionals();
+    const { user } = await openProfessionals();
 
     const row = (await screen.findByText("Don Efraín")).closest("tr")!;
     expect(within(row).getByText("Sucursal Centro")).toBeTruthy();
     expect(within(row).getByText("1 servicio")).toBeTruthy();
     expect(within(row).getByText("Activo")).toBeTruthy();
-    const paused = screen.getByText("Julio Pérez").closest("tr")!;
+    expect(screen.queryByText("Julio Pérez")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Pausados" }));
+    const paused = (await screen.findByText("Julio Pérez")).closest("tr")!;
     expect(within(paused).getByText("Pausado")).toBeTruthy();
     expect(within(paused).getByText("Sin sucursal")).toBeTruthy();
+    expect(screen.queryByText("Don Efraín")).toBeNull();
   });
 
   it("archiva desde la tabla con DELETE y desaparece de la lista", async () => {
@@ -1152,9 +1156,7 @@ describe("Profesionales en el celular (360 px)", () => {
     expect(screen.queryByRole("table")).toBeNull();
     const row = within(list).getByRole("button", { name: "Ver Don Efraín" });
     expect(row.textContent).toContain("Sucursal Centro · 1 servicio");
-    expect(within(list).getByRole("button", { name: "Ver Sandra Gómez" }).textContent).toContain(
-      "Pausado",
-    );
+    expect(within(list).queryByRole("button", { name: "Ver Sandra Gómez" })).toBeNull();
 
     await user.click(row);
     expect(await screen.findByRole("heading", { level: 1, name: "Don Efraín" })).toBeTruthy();
@@ -1232,5 +1234,90 @@ describe("Profesionales en el celular (360 px)", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Editar profesional" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Nuevo profesional" })).toBeNull();
+  });
+});
+
+describe("Profesionales: activos, pausados y archivados", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const julio = professional("p3", "Julio Pérez", { active: false });
+  // Archived while paused: restoring brings it back paused.
+  const lesbia = professional("p4", "Lesbia Martínez", {
+    active: false,
+    archived_at: "2026-11-01T10:00:00.000Z",
+  });
+
+  it("«Archivados» lista solo los archivados con «Restaurar»; restaurar uno pausado lo deja en «Pausados»", async () => {
+    asCompanyManager();
+    servicesBackend({ services: [corte] });
+    const backend = staffBackend({ professionals: [efrain, julio, lesbia] });
+    const { user } = await openProfessionals();
+
+    await screen.findByText("Don Efraín");
+    expect(screen.queryByText("Lesbia Martínez")).toBeNull();
+    expect(backend.listQueries).toContain("archived=false&active=true&limit=100");
+
+    await user.click(screen.getByRole("button", { name: "Archivados" }));
+    const row = (await screen.findByText("Lesbia Martínez")).closest("tr")!;
+    expect(within(row).getByText("Archivado")).toBeTruthy();
+    expect(screen.queryByText("Don Efraín")).toBeNull();
+    expect(screen.queryByText("Julio Pérez")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Archivar/ })).toBeNull();
+    expect(
+      screen.getByText(
+        "Los archivados no aparecen en la agenda ni en la reserva en línea. Al restaurar, vuelven con el estado que tenían: activos o pausados.",
+      ),
+    ).toBeTruthy();
+
+    await user.click(within(row).getByRole("button", { name: "Restaurar Lesbia Martínez" }));
+    await waitFor(() => expect(backend.restoredProfessionals).toEqual(["p4"]));
+    expect(await screen.findByText("Lesbia Martínez volvió a «Pausados».")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("row", { name: /Lesbia Martínez/ })).toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "Pausados" }));
+    expect(await screen.findByRole("row", { name: /Lesbia Martínez/ })).toBeTruthy();
+    expect(screen.getByRole("row", { name: /Julio Pérez/ })).toBeTruthy();
+  });
+
+  it("el detalle de un archivado ofrece «Restaurar» y no «Editar»", async () => {
+    asCompanyManager();
+    servicesBackend({ services: [corte] });
+    const backend = staffBackend({ professionals: [lesbia] });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Archivados" }));
+    await user.click(await screen.findByRole("button", { name: "Ver Lesbia Martínez" }));
+    const panel = await screen.findByRole("complementary", { name: "Lesbia Martínez" });
+    expect(within(panel).queryByRole("button", { name: "Editar profesional" })).toBeNull();
+    await user.click(within(panel).getByRole("button", { name: "Restaurar" }));
+    await waitFor(() => expect(backend.restoredProfessionals).toEqual(["p4"]));
+  });
+
+  it("sin professional.manage no aparece «Archivados» (gate)", async () => {
+    asCompanyManager(STAFF_READER_PERMISSIONS);
+    servicesBackend();
+    staffBackend({ professionals: [efrain] });
+    await openProfessionals();
+
+    expect(await screen.findByRole("button", { name: "Pausados" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Activos" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Archivados" })).toBeNull();
+  });
+
+  it("en el celular los filtros van en la lista", async () => {
+    phoneScreen();
+    asCompanyManager();
+    servicesBackend();
+    staffBackend({ professionals: [efrain, julio] });
+    const { user } = await openProfessionals();
+
+    const list = await screen.findByRole("list", { name: "Profesionales" });
+    const filters = screen.getByRole("group", { name: "Estado de los profesionales" });
+    expect(
+      filters.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await user.click(within(filters).getByRole("button", { name: "Pausados" }));
+    expect(await screen.findByRole("button", { name: "Ver Julio Pérez" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ver Don Efraín" })).toBeNull();
   });
 });

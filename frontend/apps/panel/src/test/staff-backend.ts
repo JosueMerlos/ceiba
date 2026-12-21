@@ -1,7 +1,7 @@
 import type { components } from "@ceiba/api-client";
 import { http, HttpResponse } from "msw";
 import { CATALOG, page } from "./catalog-backend";
-import { validationProblem } from "./fixtures";
+import { problem, validationProblem } from "./fixtures";
 import { server } from "./server";
 
 type Professional = components["schemas"]["Professional"];
@@ -10,6 +10,7 @@ type Contact = Pick<ProfessionalDetail, "phone" | "email">;
 type Resource = components["schemas"]["Resource"];
 type TimeOff = components["schemas"]["TimeOff"];
 type Slot = components["schemas"]["WeeklyScheduleSlot"];
+type UpcomingDetails = components["schemas"]["UpcomingAppointmentsProblem"]["details"];
 
 const STAFF = `${CATALOG}/appointments`;
 
@@ -35,6 +36,26 @@ export const STAFF_READER_PERMISSIONS = [
   "appointments.schedule.read",
   "appointments.time_off.read",
 ];
+
+/** The 422 the API answers when archiving someone or something that appointments still count on. */
+export const upcomingProblem = (details: UpcomingDetails) => ({
+  type: "urn:ceiba:error:appointments.has_upcoming_appointments",
+  title: "Tiene citas por delante",
+  status: 422,
+  code: "appointments.has_upcoming_appointments",
+  instance: "/api/v1/archive",
+  request_id: "req-upcoming",
+  details,
+});
+
+/** Same filter the API applies: `archived=true` ignores `active`; otherwise only the unarchived, by `active` if given. */
+const inFilter = (item: { archived_at: string | null; active: boolean }, query: URLSearchParams) =>
+  (item.archived_at !== null) === (query.get("archived") === "true") &&
+  (query.get("archived") === "true" ||
+    query.get("active") === null ||
+    String(item.active) === query.get("active"));
+
+const problemOf = (status: number) => problem(status, `http.${status}`, "Error");
 
 const forbidden = () =>
   HttpResponse.json(
@@ -66,6 +87,10 @@ interface StaffBackendOptions {
   contacts?: Record<string, Contact>;
   /** POST and PATCH of a professional answer a 422 on `phone` (a number that does not normalize). */
   invalidPhone?: boolean;
+  /** Appointments still ahead by professional or resource id: its DELETE answers the 422 with these details. */
+  upcoming?: Record<string, UpcomingDetails>;
+  /** POST restore answers a 500. */
+  restoreFails?: boolean;
 }
 
 /** In-memory team API (professionals, resources, hours and absences); every write is recorded for assertions. */
@@ -80,6 +105,8 @@ export function staffBackend({
   scheduleOverlap = false,
   contacts = {},
   invalidPhone = false,
+  upcoming = {},
+  restoreFails = false,
 }: StaffBackendOptions = {}) {
   const state = {
     professionals: [...professionals],
@@ -88,10 +115,15 @@ export function staffBackend({
     contacts: { ...contacts },
     professionalReads: [] as string[],
     professionalLists: 0,
+    /** Query string of every list request, professionals and resources. */
+    listQueries: [] as string[],
     companyTimeOffs: { ...companyTimeOffs },
     createdProfessionals: [] as unknown[],
     patchedProfessionals: [] as { id: string; body: unknown }[],
     archivedProfessionals: [] as string[],
+    restoredProfessionals: [] as string[],
+    /** DELETEs refused with the 422 because of appointments ahead. */
+    blockedArchives: [] as string[],
     servicePuts: [] as { id: string; body: unknown }[],
     assignments: [] as { branchId: string; professionalId: string }[],
     unassignments: [] as { branchId: string; professionalId: string }[],
@@ -104,6 +136,7 @@ export function staffBackend({
     createdResources: [] as { branchId: string; body: unknown }[],
     patchedResources: [] as { id: string; body: unknown }[],
     archivedResources: [] as string[],
+    restoredResources: [] as string[],
   };
 
   const putSchedule = (kind: "professionals" | "resources") =>
@@ -167,11 +200,11 @@ export function staffBackend({
   ];
 
   server.use(
-    http.get(`${STAFF}/professionals`, () => {
+    http.get(`${STAFF}/professionals`, ({ request }) => {
       state.professionalLists += 1;
-      return HttpResponse.json(
-        page(state.professionals.filter((item) => item.archived_at === null)),
-      );
+      const query = new URL(request.url).searchParams;
+      state.listQueries.push(query.toString());
+      return HttpResponse.json(page(state.professionals.filter((item) => inFilter(item, query))));
     }),
     http.post(`${STAFF}/professionals`, async ({ request }) => {
       const body = (await request.json()) as {
@@ -226,11 +259,26 @@ export function staffBackend({
       });
     }),
     http.delete(`${STAFF}/professionals/:id`, ({ params }) => {
+      const ahead = upcoming[String(params.id)];
+      if (ahead) {
+        state.blockedArchives.push(String(params.id));
+        return HttpResponse.json(upcomingProblem(ahead), { status: 422 });
+      }
       state.archivedProfessionals.push(String(params.id));
       state.professionals = state.professionals.map((item) =>
         item.id === params.id ? { ...item, archived_at: "2026-11-17T10:00:00.000Z" } : item,
       );
       return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(`${STAFF}/professionals/:id/restore`, ({ params }) => {
+      if (restoreFails) return HttpResponse.json(problemOf(500), { status: 500 });
+      state.restoredProfessionals.push(String(params.id));
+      state.professionals = state.professionals.map((item) =>
+        item.id === params.id ? { ...item, archived_at: null } : item,
+      );
+      return HttpResponse.json({
+        data: detail(state.professionals.find((item) => item.id === params.id)),
+      });
     }),
     http.put(`${STAFF}/professionals/:id/services`, async ({ request, params }) => {
       const body = (await request.json()) as { service_ids: string[] };
@@ -288,15 +336,17 @@ export function staffBackend({
       );
       return new HttpResponse(null, { status: 204 });
     }),
-    http.get(`${STAFF}/branches/:branchId/resources`, ({ params }) =>
-      HttpResponse.json(
+    http.get(`${STAFF}/branches/:branchId/resources`, ({ request, params }) => {
+      const query = new URL(request.url).searchParams;
+      state.listQueries.push(query.toString());
+      return HttpResponse.json(
         page(
           state.resources.filter(
-            (item) => item.branch_id === params.branchId && item.archived_at === null,
+            (item) => item.branch_id === params.branchId && inFilter(item, query),
           ),
         ),
-      ),
-    ),
+      );
+    }),
     http.post(`${STAFF}/branches/:branchId/resources`, async ({ request, params }) => {
       const body = (await request.json()) as {
         name: string;
@@ -326,11 +376,24 @@ export function staffBackend({
       return HttpResponse.json({ data: state.resources.find((item) => item.id === params.id) });
     }),
     http.delete(`${STAFF}/branches/:branchId/resources/:id`, ({ params }) => {
+      const ahead = upcoming[String(params.id)];
+      if (ahead) {
+        state.blockedArchives.push(String(params.id));
+        return HttpResponse.json(upcomingProblem(ahead), { status: 422 });
+      }
       state.archivedResources.push(String(params.id));
       state.resources = state.resources.map((item) =>
         item.id === params.id ? { ...item, archived_at: "2026-11-17T10:00:00.000Z" } : item,
       );
       return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(`${STAFF}/branches/:branchId/resources/:id/restore`, ({ params }) => {
+      if (restoreFails) return HttpResponse.json(problemOf(500), { status: 500 });
+      state.restoredResources.push(String(params.id));
+      state.resources = state.resources.map((item) =>
+        item.id === params.id ? { ...item, archived_at: null } : item,
+      );
+      return HttpResponse.json({ data: state.resources.find((item) => item.id === params.id) });
     }),
   );
   return state;
