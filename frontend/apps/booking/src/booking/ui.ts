@@ -25,3 +25,7 @@ export const step = {
   heading: `${ui.heading} lg:text-[30px] lg:leading-tight`,
   section: `${ui.section} lg:text-[17px]`,
 } as const;
+
+// Mi cita's headline on a computer: the appointment's day, or that it was cancelled.
+export const manageWideTitle =
+  "m-0 font-display text-[44px] leading-[1.05] font-semibold tracking-tight";

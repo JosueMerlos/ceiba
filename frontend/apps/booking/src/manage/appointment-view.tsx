@@ -5,7 +5,7 @@ import { BookingColumn } from "../booking/booking-column";
 import { BottomSheet } from "../booking/bottom-sheet";
 import { ChatIcon, CheckIcon, ClockIcon, PhoneIcon, PlusIcon } from "../booking/icons";
 import { AppointmentSummary } from "../booking/appointment-summary";
-import { ui } from "../booking/ui";
+import { manageWideTitle, ui } from "../booking/ui";
 import { useWideScreen } from "../booking/use-wide-screen";
 import { WideBesideCard } from "../booking/wide-layout";
 import { dayWithMonth, longDay, nationalPhone, telLink, whatsappLink } from "../flow/format";
@@ -18,6 +18,7 @@ import { appointmentSentence, limitWhen } from "./manage-format";
 import { ManageCard } from "./manage-card";
 import { companyName, ManageHeader } from "./manage-header";
 import { RemindersSection } from "./reminders-section";
+import { StatusPill } from "./status-pill";
 
 /** The appointment as its customer sees it, with what they may still do from the link. */
 export function AppointmentView({
@@ -117,9 +118,7 @@ export function AppointmentView({
         {justMoved && <MovedNotice />}
         <div className="flex flex-col gap-2.5">
           <StatusPill status={appointment.status} />
-          <h1 className="m-0 font-display text-[44px] leading-[1.05] font-semibold tracking-tight">
-            {dayTitle}
-          </h1>
+          <h1 className={manageWideTitle}>{dayTitle}</h1>
           <p className="m-0 text-[22px] font-semibold">{timeRange}</p>
         </div>
         <AppointmentBlocks appointment={appointment} />
@@ -222,7 +221,7 @@ function MovedNotice() {
 }
 
 /** «Reservar otra cita» at the end of a computer's header bar. */
-export function BookAnotherButton({ slug }: { slug: string }) {
+function BookAnotherButton({ slug }: { slug: string }) {
   const { t } = useTranslation("booking");
   return (
     <BookingLink
@@ -232,18 +231,6 @@ export function BookAnotherButton({ slug }: { slug: string }) {
       <PlusIcon />
       {t("manage.bookAnother")}
     </BookingLink>
-  );
-}
-
-export function StatusPill({ status }: { status: ManagedAppointment["status"] }) {
-  const { t } = useTranslation("booking");
-  const label =
-    status === "confirmed" ? t("manage.status.confirmed") : t("manage.status.scheduled");
-  return (
-    <span className="flex h-[26px] items-center gap-1.5 self-start rounded-full bg-primary/10 px-2.5 text-[13px] font-bold text-foreground">
-      <span aria-hidden="true" className="size-[7px] rounded-full bg-primary" />
-      {label}
-    </span>
   );
 }
 

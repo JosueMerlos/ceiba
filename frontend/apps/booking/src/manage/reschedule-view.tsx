@@ -225,10 +225,7 @@ export function RescheduleView({
         chosen?.starts_at === slot.starts_at && chosen.professional_id === slot.professional_id
       }
       onPick={pick}
-      onDay={(next) => {
-        setDay(next);
-        pick(null);
-      }}
+      onDay={pickDay}
       onRetry={() => setRound((value) => value + 1)}
       wideGrid={wideGrid}
       emptyTitle={t("schedule.noSlotsAnyone", { day: dayName(day) })}
