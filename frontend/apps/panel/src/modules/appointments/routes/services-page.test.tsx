@@ -22,7 +22,7 @@ import { renderApp } from "../../../test/render-app";
 import { toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
 import { server, signedInBackend } from "../../../test/server";
-import { staffBackend } from "../../../test/staff-backend";
+import { staffBackend, upcomingProblem } from "../../../test/staff-backend";
 
 const corte = service("s1", "Corte clásico", { duration_minutes: 30, price_minor: 20000 });
 const tinte = service("s2", "Tinte", { active: false });
@@ -192,6 +192,34 @@ describe("Servicios", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(backend.archived).toEqual([]);
     expect(screen.getByRole("row", { name: /Corte clásico/ })).toBeTruthy();
+  });
+
+  it("un servicio no tiene paso bloqueado: si la API rechazara el archivado por citas, avisa y no ofrece pausarlo", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    server.use(
+      http.delete(`${CATALOG}/appointments/services/:id`, () =>
+        HttpResponse.json(
+          upcomingProblem({
+            upcoming_count: 2,
+            next_starts_at: "2026-11-20T15:00:00.000Z",
+            next_branch_id: ids.branchA,
+          }),
+          { status: 422 },
+        ),
+      ),
+    );
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Corte clásico" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar servicio" }));
+
+    expect(
+      await screen.findByText("Ocurrió un problema. Intente de nuevo en unos minutos."),
+    ).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Pausar ahora" })).toBeNull();
   });
 
   it("confirmar archiva y «Deshacer» del aviso lo restaura", async () => {
