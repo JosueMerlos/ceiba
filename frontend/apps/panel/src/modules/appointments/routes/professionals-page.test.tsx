@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { delay, http, HttpResponse } from "msw";
 import { CATALOG, servicesBackend } from "../../../test/catalog-backend";
 import {
+  API,
   branch,
+  company,
   ids,
   meFixture,
   problem,
@@ -1397,6 +1399,56 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
     await user.click(undo);
     await waitFor(() => expect(backend.restoredProfessionals).toEqual(["p1"]));
     expect(await screen.findByRole("row", { name: /Don Efraín/ })).toBeTruthy();
+  });
+
+  it("«Deshacer» restaura en la empresa donde se archivó aunque el contexto ya esté en otra", async () => {
+    signedInBackend({
+      companies: [
+        company(ids.companyA, "Barbería El Güegüense"),
+        company(ids.companyA2, "Barbería Altamira"),
+      ],
+      me: (query) =>
+        query.get("company_id") === ids.companyA2
+          ? meFixture({
+              role: "company_manager",
+              permissions: STAFF_MANAGER_PERMISSIONS,
+              company: company(ids.companyA2, "Barbería Altamira"),
+              branch: null,
+            })
+          : meFixture({ role: "company_manager", permissions: STAFF_MANAGER_PERMISSIONS, branch: null }),
+    });
+    servicesBackend();
+    const backend = staffBackend({ professionals: [efrain] });
+    const otherCompany = `${API}/api/v1/organizations/${ids.orgA}/companies/${ids.companyA2}`;
+    const strayRestores: string[] = [];
+    server.use(
+      http.get(`${otherCompany}/*`, () =>
+        HttpResponse.json({ data: [], page: { has_more: false, next_cursor: null } }),
+      ),
+      http.post(`${otherCompany}/appointments/professionals/:id/restore`, ({ params }) => {
+        strayRestores.push(String(params.id));
+        return HttpResponse.json(problem(404, "resource.not_found"), { status: 404 });
+      }),
+    );
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Don Efraín" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar a Don Efraín?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar profesional" }));
+    const undo = await toastAction("Don Efraín se archivó.", "Deshacer");
+
+    await user.click(screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Barbería Altamira" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }).textContent,
+      ).toContain("Barbería Altamira"),
+    );
+    await user.click(undo);
+
+    await waitFor(() => expect(backend.restoredProfessionals).toEqual(["p1"]));
+    expect(strayRestores).toEqual([]);
+    expect(await screen.findByText("Don Efraín volvió a «Activos».")).toBeTruthy();
   });
 
   it("si «Deshacer» falla, avisa una vez y el profesional sigue en «Archivados»", async () => {

@@ -405,6 +405,10 @@ export function staffBackend({
     }),
     http.post(`${STAFF}/branches/:branchId/resources/:id/restore`, ({ params }) => {
       if (restoreFails) return HttpResponse.json(problemOf(500), { status: 500 });
+      // Like the API: a resource is only found under its own branch.
+      if (!state.resources.some((item) => item.id === params.id && item.branch_id === params.branchId)) {
+        return HttpResponse.json(problem(404, "resource.not_found"), { status: 404 });
+      }
       state.restoredResources.push(String(params.id));
       state.resources = state.resources.map((item) =>
         item.id === params.id ? { ...item, archived_at: null } : item,

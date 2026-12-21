@@ -666,6 +666,47 @@ describe("Recursos: archivar con confirmación", () => {
     expect(await screen.findByText("Sillón 1 quedó pausado.")).toBeTruthy();
   });
 
+  it("«Deshacer» restaura en la sucursal donde se archivó aunque el contexto ya esté en otra", async () => {
+    signedInBackend({
+      me: (query) =>
+        meFixture({
+          role: "company_manager",
+          permissions: STAFF_MANAGER_PERMISSIONS,
+          branch: query.get("branch_id") === ids.branchA2 ? norte : centro,
+        }),
+      branches: [centro, norte],
+    });
+    const restorePaths: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/restore")) {
+        restorePaths.push(new URL(request.url).pathname);
+      }
+    });
+    const backend = staffBackend({ resources: [sillon] });
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar recurso" }));
+    const undo = await toastAction("Sillón 1 se archivó.", "Deshacer");
+
+    await user.click(screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Sucursal Norte" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }).textContent,
+      ).toContain("Sucursal Norte"),
+    );
+    await user.click(undo);
+
+    await waitFor(() => expect(backend.restoredResources).toEqual(["r1"]));
+    expect(restorePaths).toEqual([
+      `/api/v1/organizations/${ids.orgA}/companies/${ids.companyA}/appointments/branches/${ids.branchA}/resources/r1/restore`,
+    ]);
+    expect(await screen.findByText("Sillón 1 volvió a «Activos».")).toBeTruthy();
+    server.events.removeAllListeners();
+  });
+
   it("mientras archiva, «Cancelar» queda deshabilitado y Escape no cierra; al responder, sigue lo de siempre", async () => {
     asManager();
     const backend = staffBackend({ resources: [sillon] });
