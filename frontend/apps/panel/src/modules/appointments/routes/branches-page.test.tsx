@@ -198,9 +198,11 @@ describe("Sucursales", () => {
 
     await user.click(within(form).getByRole("button", { name: "Guardar horario" }));
     await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
-    const slots = (backend.schedulePuts[0]!.body as {
-      slots: Array<{ weekday: number; starts_at_local: string; ends_at_local: string }>;
-    }).slots;
+    const slots = (
+      backend.schedulePuts[0]!.body as {
+        slots: Array<{ weekday: number; starts_at_local: string; ends_at_local: string }>;
+      }
+    ).slots;
     const monday = slots.find((slot) => slot.weekday === 1)!;
     expect(slots.map((slot) => slot.weekday)).toEqual([1, 2, 3, 4, 5]);
     for (const slot of slots) {
@@ -220,7 +222,7 @@ describe("Sucursales", () => {
     const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
     await user.type(within(form).getByLabelText("Nombre"), "Granada");
     await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
-    await within(form).findByText("Paso 2 de 2");
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
     await user.click(within(form).getAllByRole("button", { name: "Cerrar" })[0]!);
 
     await waitFor(() =>
@@ -616,7 +618,7 @@ describe("Sucursales en la computadora (1280 px)", () => {
     const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
     await user.type(within(form).getByLabelText("Nombre"), "Granada");
     await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
-    await within(form).findByText("Paso 2 de 2");
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
     await user.click(within(form).getAllByRole("button", { name: "Cerrar" })[0]!);
     await waitFor(() =>
       expect(app.router.state.location.pathname).toBe(

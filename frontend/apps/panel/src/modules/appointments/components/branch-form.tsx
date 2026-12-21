@@ -17,7 +17,7 @@ import {
 } from "@ceiba/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { reportSubmitError } from "../../../platform/forms/report-submit-error";
 import type { Branch } from "../api/catalog";
@@ -44,6 +44,8 @@ type BranchFormProps = {
   /** Present: the footer of a modal or full screen submits the form (`form={id}`) and the form has no button. */
   id?: string;
   onDirtyChange?(dirty: boolean): void;
+  /** The name as typed, as it changes: the modal's footer says when it is still missing. */
+  onNameChange?(name: string): void;
 } & (
   | {
       mode: "create";
@@ -57,7 +59,7 @@ type BranchFormProps = {
 
 export function BranchForm(props: BranchFormProps) {
   const { t } = useTranslation(["appointments", "errors"]);
-  const { id, onDirtyChange } = props;
+  const { id, onDirtyChange, onNameChange } = props;
   const schema = useMemo(
     () =>
       z.object({
@@ -88,6 +90,8 @@ export function BranchForm(props: BranchFormProps) {
 
   const dirty = form.formState.isDirty;
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  const name = useWatch({ control: form.control, name: "name" });
+  useEffect(() => onNameChange?.(name), [name, onNameChange]);
 
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 

@@ -7,10 +7,14 @@ import { useWeekdayLabels } from "../../lib/use-weekday-labels";
 import type { EditorAction } from "./schedule-editor-state";
 
 const MONDAY = 1;
+const TUESDAY_TO_FRIDAY = [2, 3, 4, 5];
 // Monday to Friday, 9:00 to 18:00: the usual opening of a small business, as a starting point to adjust.
 const WORKWEEK = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: "09:00", end: "18:00" }));
 
-/** The phone's starting points for a week: the usual workweek, and Monday's hours copied to the days picked. */
+/**
+ * Starting points for a new week: the usual workweek, Monday's hours copied to the other workdays in one click, and
+ * Monday's hours copied to the days picked.
+ */
 export function ScheduleShortcuts({
   drafts,
   dispatch,
@@ -33,6 +37,14 @@ export function ScheduleShortcuts({
         className={CHIP}
       >
         {t("catalog.schedule.sheet.preset")}
+      </button>
+      <button
+        type="button"
+        disabled={!mondayOpen}
+        onClick={() => dispatch({ type: "copy", targets: TUESDAY_TO_FRIDAY, from: MONDAY })}
+        className={CHIP}
+      >
+        {t("catalog.schedule.sheet.copyWorkweek")}
       </button>
       <button
         type="button"

@@ -46,6 +46,16 @@ export function NewBranchScreen({
   const [dataDirty, setDataDirty] = useState(false);
   const [scheduleDirty, setScheduleDirty] = useState(false);
   const dirty = dataDirty || scheduleDirty;
+  // The modal's footer: what is still missing, else where the flow stands (and, with the hours, how many days open).
+  const [name, setName] = useState("");
+  const [openDays, setOpenDays] = useState(0);
+  const counter = labels.screen.stepCounter(STEPS.indexOf(step) + 1, STEPS.length);
+  const note =
+    step === "schedule"
+      ? t("catalog.branches.dialog.opens", { step: counter, count: openDays })
+      : name.trim() === ""
+        ? t("catalog.branches.dialog.missingName")
+        : counter;
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   async function createBranch(values: BranchCreateValues, idempotencyKey: string) {
@@ -88,8 +98,7 @@ export function NewBranchScreen({
         optional: id === "schedule",
       }))}
       step={step}
-      // Where the flow stands, as the phone's header says it; the modal shows it at the start of its footer.
-      note={labels.screen.stepCounter(STEPS.indexOf(step) + 1, STEPS.length)}
+      note={note}
       onBack={() => setStep("data")}
       formId={step === "data" ? dataFormId : scheduleFormId}
       dirty={dirty}
@@ -110,6 +119,7 @@ export function NewBranchScreen({
             branch={created}
             onSubmit={updateBranch}
             onDirtyChange={setDataDirty}
+            onNameChange={setName}
           />
         ) : (
           <BranchForm
@@ -118,6 +128,7 @@ export function NewBranchScreen({
             defaultTimeZone={defaultTimeZone}
             onSubmit={createBranch}
             onDirtyChange={setDataDirty}
+            onNameChange={setName}
           />
         )
       ) : null}
@@ -134,6 +145,7 @@ export function NewBranchScreen({
             compact
             shortcutsHint={t("catalog.schedule.sheet.newHint")}
             showTotal
+            onOpenDaysChange={setOpenDays}
           />
         </div>
       ) : null}
