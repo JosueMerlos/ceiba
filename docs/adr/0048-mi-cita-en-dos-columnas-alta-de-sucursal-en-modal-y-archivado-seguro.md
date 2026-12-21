@@ -76,4 +76,7 @@
 - **Negativas / costos:**
   - Archivar a alguien con muchas citas exige reasignarlas antes, una por una en la agenda; pausar cubre la urgencia.
   - Dos endpoints de restaurar y un filtro nuevo en el contrato.
+  - El `DELETE` de un profesional o recurso con citas por delante responde `422 appointments.has_upcoming_appointments` con
+    `details: { upcoming_count, next_starts_at, next_branch_id }` (miembro de extensión `details` de problem+json, nuevo en
+    [07-api-contract](../architecture/07-api-contract.md)); archivar toma el mismo cerrojo que la reserva.
 - **Seguimiento:** se implementa en [M4.07](../milestones/F4-preparacion-pilotos/M4.07-mejoras-de-ui.md).
