@@ -141,14 +141,16 @@ describe("Sucursales", () => {
     expect(form.getAttribute("data-slot")).not.toBe("form-screen");
     expect(screen.queryByRole("complementary", { name: "Nueva sucursal" })).toBeNull();
     expect(within(form).getByRole("list", { name: "Pasos" })).toBeTruthy();
-    expect(within(form).getByText("Paso 1 de 2")).toBeTruthy();
+    // The footer says what is missing before it says where the flow stands.
+    expect(within(form).getByText("Falta: el nombre.")).toBeTruthy();
     await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    expect(within(form).getByText("Paso 1 de 2")).toBeTruthy();
     await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
 
     await waitFor(() =>
       expect(backend.created).toEqual([{ name: "Granada", time_zone: "America/Managua" }]),
     );
-    await within(form).findByText("Paso 2 de 2");
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
     await user.click(within(form).getByRole("button", { name: "Atrás" }));
     await within(form).findByText("Paso 1 de 2");
     await user.clear(within(form).getByLabelText("Nombre"));
@@ -161,8 +163,9 @@ describe("Sucursales", () => {
     });
     expect(backend.created).toHaveLength(1);
 
-    await within(form).findByText("Paso 2 de 2");
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
     await user.click(within(form).getByRole("button", { name: "Lun–vie 9:00 – 6:00" }));
+    expect(within(form).getByText("Paso 2 de 2 · Abre 5 días a la semana")).toBeTruthy();
     await user.click(within(form).getByRole("button", { name: "Guardar horario" }));
     await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
     expect(backend.schedulePuts[0]!.id).toBe("0198f0a0-0000-7000-8000-00000000ab01");
@@ -171,6 +174,41 @@ describe("Sucursales", () => {
         "/branches/0198f0a0-0000-7000-8000-00000000ab01",
       ),
     );
+  });
+
+  it("en el paso 2, «Copiar el lunes a los días hábiles» copia las horas del lunes de martes a viernes con un clic", async () => {
+    asManager();
+    const backend = branchesBackend();
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
+
+    const copy = within(form).getByRole("button", { name: "Copiar el lunes a los días hábiles" });
+    expect((copy as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(form).getByRole("switch", { name: "Atiende el lunes" }));
+    await within(form).findByText("Paso 2 de 2 · Abre 1 día a la semana");
+    await user.click(copy);
+    await within(form).findByText("Paso 2 de 2 · Abre 5 días a la semana");
+    // The day picker stays for any other choice of days.
+    expect(within(form).getByRole("button", { name: "Copiar el lunes a…" })).toBeTruthy();
+
+    await user.click(within(form).getByRole("button", { name: "Guardar horario" }));
+    await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
+    const slots = (backend.schedulePuts[0]!.body as {
+      slots: Array<{ weekday: number; starts_at_local: string; ends_at_local: string }>;
+    }).slots;
+    const monday = slots.find((slot) => slot.weekday === 1)!;
+    expect(slots.map((slot) => slot.weekday)).toEqual([1, 2, 3, 4, 5]);
+    for (const slot of slots) {
+      expect([slot.starts_at_local, slot.ends_at_local]).toEqual([
+        monday.starts_at_local,
+        monday.ends_at_local,
+      ]);
+    }
   });
 
   it("cerrar el modal en el paso 2 deja la sucursal creada y «Cerrada: sin horario» en la tabla", async () => {
