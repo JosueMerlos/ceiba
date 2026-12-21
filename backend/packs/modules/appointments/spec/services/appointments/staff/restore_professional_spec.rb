@@ -62,6 +62,22 @@ RSpec.describe Appointments::Staff::RestoreProfessional do
     end
   end
 
+  it "si su persona ya está en otro profesional vigente de la empresa, no se restaura ni audita", :aggregate_failures do
+    user = create(:user)
+    user_with_role("receptionist", organization, branch: create_in(organization, :branch, company:), user:)
+
+    with_tenant(organization) do
+      professional = create(:professional, company:, user_id: user.id, archived_at: Time.zone.local(2026, 1, 1))
+      create(:professional, company:, user_id: user.id)
+
+      expect { described_class.call(professional:) }.to raise_error(ActiveRecord::RecordInvalid) { |error|
+        expect(error.record.errors.details[:user_id]).to include(a_hash_including(error: :taken))
+      }
+      expect(Appointments::Professional.find(professional.id).archived_at).to eq(Time.zone.local(2026, 1, 1))
+      expect(events("professional.restored")).to be_empty
+    end
+  end
+
   it "uno archivado estando pausado vuelve pausado, y uno activo vuelve activo", :aggregate_failures do
     with_tenant(organization) do
       paused = create(:professional, company:, active: false, archived_at: Time.zone.local(2026, 1, 1))

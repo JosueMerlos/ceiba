@@ -12,6 +12,7 @@ import {
   scheduleSlot,
   service,
   timeOff,
+  validationProblem,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
 import { toastAction } from "../../../test/toasts";
@@ -1282,6 +1283,28 @@ describe("Profesionales: activos, pausados y archivados", () => {
     expect(screen.getByRole("row", { name: /Julio Pérez/ })).toBeTruthy();
   });
 
+  it("si su persona ya está en otro profesional vigente, «Restaurar» lo dice y sigue en «Archivados»", async () => {
+    asCompanyManager();
+    servicesBackend({ services: [corte] });
+    const backend = staffBackend({
+      professionals: [lesbia],
+      restoreRefusal: validationProblem("user_id", "taken", "ya ha sido utilizado"),
+    });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Archivados" }));
+    const row = (await screen.findByText("Lesbia Martínez")).closest("tr")!;
+    await user.click(within(row).getByRole("button", { name: "Restaurar Lesbia Martínez" }));
+
+    expect(
+      await screen.findAllByText(
+        "Lesbia Martínez no se pudo restaurar: la persona vinculada ya tiene otro profesional vigente en la empresa.",
+      ),
+    ).toHaveLength(1);
+    expect(backend.restoredProfessionals).toEqual([]);
+    expect(screen.getByRole("row", { name: /Lesbia Martínez/ })).toBeTruthy();
+  });
+
   it("el detalle de un archivado ofrece «Restaurar» y no «Editar»", async () => {
     asCompanyManager();
     servicesBackend({ services: [corte] });
@@ -1393,6 +1416,73 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
     expect(backend.restoredProfessionals).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Archivados" }));
     expect(await screen.findByRole("row", { name: /Don Efraín/ })).toBeTruthy();
+  });
+
+  it("si «Deshacer» choca con otro profesional vigente de su persona, lo dice y sigue en «Archivados»", async () => {
+    asCompanyManager();
+    servicesBackend();
+    const backend = staffBackend({
+      professionals: [efrain],
+      restoreRefusal: validationProblem("user_id", "taken", "ya ha sido utilizado"),
+    });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Don Efraín" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar a Don Efraín?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar profesional" }));
+    await user.click(await toastAction("Don Efraín se archivó.", "Deshacer"));
+
+    expect(
+      await screen.findAllByText(
+        "Don Efraín no se pudo restaurar: la persona vinculada ya tiene otro profesional vigente en la empresa.",
+      ),
+    ).toHaveLength(1);
+    expect(backend.restoredProfessionals).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Archivados" }));
+    expect(await screen.findByRole("row", { name: /Don Efraín/ })).toBeTruthy();
+  });
+
+  it("un archivar rechazado por validación lo dice con el motivo y no cierra en silencio", async () => {
+    asCompanyManager();
+    servicesBackend();
+    staffBackend({
+      professionals: [efrain],
+      archiveRefusal: validationProblem("phone_e164", "invalid", "no es un número válido"),
+    });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Don Efraín" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar a Don Efraín?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar profesional" }));
+
+    expect(
+      await screen.findAllByText("Don Efraín no se pudo archivar: no es un número válido"),
+    ).toHaveLength(1);
+    expect(screen.getByRole("row", { name: /Don Efraín/ })).toBeTruthy();
+  });
+
+  it("uno ya pausado con citas por delante no ofrece «Pausar ahora»: dice que ya está pausado y ofrece la agenda", async () => {
+    asCompanyManager();
+    servicesBackend();
+    const julio = professional("p3", "Julio Pérez", { active: false });
+    const backend = staffBackend({ professionals: [julio], upcoming: { p3: ahead } });
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Pausados" }));
+    await user.click(await screen.findByRole("button", { name: "Archivar Julio Pérez" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar a Julio Pérez?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar profesional" }));
+
+    const blocked = await screen.findByRole("alertdialog", {
+      name: "Todavía no se puede archivar a Julio Pérez",
+    });
+    expect(within(blocked).queryByRole("button", { name: "Pausar ahora" })).toBeNull();
+    expect(within(blocked).getByRole("button", { name: "Ver sus citas en la agenda" })).toBeTruthy();
+    expect(blocked.textContent).toContain(
+      "Ya está pausado: no recibe citas nuevas y sus citas actuales siguen en pie.",
+    );
+    expect(blocked.textContent).not.toContain("pausarlo evita citas nuevas");
+    expect(backend.patchedProfessionals).toEqual([]);
   });
 
   it("con 4 citas por delante el diálogo pasa a bloqueado; «Pausar ahora» lo pausa y su «Deshacer» lo reactiva", async () => {

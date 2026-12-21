@@ -577,7 +577,8 @@ RSpec.describe "API v1: profesionales" do
       tags "Profesionales"
       description "Exige `appointments.professional.manage` en la empresa. Pone `archived_at` en null y el profesional vuelve al listado con el " \
                   "mismo `id`, sus asignaciones y sus servicios; el estado `active` no cambia (uno pausado vuelve pausado). Sobre uno vigente no " \
-                  "hace nada (200, sin auditoría nueva). Un profesional de otra empresa responde 404."
+                  "hace nada (200, sin auditoría nueva). Si su persona ya está vinculada a otro profesional vigente de la empresa, no se " \
+                  "restaura: 422 `validation.failed` con `user_id: taken`. Un profesional de otra empresa responde 404."
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
       parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -602,6 +603,22 @@ RSpec.describe "API v1: profesionales" do
 
         run_test! do |response|
           expect(response.parsed_body["data"]).to include("id" => professional.id, "archived_at" => nil)
+          expect(audit_events("professional.restored")).to be_empty
+        end
+      end
+
+      response "422", "su persona ya está en otro profesional vigente de la empresa (`user_id: taken`) y sigue archivado" do
+        let!(:signed_in) { sign_in(manager) }
+        # A member of the organization, so the link is valid: only the company's other current professional blocks it.
+        let(:person) { create(:user).tap { |user| user_with_role("receptionist", world, branch: world.branch_a1, user:) } }
+        let!(:professional) { professional_in(world.company_a, display_name: "Ana", user_id: person.id, archived_at: Time.zone.local(2026, 1, 1)) }
+        let!(:successor) { professional_in(world.company_a, display_name: "Ana nueva", user_id: person.id) }
+        schema "$ref" => "#/components/schemas/ValidationProblem"
+
+        run_test! do |response|
+          expect(response.parsed_body).to include("code" => "validation.failed", "status" => 422)
+          expect(response.parsed_body["errors"]).to contain_exactly(a_hash_including("field" => "user_id", "code" => "taken"))
+          expect(stored(professional.id).archived_at).to eq(Time.zone.local(2026, 1, 1))
           expect(audit_events("professional.restored")).to be_empty
         end
       end

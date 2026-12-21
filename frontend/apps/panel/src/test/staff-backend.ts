@@ -91,6 +91,10 @@ interface StaffBackendOptions {
   upcoming?: Record<string, UpcomingDetails>;
   /** POST restore answers a 500. */
   restoreFails?: boolean;
+  /** POST restore of a professional answers this 422 (validation) problem. */
+  restoreRefusal?: ReturnType<typeof validationProblem>;
+  /** DELETE of a professional answers this 422 (validation) problem. */
+  archiveRefusal?: ReturnType<typeof validationProblem>;
 }
 
 /** In-memory team API (professionals, resources, hours and absences); every write is recorded for assertions. */
@@ -107,6 +111,8 @@ export function staffBackend({
   invalidPhone = false,
   upcoming = {},
   restoreFails = false,
+  restoreRefusal,
+  archiveRefusal,
 }: StaffBackendOptions = {}) {
   const state = {
     professionals: [...professionals],
@@ -264,6 +270,7 @@ export function staffBackend({
         state.blockedArchives.push(String(params.id));
         return HttpResponse.json(upcomingProblem(ahead), { status: 422 });
       }
+      if (archiveRefusal) return HttpResponse.json(archiveRefusal, { status: 422 });
       state.archivedProfessionals.push(String(params.id));
       state.professionals = state.professionals.map((item) =>
         item.id === params.id ? { ...item, archived_at: "2026-11-17T10:00:00.000Z" } : item,
@@ -272,6 +279,7 @@ export function staffBackend({
     }),
     http.post(`${STAFF}/professionals/:id/restore`, ({ params }) => {
       if (restoreFails) return HttpResponse.json(problemOf(500), { status: 500 });
+      if (restoreRefusal) return HttpResponse.json(restoreRefusal, { status: 422 });
       state.restoredProfessionals.push(String(params.id));
       state.professionals = state.professionals.map((item) =>
         item.id === params.id ? { ...item, archived_at: null } : item,
