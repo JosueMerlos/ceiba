@@ -7,27 +7,12 @@ module Appointments
       module_function
 
       def call(resource:)
-        ApplicationRecord.transaction do
-          # The booking's lock on the resource kind first, so a booking in flight finishes (and is counted) or sees the archive.
-          # Then the row: the other order deadlocks with the booking's INSERT, which holds the row's key-share lock under that lock.
-          lock_kind(resource)
-          resource.lock!
-          # The re-read may bring another kind (a different key); a lock already held is taken again at no cost.
-          lock_kind(resource)
-          archive(resource) unless resource.archived?
-          resource
+        # The lock is on the resource kind, read at each call: the re-read may bring another kind.
+        Staff.archive!(resource, appointments: Appointment.where(resource_id: resource.id), action: "resource.archived",
+                                 metadata: { branch_id: resource.branch_id }) do
+          BookingLocks.resource_kind(organization_id: resource.organization_id, branch_id: resource.branch_id, kind: resource.kind)
         end
       end
-
-      def lock_kind(resource) = BookingLocks.resource_kind(organization_id: resource.organization_id, branch_id: resource.branch_id, kind: resource.kind)
-      private_class_method :lock_kind
-
-      def archive(resource)
-        Staff.reject_upcoming!(Appointment.where(resource_id: resource.id))
-        resource.archived_at = Time.current
-        SaveAudited.call(resource, action: "resource.archived", fields: %w[archived_at], metadata: { branch_id: resource.branch_id })
-      end
-      private_class_method :archive
     end
   end
 end

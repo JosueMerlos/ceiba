@@ -5,14 +5,7 @@ module Appointments
     module RestoreProfessional
       module_function
 
-      def call(professional:)
-        # The row is locked and re-read before deciding, so a concurrent archive and restore cannot both audit from a stale view.
-        professional.lock!
-        return professional unless professional.archived?
-
-        professional.archived_at = nil
-        SaveAudited.call(professional, action: "professional.restored", fields: %w[archived_at])
-      end
+      def call(professional:) = Staff.restore!(professional, action: "professional.restored")
     end
   end
 end

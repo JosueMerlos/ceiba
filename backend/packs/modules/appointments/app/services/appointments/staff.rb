@@ -26,5 +26,35 @@ module Appointments
       next_starts_at, next_branch_id = upcoming.order(:starts_at, :id).pick(:starts_at, :branch_id)
       raise HasUpcomingAppointments.new(upcoming_count: count, next_starts_at:, next_branch_id:)
     end
+
+    # Archives `record` unless it already is, refusing while `appointments` still has some to happen. `booking_lock` is the
+    # lock a booking of this record takes: it goes first, so a booking in flight finishes (and is counted) or sees the
+    # archive. Then the row: the other order deadlocks with the booking's INSERT, which holds the row's key-share lock under
+    # that lock. The re-read may change the lock's key, so it is taken again; a lock already held is taken at no cost.
+    def self.archive!(record, appointments:, action:, metadata: {}, &booking_lock)
+      ApplicationRecord.transaction do
+        booking_lock.call
+        record.lock!
+        booking_lock.call
+        unless record.archived?
+          reject_upcoming!(appointments)
+          record.archived_at = Time.current
+          SaveAudited.call(record, action:, fields: %w[archived_at], metadata:)
+        end
+        record
+      end
+    end
+
+    # Brings an archived record back. The row is locked and re-read before deciding, so a concurrent archive and restore
+    # cannot both audit from a stale view.
+    def self.restore!(record, action:, metadata: {})
+      ApplicationRecord.transaction do
+        record.lock!
+        next record unless record.archived?
+
+        record.archived_at = nil
+        SaveAudited.call(record, action:, fields: %w[archived_at], metadata:)
+      end
+    end
   end
 end
