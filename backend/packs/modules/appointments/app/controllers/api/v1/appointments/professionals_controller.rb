@@ -7,6 +7,7 @@ module Api
       class ProfessionalsController < ::Api::BaseController
         include ::Idempotency::Idempotent
         include ::Modules::RequiresModule
+        include CatalogFilters
 
         requires_module :appointments
 
@@ -16,10 +17,12 @@ module Api
         # Declared after Access::Authorization's around action: the idempotency key needs the tenancy context.
         idempotent :create, required: false
 
-        # Active and paused professionals, not archived ones, in creation order (the pagination cursor is the id).
+        # Active and paused professionals, not archived ones (`archived=true` lists ONLY the archived); `active` narrows to one state.
+        # In creation order (the pagination cursor is the id).
         def index
           authorize company_professionals, :index?, policy_class: ::Appointments::ProfessionalPolicy
-          professionals = policy_scope(company_professionals.unarchived.includes(*PRELOADS), policy_scope_class: ::Appointments::ProfessionalPolicy::Scope)
+          professionals = policy_scope(filter_by_state(company_professionals).includes(*PRELOADS),
+                                       policy_scope_class: ::Appointments::ProfessionalPolicy::Scope)
           render_page(professionals, serializer: ::Appointments::ProfessionalSerializer)
         end
 
@@ -52,6 +55,12 @@ module Api
           authorize professional, :destroy?, policy_class: ::Appointments::ProfessionalPolicy
           ::Appointments::Staff::ArchiveProfessional.call(professional:)
           head :no_content
+        end
+
+        def restore
+          professional = find_professional
+          authorize professional, :restore?, policy_class: ::Appointments::ProfessionalPolicy
+          render_detail(::Appointments::Staff::RestoreProfessional.call(professional:))
         end
 
         private

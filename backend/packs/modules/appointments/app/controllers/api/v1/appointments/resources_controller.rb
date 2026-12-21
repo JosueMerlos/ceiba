@@ -7,6 +7,7 @@ module Api
       class ResourcesController < ::Api::BaseController
         include ::Idempotency::Idempotent
         include ::Modules::RequiresModule
+        include CatalogFilters
 
         requires_module :appointments
 
@@ -16,10 +17,11 @@ module Api
         # Declared after Access::Authorization's around action: the idempotency key needs the tenancy context.
         idempotent :create, required: false
 
-        # Active and paused resources, not archived ones, in creation order (the pagination cursor is the id).
+        # Active and paused resources, not archived ones (`archived=true` lists ONLY the archived); `active` narrows to one state.
+        # In creation order (the pagination cursor is the id).
         def index
           authorize branch_resources, :index?, policy_class: ::Appointments::ResourcePolicy
-          resources = policy_scope(branch_resources.unarchived, policy_scope_class: ::Appointments::ResourcePolicy::Scope)
+          resources = policy_scope(filter_by_state(branch_resources), policy_scope_class: ::Appointments::ResourcePolicy::Scope)
           render_page(resources, serializer: ::Appointments::ResourceSerializer)
         end
 
@@ -45,6 +47,12 @@ module Api
           authorize resource, :destroy?, policy_class: ::Appointments::ResourcePolicy
           ::Appointments::Staff::ArchiveResource.call(resource:)
           head :no_content
+        end
+
+        def restore
+          resource = find_resource
+          authorize resource, :restore?, policy_class: ::Appointments::ResourcePolicy
+          render_resource(::Appointments::Staff::RestoreResource.call(resource:))
         end
 
         private
