@@ -191,7 +191,7 @@ export const booking = {
     headerMove: "Cambiar día u hora",
     back: "Volver a mi cita",
     goToBooking: "Ir a la reserva de {{name}}",
-    status: { scheduled: "Reservada", confirmed: "Confirmada" },
+    status: { scheduled: "Reservada", confirmed: "Confirmada", cancelled: "Cancelada" },
     todayDay: "Hoy, {{day}}",
     timeRange: "{{start}} – {{end}}",
     moved:
@@ -210,6 +210,14 @@ export const booking = {
     whatsapp: "Escribir por WhatsApp",
     doubts: "¿Dudas?",
     doubtsCall: "Llame al {{phone}}",
+    // The side card of a computer's screen.
+    cardTitle: "Qué puede hacer",
+    cardMoveTitle: "Su cambio",
+    cardContact: "¿Dudas? Hable con la sucursal",
+    cardWhatsapp: "WhatsApp",
+    cardNow: "Ahora",
+    cardNew: "Nueva",
+    slotWhen: "{{day}} · {{start}} a {{end}}",
     reminders: {
       whatsapp: "Recordatorios por WhatsApp",
       email: "Recordatorios por correo",

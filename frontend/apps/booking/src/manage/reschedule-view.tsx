@@ -10,11 +10,15 @@ import { BookingColumn } from "../booking/booking-column";
 import { DayStrip } from "../booking/day-strip";
 import { AlertIcon } from "../booking/icons";
 import { TimeSlots } from "../booking/time-slots";
-import { ui } from "../booking/ui";
+import { step, ui } from "../booking/ui";
+import { useWideScreen } from "../booking/use-wide-screen";
+import { WeekDays } from "../booking/week-days";
+import { WideBesideCard } from "../booking/wide-layout";
 import { dayName, firstName, monthHeading, shortDay } from "../flow/format";
 import { addDays, dayStrip, localDay, type Slot, STRIP_DAYS } from "../flow/model";
 import { ANYONE, newIdempotencyKey } from "../flow/use-booking-flow";
 import type { ManageContext } from "./manage-app";
+import { ManageCard } from "./manage-card";
 import { durationMinutes } from "./manage-format";
 import { companyName, ManageHeader } from "./manage-header";
 
@@ -36,6 +40,7 @@ export function RescheduleView({
   onMoved: (appointment: ManagedAppointment, token: string) => void;
 }) {
   const { t } = useTranslation("booking");
+  const wide = useWideScreen();
   const zone = appointment.branch.time_zone;
   const today = localDay(context.now, zone);
   const own = appointment.professional;
@@ -126,6 +131,110 @@ export function RescheduleView({
     else setFailed(true);
   };
 
+  const pickDay = (next: string) => {
+    setDay(next);
+    pick(null);
+  };
+  const chosenEnd = (slot: Slot) =>
+    new Date(Date.parse(slot.starts_at) + minutes * 60_000).toISOString();
+  const chosenWho = (slot: Slot) =>
+    t("manage.withOne", {
+      name:
+        context.page?.professionals.find((person) => person.id === slot.professional_id)
+          ?.display_name ??
+        (slot.professional_id === own.id ? own.display_name : t("manage.anyone")),
+    });
+  const failedAlert = failed && (
+    <p role="alert" className="m-0 text-sm text-destructive">
+      {t("manage.moveFailed")}
+    </p>
+  );
+  const confirmButton = (
+    <button
+      type="button"
+      onClick={confirm}
+      aria-disabled={!chosen}
+      aria-busy={busy}
+      className={chosen ? ui.primary : ui.primaryOff}
+    >
+      {t("manage.confirm")}
+    </button>
+  );
+
+  const noticeAlert = notice && (
+    <p
+      role="alert"
+      className="m-0 flex gap-2.5 rounded-xl bg-warning px-3.5 py-3 text-sm leading-snug text-warning-foreground"
+    >
+      <AlertIcon />
+      <span>
+        {notice === "taken" ? (
+          <>
+            <strong>{t("schedule.conflictStrong")}</strong> {t("manage.conflictText")}
+          </>
+        ) : (
+          <>
+            <strong>{t("manage.rejectedStrong")}</strong> {t("manage.rejectedText")}
+          </>
+        )}
+      </span>
+    </p>
+  );
+  const whoSection = (
+    <section aria-labelledby="manage-h-who" className="flex flex-col gap-2">
+      <h2 id="manage-h-who" className={ui.section}>
+        {t("schedule.who")}
+      </h2>
+      <div className="flex gap-2">
+        {[
+          { id: own.id, label: t("manage.withOne", { name: firstName(own.display_name) }) },
+          { id: ANYONE, label: t("manage.anyone") },
+        ].map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={professionalId === option.id}
+            onClick={() => {
+              if (professionalId === option.id) return;
+              setProfessionalId(option.id);
+              pick(null);
+            }}
+            className={`h-11 rounded-full px-4 text-sm font-semibold ${
+              professionalId === option.id
+                ? "bg-primary text-primary-foreground"
+                : "border border-border bg-background text-foreground"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+  const moveText = t("manage.moveText", {
+    services: formatList(appointment.services.map((service) => service.name)),
+    duration: formatDuration(minutes),
+  });
+  const timeSlots = (wideGrid: boolean) => (
+    <TimeSlots
+      status={availability.status}
+      slots={slots}
+      day={day}
+      zone={zone}
+      isChosen={(slot) =>
+        chosen?.starts_at === slot.starts_at && chosen.professional_id === slot.professional_id
+      }
+      onPick={pick}
+      onDay={(next) => {
+        setDay(next);
+        pick(null);
+      }}
+      onRetry={() => setRound((value) => value + 1)}
+      wideGrid={wideGrid}
+      emptyTitle={t("schedule.noSlotsAnyone", { day: dayName(day) })}
+    />
+  );
+
   const footer = (
     <div className="flex flex-col gap-2.5 px-4 pt-3 pb-4">
       <div data-testid="manage-footer-status" aria-live="polite" className="flex flex-col gap-0.5">
@@ -135,20 +244,10 @@ export function RescheduleView({
               {t("manage.chosen", {
                 day: shortDay(chosen.starts_at, zone),
                 start: formatTime(chosen.starts_at, zone),
-                end: formatTime(
-                  new Date(Date.parse(chosen.starts_at) + minutes * 60_000).toISOString(),
-                  zone,
-                ),
+                end: formatTime(chosenEnd(chosen), zone),
               })}
             </span>
-            <span className={ui.hint}>
-              {t("manage.withOne", {
-                name:
-                  context.page?.professionals.find((person) => person.id === chosen.professional_id)
-                    ?.display_name ??
-                  (chosen.professional_id === own.id ? own.display_name : t("manage.anyone")),
-              })}
-            </span>
+            <span className={ui.hint}>{chosenWho(chosen)}</span>
           </>
         ) : (
           <>
@@ -157,20 +256,8 @@ export function RescheduleView({
           </>
         )}
       </div>
-      {failed && (
-        <p role="alert" className="m-0 text-sm text-destructive">
-          {t("manage.moveFailed")}
-        </p>
-      )}
-      <button
-        type="button"
-        onClick={confirm}
-        aria-disabled={!chosen}
-        aria-busy={busy}
-        className={chosen ? ui.primary : ui.primaryOff}
-      >
-        {t("manage.confirm")}
-      </button>
+      {failedAlert}
+      {confirmButton}
     </div>
   );
 
@@ -198,6 +285,72 @@ export function RescheduleView({
     );
   }
 
+  if (wide)
+    return (
+      <WideBesideCard
+        header={
+          <ManageHeader context={context} subtitle={t("manage.headerMove")} onBack={onBack} />
+        }
+        card={
+          <ManageCard title={t("manage.cardMoveTitle")} phone={appointment.branch.phone_e164}>
+            <div className="flex flex-col gap-1 border-b border-border pb-3">
+              <span className={ui.hint}>{t("manage.cardNow")}</span>
+              <s className="font-semibold text-muted-foreground">
+                {t("manage.slotWhen", {
+                  day: shortDay(appointment.starts_at, zone),
+                  start: formatTime(appointment.starts_at, zone),
+                  end: formatTime(appointment.ends_at, zone),
+                })}
+              </s>
+            </div>
+            {/* The card stands in for the phone's footer, so this line is the screen's only live region. */}
+            <div
+              data-testid="manage-footer-status"
+              aria-live="polite"
+              className="flex flex-col gap-1"
+            >
+              <span className={ui.hint}>{t("manage.cardNew")}</span>
+              {chosen ? (
+                <>
+                  <span className="text-[17px] font-bold">
+                    {t("manage.slotWhen", {
+                      day: shortDay(chosen.starts_at, zone),
+                      start: formatTime(chosen.starts_at, zone),
+                      end: formatTime(chosenEnd(chosen), zone),
+                    })}
+                  </span>
+                  <span className="text-sm text-muted-foreground">{chosenWho(chosen)}</span>
+                </>
+              ) : (
+                <span className="text-[17px] font-bold text-muted-foreground">
+                  {t("manage.pick")}
+                </span>
+              )}
+            </div>
+            {failedAlert}
+            {confirmButton}
+            <p className="m-0 text-[13px] text-muted-foreground">{t("manage.keeps")}</p>
+          </ManageCard>
+        }
+      >
+        <div className="flex flex-col gap-1.5">
+          <h1 className={step.heading}>{t("manage.moveTitle")}</h1>
+          <p className="m-0 leading-snug text-muted-foreground">{moveText}</p>
+        </div>
+        {noticeAlert}
+        {whoSection}
+        <section aria-labelledby="booking-h-day" className="flex flex-col gap-2.5">
+          <WeekDays days={strip} selected={day} onPick={pickDay} />
+        </section>
+        <section aria-labelledby="manage-h-time" className="flex flex-col gap-3">
+          <h2 id="manage-h-time" className={step.section}>
+            {t("schedule.time")}
+          </h2>
+          {timeSlots(true)}
+        </section>
+      </WideBesideCard>
+    );
+
   return (
     <BookingColumn
       header={<ManageHeader context={context} subtitle={t("manage.headerMove")} onBack={onBack} />}
@@ -206,12 +359,7 @@ export function RescheduleView({
       <div className="flex flex-col gap-5 px-4 pt-5 pb-6">
         <div className="flex flex-col gap-1.5">
           <h1 className={ui.heading}>{t("manage.moveTitle")}</h1>
-          <p className="m-0 text-sm leading-snug text-muted-foreground">
-            {t("manage.moveText", {
-              services: formatList(appointment.services.map((service) => service.name)),
-              duration: formatDuration(minutes),
-            })}
-          </p>
+          <p className="m-0 text-sm leading-snug text-muted-foreground">{moveText}</p>
         </div>
 
         <div className="flex items-center justify-between gap-3 rounded-xl bg-muted px-3.5 py-3 text-sm">
@@ -224,55 +372,9 @@ export function RescheduleView({
           </span>
         </div>
 
-        {notice && (
-          <p
-            role="alert"
-            className="m-0 flex gap-2.5 rounded-xl bg-warning px-3.5 py-3 text-sm leading-snug text-warning-foreground"
-          >
-            <AlertIcon />
-            <span>
-              {notice === "taken" ? (
-                <>
-                  <strong>{t("schedule.conflictStrong")}</strong> {t("manage.conflictText")}
-                </>
-              ) : (
-                <>
-                  <strong>{t("manage.rejectedStrong")}</strong> {t("manage.rejectedText")}
-                </>
-              )}
-            </span>
-          </p>
-        )}
+        {noticeAlert}
 
-        <section aria-labelledby="manage-h-who" className="flex flex-col gap-2">
-          <h2 id="manage-h-who" className={ui.section}>
-            {t("schedule.who")}
-          </h2>
-          <div className="flex gap-2">
-            {[
-              { id: own.id, label: t("manage.withOne", { name: firstName(own.display_name) }) },
-              { id: ANYONE, label: t("manage.anyone") },
-            ].map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={professionalId === option.id}
-                onClick={() => {
-                  if (professionalId === option.id) return;
-                  setProfessionalId(option.id);
-                  pick(null);
-                }}
-                className={`h-11 rounded-full px-4 text-sm font-semibold ${
-                  professionalId === option.id
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border bg-background text-foreground"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </section>
+        {whoSection}
 
         <section aria-labelledby="manage-h-day" className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
@@ -295,23 +397,7 @@ export function RescheduleView({
           <h2 id="manage-h-time" className={ui.section}>
             {t("schedule.time")}
           </h2>
-          <TimeSlots
-            status={availability.status}
-            slots={slots}
-            day={day}
-            zone={zone}
-            isChosen={(slot) =>
-              chosen?.starts_at === slot.starts_at &&
-              chosen.professional_id === slot.professional_id
-            }
-            onPick={pick}
-            onDay={(next) => {
-              setDay(next);
-              pick(null);
-            }}
-            onRetry={() => setRound((value) => value + 1)}
-            emptyTitle={t("schedule.noSlotsAnyone", { day: dayName(day) })}
-          />
+          {timeSlots(false)}
         </section>
       </div>
     </BookingColumn>
