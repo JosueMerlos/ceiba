@@ -8,9 +8,11 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   allPages,
+  CATALOG_FILTER_QUERY,
   CSRF,
   LIST_PAGE,
   useCatalogScope,
+  type CatalogFilter,
   type CatalogScope,
   type WeeklyScheduleInput,
   type WeeklyScheduleSlot,
@@ -27,8 +29,7 @@ export type Branch = Schemas["Branch"];
 export type BranchInput = Schemas["BranchInput"];
 export type BranchUpdate = Schemas["BranchUpdate"];
 
-/** Which services the list shows: paused is "not archived and not active"; archived ignores `active`. */
-export type ServiceFilter = "active" | "paused" | "archived";
+export type ServiceFilter = CatalogFilter;
 
 // Every key carries organization and company (and branch where it applies): a context switch also drops the cache, but
 // the key alone must never let two companies share an entry.
@@ -44,12 +45,6 @@ export const catalogKeys = {
     [...catalogKeys.overridesOfCompany(org, company), "company"] as const,
   schedule: (org: string, company: string, branch: string) =>
     ["catalog", "branch-schedule", org, company, branch] as const,
-};
-
-const FILTER_QUERY: Record<ServiceFilter, { archived: boolean; active?: boolean }> = {
-  active: { archived: false, active: true },
-  paused: { archived: false, active: false },
-  archived: { archived: true },
 };
 
 /** Every service of one archive state, under the prefix the catalog's mutations invalidate. */
@@ -99,7 +94,7 @@ export function useServicesQuery(filter: ServiceFilter) {
           {
             params: {
               path,
-              query: { ...FILTER_QUERY[filter], ...LIST_PAGE },
+              query: { ...CATALOG_FILTER_QUERY[filter], ...LIST_PAGE },
             },
           },
         ),

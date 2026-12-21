@@ -5,7 +5,7 @@ import {
   useTranslation,
   type TFunction,
 } from "@ceiba/i18n";
-import { ToggleGroup, ToggleGroupItem, toast } from "@ceiba/ui";
+import { toast } from "@ceiba/ui";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
@@ -20,7 +20,7 @@ import {
   type Service,
   type ServiceFilter,
 } from "../api/catalog";
-import { useCatalogScope } from "../api/shared";
+import { catalogStatusOf as statusOf, useCatalogScope } from "../api/shared";
 import { useEveryProfessionalQuery } from "../api/professionals";
 import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
@@ -34,14 +34,8 @@ import { useCatalogRoute } from "../lib/use-catalog-route";
 import { initials } from "../../../platform/shell/initials";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { CatalogListLayout } from "../components/catalog-list-layout";
+import { CatalogFilterChips, visibleFilters } from "../components/catalog-filter-chips";
 import { ServiceOverrideSection } from "./service-override-section";
-
-const FILTERS: readonly ServiceFilter[] = ["active", "paused", "archived"];
-// Archived services can only be restored, which is managing: whoever just reads has no use for that view.
-const MANAGE_ONLY_FILTERS: readonly ServiceFilter[] = ["archived"];
-
-const statusOf = (service: Service) =>
-  service.archived_at ? "archived" : service.active ? "active" : "paused";
 
 export function ServicesPage() {
   const { t } = useTranslation(["appointments", "common"]);
@@ -87,7 +81,7 @@ export function ServicesPage() {
     [list],
   );
 
-  const filters = FILTERS.filter((item) => canManage || !MANAGE_ONLY_FILTERS.includes(item));
+  const filters = visibleFilters(canManage);
   // A link to a service of another state (paused, archived) moves the list to that state, so its detail opens.
   const linked = useServiceQuery(linkedId, {
     enabled: services.isSuccess && listed === undefined,
@@ -114,8 +108,8 @@ export function ServicesPage() {
         .map((item) => item.display_name)
     : [];
 
-  const changeFilter = (next: string) => {
-    setFilter(next as ServiceFilter);
+  const changeFilter = (next: ServiceFilter) => {
+    setFilter(next);
     if (selected) route.close();
   };
 
@@ -125,18 +119,13 @@ export function ServicesPage() {
     restore.mutate(service.id, { onSuccess: () => toast.success(t("catalog.services.restored")) });
 
   const filterChips = (
-    <ToggleGroup
+    <CatalogFilterChips
+      label={t("catalog.services.filtersLabel")}
       value={filter}
-      onValueChange={changeFilter}
-      aria-label={t("catalog.services.filtersLabel")}
-      className={compact ? "flex-nowrap overflow-x-auto" : "mb-4"}
-    >
-      {filters.map((item) => (
-        <ToggleGroupItem key={item} value={item}>
-          {t(`catalog.services.filters.${item}`)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+      canManage={canManage}
+      compact={compact}
+      onChange={changeFilter}
+    />
   );
 
   return (

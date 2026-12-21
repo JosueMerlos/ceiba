@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   allPages,
   APPOINTMENTS_BASE as BASE,
+  CATALOG_FILTER_QUERY,
   CSRF,
   LIST_PAGE,
   useCatalogScope,
+  type CatalogFilter,
   type CatalogScope,
   type TimeOffInput,
   type WeeklyScheduleInput,
@@ -89,15 +91,20 @@ export function everyResourceTimeOffQuery(
   };
 }
 
-export function useResourcesQuery(branchId: string | undefined) {
+/** One page of the branch's resources. Without a filter, all those not archived (active and paused). */
+export function useResourcesQuery(branchId: string | undefined, filter?: CatalogFilter) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
+  const all = resourceKeys.all(organizationId, companyId, branchId ?? "");
   return useQuery({
-    queryKey: resourceKeys.all(organizationId, companyId, branchId ?? ""),
+    queryKey: filter ? ([...all, "list", filter] as const) : all,
     queryFn: () =>
       unwrap(
         client.GET(`${BASE}/branches/{branch_id}/resources`, {
-          params: { path: { ...path, branch_id: branchId! }, query: LIST_PAGE },
+          params: {
+            path: { ...path, branch_id: branchId! },
+            query: { ...(filter ? CATALOG_FILTER_QUERY[filter] : {}), ...LIST_PAGE },
+          },
         }),
       ),
     enabled: !!branchId,
@@ -155,6 +162,22 @@ export function useArchiveResource(branchId: string) {
     mutationFn: (id: string) =>
       unwrap(
         client.DELETE(`${BASE}/branches/{branch_id}/resources/{resource_id}`, {
+          params: { path: { ...path, branch_id: branchId, resource_id: id }, header: CSRF },
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+/** Back from the archive with the `active` it had. */
+export function useRestoreResource(branchId: string) {
+  const client = useApiClient();
+  const { path } = useCatalogScope();
+  const invalidate = useInvalidateResources(branchId);
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        client.POST(`${BASE}/branches/{branch_id}/resources/{resource_id}/restore`, {
           params: { path: { ...path, branch_id: branchId, resource_id: id }, header: CSRF },
         }),
       ),

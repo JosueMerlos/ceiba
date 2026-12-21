@@ -1313,9 +1313,7 @@ describe("Profesionales: activos, pausados y archivados", () => {
 
     const list = await screen.findByRole("list", { name: "Profesionales" });
     const filters = screen.getByRole("group", { name: "Estado de los profesionales" });
-    expect(
-      filters.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(filters.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(within(filters).getByRole("button", { name: "Pausados" }));
     expect(await screen.findByRole("button", { name: "Ver Julio Pérez" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ver Don Efraín" })).toBeNull();

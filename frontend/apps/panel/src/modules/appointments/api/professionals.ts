@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   allPages,
   APPOINTMENTS_BASE as BASE,
+  CATALOG_FILTER_QUERY,
   CSRF,
   LIST_PAGE,
   useCatalogScope,
+  type CatalogFilter,
   type CatalogScope,
   type TimeOffInput,
   type WeeklyScheduleInput,
@@ -115,13 +117,25 @@ export function useEveryProfessionalQuery({ enabled = true } = {}) {
   return useQuery({ ...everyProfessionalQuery(client, scope), enabled, throwOnError: false });
 }
 
-export function useProfessionalsQuery({ enabled = true } = {}) {
+/** One page of the team. Without a filter, everyone not archived (active and paused), as the API lists by default. */
+export function useProfessionalsQuery({
+  enabled = true,
+  filter,
+}: { enabled?: boolean; filter?: CatalogFilter } = {}) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
+  const all = professionalKeys.all(organizationId, companyId);
   return useQuery({
-    queryKey: professionalKeys.all(organizationId, companyId),
+    queryKey: filter ? ([...all, "list", filter] as const) : all,
     queryFn: () =>
-      unwrap(client.GET(`${BASE}/professionals`, { params: { path, query: LIST_PAGE } })),
+      unwrap(
+        client.GET(`${BASE}/professionals`, {
+          params: {
+            path,
+            query: { ...(filter ? CATALOG_FILTER_QUERY[filter] : {}), ...LIST_PAGE },
+          },
+        }),
+      ),
     enabled,
   });
 }
@@ -187,6 +201,22 @@ export function useArchiveProfessional() {
     mutationFn: (id: string) =>
       unwrap(
         client.DELETE(`${BASE}/professionals/{professional_id}`, {
+          params: { path: { ...path, professional_id: id }, header: CSRF },
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+/** Back from the archive with the `active` it had: a paused professional comes back paused. */
+export function useRestoreProfessional() {
+  const client = useApiClient();
+  const { path } = useCatalogScope();
+  const invalidate = useInvalidateProfessionals();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        client.POST(`${BASE}/professionals/{professional_id}/restore`, {
           params: { path: { ...path, professional_id: id }, header: CSRF },
         }),
       ),

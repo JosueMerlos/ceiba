@@ -5,7 +5,21 @@ import { ContextBranchGate } from "../../../platform/context/context-branch-gate
 import { useCan } from "../../../platform/permissions/can";
 import type { Branch } from "../api/catalog";
 import { resourceOwnerApi } from "../api/owners";
-import { useArchiveResource, useResourcesQuery, type Resource } from "../api/resources";
+import {
+  useArchiveResource,
+  useResourcesQuery,
+  useRestoreResource,
+  type Resource,
+} from "../api/resources";
+import { catalogStatusOf, type CatalogFilter } from "../api/shared";
+import {
+  CatalogArchivedNote,
+  CatalogFilterChips,
+  FilterEmpty,
+} from "../components/catalog-filter-chips";
+import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
+import { useState } from "react";
+import { useParams } from "react-router";
 import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { OwnerBranchReadSections } from "../components/owner-sections";
@@ -44,14 +58,45 @@ function BranchResources({ branch }: { branch: Branch }) {
   const canManage = useCan()("appointments.resource.manage");
   const canEdit = useResourceSections().length > 0;
 
-  const resources = useResourcesQuery(branch.id);
+  const compact = useCompactScreen();
+  const [filter, setFilter] = useState<CatalogFilter>("active");
+  const resources = useResourcesQuery(branch.id, filter);
   const archive = useArchiveResource(branch.id);
-  const route = useCatalogRoute(resources.data?.data, {
+  const restore = useRestoreResource(branch.id);
+  const list = resources.data?.data;
+  const { id: linkedId } = useParams();
+  const route = useCatalogRoute(list, {
     base: "/resources",
     canCreate: canManage,
-    canEdit,
+    // An archived resource is only restored, never edited: not even through a link with ?form=edit.
+    canEdit: canEdit && list?.find((item) => item.id === linkedId)?.archived_at == null,
   });
   const { selected } = route;
+
+  const restoreResource = (resource: Resource) =>
+    restore.mutate(resource.id, {
+      onSuccess: ({ data }) =>
+        toast.success(
+          t("catalog.archive.restored", {
+            name: data.name,
+            filter: t(`catalog.statusFilters.${data.active ? "active" : "paused"}`),
+          }),
+        ),
+    });
+  const changeFilter = (next: CatalogFilter) => {
+    setFilter(next);
+    if (selected) route.close();
+  };
+  const filterChips = (
+    <CatalogFilterChips
+      label={t("catalog.resources.filtersLabel")}
+      value={filter}
+      canManage={canManage}
+      compact={compact}
+      onChange={changeFilter}
+    />
+  );
+  const archivedNote = filter === "archived" ? <CatalogArchivedNote /> : null;
 
   return (
     <>
@@ -67,52 +112,68 @@ function BranchResources({ branch }: { branch: Branch }) {
             onNew={route.openNew}
           />
         }
+        toolbar={filterChips}
         query={resources}
         isEmpty={(result) => result.data.length === 0}
         empty={
-          <EmptyState
-            title={t("catalog.resources.empty.title")}
-            description={
-              canManage
-                ? t("catalog.resources.empty.description")
-                : t("catalog.resources.empty.readOnlyDescription")
-            }
-            action={
-              canManage
-                ? { label: t("catalog.resources.empty.action"), onClick: route.openNew }
-                : undefined
-            }
-          />
+          filter !== "active" ? (
+            <FilterEmpty entity="resources" filter={filter} />
+          ) : (
+            <EmptyState
+              title={t("catalog.resources.empty.title")}
+              description={
+                canManage
+                  ? t("catalog.resources.empty.description")
+                  : t("catalog.resources.empty.readOnlyDescription")
+              }
+              action={
+                canManage
+                  ? { label: t("catalog.resources.empty.action"), onClick: route.openNew }
+                  : undefined
+              }
+            />
+          )
         }
         phone={(result) => (
-          <CatalogRowList
-            label={t("catalog.resources.title")}
-            rows={result.data.map((item) => ({
-              id: item.id,
-              name: item.name,
-              meta: t(`catalog.resources.kinds.${item.kind}`),
-              badge: item.active ? undefined : t("catalog.resources.status.paused"),
-            }))}
-            searchLabel={t("catalog.resources.search")}
-            noun={t("catalog.resources.one")}
-            initialsOf={initials}
-            onSelect={route.select}
-            newLabel={canManage ? t("catalog.resources.new") : undefined}
-            onNew={route.openNew}
-          />
+          <>
+            <CatalogRowList
+              label={t("catalog.resources.title")}
+              rows={result.data.map((item) => ({
+                id: item.id,
+                name: item.name,
+                meta: t(`catalog.resources.kinds.${item.kind}`),
+                badge:
+                  catalogStatusOf(item) === "active"
+                    ? undefined
+                    : t(`catalog.resources.status.${catalogStatusOf(item)}`),
+              }))}
+              searchLabel={t("catalog.resources.search")}
+              noun={t("catalog.resources.one")}
+              filters={filterChips}
+              initialsOf={initials}
+              onSelect={route.select}
+              newLabel={canManage ? t("catalog.resources.new") : undefined}
+              onNew={route.openNew}
+            />
+            {archivedNote}
+          </>
         )}
         computer={(result) => (
-          <ResourcesTable
-            resources={result.data}
-            selectedId={selected?.id ?? null}
-            canManage={canManage}
-            onSelect={route.select}
-            onArchive={(resource: Resource) =>
-              archive.mutate(resource.id, {
-                onSuccess: () => toast.success(t("catalog.resources.archived")),
-              })
-            }
-          />
+          <>
+            <ResourcesTable
+              resources={result.data}
+              selectedId={selected?.id ?? null}
+              canManage={canManage}
+              onSelect={route.select}
+              onArchive={(resource: Resource) =>
+                archive.mutate(resource.id, {
+                  onSuccess: () => toast.success(t("catalog.resources.archived")),
+                })
+              }
+              onRestore={restoreResource}
+            />
+            {archivedNote}
+          </>
         )}
       />
 
@@ -124,17 +185,26 @@ function BranchResources({ branch }: { branch: Branch }) {
           onClose={route.close}
           subtitle={t(`catalog.resources.kinds.${selected.kind}`)}
           details={
-            selected.active
+            catalogStatusOf(selected) === "active"
               ? []
               : [
                   {
                     label: t("catalog.resources.columns.status"),
-                    value: t("catalog.resources.status.paused"),
+                    value: t(`catalog.resources.status.${catalogStatusOf(selected)}`),
                   },
                 ]
           }
           footer={
-            canEdit ? (
+            selected.archived_at ? (
+              canManage ? (
+                <CatalogPanelAction
+                  disabled={restore.isPending}
+                  onClick={() => restoreResource(selected)}
+                >
+                  {t("catalog.resources.restore")}
+                </CatalogPanelAction>
+              ) : undefined
+            ) : canEdit ? (
               <CatalogPanelAction onClick={() => route.openEdit(selected)}>
                 {t("catalog.resources.edit")}
               </CatalogPanelAction>

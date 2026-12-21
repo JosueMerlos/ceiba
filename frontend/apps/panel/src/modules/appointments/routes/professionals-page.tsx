@@ -1,14 +1,23 @@
 import { useTranslation } from "@ceiba/i18n";
 import { toast } from "@ceiba/ui";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
 import { useCan } from "../../../platform/permissions/can";
+import { useParams } from "react-router";
 import { useCompanyBranchesQuery } from "../api/catalog";
 import {
   useArchiveProfessional,
   useProfessionalsQuery,
+  useRestoreProfessional,
   type Professional,
 } from "../api/professionals";
+import { catalogStatusOf, type CatalogFilter } from "../api/shared";
+import {
+  CatalogArchivedNote,
+  CatalogFilterChips,
+  FilterEmpty,
+} from "../components/catalog-filter-chips";
+import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { CatalogPanelAction } from "../components/catalog-detail-panel";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import {
@@ -34,12 +43,18 @@ export function ProfessionalsPage() {
   const branchesQuery = useCompanyBranchesQuery();
   const branches = useMemo(() => branchesQuery.data?.data ?? [], [branchesQuery.data]);
 
-  const professionals = useProfessionalsQuery();
+  const compact = useCompactScreen();
+  const [filter, setFilter] = useState<CatalogFilter>("active");
+  const professionals = useProfessionalsQuery({ filter });
   const archive = useArchiveProfessional();
-  const route = useCatalogRoute(professionals.data?.data, {
+  const restore = useRestoreProfessional();
+  const list = professionals.data?.data;
+  const { id: linkedId } = useParams();
+  const route = useCatalogRoute(list, {
     base: "/professionals",
     canCreate: canManage,
-    canEdit,
+    // An archived professional is only restored, never edited: not even through a link with ?form=edit.
+    canEdit: canEdit && list?.find((item) => item.id === linkedId)?.archived_at == null,
   });
   const { selected } = route;
   const branchNames = useMemo(
@@ -51,6 +66,31 @@ export function ProfessionalsPage() {
     archive.mutate(professional.id, {
       onSuccess: () => toast.success(t("catalog.professionals.archived")),
     });
+  const restoreProfessional = (professional: Professional) =>
+    restore.mutate(professional.id, {
+      onSuccess: ({ data }) =>
+        toast.success(
+          t("catalog.archive.restored", {
+            name: data.display_name,
+            filter: t(`catalog.statusFilters.${data.active ? "active" : "paused"}`),
+          }),
+        ),
+    });
+
+  const changeFilter = (next: CatalogFilter) => {
+    setFilter(next);
+    if (selected) route.close();
+  };
+  const filterChips = (
+    <CatalogFilterChips
+      label={t("catalog.professionals.filtersLabel")}
+      value={filter}
+      canManage={canManage}
+      compact={compact}
+      onChange={changeFilter}
+    />
+  );
+  const archivedNote = filter === "archived" ? <CatalogArchivedNote /> : null;
 
   return (
     <>
@@ -66,56 +106,72 @@ export function ProfessionalsPage() {
             onNew={route.openNew}
           />
         }
+        toolbar={filterChips}
         query={professionals}
         isEmpty={(result) => result.data.length === 0}
         empty={
-          <EmptyState
-            title={t("catalog.professionals.empty.title")}
-            description={
-              canManage
-                ? t("catalog.professionals.empty.description")
-                : t("catalog.professionals.empty.readOnlyDescription")
-            }
-            action={
-              canManage
-                ? { label: t("catalog.professionals.empty.action"), onClick: route.openNew }
-                : undefined
-            }
-          />
+          filter !== "active" ? (
+            <FilterEmpty entity="professionals" filter={filter} />
+          ) : (
+            <EmptyState
+              title={t("catalog.professionals.empty.title")}
+              description={
+                canManage
+                  ? t("catalog.professionals.empty.description")
+                  : t("catalog.professionals.empty.readOnlyDescription")
+              }
+              action={
+                canManage
+                  ? { label: t("catalog.professionals.empty.action"), onClick: route.openNew }
+                  : undefined
+              }
+            />
+          )
         }
         phone={(result) => (
-          <CatalogRowList
-            label={t("catalog.professionals.title")}
-            rows={result.data.map((item) => {
-              const names = item.branch_ids.flatMap((id) => branchNames.get(id) ?? []);
-              return {
-                id: item.id,
-                name: item.display_name,
-                meta: [
-                  names.length > 0 ? names.join(", ") : t("catalog.professionals.noBranches"),
-                  t("catalog.professionals.servicesCount", { count: item.service_ids.length }),
-                ].join(" · "),
-                badge: item.active ? undefined : t("catalog.professionals.status.paused"),
-              };
-            })}
-            searchLabel={t("catalog.professionals.search")}
-            noun={t("catalog.professionals.one")}
-            avatar="round"
-            initialsOf={initials}
-            onSelect={route.select}
-            newLabel={canManage ? t("catalog.professionals.new") : undefined}
-            onNew={route.openNew}
-          />
+          <>
+            <CatalogRowList
+              label={t("catalog.professionals.title")}
+              rows={result.data.map((item) => {
+                const names = item.branch_ids.flatMap((id) => branchNames.get(id) ?? []);
+                return {
+                  id: item.id,
+                  name: item.display_name,
+                  meta: [
+                    names.length > 0 ? names.join(", ") : t("catalog.professionals.noBranches"),
+                    t("catalog.professionals.servicesCount", { count: item.service_ids.length }),
+                  ].join(" · "),
+                  badge:
+                    catalogStatusOf(item) === "active"
+                      ? undefined
+                      : t(`catalog.professionals.status.${catalogStatusOf(item)}`),
+                };
+              })}
+              searchLabel={t("catalog.professionals.search")}
+              noun={t("catalog.professionals.one")}
+              filters={filterChips}
+              avatar="round"
+              initialsOf={initials}
+              onSelect={route.select}
+              newLabel={canManage ? t("catalog.professionals.new") : undefined}
+              onNew={route.openNew}
+            />
+            {archivedNote}
+          </>
         )}
         computer={(result) => (
-          <ProfessionalsTable
-            professionals={result.data}
-            branchNames={branchNames}
-            selectedId={selected?.id ?? null}
-            canManage={canManage}
-            onSelect={route.select}
-            onArchive={archiveProfessional}
-          />
+          <>
+            <ProfessionalsTable
+              professionals={result.data}
+              branchNames={branchNames}
+              selectedId={selected?.id ?? null}
+              canManage={canManage}
+              onSelect={route.select}
+              onArchive={archiveProfessional}
+              onRestore={restoreProfessional}
+            />
+            {archivedNote}
+          </>
         )}
       />
 
@@ -126,7 +182,16 @@ export function ProfessionalsPage() {
           workingBranch={workingBranch}
           onClose={route.close}
           footer={
-            canEdit ? (
+            selected.archived_at ? (
+              canManage ? (
+                <CatalogPanelAction
+                  disabled={restore.isPending}
+                  onClick={() => restoreProfessional(selected)}
+                >
+                  {t("catalog.professionals.restore")}
+                </CatalogPanelAction>
+              ) : undefined
+            ) : canEdit ? (
               <CatalogPanelAction onClick={() => route.openEdit(selected)}>
                 {t("catalog.professionals.edit")}
               </CatalogPanelAction>

@@ -282,6 +282,12 @@ export const appointments = {
       readOnlyNotice: "Solo lectura: quien administra la empresa puede cambiarlo.",
       noMatches: "Ningún {{one}} coincide con la búsqueda.",
     },
+    statusFilters: { active: "Activos", paused: "Pausados", archived: "Archivados" },
+    archive: {
+      archivedNote:
+        "Los archivados no aparecen en la agenda ni en la reserva en línea. Al restaurar, vuelven con el estado que tenían: activos o pausados.",
+      restored: "{{name}} volvió a «{{filter}}».",
+    },
     branchScope: {
       resources: "los recursos de una sucursal",
       agenda: "la agenda de una sucursal",
@@ -296,7 +302,6 @@ export const appointments = {
       one: "servicio",
       search: "Buscar un servicio",
       filtersLabel: "Estado de los servicios",
-      filters: { active: "Activos", paused: "Pausados", archived: "Archivados" },
       empty: {
         title: "Agregue su primer servicio",
         description:
@@ -656,9 +661,21 @@ export const appointments = {
       noBranches: "Sin sucursal",
       servicesCount_one: "{{count}} servicio",
       servicesCount_other: "{{count}} servicios",
-      status: { active: "Activo", paused: "Pausado" },
+      filtersLabel: "Estado de los profesionales",
+      emptyPaused: {
+        title: "No hay profesionales pausados",
+        description:
+          "Pausar oculta temporalmente a un profesional sin perder su configuración; se hace desde su detalle.",
+      },
+      emptyArchived: {
+        title: "No hay profesionales archivados",
+        description: "Los profesionales que archive aparecerán aquí y podrá restaurarlos.",
+      },
+      status: { active: "Activo", paused: "Pausado", archived: "Archivado" },
       archive: "Archivar",
       archiveLabel: "Archivar {{name}}",
+      restore: "Restaurar",
+      restoreLabel: "Restaurar {{name}}",
       archived: "Profesional archivado.",
       viewLabel: "Ver {{name}}",
       edit: "Editar profesional",
@@ -730,9 +747,21 @@ export const appointments = {
       },
       columns: { name: "Recurso", kind: "Tipo", status: "Estado", actions: "Acciones" },
       kinds: { chair: "Sillón", room: "Sala", equipment: "Equipo" },
-      status: { active: "Activo", paused: "Pausado" },
+      filtersLabel: "Estado de los recursos",
+      emptyPaused: {
+        title: "No hay recursos pausados",
+        description:
+          "Pausar deja de asignar un recurso a citas nuevas sin perder su configuración; se hace desde su detalle.",
+      },
+      emptyArchived: {
+        title: "No hay recursos archivados",
+        description: "Los recursos que archive aparecerán aquí y podrá restaurarlos.",
+      },
+      status: { active: "Activo", paused: "Pausado", archived: "Archivado" },
       archive: "Archivar",
       archiveLabel: "Archivar {{name}}",
+      restore: "Restaurar",
+      restoreLabel: "Restaurar {{name}}",
       archived: "Recurso archivado.",
       panelNewTitle: "Nuevo recurso",
       selectLabel: "Ver {{name}}",

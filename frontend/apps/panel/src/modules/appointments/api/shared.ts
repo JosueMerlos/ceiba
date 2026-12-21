@@ -13,6 +13,25 @@ export const LIST_PAGE = { limit: 100 };
 export const APPOINTMENTS_BASE =
   "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments";
 
+/** Which records a catalog list shows: paused is "not archived and not active"; archived ignores `active`. */
+export type CatalogFilter = "active" | "paused" | "archived";
+
+export const CATALOG_FILTERS: readonly CatalogFilter[] = ["active", "paused", "archived"];
+
+/** The list's query for each filter, the same in every catalog. */
+export const CATALOG_FILTER_QUERY: Record<CatalogFilter, { archived: boolean; active?: boolean }> =
+  {
+    active: { archived: false, active: true },
+    paused: { archived: false, active: false },
+    archived: { archived: true },
+  };
+
+/** Where a record of a catalog lives among the filters. */
+export const catalogStatusOf = (item: {
+  archived_at: string | null;
+  active: boolean;
+}): CatalogFilter => (item.archived_at ? "archived" : item.active ? "active" : "paused");
+
 interface Page<T> {
   data: T[];
   page: { has_more: boolean; next_cursor?: string | null };
