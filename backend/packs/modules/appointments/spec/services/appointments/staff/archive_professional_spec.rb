@@ -55,8 +55,8 @@ RSpec.describe Appointments::Staff::ArchiveProfessional do
 
     around { |example| travel_to(now) { example.run } }
 
-    def appointment_of(professional, starts_at:, branch: self.branch, status: "scheduled")
-      create(:appointment, professional:, branch:, starts_at:, status:)
+    def appointment_of(professional, starts_at:, branch: self.branch, status: "scheduled", ends_at: starts_at + 30.minutes)
+      create(:appointment, professional:, branch:, starts_at:, ends_at:, status:)
     end
 
     def refusal(professional)
@@ -109,10 +109,41 @@ RSpec.describe Appointments::Staff::ArchiveProfessional do
       end
     end
 
-    it "la cita que empieza justo ahora cuenta como pasada: archiva" do
+    it "la cita que empieza justo ahora todavía no terminó: no archiva", :aggregate_failures do
       with_tenant(organization) do
         professional = create(:professional, company:)
         appointment_of(professional, starts_at: now)
+
+        expect(refusal(professional)).to have_attributes(upcoming_count: 1, next_starts_at: now)
+        expect(professional.reload.archived_at).to be_nil
+      end
+    end
+
+    it "una cita agendada que empezó hace 15 minutos y termina en 45, sin check-in: no archiva", :aggregate_failures do
+      with_tenant(organization) do
+        professional = create(:professional, company:)
+        appointment_of(professional, starts_at: now - 15.minutes, ends_at: now + 45.minutes)
+
+        expect(refusal(professional)).to have_attributes(upcoming_count: 1, next_starts_at: now - 15.minutes)
+        expect(professional.reload.archived_at).to be_nil
+      end
+    end
+
+    it "una cita agendada que terminó hace un minuto: archiva" do
+      with_tenant(organization) do
+        professional = create(:professional, company:)
+        appointment_of(professional, starts_at: now - 31.minutes, ends_at: now - 1.minute)
+
+        described_class.call(professional:)
+
+        expect(professional.reload.archived_at).to eq(now)
+      end
+    end
+
+    it "una cita en curso con check-in ya no está por ocurrir: archiva" do
+      with_tenant(organization) do
+        professional = create(:professional, company:)
+        appointment_of(professional, starts_at: now - 15.minutes, ends_at: now + 45.minutes, status: "checked_in")
 
         described_class.call(professional:)
 
