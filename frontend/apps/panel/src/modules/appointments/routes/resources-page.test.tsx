@@ -231,7 +231,7 @@ describe("Recursos", () => {
       expect(within(dialog).queryByRole("button", { name: /agregar ausencia/i })).toBeNull();
     });
 
-    it("Datos guarda por PATCH y el recurso se archiva desde la tabla", async () => {
+    it("Datos guarda por PATCH y el recurso se archiva desde la tabla tras confirmar", async () => {
       asManager();
       const backend = staffBackend({ resources: [sillon] });
       const { user } = await openResources();
@@ -249,6 +249,8 @@ describe("Recursos", () => {
       // Paused by the save above, it now lives under «Pausados».
       await user.click(screen.getByRole("button", { name: "Pausados" }));
       await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
+      const confirm = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
+      await user.click(within(confirm).getByRole("button", { name: "Archivar recurso" }));
       await waitFor(() => expect(backend.archivedResources).toEqual(["r1"]));
     });
 
@@ -604,5 +606,58 @@ describe("Recursos: activos, pausados y archivados", () => {
 
     expect(await screen.findByRole("button", { name: "Pausados" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Archivados" })).toBeNull();
+  });
+});
+
+describe("Recursos: archivar con confirmación", () => {
+  it("sin citas por delante: confirmar lo archiva, sale de «Activos» y «Deshacer» lo restaura", async () => {
+    asManager();
+    const backend = staffBackend({ resources: [sillon] });
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
+    expect(
+      within(dialog).getByText("Deja de usarse para citas nuevas en Sucursal Centro."),
+    ).toBeTruthy();
+    expect(backend.archivedResources).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Archivar recurso" }));
+
+    await waitFor(() => expect(backend.archivedResources).toEqual(["r1"]));
+    await waitFor(() => expect(screen.queryByRole("row", { name: /Sillón 1/ })).toBeNull());
+    expect(await screen.findByText("Sillón 1 se archivó.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(backend.restoredResources).toEqual(["r1"]));
+    expect(await screen.findByRole("row", { name: /Sillón 1/ })).toBeTruthy();
+  });
+
+  it("con citas por delante no se archiva: el diálogo dice «3 citas» y «Pausar ahora» manda active: false", async () => {
+    asManager();
+    const backend = staffBackend({
+      resources: [sillon],
+      upcoming: {
+        r1: {
+          upcoming_count: 3,
+          next_starts_at: "2026-12-22T15:00:00Z",
+          next_branch_id: ids.branchA,
+        },
+      },
+    });
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar recurso" }));
+    const blocked = await screen.findByRole("alertdialog", {
+      name: "Todavía no se puede archivar Sillón 1",
+    });
+    expect(blocked.textContent).toContain("3 citas");
+    expect(backend.archivedResources).toEqual([]);
+
+    await user.click(within(blocked).getByRole("button", { name: "Pausar ahora" }));
+    await waitFor(() =>
+      expect(backend.patchedResources).toEqual([{ id: "r1", body: { active: false } }]),
+    );
+    expect(await screen.findByText("Sillón 1 quedó pausado.")).toBeTruthy();
   });
 });
