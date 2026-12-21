@@ -1,7 +1,7 @@
 import { useTranslation } from "@ceiba/i18n";
 import { ToggleGroup, ToggleGroupItem } from "@ceiba/ui";
 import { EmptyState } from "../../../platform/ui/empty-state";
-import { CATALOG_FILTERS, type CatalogFilter } from "../api/shared";
+import { CATALOG_FILTERS, type CatalogEntity, type CatalogFilter } from "../api/shared";
 
 /**
  * Activos / Pausados / Archivados over a catalog list: above the computer's table, inside the phone's list. Archived
@@ -57,7 +57,7 @@ export function FilterEmpty({
   entity,
   filter,
 }: {
-  entity: "professionals" | "resources";
+  entity: CatalogEntity;
   filter: "paused" | "archived";
 }) {
   const { t } = useTranslation("appointments");

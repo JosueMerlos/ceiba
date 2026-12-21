@@ -1,12 +1,14 @@
 import { useTranslation } from "@ceiba/i18n";
 import { ActionDialog, ActionSheet, Button } from "@ceiba/ui";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
+import type { CatalogEntity } from "../api/shared";
 import type { ArchiveFlowState } from "../lib/use-archive-flow";
 
-export type ArchiveEntity = "services" | "professionals" | "resources";
+/** The catalogs whose archive the API refuses while appointments still count on the record. */
+type BlockableEntity = Exclude<CatalogEntity, "services">;
 
 interface ArchiveConfirmProps {
-  entity: ArchiveEntity;
+  entity: CatalogEntity;
   /** The branch a resource belongs to: archiving it stops its use there. */
   branchName?: string;
   state: ArchiveFlowState | null;
@@ -15,8 +17,8 @@ interface ArchiveConfirmProps {
   onCancel(): void;
   onConfirm(): void;
   onPause(): void;
-  /** Opens the agenda where the next appointment is; absent where the archive is never refused. */
-  onSeeAgenda?(branchId: string, startsAt: string): void;
+  /** Opens the agenda where the next appointment is. */
+  onSeeAgenda(branchId: string, startsAt: string): void;
 }
 
 /**
@@ -41,37 +43,33 @@ export function ArchiveConfirm({
   const name = state?.target.name ?? "";
   const copy = `catalog.${entity}.archiveConfirm` as const;
 
-  const blocked = state?.step === "blocked" ? state.upcoming : null;
-  // Only professionals and resources are ever refused; anything else reads as a person.
-  const refused =
-    `catalog.archiveBlocked.${entity === "resources" ? "resources" : "professionals"}` as const;
+  const blocked =
+    state?.step === "blocked" && entity !== "services"
+      ? { upcoming: state.upcoming, copy: refusedCopy(entity) }
+      : null;
   const lines = blocked
     ? [
-        t(`${refused}.count`, { count: blocked.upcoming_count }),
+        t(`${blocked.copy}.count`, { count: blocked.upcoming.upcoming_count }),
         t("catalog.archiveBlocked.pauseHint"),
       ]
     : [
-        entity === "resources"
-          ? t("catalog.resources.archiveConfirm.effect", { branch: branchName ?? "" })
-          : t(`catalog.${entity}.archiveConfirm.effect`),
+        t(`${copy}.effect`, { branch: branchName ?? "" }),
         t(`${copy}.history`),
         t("catalog.archive.restoreHint"),
       ];
 
   const actions = blocked ? (
     <>
-      {onSeeAgenda ? (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            onCancel();
-            onSeeAgenda(blocked.next_branch_id, blocked.next_starts_at);
-          }}
-        >
-          {t("catalog.archiveBlocked.seeAgenda")}
-        </Button>
-      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          onCancel();
+          onSeeAgenda(blocked.upcoming.next_branch_id, blocked.upcoming.next_starts_at);
+        }}
+      >
+        {t("catalog.archiveBlocked.seeAgenda")}
+      </Button>
       <Button type="button" loading={pausing} onClick={onPause}>
         {t("catalog.archiveBlocked.pauseNow")}
       </Button>
@@ -88,7 +86,7 @@ export function ArchiveConfirm({
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
-      title={blocked ? t(`${refused}.title`, { name }) : t(`${copy}.title`, { name })}
+      title={blocked ? t(`${blocked.copy}.title`, { name }) : t(`${copy}.title`, { name })}
       description={
         <ul className="grid gap-2">
           {lines.map((line) => (
@@ -107,3 +105,5 @@ export function ArchiveConfirm({
     />
   );
 }
+
+const refusedCopy = (entity: BlockableEntity) => `catalog.archiveBlocked.${entity}` as const;

@@ -1,18 +1,7 @@
 import { useTranslation } from "@ceiba/i18n";
-import {
-  Badge,
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@ceiba/ui";
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@ceiba/ui";
 import type { Professional } from "../api/professionals";
-import { catalogStatusOf } from "../api/shared";
-
-const BADGE = { active: "default", paused: "muted", archived: "outline" } as const;
+import { CatalogStatusBadge } from "./catalog-status-badge";
 
 interface ProfessionalsTableProps {
   professionals: readonly Professional[];
@@ -87,9 +76,7 @@ export function ProfessionalsTable({
                 })}
               </TableCell>
               <TableCell>
-                <Badge variant={BADGE[catalogStatusOf(professional)]}>
-                  {t(`catalog.professionals.status.${catalogStatusOf(professional)}`)}
-                </Badge>
+                <CatalogStatusBadge entity="professionals" record={professional} />
               </TableCell>
               {canManage ? (
                 <TableCell className="text-right">

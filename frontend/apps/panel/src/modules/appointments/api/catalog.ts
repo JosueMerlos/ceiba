@@ -29,12 +29,10 @@ export type Branch = Schemas["Branch"];
 export type BranchInput = Schemas["BranchInput"];
 export type BranchUpdate = Schemas["BranchUpdate"];
 
-export type ServiceFilter = CatalogFilter;
-
 // Every key carries organization and company (and branch where it applies): a context switch also drops the cache, but
 // the key alone must never let two companies share an entry.
 export const catalogKeys = {
-  services: (org: string, company: string, filter?: ServiceFilter) =>
+  services: (org: string, company: string, filter?: CatalogFilter) =>
     ["catalog", "services", org, company, ...(filter ? [filter] : [])] as const,
   /** Common prefix of every override listing of a company: a change in one branch invalidates them all. */
   overridesOfCompany: (org: string, company: string) =>
@@ -82,7 +80,7 @@ export function useEveryActiveServiceQuery({
   });
 }
 
-export function useServicesQuery(filter: ServiceFilter) {
+export function useServicesQuery(filter: CatalogFilter) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
   return useQuery({

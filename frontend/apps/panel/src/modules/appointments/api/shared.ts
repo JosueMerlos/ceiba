@@ -13,6 +13,9 @@ export const LIST_PAGE = { limit: 100 };
 export const APPOINTMENTS_BASE =
   "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments";
 
+/** The catalogs whose records are paused, archived and restored the same way. */
+export type CatalogEntity = "services" | "professionals" | "resources";
+
 /** Which records a catalog list shows: paused is "not archived and not active"; archived ignores `active`. */
 export type CatalogFilter = "active" | "paused" | "archived";
 

@@ -22,8 +22,14 @@ interface Mutation<TResult> {
 interface ArchiveFlowOptions {
   archive: Mutation<unknown>;
   restore: Mutation<{ data: { active: boolean } }>;
-  /** Sets `active`; only catalogs whose archive the API may refuse for appointments ahead offer it. */
-  setActive?(id: string, active: boolean): Promise<unknown>;
+  /**
+   * Only catalogs whose archive the API refuses for appointments ahead: pausing instead (sets `active`) and opening the
+   * agenda where the next appointment is. Without it a refusal is an ordinary failure.
+   */
+  blockable?: {
+    setActive(id: string, active: boolean): Promise<unknown>;
+    seeAgenda(branchId: string, startsAt: string): void;
+  };
   /** The record just left the list: the page closes its detail if it was open. */
   onArchived?(id: string): void;
 }
@@ -48,7 +54,7 @@ function upcomingOf(error: unknown): UpcomingDetails | null {
  * Archiving a catalog record: ask first, archive only on confirmation, and offer «Deshacer» afterwards. When the API
  * refuses because appointments still count on it, the same dialog explains why and offers pausing instead.
  */
-export function useArchiveFlow({ archive, restore, setActive, onArchived }: ArchiveFlowOptions) {
+export function useArchiveFlow({ archive, restore, blockable, onArchived }: ArchiveFlowOptions) {
   const { t } = useTranslation(["appointments", "errors"]);
   const [state, setState] = useState<ArchiveFlowState | null>(null);
   const [pausing, setPausing] = useState(false);
@@ -78,10 +84,12 @@ export function useArchiveFlow({ archive, restore, setActive, onArchived }: Arch
       },
       onError: (error) => {
         const upcoming = upcomingOf(error);
-        // Any other failure is already reported by the global error policy. A refusal that lands after Cancel does not
-        // reopen the dialog.
+        // That refusal is a 422, which the global error policy leaves to the screen: without a blocked step to explain
+        // it, it is reported here. Any other failure is already reported globally. A refusal that lands after Cancel
+        // does not reopen the dialog.
+        if (upcoming && !blockable) toast.error(describeError(error, t));
         setState((current) =>
-          upcoming && current?.target.id === target.id
+          upcoming && blockable && current?.target.id === target.id
             ? { step: "blocked", target, upcoming }
             : null,
         );
@@ -90,8 +98,9 @@ export function useArchiveFlow({ archive, restore, setActive, onArchived }: Arch
   };
 
   const changeActive = async (target: Archivable, active: boolean) => {
+    if (!blockable) return false;
     try {
-      await setActive?.(target.id, active);
+      await blockable.setActive(target.id, active);
       return true;
     } catch (error) {
       toast.error(describeError(error, t));
@@ -131,6 +140,7 @@ export function useArchiveFlow({ archive, restore, setActive, onArchived }: Arch
       onCancel: close,
       onConfirm: confirm,
       onPause: () => void pause(),
+      onSeeAgenda: (branchId: string, startsAt: string) => blockable?.seeAgenda(branchId, startsAt),
     },
   };
 }

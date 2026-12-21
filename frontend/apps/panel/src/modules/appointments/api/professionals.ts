@@ -141,7 +141,7 @@ export function useProfessionalsQuery({
 }
 
 /** The company's record of one professional, with the contact (null unless the caller manages professionals). */
-export function useProfessionalQuery(id: string, { enabled = true } = {}) {
+export function useProfessionalQuery(id: string | undefined, { enabled = true } = {}) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
   return useQuery({
@@ -149,10 +149,10 @@ export function useProfessionalQuery(id: string, { enabled = true } = {}) {
     queryFn: () =>
       unwrap(
         client.GET(`${BASE}/professionals/{professional_id}`, {
-          params: { path: { ...path, professional_id: id } },
+          params: { path: { ...path, professional_id: id! } },
         }),
       ),
-    enabled,
+    enabled: enabled && id !== undefined,
   });
 }
 

@@ -1,18 +1,7 @@
 import { useTranslation } from "@ceiba/i18n";
-import {
-  Badge,
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@ceiba/ui";
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@ceiba/ui";
 import type { Resource } from "../api/resources";
-import { catalogStatusOf } from "../api/shared";
-
-const BADGE = { active: "default", paused: "muted", archived: "outline" } as const;
+import { CatalogStatusBadge } from "./catalog-status-badge";
 
 interface ResourcesTableProps {
   resources: readonly Resource[];
@@ -64,9 +53,7 @@ export function ResourcesTable({
             </TableCell>
             <TableCell>{t(`catalog.resources.kinds.${resource.kind}`)}</TableCell>
             <TableCell>
-              <Badge variant={BADGE[catalogStatusOf(resource)]}>
-                {t(`catalog.resources.status.${catalogStatusOf(resource)}`)}
-              </Badge>
+              <CatalogStatusBadge entity="resources" record={resource} />
             </TableCell>
             {canManage ? (
               <TableCell className="text-right">
