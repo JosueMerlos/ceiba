@@ -1511,3 +1511,50 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
     await waitFor(() => expect(app.router.state.location.pathname).toBe("/professionals"));
   });
 });
+
+describe("Profesionales: el detalle sigue al registro entre filtros", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("un enlace a un profesional pausado abre su detalle y la lista pasa a «Pausados»", async () => {
+    asCompanyManager();
+    servicesBackend();
+    staffBackend({ professionals: [efrain, professional("p3", "Julio Pérez", { active: false })] });
+    await renderApp({ route: "/professionals/p3" });
+
+    expect(await screen.findByRole("complementary", { name: "Julio Pérez" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("en el celular, «Pausar ahora» desde el detalle deja el detalle abierto, ya pausado", async () => {
+    phoneScreen();
+    asCompanyManager();
+    servicesBackend();
+    staffBackend({
+      professionals: [efrain],
+      upcoming: {
+        p1: {
+          upcoming_count: 2,
+          next_starts_at: "2026-12-24T04:30:00Z",
+          next_branch_id: ids.branchA,
+        },
+      },
+    });
+    const { user, app } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
+    await user.click(await screen.findByRole("button", { name: "Archivar" }));
+    const sheet = await screen.findByRole("alertdialog", { name: "¿Archivar a Don Efraín?" });
+    await user.click(within(sheet).getByRole("button", { name: "Archivar profesional" }));
+    const blocked = await screen.findByRole("alertdialog", {
+      name: "Todavía no se puede archivar a Don Efraín",
+    });
+    await user.click(within(blocked).getByRole("button", { name: "Pausar ahora" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(await screen.findByRole("heading", { level: 1, name: "Don Efraín" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/professionals/p1");
+    await waitFor(() => expect(screen.getByText("Pausado")).toBeTruthy());
+  });
+});

@@ -661,3 +661,16 @@ describe("Recursos: archivar con confirmación", () => {
     expect(await screen.findByText("Sillón 1 quedó pausado.")).toBeTruthy();
   });
 });
+
+describe("Recursos: el detalle sigue al registro entre filtros", () => {
+  it("un enlace a un recurso pausado abre su detalle y la lista pasa a «Pausados»", async () => {
+    asManager();
+    staffBackend({ resources: [sillon, sala] });
+    await renderApp({ route: "/resources/r2" });
+
+    expect(await screen.findByRole("complementary", { name: "Sala de color" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+});

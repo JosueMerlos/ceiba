@@ -367,6 +367,14 @@ export function staffBackend({
       state.resources.push(created);
       return HttpResponse.json({ data: created }, { status: 201 });
     }),
+    http.get(`${STAFF}/branches/:branchId/resources/:id`, ({ params }) => {
+      const found = state.resources.find(
+        (item) => item.id === params.id && item.branch_id === params.branchId,
+      );
+      return found
+        ? HttpResponse.json({ data: found })
+        : HttpResponse.json(problem(404, "resource.not_found"), { status: 404 });
+    }),
     http.patch(`${STAFF}/branches/:branchId/resources/:id`, async ({ request, params }) => {
       const body = (await request.json()) as Partial<Resource>;
       state.patchedResources.push({ id: String(params.id), body });
