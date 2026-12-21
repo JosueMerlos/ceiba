@@ -31,5 +31,7 @@ export const errors = {
     "appointments.person_unavailable":
       "Esa persona ya tiene una cita a esa hora en otra empresa. Elija otro horario.",
     "appointments.invalid_transition": "La cita cambió de estado. Revise la agenda actualizada.",
+    "appointments.archive_conflict":
+      "Justo entraba una reserva y no se pudo archivar. Intente de nuevo.",
   },
 } as const;

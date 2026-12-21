@@ -512,7 +512,8 @@ RSpec.describe "API v1: profesionales" do
       tags "Profesionales"
       description "Exige `appointments.professional.manage`. No borra: archiva (`archived_at`), conserva sus asignaciones y servicios y deja de aparecer en el listado. " \
                   "Con citas por delante en cualquier sucursal (agendadas o confirmadas que aún no terminan) no se archiva: 422 " \
-                  "`appointments.has_upcoming_appointments` con `details` (cuántas, cuándo y dónde es la próxima). Es idempotente."
+                  "`appointments.has_upcoming_appointments` con `details` (cuántas, cuándo y dónde es la próxima). Si se cruza con una reserva en curso: 409 " \
+                  "`appointments.archive_conflict`, sin archivar; se reintenta. Es idempotente."
       produces "application/problem+json"
       security [ { cookieAuth: [] } ]
       parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -551,6 +552,7 @@ RSpec.describe "API v1: profesionales" do
         let!(:signed_in) { sign_in(manager) }
         # The deadlock is the database's answer to two transactions crossing: forced here, it cannot be timed.
         before { allow(Appointments::BookingLocks).to receive(:person).and_raise(ActiveRecord::Deadlocked, "deadlock detected") }
+
         schema "$ref" => "#/components/schemas/Problem"
 
         run_test! do |response|

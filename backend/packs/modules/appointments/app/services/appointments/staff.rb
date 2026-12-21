@@ -43,6 +43,10 @@ module Appointments
         end
         record
       end
+    rescue ActiveRecord::Deadlocked => error
+      # Outside the transaction, which the database already rolled back. Rare given the lock order, so worth a trace: ids only.
+      Rails.error.report(error, handled: true, context: { action:, record_id: record.id })
+      raise ArchiveConflict
     end
 
     # Brings an archived record back. The row is locked and re-read before deciding, so a concurrent archive and restore

@@ -108,6 +108,7 @@
 | `request.too_large` | 413 | Cuerpo de `POST /api/v1/auth/login` de más de 4 KB (o sin longitud conocida): lo rechaza Rack::Attack. También el `PATCH` multipart de la marca de más de 8 MiB o sin `Content-Length` (`ApiRequestGuard`) |
 | `rate_limit.blocked` | 429 | IP bloqueada 1 h por 404/405 repetidos (regla 8). `Retry-After` = lo que queda de bloqueo |
 | `appointments.has_upcoming_appointments` | 422 | Archivar un profesional o recurso con citas por delante (agendadas o confirmadas que aún no terminan). `details` = `{ upcoming_count, next_starts_at (UTC), next_branch_id }`, esquema `UpcomingAppointmentsProblem`; sin datos de clientes |
+| `appointments.archive_conflict` | 409 | Archivar un profesional o recurso se cruzó con una reserva en curso y la base lo resolvió con un deadlock: no se archivó nada; reintentar |
 | `internal.error` | 500 | Cualquier excepción sin registrar |
 
 - **`Tenancy::TenantMismatch` y `Tenancy::TenantIsImmutable` no se registran a propósito:** solo se lanzan si el servidor intentó escribir en otro tenant, es decir, ante un **bug**. Responden `500 internal.error` genérico y el detalle va al log. Si algún día una regla de negocio los lanzara de forma legítima, se registran con su status.

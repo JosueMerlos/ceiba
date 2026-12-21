@@ -38,6 +38,7 @@ Rails.application.config.to_prepare do
     details: ->(error) {
       { upcoming_count: error.upcoming_count, next_starts_at: error.next_starts_at.utc.iso8601, next_branch_id: error.next_branch_id }
     })
+  Api::ErrorRegistry.register(Appointments::ArchiveConflict, status: :conflict, code: "appointments.archive_conflict")
   Api::ErrorRegistry.register(Appointments::Agenda::InvalidRequest, status: :unprocessable_content, code: "appointments.agenda_invalid",
     errors: field_errors.call("agenda"))
 end

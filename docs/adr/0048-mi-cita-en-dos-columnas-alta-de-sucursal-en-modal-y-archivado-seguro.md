@@ -79,5 +79,6 @@
   - Dos endpoints de restaurar y un filtro nuevo en el contrato.
   - El `DELETE` de un profesional o recurso con citas por delante responde `422 appointments.has_upcoming_appointments` con
     `details: { upcoming_count, next_starts_at, next_branch_id }` (miembro de extensión `details` de problem+json, nuevo en
-    [07-api-contract](../architecture/07-api-contract.md)); archivar toma el mismo cerrojo que la reserva.
+    [07-api-contract](../architecture/07-api-contract.md)); archivar toma el mismo cerrojo que la reserva. Si aun así se
+    cruza con una reserva y la base lo corta con un deadlock, responde `409 appointments.archive_conflict` y se reintenta.
 - **Seguimiento:** se implementa en [M4.07](../milestones/F4-preparacion-pilotos/M4.07-mejoras-de-ui.md).
