@@ -247,4 +247,39 @@ RSpec.describe Appointments::Book do
 
     expect(reports).to be_empty
   end
+
+  # Runs `meanwhile` once, on another connection and to completion, at the start of Book's first advisory lock: Book has already
+  # checked eligibility on the professional it holds in memory and is about to wait for the person's lock.
+  def before_first_lock(meanwhile)
+    fired = false
+    subscriber = Object.new
+    subscriber.define_singleton_method(:start) do |_name, _id, payload|
+      next if fired || !payload[:sql].include?("pg_advisory_xact_lock")
+
+      fired = true
+      Thread.new { ApplicationRecord.connection_pool.with_connection { meanwhile.call } }.join
+    end
+    subscriber.define_singleton_method(:finish) { |*| }
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record", subscriber)
+    yield
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscription)
+  end
+
+  {
+    "archivado" => ->(professional) { Appointments::Staff::ArchiveProfessional.call(professional: Appointments::Professional.find(professional.id)) },
+    "pausado" => ->(professional) { Appointments::Staff::UpdateProfessional.call(professional: Appointments::Professional.find(professional.id), attributes: { active: false }) }
+  }.each do |state, change|
+    it "un profesional #{state} tras la elegibilidad y antes del cerrojo: SlotUnavailable y ninguna cita", :aggregate_failures do
+      world = build_company
+      professional = add_professional(world)
+
+      before_first_lock(-> { Tenancy.with_context(organization:) { change.call(professional) } }) do
+        with_tenant(organization) { expect { book(world, professional) }.to raise_error(Appointments::SlotUnavailable) }
+      end
+
+      expect(appointments).to be_empty
+      expect(with_tenant(organization) { Events::OutboxEvent.where(name: "appointments.appointment_booked.v1").count }).to eq(0)
+    end
+  end
 end
