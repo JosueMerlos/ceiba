@@ -3,13 +3,13 @@ OpenapiComponents.register(
   UpcomingAppointmentsProblem: {
     type: :object,
     description: "422 `appointments.has_upcoming_appointments`: un profesional o recurso con citas por delante (agendadas o confirmadas que " \
-                 "aún no empiezan) no se archiva. `details` dice cuántas, cuándo y dónde es la próxima; nunca datos de los clientes.",
+                 "aún no terminan, también la que ya empezó sin check-in) no se archiva. `details` dice cuántas, cuándo y dónde es la próxima; nunca datos de los clientes.",
     properties: OpenapiComponents::PROBLEM_FIELDS.merge(
       details: {
         type: :object,
         properties: {
           upcoming_count: { type: :integer, minimum: 1, description: "Citas por delante, en todas las sucursales" },
-          next_starts_at: { type: :string, format: "date-time", description: "Inicio de la próxima, en UTC" },
+          next_starts_at: { type: :string, format: "date-time", description: "Inicio de la próxima, en UTC; puede haber pasado si ya empezó" },
           next_branch_id: { type: :string, format: :uuid, description: "Sucursal de la próxima" }
         },
         required: %i[upcoming_count next_starts_at next_branch_id], additionalProperties: false

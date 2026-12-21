@@ -17,9 +17,9 @@ module Appointments
       raise ActiveRecord::RecordInvalid, owner
     end
 
-    # Archiving needs an agenda with nothing still to happen: past, cancelled and settled appointments are history and stay.
+    # Archiving needs an agenda with nothing still owed: finished, cancelled and settled appointments are history and stay.
     def self.reject_upcoming!(appointments)
-      upcoming = appointments.upcoming_at(Time.current)
+      upcoming = appointments.unfinished_at(Time.current)
       count = upcoming.count
       return if count.zero?
 

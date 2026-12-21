@@ -65,5 +65,8 @@ module Appointments
 
     scope :upcoming_at, ->(now) { where(upcoming_condition(now)) }
     scope :past_at, ->(now) { where(past_condition(now)) }
+    # Still owed to a customer: an upcoming status and not over yet, so one already started without check-in counts. Only
+    # what keeps a professional or resource from being archived reads it; the customer's lists keep `upcoming_at`.
+    scope :unfinished_at, ->(now) { where(status: UPCOMING_STATUSES).where(arel_table[:ends_at].gt(now)) }
   end
 end

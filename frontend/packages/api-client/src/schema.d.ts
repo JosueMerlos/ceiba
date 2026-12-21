@@ -2727,7 +2727,7 @@ export interface paths {
         post?: never;
         /**
          * Archiva un recurso
-         * @description Exige `appointments.resource.manage` en la sucursal. No borra: lo archiva (`archived_at`) y deja de listarse. Con citas por delante (agendadas o confirmadas que aún no empiezan) no se archiva: 422 `appointments.has_upcoming_appointments` con `details` (cuántas, cuándo y dónde es la próxima). Es idempotente.
+         * @description Exige `appointments.resource.manage` en la sucursal. No borra: lo archiva (`archived_at`) y deja de listarse. Con citas por delante (agendadas o confirmadas que aún no terminan) no se archiva: 422 `appointments.has_upcoming_appointments` con `details` (cuántas, cuándo y dónde es la próxima). Es idempotente.
          */
         delete: {
             parameters: {
@@ -3891,7 +3891,7 @@ export interface paths {
         post?: never;
         /**
          * Archiva un profesional
-         * @description Exige `appointments.professional.manage`. No borra: archiva (`archived_at`), conserva sus asignaciones y servicios y deja de aparecer en el listado. Con citas por delante en cualquier sucursal (agendadas o confirmadas que aún no empiezan) no se archiva: 422 `appointments.has_upcoming_appointments` con `details` (cuántas, cuándo y dónde es la próxima). Es idempotente.
+         * @description Exige `appointments.professional.manage`. No borra: archiva (`archived_at`), conserva sus asignaciones y servicios y deja de aparecer en el listado. Con citas por delante en cualquier sucursal (agendadas o confirmadas que aún no terminan) no se archiva: 422 `appointments.has_upcoming_appointments` con `details` (cuántas, cuándo y dónde es la próxima). Es idempotente.
          */
         delete: {
             parameters: {
@@ -7898,7 +7898,7 @@ export interface components {
             /** Format: date-time */
             starts_at: string;
         };
-        /** @description 422 `appointments.has_upcoming_appointments`: un profesional o recurso con citas por delante (agendadas o confirmadas que aún no empiezan) no se archiva. `details` dice cuántas, cuándo y dónde es la próxima; nunca datos de los clientes. */
+        /** @description 422 `appointments.has_upcoming_appointments`: un profesional o recurso con citas por delante (agendadas o confirmadas que aún no terminan, también la que ya empezó sin check-in) no se archiva. `details` dice cuántas, cuándo y dónde es la próxima; nunca datos de los clientes. */
         UpcomingAppointmentsProblem: {
             /**
              * @description Código estable y traducible por el frontend (i18n)
@@ -7915,7 +7915,7 @@ export interface components {
                 next_branch_id: string;
                 /**
                  * Format: date-time
-                 * @description Inicio de la próxima, en UTC
+                 * @description Inicio de la próxima, en UTC; puede haber pasado si ya empezó
                  */
                 next_starts_at: string;
                 /** @description Citas por delante, en todas las sucursales */

@@ -49,7 +49,8 @@
 4. **Archivar pide confirmación** en los tres catálogos: un diálogo centrado en la computadora y una hoja inferior en el
    celular, con lo que pasa al archivar y cómo deshacerlo. Después, el aviso trae «Deshacer», que usa «Restaurar».
 5. **Un profesional o un recurso con citas por delante no se archiva** (decisión del desarrollador). «Citas por delante»
-   son las que están por ocurrir (`scheduled` o `confirmed`, `Appointment::UPCOMING_STATUSES`) y empiezan desde ahora.
+   son las que están por ocurrir (`scheduled` o `confirmed`, `Appointment::UPCOMING_STATUSES`) y no han terminado
+   (`ends_at` posterior a ahora): cuentan también la que empieza en este instante y la que ya empezó sin check-in.
    - El diálogo lo dice con el número de citas y ofrece «Pausar ahora» y «Ver sus citas en la agenda».
    - La API lo hace cumplir aunque se llame sin pasar por el diálogo: `DELETE` responde `422` con el código
      `has_upcoming_appointments` y el número de citas.
