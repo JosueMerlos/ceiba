@@ -8,7 +8,9 @@ import {
   LIST_PAGE,
   useCatalogScope,
   type CatalogFilter,
+  type CatalogPlace,
   type CatalogScope,
+  type RestoreTarget,
   type TimeOffInput,
   type WeeklyScheduleInput,
 } from "./shared";
@@ -198,12 +200,14 @@ export function useArchiveProfessional() {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateProfessionals();
   return useMutation({
-    mutationFn: (id: string) =>
-      unwrap(
+    mutationFn: async (id: string): Promise<CatalogPlace> => {
+      await unwrap(
         client.DELETE(`${BASE}/professionals/{professional_id}`, {
           params: { path: { ...path, professional_id: id }, header: CSRF },
         }),
-      ),
+      );
+      return { path };
+    },
     onSuccess: invalidate,
   });
 }
@@ -211,16 +215,19 @@ export function useArchiveProfessional() {
 /** Back from the archive with the `active` it had: a paused professional comes back paused. */
 export function useRestoreProfessional() {
   const client = useApiClient();
+  const queryClient = useQueryClient();
   const { path } = useCatalogScope();
-  const invalidate = useInvalidateProfessionals();
   return useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id, at = { path } }: RestoreTarget) =>
       unwrap(
         client.POST(`${BASE}/professionals/{professional_id}/restore`, {
-          params: { path: { ...path, professional_id: id }, header: CSRF },
+          params: { path: { ...at.path, professional_id: id }, header: CSRF },
         }),
       ),
-    onSuccess: invalidate,
+    onSuccess: (_data, { at = { path } }) =>
+      queryClient.invalidateQueries({
+        queryKey: professionalKeys.all(at.path.organization_id, at.path.company_id),
+      }),
   });
 }
 

@@ -13,7 +13,7 @@ import {
   timeOff,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
-import { toastAction } from "../../../test/toasts";
+import { newToastAction, toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
 import { fillWallClock } from "../../../test/date-time-fields";
 import { rangeName } from "../../../test/schedule-blocks";
@@ -687,8 +687,9 @@ describe("Recursos: archivar con confirmación", () => {
 
     await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
+    const archivedBefore = screen.queryAllByText("Sillón 1 se archivó.").length;
     await user.click(within(dialog).getByRole("button", { name: "Archivar recurso" }));
-    const undo = await toastAction("Sillón 1 se archivó.", "Deshacer");
+    const undo = await newToastAction("Sillón 1 se archivó.", "Deshacer", archivedBefore);
 
     await user.click(screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Sucursal Norte" }));
@@ -697,13 +698,19 @@ describe("Recursos: archivar con confirmación", () => {
         screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }).textContent,
       ).toContain("Sucursal Norte"),
     );
+    // Notices outlive a test (Sonner keeps them in module state): count the ones already on screen.
+    const restoredBefore = screen.queryAllByText("Sillón 1 volvió a «Activos».").length;
     await user.click(undo);
 
     await waitFor(() => expect(backend.restoredResources).toEqual(["r1"]));
     expect(restorePaths).toEqual([
       `/api/v1/organizations/${ids.orgA}/companies/${ids.companyA}/appointments/branches/${ids.branchA}/resources/r1/restore`,
     ]);
-    expect(await screen.findByText("Sillón 1 volvió a «Activos».")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryAllByText("Sillón 1 volvió a «Activos».")).toHaveLength(
+        restoredBefore + 1,
+      ),
+    );
     server.events.removeAllListeners();
   });
 

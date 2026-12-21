@@ -8,7 +8,9 @@ import {
   LIST_PAGE,
   useCatalogScope,
   type CatalogFilter,
+  type CatalogPlace,
   type CatalogScope,
+  type RestoreTarget,
   type TimeOffInput,
   type WeeklyScheduleInput,
 } from "./shared";
@@ -179,12 +181,14 @@ export function useArchiveResource(branchId: string) {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateResources(branchId);
   return useMutation({
-    mutationFn: (id: string) =>
-      unwrap(
+    mutationFn: async (id: string): Promise<CatalogPlace> => {
+      await unwrap(
         client.DELETE(`${BASE}/branches/{branch_id}/resources/{resource_id}`, {
           params: { path: { ...path, branch_id: branchId, resource_id: id }, header: CSRF },
         }),
-      ),
+      );
+      return { path, branchId };
+    },
     onSuccess: invalidate,
   });
 }
@@ -192,16 +196,26 @@ export function useArchiveResource(branchId: string) {
 /** Back from the archive with the `active` it had. */
 export function useRestoreResource(branchId: string) {
   const client = useApiClient();
+  const queryClient = useQueryClient();
   const { path } = useCatalogScope();
-  const invalidate = useInvalidateResources(branchId);
   return useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id, at = { path, branchId } }: RestoreTarget) =>
       unwrap(
         client.POST(`${BASE}/branches/{branch_id}/resources/{resource_id}/restore`, {
-          params: { path: { ...path, branch_id: branchId, resource_id: id }, header: CSRF },
+          params: {
+            path: { ...at.path, branch_id: at.branchId ?? branchId, resource_id: id },
+            header: CSRF,
+          },
         }),
       ),
-    onSuccess: invalidate,
+    onSuccess: (_data, { at = { path, branchId } }) =>
+      queryClient.invalidateQueries({
+        queryKey: resourceKeys.all(
+          at.path.organization_id,
+          at.path.company_id,
+          at.branchId ?? branchId,
+        ),
+      }),
   });
 }
 

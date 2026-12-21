@@ -17,7 +17,7 @@ import {
   validationProblem,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
-import { toastAction } from "../../../test/toasts";
+import { newToastAction, toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
 import { fillWallClock } from "../../../test/date-time-fields";
 import { rangeName } from "../../../test/schedule-blocks";
@@ -1415,7 +1415,11 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
               company: company(ids.companyA2, "Barbería Altamira"),
               branch: null,
             })
-          : meFixture({ role: "company_manager", permissions: STAFF_MANAGER_PERMISSIONS, branch: null }),
+          : meFixture({
+              role: "company_manager",
+              permissions: STAFF_MANAGER_PERMISSIONS,
+              branch: null,
+            }),
     });
     servicesBackend();
     const backend = staffBackend({ professionals: [efrain] });
@@ -1434,8 +1438,9 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
 
     await user.click(await screen.findByRole("button", { name: "Archivar Don Efraín" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar a Don Efraín?" });
+    const archivedBefore = screen.queryAllByText("Don Efraín se archivó.").length;
     await user.click(within(dialog).getByRole("button", { name: "Archivar profesional" }));
-    const undo = await toastAction("Don Efraín se archivó.", "Deshacer");
+    const undo = await newToastAction("Don Efraín se archivó.", "Deshacer", archivedBefore);
 
     await user.click(screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Barbería Altamira" }));
@@ -1444,11 +1449,17 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
         screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }).textContent,
       ).toContain("Barbería Altamira"),
     );
+    // Notices outlive a test (Sonner keeps them in module state): count the ones already on screen.
+    const restoredBefore = screen.queryAllByText("Don Efraín volvió a «Activos».").length;
     await user.click(undo);
 
     await waitFor(() => expect(backend.restoredProfessionals).toEqual(["p1"]));
     expect(strayRestores).toEqual([]);
-    expect(await screen.findByText("Don Efraín volvió a «Activos».")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryAllByText("Don Efraín volvió a «Activos».")).toHaveLength(
+        restoredBefore + 1,
+      ),
+    );
   });
 
   it("si «Deshacer» falla, avisa una vez y el profesional sigue en «Archivados»", async () => {

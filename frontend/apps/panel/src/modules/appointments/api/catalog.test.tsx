@@ -130,7 +130,7 @@ describe("servicios", () => {
     const { wrapper } = setup();
     const { result } = renderHook(() => useRestoreService(), { wrapper });
 
-    await act(() => result.current.mutateAsync("s1"));
+    await act(() => result.current.mutateAsync({ id: "s1" }));
 
     expect(restored).toHaveBeenCalledWith("s1");
   });

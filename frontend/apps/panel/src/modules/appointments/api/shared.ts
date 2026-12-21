@@ -71,3 +71,18 @@ export function useCatalogScope() {
     path: { organization_id: organizationId, company_id: companyId },
   };
 }
+
+/**
+ * Where a catalog record lives: the scope its archive ran in. Restoring it later («Deshacer») goes back there, even if the
+ * working context changed since. `branchId` only for records that belong to a branch (resources).
+ */
+export interface CatalogPlace {
+  path: CatalogScope["path"];
+  branchId?: string;
+}
+
+/** A restore: from the current scope by default, or from the place the record was archived in. */
+export interface RestoreTarget {
+  id: string;
+  at?: CatalogPlace;
+}

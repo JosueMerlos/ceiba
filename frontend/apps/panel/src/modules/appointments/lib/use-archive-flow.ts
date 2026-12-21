@@ -4,6 +4,7 @@ import { toast } from "@ceiba/ui";
 import { useState } from "react";
 import { describeError } from "../../../platform/errors/global-errors";
 import { validationMessage } from "../../../platform/forms/api-error-messages";
+import type { CatalogPlace, RestoreTarget } from "../api/shared";
 
 type UpcomingDetails = components["schemas"]["UpcomingAppointmentsProblem"]["details"];
 
@@ -14,17 +15,23 @@ export interface Archivable {
   active: boolean;
 }
 
-interface Mutation<TResult> {
+interface ArchiveMutation {
+  /** Resolves with the place the record was archived in, so «Deshacer» restores it there. */
   mutate(
     id: string,
-    options: { onSuccess?(result: TResult): void; onError?(error: unknown): void },
+    options: { onSuccess?(place: CatalogPlace): void; onError?(error: unknown): void },
   ): void;
   isPending: boolean;
 }
 
+interface RestoreMutation {
+  mutateAsync(target: RestoreTarget): Promise<{ data: { active: boolean } }>;
+  isPending: boolean;
+}
+
 interface ArchiveFlowOptions {
-  archive: Mutation<unknown>;
-  restore: Mutation<{ data: { active: boolean } }>;
+  archive: ArchiveMutation;
+  restore: RestoreMutation;
   /**
    * Only catalogs whose archive the API refuses for appointments ahead: pausing instead (sets `active`) and opening the
    * agenda where the next appointment is. Without it a refusal is an ordinary failure.
@@ -67,36 +74,41 @@ export function useArchiveFlow({ archive, restore, blockable, onArchived }: Arch
   const [pausing, setPausing] = useState(false);
   const close = () => setState(null);
 
-  const restoreRecord = (target: Archivable) =>
-    restore.mutate(target.id, {
-      onSuccess: ({ data }) =>
-        toast.success(
-          t("catalog.archive.restored", {
-            name: target.name,
-            filter: t(`catalog.statusFilters.${data.active ? "active" : "paused"}`),
-          }),
-        ),
-      onError: (error) => {
-        // A 422 is left to the screen by the global error policy; any other failure is already reported there.
-        const reason = validationMessage(error, t);
-        if (reason === null) return;
-        toast.error(
-          userTaken(error)
-            ? t("catalog.archive.restoreRefusedUserTaken", { name: target.name })
-            : t("catalog.archive.restoreRefused", { name: target.name, reason }),
-        );
-      },
-    });
+  // Awaited rather than per-call callbacks: a context switch may remount the page before the answer, and the notice must
+  // still say how it went.
+  const restoreRecord = async (target: Archivable, at?: CatalogPlace) => {
+    try {
+      const { data } = await restore.mutateAsync({ id: target.id, at });
+      toast.success(
+        t("catalog.archive.restored", {
+          name: target.name,
+          filter: t(`catalog.statusFilters.${data.active ? "active" : "paused"}`),
+        }),
+      );
+    } catch (error) {
+      // A 422 is left to the screen by the global error policy; any other failure is already reported there.
+      const reason = validationMessage(error, t);
+      if (reason === null) return;
+      toast.error(
+        userTaken(error)
+          ? t("catalog.archive.restoreRefusedUserTaken", { name: target.name })
+          : t("catalog.archive.restoreRefused", { name: target.name, reason }),
+      );
+    }
+  };
 
   const confirm = () => {
     if (state?.step !== "confirm") return;
     const { target } = state;
     archive.mutate(target.id, {
-      onSuccess: () => {
+      onSuccess: (place) => {
         close();
         onArchived?.(target.id);
         toast.success(t("catalog.archive.archived", { name: target.name }), {
-          action: { label: t("catalog.archive.undo"), onClick: () => restoreRecord(target) },
+          action: {
+            label: t("catalog.archive.undo"),
+            onClick: () => void restoreRecord(target, place),
+          },
         });
       },
       onError: (error) => {
@@ -152,7 +164,8 @@ export function useArchiveFlow({ archive, restore, blockable, onArchived }: Arch
   return {
     /** Opens the question; nothing reaches the API until it is confirmed. */
     request: (target: Archivable) => setState({ step: "confirm", target }),
-    restore: restoreRecord,
+    /** Restores from the current scope (the table or the detail). */
+    restore: (target: Archivable) => void restoreRecord(target),
     restoring: restore.isPending,
     dialog: {
       state,
