@@ -40,16 +40,22 @@ RSpec.describe "API v1: profesionales" do
       tags "Profesionales"
       description "Exige `appointments.professional.read` en la empresa (los roles de sucursal con ese permiso lo tienen por `from_descendants`). " \
                   "Devuelve los profesionales no archivados, con las sucursales a las que están asignados y los servicios que prestan; no trae " \
-                  "datos de la persona vinculada (solo su `user_id`). Va en orden de creación (el cursor es el id). Paginado por cursor."
+                  "datos de la persona vinculada (solo su `user_id`). El filtro opcional `active` (`true` o `false`) deja solo los de ese estado; " \
+                  "los archivados no aparecen salvo con `archived=true`, que lista SOLO los archivados. Va en orden de creación (el cursor es el id). " \
+                  "Paginado por cursor."
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
+      parameter name: :active, in: :query, schema: { type: :boolean }, required: false
+      parameter name: :archived, in: :query, schema: { type: :boolean }, required: false,
+                description: "`true` lista SOLO los archivados; `false` (por defecto) solo los no archivados"
       parameter name: :limit, in: :query, schema: { type: :integer, minimum: 1, maximum: 100 }, required: false
       parameter name: :after, in: :query, schema: { type: :string }, required: false
 
       let!(:ana) { professional_in(world.company_a, display_name: "Ana") }
       let!(:beto) { professional_in(world.company_a, display_name: "Beto", active: false) }
-      let!(:archived) { professional_in(world.company_a, display_name: "Viejo", archived_at: Time.current) }
+      let!(:archived_professional) { professional_in(world.company_a, display_name: "Viejo", archived_at: Time.current) }
       let!(:foreign) { professional_in(world.company_b, display_name: "Foráneo") }
+      let!(:archived_foreign) { professional_in(world.company_b, display_name: "Viejo foráneo", archived_at: Time.current) }
       let!(:ana_assignment) { assign(ana, world.branch_a1) }
       let!(:ana_service) { create_in(world.organization, :professional_service, professional: ana, service: create_in(world.organization, :service, company: world.company_a)) }
 
@@ -63,6 +69,57 @@ RSpec.describe "API v1: profesionales" do
                                                                 "branch_ids" => [ world.branch_a1.id ], "service_ids" => [ ana_service.service_id ])
           expect(response.parsed_body["data"].second).to include("active" => false, "branch_ids" => [], "service_ids" => [])
         end
+      end
+
+      response "200", "con archived=true solo los archivados de la empresa (nunca los de otra)" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:archived) { true }
+        schema list_schema
+
+        run_test! do |response|
+          expect(response.parsed_body["data"].pluck("id")).to eq([ archived_professional.id ])
+          expect(response.parsed_body["data"].first["archived_at"]).to be_present
+        end
+      end
+
+      response "200", "con archived=false se comporta como sin el parámetro" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:archived) { false }
+        schema list_schema
+
+        run_test! { |response| expect(response.parsed_body["data"].pluck("id")).to eq([ ana.id, beto.id ]) }
+      end
+
+      response "200", "con active=false solo los pausados" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:active) { false }
+        schema list_schema
+
+        run_test! { |response| expect(response.parsed_body["data"].pluck("id")).to eq([ beto.id ]) }
+      end
+
+      response "200", "con active=true solo los activos" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:active) { true }
+        schema list_schema
+
+        run_test! { |response| expect(response.parsed_body["data"].pluck("id")).to eq([ ana.id ]) }
+      end
+
+      response "400", "archived debe ser true o false" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:archived) { "si" }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("request.bad_request") }
+      end
+
+      response "400", "active debe ser true o false" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:active) { "quizas" }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("request.bad_request") }
       end
 
       %w[branch_manager receptionist].each do |role|
@@ -481,6 +538,95 @@ RSpec.describe "API v1: profesionales" do
         schema "$ref" => "#/components/schemas/Problem"
 
         run_test! { expect(stored(foreign.id).archived_at).to be_nil }
+      end
+    end
+  end
+
+  path "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/professionals/{professional_id}/restore" do
+    parameter name: :organization_id, in: :path, schema: { type: :string, format: :uuid }, required: true
+    parameter name: :company_id, in: :path, schema: { type: :string, format: :uuid }, required: true
+    parameter name: :professional_id, in: :path, schema: { type: :string, format: :uuid }, required: true, description: "ID del profesional archivado"
+
+    let!(:professional) { professional_in(world.company_a, display_name: "Ana", active: false, archived_at: Time.zone.local(2026, 1, 1)) }
+    let(:professional_id) { professional.id }
+    let(:foreign) { professional_in(world.company_b, display_name: "Foráneo", archived_at: Time.zone.local(2026, 1, 1)) }
+
+    post "Restaura un profesional archivado" do
+      tags "Profesionales"
+      description "Exige `appointments.professional.manage` en la empresa. Pone `archived_at` en null y el profesional vuelve al listado con el " \
+                  "mismo `id`, sus asignaciones y sus servicios; el estado `active` no cambia (uno pausado vuelve pausado). Sobre uno vigente no " \
+                  "hace nada (200, sin auditoría nueva). Un profesional de otra empresa responde 404."
+      produces "application/json", "application/problem+json"
+      security [ { cookieAuth: [] } ]
+      parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
+
+      response "200", "vuelve a los vigentes con su mismo id, pausado como estaba, y queda auditado" do
+        let!(:signed_in) { sign_in(manager) }
+        schema detail_schema
+
+        run_test! do |restored|
+          expect(restored.parsed_body["data"]).to include("id" => professional.id, "archived_at" => nil, "active" => false)
+          expect(stored(professional.id).archived_at).to be_nil
+          expect(audit_events("professional.restored").map(&:auditable_id)).to eq([ professional.id ])
+          get "/api/v1/organizations/#{organization_id}/companies/#{company_id}/appointments/professionals?active=false"
+          expect(response.parsed_body["data"].pluck("id")).to eq([ professional.id ])
+        end
+      end
+
+      response "200", "restaurar uno vigente no cambia nada ni audita" do
+        let!(:signed_in) { sign_in(manager) }
+        let!(:professional) { professional_in(world.company_a, display_name: "Ana") }
+        schema detail_schema
+
+        run_test! do |response|
+          expect(response.parsed_body["data"]).to include("id" => professional.id, "archived_at" => nil)
+          expect(audit_events("professional.restored")).to be_empty
+        end
+      end
+
+      response "401", "sin sesión válida" do
+        let!(:signed_in) { Struct.new(:csrf_token).new("sin-sesion") }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test!
+      end
+
+      %w[branch_manager receptionist professional].each do |role|
+        response "403", "el #{role} no puede restaurar y el profesional sigue archivado" do
+          let!(:signed_in) { sign_in(user_with_role(role, world, branch: world.branch_a1)) }
+          schema "$ref" => "#/components/schemas/Problem"
+
+          run_test! do |response|
+            expect(response.parsed_body["code"]).to eq("access.forbidden")
+            expect(stored(professional.id).archived_at).to be_present
+          end
+        end
+      end
+
+      response "404", "un profesional archivado de otra empresa no se restaura" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:professional_id) { foreign.id }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body["code"]).to eq("resource.not_found")
+          expect(stored(foreign.id).archived_at).to be_present
+        end
+      end
+
+      response "404", "un profesional archivado de otra organización no se restaura" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:other_organization) { create(:organization) }
+        let(:outsider) do
+          create_in(other_organization, :professional, company: create_in(other_organization, :company), archived_at: Time.zone.local(2026, 1, 1))
+        end
+        let(:professional_id) { outsider.id }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body["code"]).to eq("resource.not_found")
+          expect(with_tenant(other_organization) { Appointments::Professional.find(outsider.id).archived_at }).to be_present
+        end
       end
     end
   end
