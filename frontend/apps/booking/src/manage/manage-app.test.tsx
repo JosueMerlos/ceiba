@@ -6,6 +6,7 @@ import { App } from "../App";
 import { createBookingI18n } from "../i18n";
 import { page } from "../test/fixtures";
 import { server } from "../test/server";
+import { setWideScreen } from "../test/viewport";
 
 const SLUG = "estetica-rosa";
 const TOKEN = "tok_message_abcdefghijklmnopqrstuvwxyz0123456";
@@ -459,5 +460,105 @@ describe("Mi cita", () => {
       expect(screen.queryByRole("link", { name: /^Ir a la reserva/ })).toBeNull();
       expect(screen.getByRole("link", { name: "Reservar otra cita" })).toBeTruthy();
     });
+  });
+});
+
+describe("Mi cita en la computadora (1280 px)", () => {
+  const card = (name = "Qué puede hacer") => screen.findByRole("complementary", { name });
+
+  test("el detalle queda fuera de la tarjeta «Qué puede hacer», que lleva la hora límite, los dos botones y el contacto, sin región viva", async () => {
+    setWideScreen(true);
+    await open();
+
+    expect(await screen.findByRole("heading", { name: "Jueves 10 de diciembre" })).toBeTruthy();
+    const side = await card();
+    expect(within(side).getByRole("button", { name: "Cambiar día u hora" })).toBeTruthy();
+    expect(within(side).getByRole("button", { name: "Cancelar la cita" })).toBeTruthy();
+    expect(
+      within(side).getByText(
+        textIs("Puede cambiarla o cancelarla aquí hasta 4 horas antes: jueves 10 a las 6:15 a. m."),
+      ),
+    ).toBeTruthy();
+    expect(
+      within(side).getByRole("link", { name: "Llamar al 2270 1234" }).getAttribute("href"),
+    ).toBe("tel:+50522701234");
+    expect(within(side).getByRole("link", { name: "Escribir por WhatsApp" })).toBeTruthy();
+    expect(side.closest("[aria-live]")).toBeNull();
+    expect(side.querySelector("[aria-live]")).toBeNull();
+
+    // The detail, its four blocks and the reminders stay on the left.
+    expect(within(side).queryByText("Corte de dama · 45 min")).toBeNull();
+    expect(screen.getByText("Corte de dama · 45 min")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Cómo llegar" })).toBeTruthy();
+    expect(screen.getByText(textIs("C$1,550.00"))).toBeTruthy();
+    expect(within(side).queryByRole("region", { name: "Recordatorios por WhatsApp" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Recordatorios por WhatsApp" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Reservar otra cita" })).toHaveLength(1);
+  });
+
+  test("pasada la hora límite, la tarjeta deja el aviso y el contacto, sin cambiar ni cancelar", async () => {
+    setWideScreen(true);
+    serve({ can_cancel: false, can_reschedule: false });
+    await open();
+
+    const side = await card();
+    expect(
+      within(within(side).getByRole("note")).getByText("Faltan menos de 4 horas para su cita."),
+    ).toBeTruthy();
+    expect(within(side).getByRole("link", { name: "Llamar al 2270 1234" })).toBeTruthy();
+    expect(within(side).getByRole("link", { name: "Escribir por WhatsApp" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cambiar día u hora" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancelar la cita" })).toBeNull();
+  });
+
+  test("cancelada, la tarjeta ofrece «Reservar otra cita»", async () => {
+    setWideScreen(true);
+    serve({ status: "cancelled", can_cancel: false, can_reschedule: false });
+    await open();
+
+    expect(await screen.findByRole("heading", { name: "Su cita fue cancelada" })).toBeTruthy();
+    const side = await card();
+    expect(
+      within(side).getByRole("link", { name: "Reservar otra cita" }).getAttribute("href"),
+    ).toBe(`/c/${SLUG}`);
+    expect(screen.getAllByRole("link", { name: "Reservar otra cita" })).toHaveLength(1);
+  });
+
+  test("reprogramar usa la rejilla de la reserva y la tarjeta tacha la hora actual, muestra la nueva y confirma", async () => {
+    server.use(
+      http.post(`*${MANAGE}/reschedule`, () =>
+        HttpResponse.json(
+          {
+            data: { ...appointment, starts_at: AT_FRI_9, ends_at: "2026-12-11T17:15:00Z" },
+            manage_token: NEW_TOKEN,
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    setWideScreen(true);
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar día u hora" }));
+
+    expect(await screen.findByRole("heading", { name: "Elija la nueva hora" })).toBeTruthy();
+    const side = await card("Su cambio");
+    const current = side.querySelector("s");
+    expect(plain(current?.textContent ?? null)).toBe("jue 10 dic · 10:15 a. m. a 12:30 p. m.");
+    // The week of the booking's grid, not the phone's strip.
+    expect(screen.getByRole("button", { name: "Semana siguiente" })).toBeTruthy();
+    const status = within(side).getByTestId("manage-footer-status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(within(status).getByText("Elija un día y una hora")).toBeTruthy();
+
+    fireEvent.click(await screen.findByRole("button", { name: /viernes 11 de diciembre/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: (name) => plain(name) === "9:00 a. m." }),
+    );
+    expect(plain(status.textContent)).toContain("vie 11 dic · 9:00 a. m. a 11:15 a. m.");
+    fireEvent.click(within(side).getByRole("button", { name: "Confirmar el cambio" }));
+
+    expect(await screen.findByText(/Su cita cambió\./)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Viernes 11 de diciembre" })).toBeTruthy();
+    expect(await card()).toBeTruthy();
   });
 });
