@@ -13,6 +13,11 @@ RSpec.describe "Errores de la reserva en el registro de la API" do
     expect(resolved(Appointments::PersonUnavailable.new)).to have_attributes(status: 409, code: "appointments.person_unavailable")
   end
 
+  it "ArchiveConflict es 409 appointments.archive_conflict con su título traducido", :aggregate_failures do
+    expect(resolved(Appointments::ArchiveConflict.new)).to have_attributes(status: 409, code: "appointments.archive_conflict")
+    expect(I18n.t("api.errors.appointments.archive_conflict", raise: true)).to be_present
+  end
+
   it "InvalidBooking es 422 appointments.booking_invalid y lista cada error con su mensaje traducido", :aggregate_failures do
     entry = resolved(Appointments::InvalidBooking.new([ { field: :customer_id, code: :invalid }, { field: :professional_id, code: :any_not_allowed } ]))
 

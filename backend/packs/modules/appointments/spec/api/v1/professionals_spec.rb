@@ -547,6 +547,18 @@ RSpec.describe "API v1: profesionales" do
         end
       end
 
+      response "409", "una reserva en curso se cruzó con el archivado (`appointments.archive_conflict`): no archiva, se reintenta" do
+        let!(:signed_in) { sign_in(manager) }
+        # The deadlock is the database's answer to two transactions crossing: forced here, it cannot be timed.
+        before { allow(Appointments::BookingLocks).to receive(:person).and_raise(ActiveRecord::Deadlocked, "deadlock detected") }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body).to include("code" => "appointments.archive_conflict", "status" => 409)
+          expect(stored(professional.id).archived_at).to be_nil
+        end
+      end
+
       response "403", "el branch_manager no archiva" do
         let!(:signed_in) { sign_in(user_with_role("branch_manager", world, branch: world.branch_a1)) }
         schema "$ref" => "#/components/schemas/Problem"

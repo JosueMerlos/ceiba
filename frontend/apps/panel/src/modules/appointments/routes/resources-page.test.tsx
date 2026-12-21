@@ -660,6 +660,26 @@ describe("Recursos: archivar con confirmación", () => {
     );
     expect(await screen.findByText("Sillón 1 quedó pausado.")).toBeTruthy();
   });
+
+  it("si una reserva en curso se cruza con el archivado (409), avisa que lo intente de nuevo y no lo archiva", async () => {
+    asManager();
+    staffBackend({ resources: [sillon] });
+    server.use(
+      http.delete(`${CATALOG}/appointments/branches/:branchId/resources/:id`, () =>
+        HttpResponse.json(problem(409, "appointments.archive_conflict"), { status: 409 }),
+      ),
+    );
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar recurso" }));
+
+    expect(
+      await screen.findByText("Justo entraba una reserva y no se pudo archivar. Intente de nuevo."),
+    ).toBeTruthy();
+    expect(screen.getByRole("row", { name: /Sillón 1/ })).toBeTruthy();
+  });
 });
 
 describe("Recursos: el detalle sigue al registro entre filtros", () => {

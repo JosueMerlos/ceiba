@@ -380,6 +380,18 @@ RSpec.describe "API v1: recursos de una sucursal" do
         end
       end
 
+      response "409", "una reserva en curso se cruzó con el archivado (`appointments.archive_conflict`): no archiva, se reintenta" do
+        let!(:signed_in) { sign_in(branch_manager) }
+        # The deadlock is the database's answer to two transactions crossing: forced here, it cannot be timed.
+        before { allow(Appointments::BookingLocks).to receive(:resource_kind).and_raise(ActiveRecord::Deadlocked, "deadlock detected") }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body).to include("code" => "appointments.archive_conflict", "status" => 409)
+          expect(stored(resource.id)).not_to be_archived
+        end
+      end
+
       response "403", "el receptionist no archiva recursos" do
         let!(:signed_in) { sign_in(user_with_role("receptionist", world, branch: world.branch_a1)) }
         schema "$ref" => "#/components/schemas/Problem"

@@ -48,6 +48,20 @@ RSpec.describe Appointments::Staff::ArchiveProfessional do
     end
   end
 
+  it "un deadlock con una reserva en curso se responde como ArchiveConflict, sin archivar ni auditar", :aggregate_failures do
+    with_tenant(organization) do
+      professional = create(:professional, company:)
+
+      expect {
+        Appointments::Staff.archive!(professional, appointments: Appointments::Appointment.none, action: "professional.archived") do
+          raise ActiveRecord::Deadlocked, "deadlock detected"
+        end
+      }.to raise_error(Appointments::ArchiveConflict)
+      expect(professional.reload.archived_at).to be_nil
+      expect(events("professional.archived")).to be_empty
+    end
+  end
+
   describe "con citas por delante" do
     let(:now) { Time.utc(2026, 11, 10, 15) }
     let(:branch) { create_in(organization, :branch, company:) }
