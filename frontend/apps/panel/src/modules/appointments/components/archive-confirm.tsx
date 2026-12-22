@@ -108,7 +108,7 @@ export function ArchiveConfirm({
       }
       cancelLabel={t("catalog.archive.cancel")}
       actions={actions}
-      busy={pending}
+      busy={pending || pausing}
       step={blocked ? "blocked" : "confirm"}
     />
   );
