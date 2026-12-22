@@ -32,7 +32,8 @@ module Appointments
     # archive. Then the row: the other order deadlocks with the booking's INSERT, which holds the row's key-share lock under
     # that lock. The re-read may change the lock's key, so it is taken again; a lock already held is taken at no cost.
     def self.archive!(record, appointments:, action:, metadata: {}, &booking_lock)
-      ApplicationRecord.transaction do
+      # A savepoint: a deadlock aborts only it, so the request's own transaction can still answer the conflict.
+      ApplicationRecord.transaction(requires_new: true) do
         booking_lock.call
         record.lock!
         booking_lock.call
@@ -44,7 +45,7 @@ module Appointments
         record
       end
     rescue ActiveRecord::Deadlocked => error
-      # Outside the transaction, which the database already rolled back. Rare given the lock order, so worth a trace: ids only.
+      # Outside the savepoint, which the failed statement already rolled back. Rare given the lock order: a trace, ids only.
       Rails.error.report(error, handled: true, context: { action:, record_id: record.id })
       raise ArchiveConflict
     end
