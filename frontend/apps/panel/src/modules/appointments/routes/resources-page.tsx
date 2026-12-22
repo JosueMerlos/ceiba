@@ -12,7 +12,7 @@ import {
   useRestoreResource,
   useUpdateResource,
 } from "../api/resources";
-import { catalogStatusOf, type CatalogFilter } from "../api/shared";
+import { catalogStatusOf, useCatalogScope, type CatalogFilter } from "../api/shared";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { CatalogDetailPanel } from "../components/catalog-detail-panel";
@@ -61,6 +61,7 @@ function BranchResources({ branch }: { branch: Branch }) {
     enabled: isUnlisted(resources, linkedId),
   });
   const update = useUpdateResource(branch.id);
+  const { path } = useCatalogScope();
   const openAgenda = useOpenAgenda();
   const catalog = useCatalogStatusList({
     entity: "resources",
@@ -73,7 +74,10 @@ function BranchResources({ branch }: { branch: Branch }) {
     archive: useArchiveResource(branch.id),
     restore: useRestoreResource(branch.id),
     blockable: {
-      setActive: (id, active) => update.mutateAsync({ id, body: { active } }),
+      setActive: async (id, active, at = { path, branchId: branch.id }) => {
+        await update.mutateAsync({ id, body: { active }, at });
+        return at;
+      },
       seeAgenda: openAgenda,
     },
     nameOf: (resource) => resource.name,

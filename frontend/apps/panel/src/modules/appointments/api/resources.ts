@@ -169,15 +169,27 @@ export function useUpdateResource(branchId: string) {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateResources(branchId);
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: ResourcePatch }) =>
+    mutationFn: ({
+      id,
+      body,
+      at = { path, branchId },
+    }: {
+      id: string;
+      body: ResourcePatch;
+      /** The place to send it to when it is not the current scope. */
+      at?: CatalogPlace;
+    }) =>
       unwrap(
         client.PATCH(`${BASE}/branches/{branch_id}/resources/{resource_id}`, {
-          params: { path: { ...path, branch_id: branchId, resource_id: id }, header: CSRF },
+          params: {
+            path: { ...at.path, branch_id: at.branchId ?? branchId, resource_id: id },
+            header: CSRF,
+          },
           body,
         }),
       ),
     meta: { silent: true },
-    onSuccess: () => invalidate(),
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 

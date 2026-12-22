@@ -37,7 +37,8 @@ interface ArchiveFlowOptions {
    * agenda where the next appointment is. Without it a refusal is an ordinary failure.
    */
   blockable?: {
-    setActive(id: string, active: boolean): Promise<unknown>;
+    /** Resolves with the place it ran in; `at` sends it there instead of the current scope. */
+    setActive(id: string, active: boolean, at?: CatalogPlace): Promise<CatalogPlace>;
     seeAgenda(branchId: string, startsAt: string): void;
   };
   /** The record just left the list: the page closes its detail if it was open. */
@@ -130,14 +131,13 @@ export function useArchiveFlow({ archive, restore, blockable, onArchived }: Arch
     });
   };
 
-  const changeActive = async (target: Archivable, active: boolean) => {
-    if (!blockable) return false;
+  const changeActive = async (target: Archivable, active: boolean, at?: CatalogPlace) => {
+    if (!blockable) return null;
     try {
-      await blockable.setActive(target.id, active);
-      return true;
+      return await blockable.setActive(target.id, active, at);
     } catch (error) {
       toast.error(describeError(error, t));
-      return false;
+      return null;
     }
   };
 
@@ -145,15 +145,15 @@ export function useArchiveFlow({ archive, restore, blockable, onArchived }: Arch
     if (state?.step !== "blocked" || !state.target.active) return;
     const { target } = state;
     setPausing(true);
-    const paused = await changeActive(target, false);
+    const place = await changeActive(target, false);
     setPausing(false);
-    if (!paused) return;
+    if (!place) return;
     close();
     toast.success(t("catalog.archive.paused", { name: target.name }), {
       action: {
         label: t("catalog.archive.undo"),
         onClick: () =>
-          void changeActive(target, true).then(
+          void changeActive(target, true, place).then(
             (resumed) =>
               resumed && toast.success(t("catalog.archive.resumed", { name: target.name })),
           ),

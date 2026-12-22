@@ -11,7 +11,7 @@ import {
   useRestoreProfessional,
   useUpdateProfessional,
 } from "../api/professionals";
-import { catalogStatusOf, type CatalogFilter } from "../api/shared";
+import { catalogStatusOf, useCatalogScope, type CatalogFilter } from "../api/shared";
 import {
   EditProfessionalDialog,
   NewProfessionalDialog,
@@ -42,6 +42,7 @@ export function ProfessionalsPage() {
   const { id: linkedId } = useParams();
   const linked = useProfessionalQuery(linkedId, { enabled: isUnlisted(professionals, linkedId) });
   const update = useUpdateProfessional();
+  const { path } = useCatalogScope();
   const openAgenda = useOpenAgenda();
   const catalog = useCatalogStatusList({
     entity: "professionals",
@@ -54,7 +55,10 @@ export function ProfessionalsPage() {
     archive: useArchiveProfessional(),
     restore: useRestoreProfessional(),
     blockable: {
-      setActive: (id, active) => update.mutateAsync({ id, body: { active } }),
+      setActive: async (id, active, at = { path }) => {
+        await update.mutateAsync({ id, body: { active }, at });
+        return at;
+      },
       seeAgenda: openAgenda,
     },
     nameOf: (professional) => professional.display_name,

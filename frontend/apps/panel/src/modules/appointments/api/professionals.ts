@@ -186,15 +186,24 @@ export function useUpdateProfessional() {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateProfessionals();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: ProfessionalPatch }) =>
+    mutationFn: ({
+      id,
+      body,
+      at = { path },
+    }: {
+      id: string;
+      body: ProfessionalPatch;
+      /** The place to send it to when it is not the current scope. */
+      at?: CatalogPlace;
+    }) =>
       unwrap(
         client.PATCH(`${BASE}/professionals/{professional_id}`, {
-          params: { path: { ...path, professional_id: id }, header: CSRF },
+          params: { path: { ...at.path, professional_id: id }, header: CSRF },
           body,
         }),
       ),
     meta: { silent: true },
-    onSuccess: () => invalidate(),
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 
