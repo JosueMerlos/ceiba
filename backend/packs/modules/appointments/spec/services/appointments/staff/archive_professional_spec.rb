@@ -62,6 +62,19 @@ RSpec.describe Appointments::Staff::ArchiveProfessional do
     end
   end
 
+  it "un deadlock real de la base deja usable la transacción de la petición que lo envuelve", :aggregate_failures do
+    with_tenant(organization) do
+      professional = create(:professional, company:)
+
+      expect {
+        Appointments::Staff.archive!(professional, appointments: Appointments::Appointment.none, action: "professional.archived") do
+          ApplicationRecord.connection.execute("DO $$ BEGIN RAISE EXCEPTION 'deadlock detected' USING ERRCODE = '40P01'; END $$")
+        end
+      }.to raise_error(Appointments::ArchiveConflict)
+      expect(Appointments::Professional.where(id: professional.id, archived_at: nil)).to exist
+    end
+  end
+
   describe "con citas por delante" do
     let(:now) { Time.utc(2026, 11, 10, 15) }
     let(:branch) { create_in(organization, :branch, company:) }
