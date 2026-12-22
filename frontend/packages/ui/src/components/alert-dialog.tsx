@@ -85,7 +85,7 @@ function ActionDialog({
   busy = false,
   step,
 }: ActionDialogProps) {
-  const titleRef = useFocusOnChange<HTMLHeadingElement>(step);
+  const titleRef = useFocusOnChange<HTMLHeadingElement>(step, open);
   return (
     <AlertDialogPrimitive.Root
       open={open}

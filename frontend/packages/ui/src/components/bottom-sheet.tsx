@@ -123,7 +123,7 @@ function ActionSheet({
   busy = false,
   step,
 }: ActionSheetProps) {
-  const titleRef = useFocusOnChange<HTMLHeadingElement>(step);
+  const titleRef = useFocusOnChange<HTMLHeadingElement>(step, open);
   return (
     <AlertDialogPrimitive.Root
       open={open}
