@@ -666,6 +666,64 @@ describe("Recursos: archivar con confirmación", () => {
     expect(await screen.findByText("Sillón 1 quedó pausado.")).toBeTruthy();
   });
 
+  it("«Deshacer» de una pausa reactiva en la sucursal donde se pausó aunque el contexto ya esté en otra", async () => {
+    signedInBackend({
+      me: (query) =>
+        meFixture({
+          role: "company_manager",
+          permissions: STAFF_MANAGER_PERMISSIONS,
+          branch: query.get("branch_id") === ids.branchA2 ? norte : centro,
+        }),
+      branches: [centro, norte],
+    });
+    const patchPaths: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "PATCH") patchPaths.push(new URL(request.url).pathname);
+    });
+    const backend = staffBackend({
+      resources: [sillon],
+      upcoming: {
+        r1: {
+          upcoming_count: 3,
+          next_starts_at: "2026-12-22T15:00:00Z",
+          next_branch_id: ids.branchA,
+        },
+      },
+    });
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar recurso" }));
+    const blocked = await screen.findByRole("alertdialog", {
+      name: "Todavía no se puede archivar Sillón 1",
+    });
+    const pausedBefore = screen.queryAllByText("Sillón 1 quedó pausado.").length;
+    await user.click(within(blocked).getByRole("button", { name: "Pausar ahora" }));
+    const undo = await newToastAction("Sillón 1 quedó pausado.", "Deshacer", pausedBefore);
+
+    await user.click(screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Sucursal Norte" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }).textContent,
+      ).toContain("Sucursal Norte"),
+    );
+    const resumedBefore = screen.queryAllByText("Sillón 1 volvió a «Activos».").length;
+    await user.click(undo);
+
+    const resource = `/api/v1/organizations/${ids.orgA}/companies/${ids.companyA}/appointments/branches/${ids.branchA}/resources/r1`;
+    await waitFor(() => expect(patchPaths).toEqual([resource, resource]));
+    expect(backend.patchedResources).toEqual([
+      { id: "r1", body: { active: false } },
+      { id: "r1", body: { active: true } },
+    ]);
+    await waitFor(() =>
+      expect(screen.queryAllByText("Sillón 1 volvió a «Activos».")).toHaveLength(resumedBefore + 1),
+    );
+    server.events.removeAllListeners();
+  });
+
   it("«Deshacer» restaura en la sucursal donde se archivó aunque el contexto ya esté en otra", async () => {
     signedInBackend({
       me: (query) =>

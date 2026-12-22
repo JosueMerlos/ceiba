@@ -1587,6 +1587,75 @@ describe("Profesionales: archivar con confirmación y citas por delante", () => 
     );
   });
 
+  it("«Deshacer» de una pausa reactiva en la empresa donde se pausó aunque el contexto ya esté en otra", async () => {
+    signedInBackend({
+      companies: [
+        company(ids.companyA, "Barbería El Güegüense"),
+        company(ids.companyA2, "Barbería Altamira"),
+      ],
+      me: (query) =>
+        query.get("company_id") === ids.companyA2
+          ? meFixture({
+              role: "company_manager",
+              permissions: STAFF_MANAGER_PERMISSIONS,
+              company: company(ids.companyA2, "Barbería Altamira"),
+              branch: null,
+            })
+          : meFixture({
+              role: "company_manager",
+              permissions: STAFF_MANAGER_PERMISSIONS,
+              branch: null,
+            }),
+    });
+    servicesBackend();
+    const backend = staffBackend({ professionals: [efrain, ramiro], upcoming: { p2: ahead } });
+    const otherCompany = `${API}/api/v1/organizations/${ids.orgA}/companies/${ids.companyA2}`;
+    const strayPatches: string[] = [];
+    server.use(
+      http.get(`${otherCompany}/*`, () =>
+        HttpResponse.json({ data: [], page: { has_more: false, next_cursor: null } }),
+      ),
+      http.patch(`${otherCompany}/appointments/professionals/:id`, ({ params }) => {
+        strayPatches.push(String(params.id));
+        return HttpResponse.json(problem(404, "resource.not_found"), { status: 404 });
+      }),
+    );
+    const { user } = await openProfessionals();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Ramiro Salinas" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar a Ramiro Salinas?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar profesional" }));
+    const blocked = await screen.findByRole("alertdialog", {
+      name: "Todavía no se puede archivar a Ramiro Salinas",
+    });
+    const pausedBefore = screen.queryAllByText("Ramiro Salinas quedó pausado.").length;
+    await user.click(within(blocked).getByRole("button", { name: "Pausar ahora" }));
+    const undo = await newToastAction("Ramiro Salinas quedó pausado.", "Deshacer", pausedBefore);
+
+    await user.click(screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Barbería Altamira" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Cambiar el contexto de trabajo/ }).textContent,
+      ).toContain("Barbería Altamira"),
+    );
+    const resumedBefore = screen.queryAllByText("Ramiro Salinas volvió a «Activos».").length;
+    await user.click(undo);
+
+    await waitFor(() =>
+      expect(backend.patchedProfessionals).toEqual([
+        { id: "p2", body: { active: false } },
+        { id: "p2", body: { active: true } },
+      ]),
+    );
+    expect(strayPatches).toEqual([]);
+    await waitFor(() =>
+      expect(screen.queryAllByText("Ramiro Salinas volvió a «Activos».")).toHaveLength(
+        resumedBefore + 1,
+      ),
+    );
+  });
+
   it("«Ver sus citas en la agenda» cambia a la sucursal de la próxima cita y abre su día en la hora de esa sucursal", async () => {
     const meBranches: (string | null)[] = [];
     signedInBackend({
