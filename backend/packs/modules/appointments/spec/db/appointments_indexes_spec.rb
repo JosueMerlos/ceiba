@@ -79,4 +79,33 @@ RSpec.describe "Índices de citas" do
     expect(plan).to match(/Index (Only )?Scan using #{cloned}|Bitmap Index Scan on #{cloned}/), plan
     expect(plan).to match(/Index Cond:.*blocks_to >/), plan
   end
+
+  # What archiving a professional counts: the statement it emits against appointments, with literals so it can be EXPLAINed.
+  def unfinished_statement
+    statements = []
+    callback = ->(*, payload) { statements << payload[:sql] if payload[:sql].match?(/FROM "appointments"/) }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      ActiveRecord::Base.connection.unprepared_statement do
+        Appointments::Staff.reject_upcoming!(Appointments::Appointment.where(professional_id: professional.id))
+      end
+    end
+    statements.first
+  end
+
+  it "lo que impide archivar acota por blocks_to además de ends_at, para que el índice parcial lo cubra", :aggregate_failures do
+    statement = unfinished_statement
+
+    expect(statement).to match(/"organization_id" = '#{organization.id}'/)
+    expect(statement).to match(/"professional_id" = '#{professional.id}'/)
+    expect(statement).to include("\"ends_at\" > '")
+    expect(statement).to include("\"blocks_to\" > '")
+  end
+
+  it "lo que impide archivar usa el índice por fin de bloque con historial analizado", :aggregate_failures do
+    plan, cloned = IndexPlanProbe.explain_on_clone(table: "appointments", statement: unfinished_statement, index_name: "idx_appointments_professional_blocks",
+                                                   seed_sql: seed_sql("professional_id", professional.id))
+
+    expect(plan).to match(/Index (Only )?Scan using #{cloned}|Bitmap Index Scan on #{cloned}/), plan
+    expect(plan).to match(/Index Cond:.*blocks_to >/), plan
+  end
 end
