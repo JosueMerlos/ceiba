@@ -82,4 +82,46 @@ describe.each(frames)("%s", (_name, Frame) => {
       screen.getByRole("heading", { name: "Todavía no se puede archivar" }),
     );
   });
+
+  it("al cerrarse cambiando de paso, el título que se va no toma el foco", async () => {
+    const user = userEvent.setup();
+    const focused: string[] = [];
+    const track = (event: FocusEvent) =>
+      focused.push((event.target as HTMLElement).textContent ?? "");
+    document.addEventListener("focusin", track);
+    function Closing() {
+      const [state, setState] = useState<{ open: boolean; step: "confirm" | "blocked" }>({
+        open: true,
+        step: "blocked",
+      });
+      return (
+        <>
+          <button type="button">Abrir</button>
+          <Frame
+            open={state.open}
+            onOpenChange={() => undefined}
+            step={state.step}
+            title={
+              state.step === "confirm" ? "¿Archivar Sillón 1?" : "Todavía no se puede archivar"
+            }
+            description="Deja de usarse."
+            cancelLabel="Cancelar"
+            actions={
+              <Button type="button" onClick={() => setState({ open: false, step: "confirm" })}>
+                Ver la agenda
+              </Button>
+            }
+          />
+        </>
+      );
+    }
+    render(<Closing />);
+    focused.length = 0;
+
+    await user.click(screen.getByRole("button", { name: "Ver la agenda" }));
+
+    document.removeEventListener("focusin", track);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(focused).not.toContain("¿Archivar Sillón 1?");
+  });
 });
