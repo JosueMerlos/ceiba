@@ -67,6 +67,8 @@ module Appointments
     scope :past_at, ->(now) { where(past_condition(now)) }
     # Still owed to a customer: an upcoming status and not over yet, so one already started without check-in counts. Only
     # what keeps a professional or resource from being archived reads it; the customer's lists keep `upcoming_at`.
-    scope :unfinished_at, ->(now) { where(status: UPCOMING_STATUSES).where(arel_table[:ends_at].gt(now)) }
+    # `blocks_to > now` adds nothing (a CHECK keeps blocks_to >= ends_at) but lets the partial indexes by owner and blocks_to
+    # skip the owner's whole history.
+    scope :unfinished_at, ->(now) { where(status: UPCOMING_STATUSES).where(arel_table[:ends_at].gt(now)).where(arel_table[:blocks_to].gt(now)) }
   end
 end
