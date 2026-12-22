@@ -32,7 +32,8 @@ module Appointments
     # archive. Then the row: the other order deadlocks with the booking's INSERT, which holds the row's key-share lock under
     # that lock. The re-read may change the lock's key, so it is taken again; a lock already held is taken at no cost.
     def self.archive!(record, appointments:, action:, metadata: {}, &booking_lock)
-      # A savepoint: a deadlock aborts only it, so the request's own transaction can still answer the conflict.
+      # A savepoint: a deadlock rolls back only it, so an enclosing transaction stays usable. The request's own transaction
+      # still rolls back when the conflict propagates as a 409.
       ApplicationRecord.transaction(requires_new: true) do
         booking_lock.call
         record.lock!

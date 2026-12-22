@@ -115,8 +115,8 @@ export function useArchiveFlow({ archive, restore, blockable, onArchived }: Arch
       onError: (error) => {
         const upcoming = upcomingOf(error);
         // Refusals are 422s, which the global error policy leaves to the screen: unless the blocked step explains one,
-        // it is reported here. Any other failure is already reported globally. A refusal that lands after Cancel does
-        // not reopen the dialog.
+        // it is reported here. Any other failure is already reported globally. Cancel waits while archiving, so the id
+        // check only guards a stale answer: one that lands after the dialog moved on or the page was left.
         const reason = upcoming ? null : validationMessage(error, t);
         if (upcoming && !blockable) toast.error(describeError(error, t));
         if (reason !== null) {
