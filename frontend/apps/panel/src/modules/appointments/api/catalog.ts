@@ -119,11 +119,14 @@ export function useServiceQuery(id: string | undefined, { enabled = true } = {})
   });
 }
 
+/** Refreshes the services of the current scope, or of `at` when the change ran in another one. */
 function useInvalidateServices() {
   const queryClient = useQueryClient();
-  const { organizationId, companyId } = useCatalogScope();
-  return () =>
-    queryClient.invalidateQueries({ queryKey: catalogKeys.services(organizationId, companyId) });
+  const { path } = useCatalogScope();
+  return (at: CatalogPlace = { path }) =>
+    queryClient.invalidateQueries({
+      queryKey: catalogKeys.services(at.path.organization_id, at.path.company_id),
+    });
 }
 
 // Form mutations are `silent`: the form shows the failure next to the fields, so the global toast would repeat it.
@@ -140,7 +143,7 @@ export function useCreateService() {
         ),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -160,7 +163,7 @@ export function useUpdateService() {
         ),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -178,14 +181,14 @@ export function useArchiveService() {
       );
       return { path };
     },
-    onSuccess: invalidate,
+    onSuccess: (place) => invalidate(place),
   });
 }
 
 export function useRestoreService() {
   const client = useApiClient();
-  const queryClient = useQueryClient();
   const { path } = useCatalogScope();
+  const invalidate = useInvalidateServices();
   return useMutation({
     mutationFn: ({ id, at = { path } }: RestoreTarget) =>
       unwrap(
@@ -194,10 +197,7 @@ export function useRestoreService() {
           { params: { path: { ...at.path, id }, header: CSRF } },
         ),
       ),
-    onSuccess: (_data, { at = { path } }) =>
-      queryClient.invalidateQueries({
-        queryKey: catalogKeys.services(at.path.organization_id, at.path.company_id),
-      }),
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 

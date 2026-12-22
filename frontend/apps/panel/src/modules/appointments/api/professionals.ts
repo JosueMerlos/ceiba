@@ -158,11 +158,14 @@ export function useProfessionalQuery(id: string | undefined, { enabled = true } 
   });
 }
 
+/** Refreshes the professionals of the current scope, or of `at` when the change ran in another one. */
 function useInvalidateProfessionals() {
   const queryClient = useQueryClient();
-  const { organizationId, companyId } = useCatalogScope();
-  return () =>
-    queryClient.invalidateQueries({ queryKey: professionalKeys.all(organizationId, companyId) });
+  const { path } = useCatalogScope();
+  return (at: CatalogPlace = { path }) =>
+    queryClient.invalidateQueries({
+      queryKey: professionalKeys.all(at.path.organization_id, at.path.company_id),
+    });
 }
 
 // Form mutations are `silent`: the form shows the failure next to the fields, so the global toast would repeat it.
@@ -174,7 +177,7 @@ export function useCreateProfessional() {
     mutationFn: (body: ProfessionalInput) =>
       unwrap(client.POST(`${BASE}/professionals`, { params: { path, header: CSRF }, body })),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -191,7 +194,7 @@ export function useUpdateProfessional() {
         }),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -208,15 +211,15 @@ export function useArchiveProfessional() {
       );
       return { path };
     },
-    onSuccess: invalidate,
+    onSuccess: (place) => invalidate(place),
   });
 }
 
 /** Back from the archive with the `active` it had: a paused professional comes back paused. */
 export function useRestoreProfessional() {
   const client = useApiClient();
-  const queryClient = useQueryClient();
   const { path } = useCatalogScope();
+  const invalidate = useInvalidateProfessionals();
   return useMutation({
     mutationFn: ({ id, at = { path } }: RestoreTarget) =>
       unwrap(
@@ -224,10 +227,7 @@ export function useRestoreProfessional() {
           params: { path: { ...at.path, professional_id: id }, header: CSRF },
         }),
       ),
-    onSuccess: (_data, { at = { path } }) =>
-      queryClient.invalidateQueries({
-        queryKey: professionalKeys.all(at.path.organization_id, at.path.company_id),
-      }),
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 
@@ -245,7 +245,7 @@ export function usePutProfessionalServices() {
         }),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -273,7 +273,7 @@ export function useProfessionalAssignment() {
       if (assign) return unwrap(client.PUT(url, { params }));
       return unwrap(client.DELETE(url, { params }));
     },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 

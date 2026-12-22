@@ -133,12 +133,17 @@ export function useResourceQuery(
   });
 }
 
+/** Refreshes the branch's resources in the current scope, or those of `at` when the change ran in another one. */
 function useInvalidateResources(branchId: string) {
   const queryClient = useQueryClient();
-  const { organizationId, companyId } = useCatalogScope();
-  return () =>
+  const { path } = useCatalogScope();
+  return (at: CatalogPlace = { path, branchId }) =>
     queryClient.invalidateQueries({
-      queryKey: resourceKeys.all(organizationId, companyId, branchId),
+      queryKey: resourceKeys.all(
+        at.path.organization_id,
+        at.path.company_id,
+        at.branchId ?? branchId,
+      ),
     });
 }
 
@@ -155,7 +160,7 @@ export function useCreateResource(branchId: string) {
         }),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -172,7 +177,7 @@ export function useUpdateResource(branchId: string) {
         }),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -189,15 +194,15 @@ export function useArchiveResource(branchId: string) {
       );
       return { path, branchId };
     },
-    onSuccess: invalidate,
+    onSuccess: (place) => invalidate(place),
   });
 }
 
 /** Back from the archive with the `active` it had. */
 export function useRestoreResource(branchId: string) {
   const client = useApiClient();
-  const queryClient = useQueryClient();
   const { path } = useCatalogScope();
+  const invalidate = useInvalidateResources(branchId);
   return useMutation({
     mutationFn: ({ id, at = { path, branchId } }: RestoreTarget) =>
       unwrap(
@@ -208,14 +213,7 @@ export function useRestoreResource(branchId: string) {
           },
         }),
       ),
-    onSuccess: (_data, { at = { path, branchId } }) =>
-      queryClient.invalidateQueries({
-        queryKey: resourceKeys.all(
-          at.path.organization_id,
-          at.path.company_id,
-          at.branchId ?? branchId,
-        ),
-      }),
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 
