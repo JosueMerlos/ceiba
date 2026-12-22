@@ -201,3 +201,29 @@ export function watch(page: Page, { requestFailures = true }: { requestFailures?
   });
   return problems;
 }
+
+/** «Archivar» asks first, in a dialog (a sheet on a phone) whose button names what it archives: this confirms it. */
+export async function confirmArchive(page: Page) {
+  await page.getByRole("button", { name: /^Archivar (servicio|profesional|recurso)$/ }).click();
+}
+
+/**
+ * Creates a branch in the two-step modal and closes it at the hours, so the branch is left without any; ends on its
+ * schedule page. Starts on the branch list.
+ */
+export async function createBranchWithoutHours(page: Page, name: string) {
+  await page.getByRole("button", { name: "Nueva sucursal" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nueva sucursal" });
+  await dialog.getByLabel("Nombre").fill(name);
+  await dialog.getByRole("button", { name: "Crear y seguir con el horario" }).click();
+  await expect(dialog.getByText(/^Paso 2 de 2/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cerrar" }).first().click();
+  await expect(dialog).toHaveCount(0);
+  // The new branch's detail opens over the table: closed, the row's schedule link is reachable.
+  await page
+    .getByRole("complementary", { name })
+    .getByRole("button", { name: "Cerrar el panel" })
+    .click();
+  await page.getByRole("link", { name: `Horario de ${name}`, exact: true }).click();
+  await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);
+}

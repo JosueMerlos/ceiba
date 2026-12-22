@@ -1,6 +1,5 @@
 import { formatMinor, useTranslation } from "@ceiba/i18n";
 import {
-  Badge,
   Button,
   badgeVariants,
   Table,
@@ -13,6 +12,7 @@ import {
 } from "@ceiba/ui";
 import type { ReactNode } from "react";
 import type { Service, VariationIndex } from "../api/catalog";
+import { CatalogStatusBadge } from "./catalog-status-badge";
 
 interface ServicesTableProps {
   services: readonly Service[];
@@ -25,11 +25,6 @@ interface ServicesTableProps {
   onArchive(service: Service): void;
   onRestore(service: Service): void;
 }
-
-const statusOf = (service: Service) =>
-  service.archived_at ? "archived" : service.active ? "active" : "paused";
-
-const BADGE = { active: "default", paused: "muted", archived: "outline" } as const;
 
 type VariedField = "duration_minutes" | "price_minor";
 
@@ -65,7 +60,6 @@ export function ServicesTable({
       </TableHeader>
       <TableBody>
         {services.map((service) => {
-          const status = statusOf(service);
           const varied = (field: VariedField) =>
             branchesWith(variations?.byService, service.id, field);
           const show = () => variations?.onShow(service);
@@ -101,11 +95,11 @@ export function ServicesTable({
                 </VariedValue>
               </TableCell>
               <TableCell>
-                <Badge variant={BADGE[status]}>{t(`catalog.services.status.${status}`)}</Badge>
+                <CatalogStatusBadge entity="services" record={service} />
               </TableCell>
               {canManage ? (
                 <TableCell className="text-right">
-                  {status === "archived" ? (
+                  {service.archived_at ? (
                     <Button
                       type="button"
                       variant="outline"

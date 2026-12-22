@@ -55,6 +55,33 @@ describe("ApiError.fromResponse", () => {
     expect(error.detail).toBeUndefined();
   });
 
+  test("conserva details, el miembro con los datos propios de un error que lo registra", async () => {
+    const error = await ApiError.fromResponse(
+      problemResponse(
+        {
+          type: "urn:ceiba:error:appointments.has_upcoming_appointments",
+          title: "Todavía tiene citas por delante: no se puede archivar",
+          status: 422,
+          code: "appointments.has_upcoming_appointments",
+          instance: "/x",
+          request_id: "r",
+          details: {
+            upcoming_count: 4,
+            next_starts_at: "2026-12-22T15:00:00Z",
+            next_branch_id: "0198f0a0-0000-7000-8000-000000000001",
+          },
+        },
+        422,
+      ),
+    );
+
+    expect(error.details).toEqual({
+      upcoming_count: 4,
+      next_starts_at: "2026-12-22T15:00:00Z",
+      next_branch_id: "0198f0a0-0000-7000-8000-000000000001",
+    });
+  });
+
   test("una respuesta que no es problem+json (p. ej. un 502 del proxy) se convierte en http.<status>", async () => {
     const error = await ApiError.fromResponse(
       problemResponse("<html>Bad gateway</html>", 502, "text/html"),

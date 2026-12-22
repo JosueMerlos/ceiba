@@ -3,10 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   allPages,
   APPOINTMENTS_BASE as BASE,
+  CATALOG_FILTER_QUERY,
   CSRF,
   LIST_PAGE,
   useCatalogScope,
+  type CatalogFilter,
+  type CatalogPlace,
   type CatalogScope,
+  type RestoreTarget,
   type TimeOffInput,
   type WeeklyScheduleInput,
 } from "./shared";
@@ -89,27 +93,57 @@ export function everyResourceTimeOffQuery(
   };
 }
 
-export function useResourcesQuery(branchId: string | undefined) {
+/** One page of the branch's resources. Without a filter, all those not archived (active and paused). */
+export function useResourcesQuery(branchId: string | undefined, filter?: CatalogFilter) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
+  const all = resourceKeys.all(organizationId, companyId, branchId ?? "");
   return useQuery({
-    queryKey: resourceKeys.all(organizationId, companyId, branchId ?? ""),
+    queryKey: filter ? ([...all, "list", filter] as const) : all,
     queryFn: () =>
       unwrap(
         client.GET(`${BASE}/branches/{branch_id}/resources`, {
-          params: { path: { ...path, branch_id: branchId! }, query: LIST_PAGE },
+          params: {
+            path: { ...path, branch_id: branchId! },
+            query: { ...(filter ? CATALOG_FILTER_QUERY[filter] : {}), ...LIST_PAGE },
+          },
         }),
       ),
     enabled: !!branchId,
   });
 }
 
+/** One resource of the branch, whatever its state: for a link to one outside the list's current filter. */
+export function useResourceQuery(
+  branchId: string,
+  id: string | undefined,
+  { enabled = true } = {},
+) {
+  const client = useApiClient();
+  const { organizationId, companyId, path } = useCatalogScope();
+  return useQuery({
+    queryKey: [...resourceKeys.all(organizationId, companyId, branchId), "one", id] as const,
+    queryFn: () =>
+      unwrap(
+        client.GET(`${BASE}/branches/{branch_id}/resources/{resource_id}`, {
+          params: { path: { ...path, branch_id: branchId, resource_id: id! } },
+        }),
+      ),
+    enabled: enabled && id !== undefined,
+  });
+}
+
+/** Refreshes the branch's resources in the current scope, or those of `at` when the change ran in another one. */
 function useInvalidateResources(branchId: string) {
   const queryClient = useQueryClient();
-  const { organizationId, companyId } = useCatalogScope();
-  return () =>
+  const { path } = useCatalogScope();
+  return (at: CatalogPlace = { path, branchId }) =>
     queryClient.invalidateQueries({
-      queryKey: resourceKeys.all(organizationId, companyId, branchId),
+      queryKey: resourceKeys.all(
+        at.path.organization_id,
+        at.path.company_id,
+        at.branchId ?? branchId,
+      ),
     });
 }
 
@@ -126,7 +160,7 @@ export function useCreateResource(branchId: string) {
         }),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -135,15 +169,27 @@ export function useUpdateResource(branchId: string) {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateResources(branchId);
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: ResourcePatch }) =>
+    mutationFn: ({
+      id,
+      body,
+      at = { path, branchId },
+    }: {
+      id: string;
+      body: ResourcePatch;
+      /** The place to send it to when it is not the current scope. */
+      at?: CatalogPlace;
+    }) =>
       unwrap(
         client.PATCH(`${BASE}/branches/{branch_id}/resources/{resource_id}`, {
-          params: { path: { ...path, branch_id: branchId, resource_id: id }, header: CSRF },
+          params: {
+            path: { ...at.path, branch_id: at.branchId ?? branchId, resource_id: id },
+            header: CSRF,
+          },
           body,
         }),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 
@@ -152,13 +198,34 @@ export function useArchiveResource(branchId: string) {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateResources(branchId);
   return useMutation({
-    mutationFn: (id: string) =>
-      unwrap(
+    mutationFn: async (id: string): Promise<CatalogPlace> => {
+      await unwrap(
         client.DELETE(`${BASE}/branches/{branch_id}/resources/{resource_id}`, {
           params: { path: { ...path, branch_id: branchId, resource_id: id }, header: CSRF },
         }),
+      );
+      return { path, branchId };
+    },
+    onSuccess: (place) => invalidate(place),
+  });
+}
+
+/** Back from the archive with the `active` it had. */
+export function useRestoreResource(branchId: string) {
+  const client = useApiClient();
+  const { path } = useCatalogScope();
+  const invalidate = useInvalidateResources(branchId);
+  return useMutation({
+    mutationFn: ({ id, at = { path, branchId } }: RestoreTarget) =>
+      unwrap(
+        client.POST(`${BASE}/branches/{branch_id}/resources/{resource_id}/restore`, {
+          params: {
+            path: { ...at.path, branch_id: at.branchId ?? branchId, resource_id: id },
+            header: CSRF,
+          },
+        }),
       ),
-    onSuccess: invalidate,
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 

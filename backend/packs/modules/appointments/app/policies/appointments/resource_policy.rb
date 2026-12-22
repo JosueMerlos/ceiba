@@ -7,6 +7,7 @@ module Appointments
     def create? = can?("appointments.resource.manage", context_scope(:branch))
     def update? = can?("appointments.resource.manage", context_scope(:branch))
     def destroy? = can?("appointments.resource.manage", context_scope(:branch))
+    def restore? = destroy?
 
     class Scope < Access::BasePolicy::Scope
       def resolve = principal.can?("appointments.resource.read", context_scope(:branch)) ? scope : scope.none

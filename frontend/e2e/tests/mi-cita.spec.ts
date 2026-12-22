@@ -46,9 +46,20 @@ for (const viewport of [
       const firstLink = page.url();
       expect(await horizontalOverflow(page)).toBe(0);
       if (viewport.width >= 1024) {
-        const column = await page.getByTestId("booking-column").boundingBox();
-        expect(column!.width).toBeLessThanOrEqual(760);
-        expect(Math.round(column!.x * 2 + column!.width)).toBe(viewport.width);
+        // Two columns up to 1160 px: the appointment on the left, «Qué puede hacer» fixed on the right.
+        const wide = (await page.getByTestId("booking-wide-page").boundingBox())!;
+        expect(wide.width).toBeLessThanOrEqual(1160);
+        expect(Math.round(wide.x * 2 + wide.width)).toBe(viewport.width);
+        const card = page.getByRole("complementary", { name: "Qué puede hacer" });
+        const side = (await card.boundingBox())!;
+        const date = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+        expect(side.x).toBeGreaterThan(date.x + date.width);
+        expect(await card.evaluate((element) => getComputedStyle(element).position)).toBe("sticky");
+        await expect(card.getByRole("button", { name: "Cambiar día u hora" })).toBeVisible();
+      } else {
+        await expect(page.getByRole("complementary")).toHaveCount(0);
+        const column = (await page.getByTestId("booking-column").boundingBox())!;
+        expect(column.width).toBeLessThanOrEqual(448);
       }
       await shot(page, testInfo, `mi-cita-${viewport.width}-1-ver`);
 
@@ -59,7 +70,9 @@ for (const viewport of [
       if (await nextDay.isVisible()) await nextDay.click();
       const times = page.locator("section[aria-labelledby='manage-h-time'] button[aria-pressed]");
       await times.nth(Math.floor(Math.random() * (await times.count()))).click();
-      await expect(page.getByTestId("manage-footer-status")).toContainText("Nueva:");
+      await expect(page.getByTestId("manage-footer-status")).toContainText(
+        /Nueva:? ?\S+ \d+ \S+ · /,
+      );
       await shot(page, testInfo, `mi-cita-${viewport.width}-2-reprogramar`);
       await page.getByRole("button", { name: "Confirmar el cambio" }).click();
 

@@ -19,6 +19,7 @@ end
 scope path: "organizations/:organization_id/companies/:company_id/appointments" do
   resources :professionals, only: %i[index show create destroy], param: :professional_id, controller: "appointments/professionals"
   patch "professionals/:professional_id", to: "appointments/professionals#update"
+  post "professionals/:professional_id/restore", to: "appointments/professionals#restore"
   put "professionals/:professional_id/services", to: "appointments/professional_services#update"
 
   # Absences of a professional seen from the company: the only way to reach those of one with no branch, which the branch
@@ -55,6 +56,7 @@ scope path: "organizations/:organization_id/companies/:company_id/appointments" 
     get "resources/:resource_id", to: "appointments/resources#show"
     patch "resources/:resource_id", to: "appointments/resources#update"
     delete "resources/:resource_id", to: "appointments/resources#destroy"
+    post "resources/:resource_id/restore", to: "appointments/resources#restore"
 
     get "schedule", to: "appointments/schedules#show", defaults: { owner_kind: "branch" }
     put "schedule", to: "appointments/schedules#update", defaults: { owner_kind: "branch" }

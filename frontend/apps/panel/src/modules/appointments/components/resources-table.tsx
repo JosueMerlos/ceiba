@@ -1,23 +1,16 @@
 import { useTranslation } from "@ceiba/i18n";
-import {
-  Badge,
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@ceiba/ui";
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@ceiba/ui";
 import type { Resource } from "../api/resources";
+import { CatalogStatusBadge } from "./catalog-status-badge";
 
 interface ResourcesTableProps {
   resources: readonly Resource[];
   selectedId: string | null;
-  /** Archiving needs `appointments.resource.manage`; the caller decides. */
+  /** Archiving and restoring need `appointments.resource.manage`; the caller decides. */
   canManage: boolean;
   onSelect(id: string): void;
   onArchive(resource: Resource): void;
+  onRestore(resource: Resource): void;
 }
 
 export function ResourcesTable({
@@ -26,6 +19,7 @@ export function ResourcesTable({
   canManage,
   onSelect,
   onArchive,
+  onRestore,
 }: ResourcesTableProps) {
   const { t } = useTranslation("appointments");
   return (
@@ -59,21 +53,31 @@ export function ResourcesTable({
             </TableCell>
             <TableCell>{t(`catalog.resources.kinds.${resource.kind}`)}</TableCell>
             <TableCell>
-              <Badge variant={resource.active ? "default" : "muted"}>
-                {t(`catalog.resources.status.${resource.active ? "active" : "paused"}`)}
-              </Badge>
+              <CatalogStatusBadge entity="resources" record={resource} />
             </TableCell>
             {canManage ? (
               <TableCell className="text-right">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("catalog.resources.archiveLabel", { name: resource.name })}
-                  onClick={() => onArchive(resource)}
-                >
-                  {t("catalog.resources.archive")}
-                </Button>
+                {resource.archived_at ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={t("catalog.resources.restoreLabel", { name: resource.name })}
+                    onClick={() => onRestore(resource)}
+                  >
+                    {t("catalog.resources.restore")}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("catalog.resources.archiveLabel", { name: resource.name })}
+                    onClick={() => onArchive(resource)}
+                  >
+                    {t("catalog.resources.archive")}
+                  </Button>
+                )}
               </TableCell>
             ) : null}
           </TableRow>

@@ -36,6 +36,8 @@ interface ServicesBackendOptions {
   overrideForbidden?: boolean;
   /** Serves the list in pages of this size with a real cursor (`has_more`/`next_cursor`, `?after=`). */
   pageSize?: number;
+  /** POST restore answers a 500. */
+  restoreFails?: boolean;
 }
 
 /** In-memory services API: lists honor ?archived/?active; every mutation is recorded for assertions. */
@@ -44,6 +46,7 @@ export function servicesBackend({
   overrides = [],
   overrideForbidden = false,
   pageSize,
+  restoreFails = false,
 }: ServicesBackendOptions = {}) {
   const state = {
     services: [...services],
@@ -109,6 +112,12 @@ export function servicesBackend({
       return new HttpResponse(null, { status: 204 });
     }),
     http.post(`${CATALOG}/appointments/services/:id/restore`, ({ params }) => {
+      if (restoreFails) {
+        return HttpResponse.json(
+          { code: "http.500", title: "Error", status: 500 },
+          { status: 500 },
+        );
+      }
       state.restored.push(String(params.id));
       state.services = state.services.map((item) =>
         item.id === params.id ? { ...item, archived_at: null } : item,

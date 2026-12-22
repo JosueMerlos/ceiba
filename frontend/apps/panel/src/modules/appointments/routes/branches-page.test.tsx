@@ -131,29 +131,119 @@ describe("Sucursales", () => {
     expect(screen.queryByRole("button", { name: "Nueva sucursal" })).toBeNull();
   });
 
-  it("AC5: crear una sucursal navega a su horario, que aparece cerrado hasta configurarlo", async () => {
+  it("AC3: «Nueva sucursal» abre el modal de dos pasos: un POST, «Atrás» edita la misma con PATCH y el paso 2 guarda el horario", async () => {
     asManager();
     const backend = branchesBackend();
     const { user, app } = await renderApp({ route: "/branches" });
 
     await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
-    const panel = await screen.findByRole("complementary", { name: "Nueva sucursal" });
-    await user.type(within(panel).getByLabelText("Nombre"), "Granada");
-    await user.click(within(panel).getByRole("button", { name: "Crear sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    expect(form.getAttribute("data-slot")).not.toBe("form-screen");
+    expect(screen.queryByRole("complementary", { name: "Nueva sucursal" })).toBeNull();
+    expect(within(form).getByRole("list", { name: "Pasos" })).toBeTruthy();
+    // The footer says what is missing before it says where the flow stands.
+    expect(within(form).getByText("Falta: el nombre.")).toBeTruthy();
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    expect(within(form).getByText("Paso 1 de 2")).toBeTruthy();
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
 
     await waitFor(() =>
       expect(backend.created).toEqual([{ name: "Granada", time_zone: "America/Managua" }]),
     );
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
+    await user.click(within(form).getByRole("button", { name: "Atrás" }));
+    await within(form).findByText("Paso 1 de 2");
+    await user.clear(within(form).getByLabelText("Nombre"));
+    await user.type(within(form).getByLabelText("Nombre"), "Granada Centro");
+    await user.click(within(form).getByRole("button", { name: "Guardar y seguir con el horario" }));
+    await waitFor(() => expect(backend.patched).toHaveLength(1));
+    expect(backend.patched[0]).toMatchObject({
+      id: "0198f0a0-0000-7000-8000-00000000ab01",
+      body: { name: "Granada Centro" },
+    });
+    expect(backend.created).toHaveLength(1);
+
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
+    await user.click(within(form).getByRole("button", { name: "Lun–vie 9:00 – 6:00" }));
+    expect(within(form).getByText("Paso 2 de 2 · Abre 5 días a la semana")).toBeTruthy();
+    await user.click(within(form).getByRole("button", { name: "Guardar horario" }));
+    await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
+    expect(backend.schedulePuts[0]!.id).toBe("0198f0a0-0000-7000-8000-00000000ab01");
     await waitFor(() =>
       expect(app.router.state.location.pathname).toBe(
-        "/branches/0198f0a0-0000-7000-8000-00000000ab01/schedule",
+        "/branches/0198f0a0-0000-7000-8000-00000000ab01",
       ),
     );
-    expect(
-      await screen.findByRole("heading", {
-        name: "Configure el horario: la sucursal está cerrada hasta entonces",
-      }),
-    ).toBeTruthy();
+  });
+
+  it("en el paso 2, «Copiar el lunes a los días hábiles» copia las horas del lunes de martes a viernes con un clic", async () => {
+    asManager();
+    const backend = branchesBackend();
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
+
+    const copy = within(form).getByRole("button", { name: "Copiar el lunes a los días hábiles" });
+    expect((copy as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(form).getByRole("switch", { name: "Atiende el lunes" }));
+    await within(form).findByText("Paso 2 de 2 · Abre 1 día a la semana");
+    await user.click(copy);
+    await within(form).findByText("Paso 2 de 2 · Abre 5 días a la semana");
+    // The day picker stays for any other choice of days.
+    expect(within(form).getByRole("button", { name: "Copiar el lunes a…" })).toBeTruthy();
+
+    await user.click(within(form).getByRole("button", { name: "Guardar horario" }));
+    await waitFor(() => expect(backend.schedulePuts).toHaveLength(1));
+    const slots = (
+      backend.schedulePuts[0]!.body as {
+        slots: Array<{ weekday: number; starts_at_local: string; ends_at_local: string }>;
+      }
+    ).slots;
+    const monday = slots.find((slot) => slot.weekday === 1)!;
+    expect(slots.map((slot) => slot.weekday)).toEqual([1, 2, 3, 4, 5]);
+    for (const slot of slots) {
+      expect([slot.starts_at_local, slot.ends_at_local]).toEqual([
+        monday.starts_at_local,
+        monday.ends_at_local,
+      ]);
+    }
+  });
+
+  it("cerrar el modal en el paso 2 deja la sucursal creada y «Cerrada: sin horario» en la tabla", async () => {
+    asManager();
+    const backend = branchesBackend();
+    const { user } = await renderApp({ route: "/branches" });
+
+    await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
+    await user.click(within(form).getAllByRole("button", { name: "Cerrar" })[0]!);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Nueva sucursal" })).toBeNull(),
+    );
+    const row = await screen.findByRole("row", { name: /Granada/ });
+    await waitFor(() => expect(within(row).getByText("Cerrada: sin horario")).toBeTruthy());
+    expect(backend.schedulePuts).toEqual([]);
+    expect(backend.created).toHaveLength(1);
+  });
+
+  it("la tabla muestra la dirección de cada sucursal, o «—» si no tiene", async () => {
+    asManager();
+    const backend = branchesBackend();
+    backend.branches = [{ ...centro, address: "Del semáforo de la Rotonda 2 c. al sur" }, norte];
+    await renderApp({ route: "/branches" });
+
+    expect(await screen.findByRole("columnheader", { name: "Dirección" })).toBeTruthy();
+    const centroRow = await screen.findByRole("row", { name: /Sucursal Centro/ });
+    expect(within(centroRow).getByText("Del semáforo de la Rotonda 2 c. al sur")).toBeTruthy();
+    expect(within(screen.getByRole("row", { name: /Sucursal Norte/ })).getByText("—")).toBeTruthy();
   });
 
   it("el formulario de alta propone la zona horaria de la sucursal en contexto", async () => {
@@ -189,11 +279,12 @@ describe("Sucursales", () => {
     const { user, app } = await renderApp({ route: "/branches" });
 
     await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
-    const panel = await screen.findByRole("complementary", { name: "Nueva sucursal" });
-    await user.type(within(panel).getByLabelText("Nombre"), "Centro");
-    await user.click(within(panel).getByRole("button", { name: "Crear sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Centro");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
 
-    expect(await screen.findByText("ya existe una sucursal con ese nombre")).toBeTruthy();
+    expect(await within(form).findByText("ya existe una sucursal con ese nombre")).toBeTruthy();
+    expect(within(form).getByText("Paso 1 de 2")).toBeTruthy();
     expect(app.router.state.location.pathname).toBe("/branches");
   });
 });
@@ -513,24 +604,32 @@ describe("Sucursales en la computadora (1280 px)", () => {
     await screen.findByRole("complementary", { name: "Sucursal Centro" });
     await user.click(screen.getByRole("button", { name: "Nueva sucursal" }));
 
-    expect(await screen.findByRole("complementary", { name: "Nueva sucursal" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Nueva sucursal" })).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "Nueva sucursal" })).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Sucursal Centro" })).toBeNull();
     expect(app.router.state.location.pathname).toBe("/branches");
   });
 
-  it("tras crear, el «Atrás» del navegador desde el horario vuelve a la lista sin reabrir el alta", async () => {
+  it("tras crear, el «Atrás» del navegador desde la sucursal creada vuelve a la lista sin reabrir el alta", async () => {
     editorBackend();
     const { user, app } = await renderApp({ route: "/branches" });
 
     await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
-    const panel = await screen.findByRole("complementary", { name: "Nueva sucursal" });
-    await user.type(within(panel).getByLabelText("Nombre"), "Granada");
-    await user.click(within(panel).getByRole("button", { name: "Crear sucursal" }));
-    await waitFor(() => expect(app.router.state.location.pathname).toMatch(/\/schedule$/));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "Granada");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
+    await within(form).findByText("Paso 2 de 2 · Abre 0 días a la semana");
+    await user.click(within(form).getAllByRole("button", { name: "Cerrar" })[0]!);
+    await waitFor(() =>
+      expect(app.router.state.location.pathname).toBe(
+        "/branches/0198f0a0-0000-7000-8000-00000000ab01",
+      ),
+    );
 
     await app.router.navigate(-1);
     await waitFor(() => expect(app.router.state.location.pathname).toBe("/branches"));
     expect(app.router.state.location.search).toBe("");
+    expect(screen.queryByRole("dialog", { name: "Nueva sucursal" })).toBeNull();
   });
 
   it("la tabla no cambia; el nombre abre la tarjeta flotante y «Editar datos» el modal", async () => {
@@ -554,15 +653,15 @@ describe("Sucursales en la computadora (1280 px)", () => {
     expect(backend.patched[0]!.body).toMatchObject({ name: "Centro Histórico" });
   });
 
-  it("el alta del panel lateral pide dirección y teléfono opcionales", async () => {
+  it("el modal de alta pide dirección y teléfono opcionales", async () => {
     const backend = editorBackend();
     const { user } = await renderApp({ route: "/branches" });
 
     await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
-    const panel = await screen.findByRole("complementary", { name: "Nueva sucursal" });
-    await user.type(within(panel).getByLabelText("Nombre"), "León");
-    await user.type(within(panel).getByLabelText(/^Teléfono/), "+50688887777");
-    await user.click(within(panel).getByRole("button", { name: "Crear sucursal" }));
+    const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
+    await user.type(within(form).getByLabelText("Nombre"), "León");
+    await user.type(within(form).getByLabelText(/^Teléfono/), "+50688887777");
+    await user.click(within(form).getByRole("button", { name: "Crear y seguir con el horario" }));
 
     await waitFor(() =>
       expect(backend.created).toEqual([

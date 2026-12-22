@@ -39,16 +39,21 @@ RSpec.describe "API v1: recursos de una sucursal" do
     get "Lista los recursos no archivados de la sucursal" do
       tags "Recursos"
       description "Exige `appointments.resource.read` en la sucursal. Devuelve los recursos no archivados (activos y pausados) de ESA sucursal, " \
-                  "en orden de creación (el cursor es el id). Paginado por cursor."
+                  "en orden de creación (el cursor es el id). El filtro opcional `active` (`true` o `false`) deja solo los de ese estado; los " \
+                  "archivados no aparecen salvo con `archived=true`, que lista SOLO los archivados. Paginado por cursor."
       produces "application/json", "application/problem+json"
       security [ { cookieAuth: [] } ]
+      parameter name: :active, in: :query, schema: { type: :boolean }, required: false
+      parameter name: :archived, in: :query, schema: { type: :boolean }, required: false,
+                description: "`true` lista SOLO los archivados; `false` (por defecto) solo los no archivados"
       parameter name: :limit, in: :query, schema: { type: :integer, minimum: 1, maximum: 100 }, required: false
       parameter name: :after, in: :query, schema: { type: :string }, required: false
 
       let!(:chair) { resource_in(world.branch_a1, name: "Sillón 1") }
       let!(:paused) { resource_in(world.branch_a1, name: "Sala 1", kind: "room", active: false) }
-      let!(:archived) { resource_in(world.branch_a1, name: "Vieja", archived_at: Time.current) }
+      let!(:archived_resource) { resource_in(world.branch_a1, name: "Vieja", archived_at: Time.current) }
       let!(:sibling) { resource_in(world.branch_a2, name: "Sillón hermano") }
+      let!(:archived_sibling) { resource_in(world.branch_a2, name: "Vieja hermana", archived_at: Time.current) }
 
       response "200", "los recursos no archivados de la sucursal, sin los de otra sucursal" do
         let!(:signed_in) { sign_in(manager) }
@@ -58,6 +63,57 @@ RSpec.describe "API v1: recursos de una sucursal" do
           expect(response.parsed_body["data"].pluck("id")).to eq([ chair.id, paused.id ])
           expect(response.parsed_body["data"].first).to include("name" => "Sillón 1", "kind" => "chair", "branch_id" => world.branch_a1.id, "active" => true, "archived_at" => nil)
         end
+      end
+
+      response "200", "con archived=true solo los archivados de la sucursal (nunca los de otra)" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:archived) { true }
+        schema list_schema
+
+        run_test! do |response|
+          expect(response.parsed_body["data"].pluck("id")).to eq([ archived_resource.id ])
+          expect(response.parsed_body["data"].first["archived_at"]).to be_present
+        end
+      end
+
+      response "200", "con archived=false se comporta como sin el parámetro" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:archived) { false }
+        schema list_schema
+
+        run_test! { |response| expect(response.parsed_body["data"].pluck("id")).to eq([ chair.id, paused.id ]) }
+      end
+
+      response "200", "con active=false solo los pausados" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:active) { false }
+        schema list_schema
+
+        run_test! { |response| expect(response.parsed_body["data"].pluck("id")).to eq([ paused.id ]) }
+      end
+
+      response "200", "con active=true solo los activos" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:active) { true }
+        schema list_schema
+
+        run_test! { |response| expect(response.parsed_body["data"].pluck("id")).to eq([ chair.id ]) }
+      end
+
+      response "400", "archived debe ser true o false" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:archived) { "si" }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("request.bad_request") }
+      end
+
+      response "400", "active debe ser true o false" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:active) { "quizas" }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("request.bad_request") }
       end
 
       %w[branch_manager receptionist professional].each do |role|
@@ -289,7 +345,10 @@ RSpec.describe "API v1: recursos de una sucursal" do
 
     delete "Archiva un recurso" do
       tags "Recursos"
-      description "Exige `appointments.resource.manage` en la sucursal. No borra: lo archiva (`archived_at`) y deja de listarse. Es idempotente."
+      description "Exige `appointments.resource.manage` en la sucursal. No borra: lo archiva (`archived_at`) y deja de listarse. Con citas por " \
+                  "delante (agendadas o confirmadas que aún no terminan) no se archiva: 422 `appointments.has_upcoming_appointments` con `details` " \
+                  "(cuántas, cuándo y dónde es la próxima). Si se cruza con una reserva en curso: 409 `appointments.archive_conflict`, sin archivar; " \
+                  "se reintenta. Es idempotente."
       produces "application/problem+json"
       security [ { cookieAuth: [] } ]
       parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -301,6 +360,37 @@ RSpec.describe "API v1: recursos de una sucursal" do
           expect(response.body).to be_empty
           expect(stored(resource.id)).to be_archived
           expect(audit_events("resource.archived").size).to eq(1)
+        end
+      end
+
+      response "422", "con citas por delante no se archiva: cuántas, cuándo y dónde es la próxima, sin datos de clientes" do
+        let!(:signed_in) { sign_in(branch_manager) }
+        let(:customer) { create_in(world.organization, :customer, company: world.company_a, full_name: "Clienta Reservada", phone_e164: "+50588887777") }
+        let!(:upcoming) do
+          create_in(world.organization, :appointment, professional: create_in(world.organization, :professional, company: world.company_a),
+                                                      branch: world.branch_a1, resource:, customer:, starts_at: (Time.current + 1.day).beginning_of_hour)
+        end
+        schema "$ref" => "#/components/schemas/UpcomingAppointmentsProblem"
+
+        run_test! do |response|
+          expect(response.parsed_body).to include("code" => "appointments.has_upcoming_appointments", "status" => 422)
+          expect(response.parsed_body["details"]).to eq("upcoming_count" => 1, "next_starts_at" => upcoming.starts_at.utc.iso8601,
+                                                        "next_branch_id" => world.branch_a1.id)
+          expect(response.body).not_to include("Clienta", "88887777", customer.id)
+          expect(stored(resource.id)).not_to be_archived
+        end
+      end
+
+      response "409", "una reserva en curso se cruzó con el archivado (`appointments.archive_conflict`): no archiva, se reintenta" do
+        let!(:signed_in) { sign_in(branch_manager) }
+        # The deadlock is the database's answer to two transactions crossing: forced here, it cannot be timed.
+        before { allow(Appointments::BookingLocks).to receive(:resource_kind).and_raise(ActiveRecord::Deadlocked, "deadlock detected") }
+
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body).to include("code" => "appointments.archive_conflict", "status" => 409)
+          expect(stored(resource.id)).not_to be_archived
         end
       end
 
@@ -317,6 +407,104 @@ RSpec.describe "API v1: recursos de una sucursal" do
         schema "$ref" => "#/components/schemas/Problem"
 
         run_test! { expect(stored(sibling_resource.id)).not_to be_archived }
+      end
+    end
+  end
+
+  path "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/resources/{resource_id}/restore" do
+    parameter name: :organization_id, in: :path, schema: { type: :string, format: :uuid }, required: true
+    parameter name: :company_id, in: :path, schema: { type: :string, format: :uuid }, required: true
+    parameter name: :branch_id, in: :path, schema: { type: :string, format: :uuid }, required: true
+    parameter name: :resource_id, in: :path, schema: { type: :string, format: :uuid }, required: true, description: "ID del recurso archivado"
+
+    let!(:resource) { resource_in(world.branch_a1, name: "Sala 1", kind: "room", active: false, archived_at: Time.zone.local(2026, 1, 1)) }
+    let(:resource_id) { resource.id }
+    let(:sibling_resource) { resource_in(world.branch_a2, name: "Sala hermana", archived_at: Time.zone.local(2026, 1, 1)) }
+
+    post "Restaura un recurso archivado" do
+      tags "Recursos"
+      description "Exige `appointments.resource.manage` en la sucursal. Pone `archived_at` en null y el recurso vuelve al listado de la sucursal " \
+                  "con el mismo `id`; el estado `active` no cambia (uno pausado vuelve pausado). Sobre uno vigente no hace nada (200, sin auditoría " \
+                  "nueva). Un recurso de otra sucursal responde 404."
+      produces "application/json", "application/problem+json"
+      security [ { cookieAuth: [] } ]
+      parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
+
+      response "200", "el branch_manager lo restaura en SU sucursal, pausado como estaba, y queda auditado" do
+        let!(:signed_in) { sign_in(branch_manager) }
+        schema single_schema
+
+        run_test! do |restored|
+          expect(restored.parsed_body["data"]).to include("id" => resource.id, "archived_at" => nil, "active" => false)
+          expect(stored(resource.id).archived_at).to be_nil
+          expect(audit_events("resource.restored").map(&:auditable_id)).to eq([ resource.id ])
+          get "/api/v1/organizations/#{organization_id}/companies/#{company_id}/appointments/branches/#{branch_id}/resources?active=false"
+          expect(response.parsed_body["data"].pluck("id")).to eq([ resource.id ])
+        end
+      end
+
+      response "200", "restaurar uno vigente no cambia nada ni audita" do
+        let!(:signed_in) { sign_in(manager) }
+        let!(:resource) { resource_in(world.branch_a1, name: "Sala 1") }
+        schema single_schema
+
+        run_test! do |response|
+          expect(response.parsed_body["data"]).to include("id" => resource.id, "archived_at" => nil)
+          expect(audit_events("resource.restored")).to be_empty
+        end
+      end
+
+      response "401", "sin sesión válida" do
+        let!(:signed_in) { Struct.new(:csrf_token).new("sin-sesion") }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test!
+      end
+
+      %w[receptionist professional].each do |role|
+        response "403", "el #{role} no restaura recursos y sigue archivado" do
+          let!(:signed_in) { sign_in(user_with_role(role, world, branch: world.branch_a1)) }
+          schema "$ref" => "#/components/schemas/Problem"
+
+          run_test! do |response|
+            expect(response.parsed_body["code"]).to eq("access.forbidden")
+            expect(stored(resource.id).archived_at).to be_present
+          end
+        end
+      end
+
+      response "404", "el branch_manager de otra sucursal no restaura un recurso ajeno" do
+        let!(:signed_in) { sign_in(user_with_role("branch_manager", world, branch: world.branch_a2)) }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! { expect(stored(resource.id).archived_at).to be_present }
+      end
+
+      response "404", "un recurso de otra sucursal por la ruta de esta: ni el company_manager lo alcanza" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:resource_id) { sibling_resource.id }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body["code"]).to eq("resource.not_found")
+          expect(stored(sibling_resource.id).archived_at).to be_present
+        end
+      end
+
+      response "404", "un recurso archivado de otra organización no se restaura" do
+        let!(:signed_in) { sign_in(manager) }
+        let(:other_organization) { create(:organization) }
+        let(:outsider) do
+          company = create_in(other_organization, :company)
+          create_in(other_organization, :resource, branch: create_in(other_organization, :branch, company:), archived_at: Time.zone.local(2026, 1, 1))
+        end
+        let(:resource_id) { outsider.id }
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test! do |response|
+          expect(response.parsed_body["code"]).to eq("resource.not_found")
+          expect(with_tenant(other_organization) { Appointments::Resource.find(outsider.id).archived_at }).to be_present
+        end
       end
     end
   end

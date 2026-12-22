@@ -7,7 +7,7 @@ import type { CatalogDetail } from "./catalog-detail-panel";
 
 /**
  * A catalog record over the whole phone screen: Back to the list, the record's avatar, name and one line, its facts as
- * tiles, the same sections as the computer's card, and the single action fixed at the bottom. Whoever only reads sees
+ * tiles, the same sections as the computer's card, and its actions fixed at the bottom. Whoever only reads sees
  * why there is nothing to tap.
  */
 export function CatalogDetailScreen({
@@ -32,7 +32,7 @@ export function CatalogDetailScreen({
   /** A secondary action in the top bar, next to Back (a branch's «Editar datos»). */
   headerAction?: ReactNode;
   details: readonly CatalogDetail[];
-  /** The fixed bottom button (edit, restore); absent for whoever only reads. */
+  /** The fixed bottom buttons (edit and archive, or restore); absent for whoever only reads. */
   action?: ReactNode;
   readOnly: boolean;
   onBack(): void;
@@ -111,7 +111,7 @@ export function CatalogDetailScreen({
         {children}
       </div>
       {action ? (
-        <div className="absolute inset-x-0 bottom-0 border-t border-muted bg-background px-4 py-3 [&>button]:h-[52px] [&>button]:w-full [&>button]:rounded-xl [&>button]:text-base [&>button]:font-bold">
+        <div className="absolute inset-x-0 bottom-0 flex gap-2 border-t border-muted bg-background px-4 py-3 [&>button]:h-[52px] [&>button]:w-full [&>button]:rounded-xl [&>button]:text-base [&>button]:font-bold">
           {action}
         </div>
       ) : null}

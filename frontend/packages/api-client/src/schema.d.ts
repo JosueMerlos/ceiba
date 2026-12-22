@@ -2507,11 +2507,14 @@ export interface paths {
         };
         /**
          * Lista los recursos no archivados de la sucursal
-         * @description Exige `appointments.resource.read` en la sucursal. Devuelve los recursos no archivados (activos y pausados) de ESA sucursal, en orden de creación (el cursor es el id). Paginado por cursor.
+         * @description Exige `appointments.resource.read` en la sucursal. Devuelve los recursos no archivados (activos y pausados) de ESA sucursal, en orden de creación (el cursor es el id). El filtro opcional `active` (`true` o `false`) deja solo los de ese estado; los archivados no aparecen salvo con `archived=true`, que lista SOLO los archivados. Paginado por cursor.
          */
         get: {
             parameters: {
                 query?: {
+                    active?: boolean;
+                    /** @description `true` lista SOLO los archivados; `false` (por defecto) solo los no archivados */
+                    archived?: boolean;
                     limit?: number;
                     after?: string;
                 };
@@ -2535,6 +2538,15 @@ export interface paths {
                             data: components["schemas"]["Resource"][];
                             page: components["schemas"]["PageInfo"];
                         };
+                    };
+                };
+                /** @description active debe ser true o false */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
                 /** @description sin sesión válida */
@@ -2715,7 +2727,7 @@ export interface paths {
         post?: never;
         /**
          * Archiva un recurso
-         * @description Exige `appointments.resource.manage` en la sucursal. No borra: lo archiva (`archived_at`) y deja de listarse. Es idempotente.
+         * @description Exige `appointments.resource.manage` en la sucursal. No borra: lo archiva (`archived_at`) y deja de listarse. Con citas por delante (agendadas o confirmadas que aún no terminan) no se archiva: 422 `appointments.has_upcoming_appointments` con `details` (cuántas, cuándo y dónde es la próxima). Si se cruza con una reserva en curso: 409 `appointments.archive_conflict`, sin archivar; se reintenta. Es idempotente.
          */
         delete: {
             parameters: {
@@ -2758,6 +2770,24 @@ export interface paths {
                     };
                     content: {
                         "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description una reserva en curso se cruzó con el archivado (`appointments.archive_conflict`): no archiva, se reintenta */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description con citas por delante no se archiva: cuántas, cuándo y dónde es la próxima, sin datos de clientes */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["UpcomingAppointmentsProblem"];
                     };
                 };
             };
@@ -2830,6 +2860,89 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/resources/{resource_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+                branch_id: string;
+                /** @description ID del recurso archivado */
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restaura un recurso archivado
+         * @description Exige `appointments.resource.manage` en la sucursal. Pone `archived_at` en null y el recurso vuelve al listado de la sucursal con el mismo `id`; el estado `active` no cambia (uno pausado vuelve pausado). Sobre uno vigente no hace nada (200, sin auditoría nueva). Un recurso de otra sucursal responde 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `csrf_token` de la sesión (login o GET /auth/session) */
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                    /** @description ID del recurso archivado */
+                    resource_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description restaurar uno vigente no cambia nada ni audita */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Resource"];
+                        };
+                    };
+                };
+                /** @description sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description el professional no restaura recursos y sigue archivado */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description un recurso archivado de otra organización no se restaura */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/resources/{resource_id}/schedule": {
@@ -3562,11 +3675,14 @@ export interface paths {
         };
         /**
          * Lista los profesionales no archivados de la empresa
-         * @description Exige `appointments.professional.read` en la empresa (los roles de sucursal con ese permiso lo tienen por `from_descendants`). Devuelve los profesionales no archivados, con las sucursales a las que están asignados y los servicios que prestan; no trae datos de la persona vinculada (solo su `user_id`). Va en orden de creación (el cursor es el id). Paginado por cursor.
+         * @description Exige `appointments.professional.read` en la empresa (los roles de sucursal con ese permiso lo tienen por `from_descendants`). Devuelve los profesionales no archivados, con las sucursales a las que están asignados y los servicios que prestan; no trae datos de la persona vinculada (solo su `user_id`). El filtro opcional `active` (`true` o `false`) deja solo los de ese estado; los archivados no aparecen salvo con `archived=true`, que lista SOLO los archivados. Va en orden de creación (el cursor es el id). Paginado por cursor.
          */
         get: {
             parameters: {
                 query?: {
+                    active?: boolean;
+                    /** @description `true` lista SOLO los archivados; `false` (por defecto) solo los no archivados */
+                    archived?: boolean;
                     limit?: number;
                     after?: string;
                 };
@@ -3589,6 +3705,15 @@ export interface paths {
                             data: components["schemas"]["Professional"][];
                             page: components["schemas"]["PageInfo"];
                         };
+                    };
+                };
+                /** @description active debe ser true o false */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
                 /** @description sin sesión válida */
@@ -3775,7 +3900,7 @@ export interface paths {
         post?: never;
         /**
          * Archiva un profesional
-         * @description Exige `appointments.professional.manage`. No borra: archiva (`archived_at`), conserva sus asignaciones y servicios y deja de aparecer en el listado.
+         * @description Exige `appointments.professional.manage`. No borra: archiva (`archived_at`), conserva sus asignaciones y servicios y deja de aparecer en el listado. Con citas por delante en cualquier sucursal (agendadas o confirmadas que aún no terminan) no se archiva: 422 `appointments.has_upcoming_appointments` con `details` (cuántas, cuándo y dónde es la próxima). Si se cruza con una reserva en curso: 409 `appointments.archive_conflict`, sin archivar; se reintenta. Es idempotente.
          */
         delete: {
             parameters: {
@@ -3817,6 +3942,24 @@ export interface paths {
                     };
                     content: {
                         "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description una reserva en curso se cruzó con el archivado (`appointments.archive_conflict`): no archiva, se reintenta */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description con citas por delante no se archiva: cuántas, cuándo y dónde es la próxima, sin datos de clientes */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["UpcomingAppointmentsProblem"];
                     };
                 };
             };
@@ -3888,6 +4031,96 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/professionals/{professional_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+                /** @description ID del profesional archivado */
+                professional_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restaura un profesional archivado
+         * @description Exige `appointments.professional.manage` en la empresa. Pone `archived_at` en null y el profesional vuelve al listado con el mismo `id`, sus asignaciones y sus servicios; el estado `active` no cambia (uno pausado vuelve pausado). Sobre uno vigente no hace nada (200, sin auditoría nueva). Si su persona ya está vinculada a otro profesional vigente de la empresa, no se restaura: 422 `validation.failed` con `user_id: taken`. Un profesional de otra empresa responde 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `csrf_token` de la sesión (login o GET /auth/session) */
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    /** @description ID del profesional archivado */
+                    professional_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description restaurar uno vigente no cambia nada ni audita */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ProfessionalDetail"];
+                        };
+                    };
+                };
+                /** @description sin sesión válida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description el professional no puede restaurar y el profesional sigue archivado */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description un profesional archivado de otra organización no se restaura */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description su persona ya está en otro profesional vigente de la empresa (`user_id: taken`) y sigue archivado */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/professionals/{professional_id}/services": {
@@ -7682,6 +7915,52 @@ export interface components {
             reason?: string | null;
             /** Format: date-time */
             starts_at: string;
+        };
+        /** @description 422 `appointments.has_upcoming_appointments`: un profesional o recurso con citas por delante (agendadas o confirmadas que aún no terminan, también la que ya empezó sin check-in) no se archiva. `details` dice cuántas, cuándo y dónde es la próxima; nunca datos de los clientes. */
+        UpcomingAppointmentsProblem: {
+            /**
+             * @description Código estable y traducible por el frontend (i18n)
+             * @example resource.not_found
+             */
+            code: string;
+            /** @description Explicación específica, solo cuando el error la define */
+            detail?: string;
+            details: {
+                /**
+                 * Format: uuid
+                 * @description Sucursal de la próxima
+                 */
+                next_branch_id: string;
+                /**
+                 * Format: date-time
+                 * @description Inicio de la próxima, en UTC; puede haber pasado si ya empezó
+                 */
+                next_starts_at: string;
+                /** @description Citas por delante, en todas las sucursales */
+                upcoming_count: number;
+            };
+            /**
+             * @description Ruta de la petición
+             * @example /api/v1/organizations/0198f0a0-0000-7000-8000-000000000000
+             */
+            instance: string;
+            /** @description Mismo valor que la cabecera X-Request-Id; sirve para buscar el detalle en el log */
+            request_id: string;
+            /**
+             * @description Código HTTP, repetido en el cuerpo
+             * @example 404
+             */
+            status: number;
+            /**
+             * @description Resumen legible, en el idioma de la API
+             * @example No se encontró el recurso
+             */
+            title: string;
+            /**
+             * @description URN estable del tipo de problema
+             * @example urn:ceiba:error:resource.not_found
+             */
+            type: string;
         };
         /** @description Persona autenticada. Global: no pertenece a una organización (ADR-0028) */
         User: {

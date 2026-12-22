@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useServicesQuery, type Branch } from "../api/catalog";
 import { professionalOwnerApi } from "../api/owners";
 import type { Professional } from "../api/professionals";
+import { catalogStatusOf } from "../api/shared";
 import { CatalogDetailPanel } from "./catalog-detail-panel";
 import { OwnerBranchReadSections } from "./owner-sections";
 
@@ -41,7 +42,7 @@ export function ProfessionalDetail({
       round
       onClose={onClose}
       footer={footer}
-      subtitle={t(`catalog.professionals.status.${professional.active ? "active" : "paused"}`)}
+      subtitle={t(`catalog.professionals.status.${catalogStatusOf(professional)}`)}
       details={[
         {
           label: t("catalog.professionals.columns.branches"),

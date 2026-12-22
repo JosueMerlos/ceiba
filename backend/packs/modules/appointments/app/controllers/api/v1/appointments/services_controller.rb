@@ -7,6 +7,7 @@ module Api
       class ServicesController < ::Api::BaseController
         include ::Idempotency::Idempotent
         include ::Modules::RequiresModule
+        include CatalogFilters
 
         requires_module :appointments
 
@@ -20,9 +21,7 @@ module Api
         # Listed in creation order (the pagination cursor is the id); `position` is there for the client to arrange them.
         def index
           authorize company_services, :index?, policy_class: ::Appointments::ServicePolicy
-          services = policy_scope(archived_filter ? company_services.archived : company_services.unarchived,
-                                  policy_scope_class: ::Appointments::ServicePolicy::Scope)
-          services = services.where(active: active_filter) unless active_filter.nil?
+          services = policy_scope(filter_by_state(company_services), policy_scope_class: ::Appointments::ServicePolicy::Scope)
           render_page(services, serializer: ::Appointments::ServiceSerializer)
         end
 
@@ -65,24 +64,6 @@ module Api
         def company_id = Current.context.company.id
 
         def company_services = ::Appointments::Service.where(company_id:)
-
-        # nil when absent; anything but "true" or "false" is a 400.
-        def active_filter
-          return @active_filter if defined?(@active_filter)
-
-          raw = params[:active]
-          raise ActionController::BadRequest, "active debe ser true o false" unless raw.nil? || %w[true false].include?(raw)
-
-          @active_filter = raw.nil? ? nil : raw == "true"
-        end
-
-        # false when absent; anything but "true" or "false" is a 400.
-        def archived_filter
-          raw = params[:archived]
-          raise ActionController::BadRequest, "archived debe ser true o false" unless raw.nil? || %w[true false].include?(raw)
-
-          raw == "true"
-        end
 
         def render_service(service, status: :ok)
           render json: { data: ::Appointments::ServiceSerializer.new(service).serializable_hash }, status:

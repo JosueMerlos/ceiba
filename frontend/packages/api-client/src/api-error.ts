@@ -4,6 +4,11 @@ import type { components } from "./schema";
 export type Problem = components["schemas"]["Problem"];
 /** Per-field validation error (`errors[]` of a 422). */
 export type FieldError = components["schemas"]["FieldError"];
+/**
+ * Machine-readable data of one error (`details`), present only on the errors that register it; each one's shape is its own
+ * schema in the contract, so a caller narrows it by `code`.
+ */
+export type ProblemDetails = Readonly<Record<string, unknown>>;
 
 /**
  * API error translated from a problem+json (RFC 9457). The front end decides what to do by `status` and `code` (stable
@@ -25,6 +30,7 @@ export class ApiError extends Error {
     readonly detail?: string,
     readonly type?: string,
     readonly instance?: string,
+    readonly details?: ProblemDetails,
   ) {
     super(title);
   }
@@ -40,6 +46,7 @@ export class ApiError extends Error {
         body.detail,
         body.type,
         body.instance,
+        isDetails(body.details) ? body.details : undefined,
       );
     }
     return new ApiError(
@@ -59,7 +66,11 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError;
 }
 
-type ProblemBody = Problem & { errors?: FieldError[] };
+type ProblemBody = Problem & { errors?: FieldError[]; details?: unknown };
+
+function isDetails(value: unknown): value is ProblemDetails {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function isProblem(body: unknown): body is ProblemBody {
   if (typeof body !== "object" || body === null) return false;

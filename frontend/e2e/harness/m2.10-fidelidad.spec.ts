@@ -11,7 +11,14 @@ import {
   startBooking,
   uniquePhone,
 } from "../tests/agenda-helpers";
-import { brandSession, horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
+import {
+  brandSession,
+  confirmArchive,
+  horizontalOverflow,
+  shot,
+  signIn,
+  watch,
+} from "../tests/helpers";
 import {
   blocks,
   closeWeek,
@@ -175,7 +182,10 @@ test.afterAll(async ({ browser }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Profesionales" })).toBeVisible();
   const archive = page.getByRole("button", { name: `Archivar ${professionalName}` });
   await archive.waitFor({ timeout: 5_000 }).then(
-    () => archive.click(),
+    async () => {
+      await archive.click();
+      await confirmArchive(page);
+    },
     () => undefined,
   );
   await expect(page.getByRole("button", { name: `Ver ${professionalName}` })).toHaveCount(0);

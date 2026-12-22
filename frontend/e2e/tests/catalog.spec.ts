@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signIn } from "./helpers";
+import { confirmArchive, createBranchWithoutHours, shot, signIn } from "./helpers";
 
 // Catalog flows against the real environment. Unlike the read-only specs, this one CREATES data (a service, a
 // professional and a branch) and archives what it can: a branch cannot be deleted, so it carries a timestamped name.
@@ -71,16 +71,9 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
         page.getByRole("row").filter({ hasText: professionalName }).getByText("1 servicio"),
       ).toBeVisible();
 
-      // Branch: a new one lands on its (empty) schedule, where hours are added.
+      // Branch: one created without hours shows its (empty) schedule closed, where hours are added.
       await nav(page).getByRole("link", { name: "Sucursales" }).click();
-      await page.getByRole("button", { name: "Nueva sucursal" }).click();
-      await page
-        .getByRole("complementary", { name: "Nueva sucursal" })
-        .getByLabel("Nombre")
-        .fill(branchName);
-      await page.getByRole("button", { name: "Crear sucursal" }).click();
-
-      await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);
+      await createBranchWithoutHours(page, branchName);
       await expect(
         page.getByRole("heading", { level: 1, name: "Horario de atención" }),
       ).toBeVisible();
@@ -107,7 +100,10 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
         name: `Archivar ${professionalName}`,
       });
       await archiveProfessional.waitFor({ timeout: 5_000 }).then(
-        () => archiveProfessional.click(),
+        async () => {
+          await archiveProfessional.click();
+          await confirmArchive(page);
+        },
         () => undefined,
       );
       await expect(page.getByRole("button", { name: `Ver ${professionalName}` })).toHaveCount(0);
@@ -115,6 +111,7 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
       await nav(page).getByRole("link", { name: "Servicios" }).click();
       const archiveService = page.getByRole("button", { name: `Archivar ${serviceName}` });
       await archiveService.click();
+      await confirmArchive(page);
       await expect(page.getByRole("button", { name: `Ver ${serviceName}` })).toHaveCount(0);
     }
   });

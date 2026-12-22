@@ -2,8 +2,8 @@ export { cn } from "./lib/cn";
 export { Button, buttonVariants } from "./components/button";
 export type { ButtonProps } from "./components/button";
 export { CeibaMark } from "./components/ceiba-mark";
-export { ConfirmDialog } from "./components/alert-dialog";
-export type { ConfirmDialogProps } from "./components/alert-dialog";
+export { ActionDialog, ConfirmDialog } from "./components/alert-dialog";
+export type { ActionDialogProps, ConfirmDialogProps } from "./components/alert-dialog";
 export { ColorField } from "./components/color-field";
 export type { ColorFieldProps } from "./components/color-field";
 export {
@@ -43,8 +43,12 @@ export {
   FormMessage,
   useFormField,
 } from "./components/form";
-export { BottomSheet, ConfirmSheet } from "./components/bottom-sheet";
-export type { BottomSheetProps, ConfirmSheetProps } from "./components/bottom-sheet";
+export { ActionSheet, BottomSheet, ConfirmSheet } from "./components/bottom-sheet";
+export type {
+  ActionSheetProps,
+  BottomSheetProps,
+  ConfirmSheetProps,
+} from "./components/bottom-sheet";
 export { FormDialog } from "./components/form-dialog";
 export { FormScreen } from "./components/form-screen";
 export type { FormScreenLabels, FormScreenProps } from "./components/form-screen";

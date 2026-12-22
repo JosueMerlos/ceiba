@@ -34,6 +34,7 @@ export function BranchesTable({
       <TableHeader>
         <TableRow className="border-b">
           <TableHead>{t("catalog.branches.columns.name")}</TableHead>
+          <TableHead>{t("catalog.branches.columns.address")}</TableHead>
           <TableHead>{t("catalog.branches.columns.timeZone")}</TableHead>
           <TableHead>{t("catalog.branches.columns.schedule")}</TableHead>
           <TableHead className="text-right">
@@ -59,6 +60,9 @@ export function BranchesTable({
                 >
                   {branch.name}
                 </button>
+              </TableCell>
+              <TableCell className="max-w-[320px] text-muted-foreground">
+                {branch.address ? <span className="line-clamp-2">{branch.address}</span> : "—"}
               </TableCell>
               <TableCell className="text-muted-foreground">{branch.time_zone}</TableCell>
               <TableCell>

@@ -19,9 +19,10 @@ import {
   serviceOverride,
 } from "../../../test/fixtures";
 import { renderApp } from "../../../test/render-app";
+import { toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
 import { server, signedInBackend } from "../../../test/server";
-import { staffBackend } from "../../../test/staff-backend";
+import { staffBackend, upcomingProblem } from "../../../test/staff-backend";
 
 const corte = service("s1", "Corte clásico", { duration_minutes: 30, price_minor: 20000 });
 const tinte = service("s2", "Tinte", { active: false });
@@ -46,6 +47,8 @@ async function openServices() {
 }
 
 describe("Servicios", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("sin servicios muestra 'Agregue su primer servicio' y la acción abre el modal de alta", async () => {
     asManager();
     servicesBackend();
@@ -170,9 +173,99 @@ describe("Servicios", () => {
 
     await user.click(screen.getByRole("button", { name: "Activos" }));
     await user.click(await screen.findByRole("button", { name: "Archivar Corte clásico" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar servicio" }));
 
     await waitFor(() => expect(backend.archived).toEqual(["s1"]));
     await waitFor(() => expect(screen.queryByText("Corte clásico")).toBeNull());
+  });
+
+  it("«Archivar» no llama a la API hasta confirmar y «Cancelar» no archiva", async () => {
+    asManager();
+    const backend = servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Corte clásico" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
+    expect(backend.archived).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(backend.archived).toEqual([]);
+    expect(screen.getByRole("row", { name: /Corte clásico/ })).toBeTruthy();
+  });
+
+  it("un servicio no tiene paso bloqueado: si la API rechazara el archivado por citas, avisa y no ofrece pausarlo", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    server.use(
+      http.delete(`${CATALOG}/appointments/services/:id`, () =>
+        HttpResponse.json(
+          upcomingProblem({
+            upcoming_count: 2,
+            next_starts_at: "2026-11-20T15:00:00.000Z",
+            next_branch_id: ids.branchA,
+          }),
+          { status: 422 },
+        ),
+      ),
+    );
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Corte clásico" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar servicio" }));
+
+    expect(
+      await screen.findByText("Ocurrió un problema. Intente de nuevo en unos minutos."),
+    ).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Pausar ahora" })).toBeNull();
+  });
+
+  it("confirmar archiva y «Deshacer» del aviso lo restaura", async () => {
+    asManager();
+    const backend = servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Corte clásico" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar servicio" }));
+    await waitFor(() => expect(backend.archived).toEqual(["s1"]));
+    await user.click(await toastAction("Corte clásico se archivó.", "Deshacer"));
+    await waitFor(() => expect(backend.restored).toEqual(["s1"]));
+    expect(await screen.findByRole("row", { name: /Corte clásico/ })).toBeTruthy();
+  });
+
+  it("si «Deshacer» falla, avisa una vez y el servicio sigue en «Archivados»", async () => {
+    asManager();
+    servicesBackend({ services: [corte], restoreFails: true });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Archivar Corte clásico" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
+    await user.click(within(dialog).getByRole("button", { name: "Archivar servicio" }));
+    await user.click(await toastAction("Corte clásico se archivó.", "Deshacer"));
+
+    expect(
+      await screen.findAllByText("Ocurrió un problema. Intente de nuevo en unos minutos."),
+    ).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Archivados" }));
+    expect(await screen.findByRole("row", { name: /Corte clásico/ })).toBeTruthy();
+  });
+
+  it("en el celular «Archivar» está en el pie del detalle y abre la hoja inferior", async () => {
+    phoneScreen();
+    asManager();
+    const backend = servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    await screen.findByRole("heading", { level: 1, name: "Corte clásico" });
+    await user.click(screen.getByRole("button", { name: "Archivar" }));
+    const sheet = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
+    expect(sheet.getAttribute("data-slot")).toBe("action-sheet");
+    await user.click(within(sheet).getByRole("button", { name: "Archivar servicio" }));
+    await waitFor(() => expect(backend.archived).toEqual(["s1"]));
   });
 
   it("la tarjeta de detalle empieza bajo el encabezado de la página, sin tapar «Nuevo servicio»", async () => {

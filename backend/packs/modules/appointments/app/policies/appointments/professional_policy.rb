@@ -8,6 +8,7 @@ module Appointments
     def create? = can?("appointments.professional.manage", context_scope(:company))
     def update? = can?("appointments.professional.manage", context_scope(:company))
     def destroy? = can?("appointments.professional.manage", context_scope(:company))
+    def restore? = destroy?
     # The contact is personal data: only who manages the company's professionals reads it.
     def contact? = can?("appointments.professional.manage", context_scope(:company))
 

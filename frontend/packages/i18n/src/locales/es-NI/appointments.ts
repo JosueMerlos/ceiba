@@ -282,6 +282,43 @@ export const appointments = {
       readOnlyNotice: "Solo lectura: quien administra la empresa puede cambiarlo.",
       noMatches: "Ningún {{one}} coincide con la búsqueda.",
     },
+    statusFilters: { active: "Activos", paused: "Pausados", archived: "Archivados" },
+    archive: {
+      archivedNote:
+        "Los archivados no aparecen en la agenda ni en la reserva en línea. Al restaurar, vuelven con el estado que tenían: activos o pausados.",
+      restored: "{{name}} volvió a «{{filter}}».",
+      archived: "{{name}} se archivó.",
+      paused: "{{name}} quedó pausado.",
+      resumed: "{{name}} volvió a «Activos».",
+      undo: "Deshacer",
+      cancel: "Cancelar",
+      restoreHint: "Puede restaurarlo desde «Archivados».",
+      restoreRefused: "{{name}} no se pudo restaurar: {{reason}}",
+      restoreRefusedUserTaken:
+        "{{name}} no se pudo restaurar: la persona vinculada ya tiene otro profesional vigente en la empresa.",
+      archiveRefused: "{{name}} no se pudo archivar: {{reason}}",
+    },
+    archiveBlocked: {
+      professionals: {
+        title: "Todavía no se puede archivar a {{name}}",
+        count_one:
+          "Tiene {{count}} cita agendada desde hoy. Reasígnela o cancélela en la agenda y luego podrá archivarlo.",
+        count_other:
+          "Tiene {{count}} citas agendadas desde hoy. Reasígnelas o cancélelas en la agenda y luego podrá archivarlo.",
+      },
+      resources: {
+        title: "Todavía no se puede archivar {{name}}",
+        count_one:
+          "Lo usa {{count}} cita agendada desde hoy. Reasígnela o cancélela en la agenda y luego podrá archivarlo.",
+        count_other:
+          "Lo usan {{count}} citas agendadas desde hoy. Reasígnelas o cancélelas en la agenda y luego podrá archivarlo.",
+      },
+      pauseHint:
+        "Mientras tanto, pausarlo evita citas nuevas: deja de ofrecerse en la agenda y en la reserva en línea, y sus citas actuales siguen en pie.",
+      seeAgenda: "Ver sus citas en la agenda",
+      pauseNow: "Pausar ahora",
+      alreadyPaused: "Ya está pausado: no recibe citas nuevas y sus citas actuales siguen en pie.",
+    },
     branchScope: {
       resources: "los recursos de una sucursal",
       agenda: "la agenda de una sucursal",
@@ -296,7 +333,6 @@ export const appointments = {
       one: "servicio",
       search: "Buscar un servicio",
       filtersLabel: "Estado de los servicios",
-      filters: { active: "Activos", paused: "Pausados", archived: "Archivados" },
       empty: {
         title: "Agregue su primer servicio",
         description:
@@ -326,8 +362,12 @@ export const appointments = {
       restore: "Restaurar",
       archiveLabel: "Archivar {{name}}",
       restoreLabel: "Restaurar {{name}}",
-      archived: "Servicio archivado.",
-      restored: "Servicio restaurado.",
+      archiveConfirm: {
+        title: "¿Archivar {{name}}?",
+        effect: "Deja de ofrecerse en la agenda y en la reserva en línea.",
+        history: "Su historial se guarda.",
+        confirm: "Archivar servicio",
+      },
       actionError: "No se pudo completar la acción sobre el servicio.",
       panelNewTitle: "Nuevo servicio",
       selectLabel: "Ver {{name}}",
@@ -479,6 +519,7 @@ export const appointments = {
         newHint: "Sin horario la sucursal no recibe citas. Empiece con un atajo y ajuste cada día.",
         preset: "Lun–vie 9:00 – 6:00",
         copyMonday: "Copiar el lunes a…",
+        copyWorkweek: "Copiar el lunes a los días hábiles",
         copyTitle: "Copiar el lunes a",
         copy: "Copiar",
         total_one: "{{count}} día · {{hours}} h por semana",
@@ -555,7 +596,12 @@ export const appointments = {
       title: "Sucursales",
       description: "Los locales de su empresa y su horario de atención.",
       new: "Nueva sucursal",
-      columns: { name: "Sucursal", timeZone: "Zona horaria", schedule: "Horario" },
+      columns: {
+        name: "Sucursal",
+        address: "Dirección",
+        timeZone: "Zona horaria",
+        schedule: "Horario",
+      },
       scheduleStatus: { configured: "Con horario", closed: "Cerrada: sin horario" },
       scheduleLink: "Horario",
       scheduleLinkLabel: "Horario de {{name}}",
@@ -563,7 +609,6 @@ export const appointments = {
         title: "Aún no hay sucursales",
         description: "Cree la primera sucursal y configure su horario para empezar a reservar.",
       },
-      panelNewTitle: "Nueva sucursal",
       viewLabel: "Ver {{name}}",
       card: {
         open: "Abierta",
@@ -607,6 +652,9 @@ export const appointments = {
         createAndContinue: "Crear y seguir con el horario",
         saveAndContinue: "Guardar y seguir con el horario",
         saveSchedule: "Guardar horario",
+        missingName: "Falta: el nombre.",
+        opens_one: "{{step}} · Abre {{count}} día a la semana",
+        opens_other: "{{step}} · Abre {{count}} días a la semana",
         created: "Sucursal creada.",
         updated: "Datos guardados.",
         scheduleSaved: "Horario guardado.",
@@ -656,10 +704,27 @@ export const appointments = {
       noBranches: "Sin sucursal",
       servicesCount_one: "{{count}} servicio",
       servicesCount_other: "{{count}} servicios",
-      status: { active: "Activo", paused: "Pausado" },
+      filtersLabel: "Estado de los profesionales",
+      emptyPaused: {
+        title: "No hay profesionales pausados",
+        description:
+          "Pausar oculta temporalmente a un profesional sin perder su configuración; se hace desde su detalle.",
+      },
+      emptyArchived: {
+        title: "No hay profesionales archivados",
+        description: "Los profesionales que archive aparecerán aquí y podrá restaurarlos.",
+      },
+      status: { active: "Activo", paused: "Pausado", archived: "Archivado" },
       archive: "Archivar",
       archiveLabel: "Archivar {{name}}",
-      archived: "Profesional archivado.",
+      restore: "Restaurar",
+      restoreLabel: "Restaurar {{name}}",
+      archiveConfirm: {
+        title: "¿Archivar a {{name}}?",
+        effect: "Deja de aparecer en la agenda y en la reserva en línea.",
+        history: "Solo se archiva si no tiene citas agendadas desde hoy. Su historial se guarda.",
+        confirm: "Archivar profesional",
+      },
       viewLabel: "Ver {{name}}",
       edit: "Editar profesional",
       updated: "Profesional actualizado.",
@@ -730,10 +795,27 @@ export const appointments = {
       },
       columns: { name: "Recurso", kind: "Tipo", status: "Estado", actions: "Acciones" },
       kinds: { chair: "Sillón", room: "Sala", equipment: "Equipo" },
-      status: { active: "Activo", paused: "Pausado" },
+      filtersLabel: "Estado de los recursos",
+      emptyPaused: {
+        title: "No hay recursos pausados",
+        description:
+          "Pausar deja de asignar un recurso a citas nuevas sin perder su configuración; se hace desde su detalle.",
+      },
+      emptyArchived: {
+        title: "No hay recursos archivados",
+        description: "Los recursos que archive aparecerán aquí y podrá restaurarlos.",
+      },
+      status: { active: "Activo", paused: "Pausado", archived: "Archivado" },
       archive: "Archivar",
       archiveLabel: "Archivar {{name}}",
-      archived: "Recurso archivado.",
+      restore: "Restaurar",
+      restoreLabel: "Restaurar {{name}}",
+      archiveConfirm: {
+        title: "¿Archivar {{name}}?",
+        effect: "Deja de usarse para citas nuevas en {{branch}}.",
+        history: "Solo se archiva si ninguna cita agendada desde hoy lo usa.",
+        confirm: "Archivar recurso",
+      },
       panelNewTitle: "Nuevo recurso",
       selectLabel: "Ver {{name}}",
       edit: "Editar recurso",

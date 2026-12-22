@@ -1,6 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive, Dialog as DialogPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
+import { useFocusOnChange } from "../lib/use-focus-on-change";
 import { buttonVariants } from "./button";
 
 const OVERLAY =
@@ -97,5 +98,72 @@ function ConfirmSheet({
   );
 }
 
-export { BottomSheet, ConfirmSheet };
-export type { BottomSheetProps, ConfirmSheetProps };
+interface ActionSheetProps {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  title: ReactNode;
+  description: ReactNode;
+  cancelLabel: string;
+  /** The answers besides Cancel, first at thumb reach; each decides when the sheet closes. */
+  actions: ReactNode;
+  /** An answer is in flight: Cancel, Escape and dismissing wait for it, so its outcome is never lost behind a closed dialog. */
+  busy?: boolean;
+  /** What the dialog is asking now; when it changes while open, focus moves to the new title. */
+  step?: string;
+}
+
+/** ActionDialog's phone form: the answers stack full width from the bottom, Cancel last. */
+function ActionSheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  cancelLabel,
+  actions,
+  busy = false,
+  step,
+}: ActionSheetProps) {
+  const titleRef = useFocusOnChange<HTMLHeadingElement>(step, open);
+  return (
+    <AlertDialogPrimitive.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !busy) onOpenChange(next);
+      }}
+    >
+      <AlertDialogPrimitive.Portal>
+        <AlertDialogPrimitive.Overlay className={OVERLAY} />
+        <AlertDialogPrimitive.Content
+          data-slot="action-sheet"
+          onEscapeKeyDown={(event) => {
+            if (busy) event.preventDefault();
+          }}
+          className={SHEET}
+        >
+          <AlertDialogPrimitive.Title
+            ref={titleRef}
+            tabIndex={-1}
+            className={cn(TITLE, "outline-none")}
+          >
+            {title}
+          </AlertDialogPrimitive.Title>
+          <AlertDialogPrimitive.Description asChild>
+            <div className="text-foreground/85">{description}</div>
+          </AlertDialogPrimitive.Description>
+          <div className="grid gap-2 pt-1 [&>button]:h-[52px] [&>button]:w-full [&>button]:rounded-xl [&>button]:text-base [&>button]:font-bold">
+            {actions}
+          </div>
+          <AlertDialogPrimitive.Cancel
+            disabled={busy}
+            className={cn(buttonVariants({ variant: "outline" }), ACTION, "font-semibold")}
+          >
+            {cancelLabel}
+          </AlertDialogPrimitive.Cancel>
+        </AlertDialogPrimitive.Content>
+      </AlertDialogPrimitive.Portal>
+    </AlertDialogPrimitive.Root>
+  );
+}
+
+export { ActionSheet, BottomSheet, ConfirmSheet };
+export type { ActionSheetProps, BottomSheetProps, ConfirmSheetProps };

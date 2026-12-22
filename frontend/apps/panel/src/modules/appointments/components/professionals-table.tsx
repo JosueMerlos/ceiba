@@ -1,25 +1,18 @@
 import { useTranslation } from "@ceiba/i18n";
-import {
-  Badge,
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@ceiba/ui";
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@ceiba/ui";
 import type { Professional } from "../api/professionals";
+import { CatalogStatusBadge } from "./catalog-status-badge";
 
 interface ProfessionalsTableProps {
   professionals: readonly Professional[];
   /** Id -> name of the branches the user can see; an unknown id (a branch the user does not read) is not shown. */
   branchNames: ReadonlyMap<string, string>;
   selectedId: string | null;
-  /** Archiving needs `appointments.professional.manage`; the caller decides. */
+  /** Archiving and restoring need `appointments.professional.manage`; the caller decides. */
   canManage: boolean;
   onSelect(id: string): void;
   onArchive(professional: Professional): void;
+  onRestore(professional: Professional): void;
 }
 
 export function ProfessionalsTable({
@@ -29,6 +22,7 @@ export function ProfessionalsTable({
   canManage,
   onSelect,
   onArchive,
+  onRestore,
 }: ProfessionalsTableProps) {
   const { t } = useTranslation("appointments");
   return (
@@ -82,23 +76,35 @@ export function ProfessionalsTable({
                 })}
               </TableCell>
               <TableCell>
-                <Badge variant={professional.active ? "default" : "muted"}>
-                  {t(`catalog.professionals.status.${professional.active ? "active" : "paused"}`)}
-                </Badge>
+                <CatalogStatusBadge entity="professionals" record={professional} />
               </TableCell>
               {canManage ? (
                 <TableCell className="text-right">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("catalog.professionals.archiveLabel", {
-                      name: professional.display_name,
-                    })}
-                    onClick={() => onArchive(professional)}
-                  >
-                    {t("catalog.professionals.archive")}
-                  </Button>
+                  {professional.archived_at ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("catalog.professionals.restoreLabel", {
+                        name: professional.display_name,
+                      })}
+                      onClick={() => onRestore(professional)}
+                    >
+                      {t("catalog.professionals.restore")}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={t("catalog.professionals.archiveLabel", {
+                        name: professional.display_name,
+                      })}
+                      onClick={() => onArchive(professional)}
+                    >
+                      {t("catalog.professionals.archive")}
+                    </Button>
+                  )}
                 </TableCell>
               ) : null}
             </TableRow>

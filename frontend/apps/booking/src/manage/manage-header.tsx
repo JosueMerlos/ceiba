@@ -1,4 +1,5 @@
 import { useTranslation } from "@ceiba/i18n";
+import type { ReactNode } from "react";
 import { CompanyLogo } from "../booking/company-logo";
 import { BackIcon } from "../booking/icons";
 import type { BookingPage } from "../flow/model";
@@ -13,10 +14,13 @@ export function ManageHeader({
   context,
   subtitle,
   onBack,
+  action,
 }: {
   context: ManageContext;
   subtitle: string;
   onBack?: () => void;
+  /** On a computer, at the end of the bar: «Reservar otra cita». */
+  action?: ReactNode;
 }) {
   const { t } = useTranslation("booking");
   const { page, slug } = context;
@@ -51,6 +55,7 @@ export function ManageHeader({
           <span className="text-[13px] text-muted-foreground">{subtitle}</span>
         </span>
       </div>
+      {action}
     </header>
   );
 }

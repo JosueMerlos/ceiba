@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
+import {
+  confirmArchive,
+  createBranchWithoutHours,
+  horizontalOverflow,
+  shot,
+  signIn,
+  watch,
+} from "../tests/helpers";
 
 // UI QA smoke for the catalog panel (services are created in a modal since the catalog moved to modals; on a phone, over
 // the whole screen). It complements tests/catalog.spec.ts (AC1/AC2/AC6) with AC3, AC4, AC5, the shell
@@ -35,18 +42,13 @@ test.describe.configure({ mode: "serial" });
 
 let branchScheduleUrl = "";
 
-test("AC5: crear una sucursal aterriza en su horario con el estado vacío de cerrada", async ({
+test("AC5: una sucursal creada sin horario muestra en su horario el estado vacío de cerrada", async ({
   page,
 }, testInfo) => {
   const problems = watch(page);
   await signIn(page, COMPANY_MANAGER);
   await nav(page).getByRole("link", { name: "Sucursales" }).click();
-  await page.getByRole("button", { name: "Nueva sucursal" }).click();
-  const panel = page.getByRole("complementary", { name: "Nueva sucursal" });
-  await panel.getByLabel("Nombre").fill(branchName);
-  await panel.getByRole("button", { name: "Crear sucursal" }).click();
-
-  await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);
+  await createBranchWithoutHours(page, branchName);
   branchScheduleUrl = new URL(page.url()).pathname;
   await expect(page.getByRole("heading", { level: 1, name: "Horario de atención" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Ruta" })).toContainText(branchName);
@@ -119,6 +121,7 @@ test("AC4: un servicio archivado sale de Activos y se restaura desde Archivados"
   await createService(page, serviceName);
   try {
     await page.getByRole("button", { name: `Archivar ${serviceName}` }).click();
+    await confirmArchive(page);
     await expect(page.getByRole("button", { name: `Ver ${serviceName}` })).toHaveCount(0);
 
     const filters = page.getByRole("group", { name: "Estado de los servicios" });
@@ -138,7 +141,10 @@ test("AC4: un servicio archivado sale de Activos y se restaura desde Archivados"
       .getByRole("button", { name: "Activos" })
       .click();
     const archive = page.getByRole("button", { name: `Archivar ${serviceName}` });
-    if (await archive.isVisible().catch(() => false)) await archive.click();
+    if (await archive.isVisible().catch(() => false)) {
+      await archive.click();
+      await confirmArchive(page);
+    }
     await expect(page.getByRole("button", { name: `Ver ${serviceName}` })).toHaveCount(0);
   }
   expect(problems).toEqual([]);

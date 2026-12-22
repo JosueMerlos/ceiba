@@ -3,10 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   allPages,
   APPOINTMENTS_BASE as BASE,
+  CATALOG_FILTER_QUERY,
   CSRF,
   LIST_PAGE,
   useCatalogScope,
+  type CatalogFilter,
+  type CatalogPlace,
   type CatalogScope,
+  type RestoreTarget,
   type TimeOffInput,
   type WeeklyScheduleInput,
 } from "./shared";
@@ -115,19 +119,31 @@ export function useEveryProfessionalQuery({ enabled = true } = {}) {
   return useQuery({ ...everyProfessionalQuery(client, scope), enabled, throwOnError: false });
 }
 
-export function useProfessionalsQuery({ enabled = true } = {}) {
+/** One page of the team. Without a filter, everyone not archived (active and paused), as the API lists by default. */
+export function useProfessionalsQuery({
+  enabled = true,
+  filter,
+}: { enabled?: boolean; filter?: CatalogFilter } = {}) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
+  const all = professionalKeys.all(organizationId, companyId);
   return useQuery({
-    queryKey: professionalKeys.all(organizationId, companyId),
+    queryKey: filter ? ([...all, "list", filter] as const) : all,
     queryFn: () =>
-      unwrap(client.GET(`${BASE}/professionals`, { params: { path, query: LIST_PAGE } })),
+      unwrap(
+        client.GET(`${BASE}/professionals`, {
+          params: {
+            path,
+            query: { ...(filter ? CATALOG_FILTER_QUERY[filter] : {}), ...LIST_PAGE },
+          },
+        }),
+      ),
     enabled,
   });
 }
 
 /** The company's record of one professional, with the contact (null unless the caller manages professionals). */
-export function useProfessionalQuery(id: string, { enabled = true } = {}) {
+export function useProfessionalQuery(id: string | undefined, { enabled = true } = {}) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
   return useQuery({
@@ -135,18 +151,21 @@ export function useProfessionalQuery(id: string, { enabled = true } = {}) {
     queryFn: () =>
       unwrap(
         client.GET(`${BASE}/professionals/{professional_id}`, {
-          params: { path: { ...path, professional_id: id } },
+          params: { path: { ...path, professional_id: id! } },
         }),
       ),
-    enabled,
+    enabled: enabled && id !== undefined,
   });
 }
 
+/** Refreshes the professionals of the current scope, or of `at` when the change ran in another one. */
 function useInvalidateProfessionals() {
   const queryClient = useQueryClient();
-  const { organizationId, companyId } = useCatalogScope();
-  return () =>
-    queryClient.invalidateQueries({ queryKey: professionalKeys.all(organizationId, companyId) });
+  const { path } = useCatalogScope();
+  return (at: CatalogPlace = { path }) =>
+    queryClient.invalidateQueries({
+      queryKey: professionalKeys.all(at.path.organization_id, at.path.company_id),
+    });
 }
 
 // Form mutations are `silent`: the form shows the failure next to the fields, so the global toast would repeat it.
@@ -158,7 +177,7 @@ export function useCreateProfessional() {
     mutationFn: (body: ProfessionalInput) =>
       unwrap(client.POST(`${BASE}/professionals`, { params: { path, header: CSRF }, body })),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -167,15 +186,24 @@ export function useUpdateProfessional() {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateProfessionals();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: ProfessionalPatch }) =>
+    mutationFn: ({
+      id,
+      body,
+      at = { path },
+    }: {
+      id: string;
+      body: ProfessionalPatch;
+      /** The place to send it to when it is not the current scope. */
+      at?: CatalogPlace;
+    }) =>
       unwrap(
         client.PATCH(`${BASE}/professionals/{professional_id}`, {
-          params: { path: { ...path, professional_id: id }, header: CSRF },
+          params: { path: { ...at.path, professional_id: id }, header: CSRF },
           body,
         }),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 
@@ -184,13 +212,31 @@ export function useArchiveProfessional() {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateProfessionals();
   return useMutation({
-    mutationFn: (id: string) =>
-      unwrap(
+    mutationFn: async (id: string): Promise<CatalogPlace> => {
+      await unwrap(
         client.DELETE(`${BASE}/professionals/{professional_id}`, {
           params: { path: { ...path, professional_id: id }, header: CSRF },
         }),
+      );
+      return { path };
+    },
+    onSuccess: (place) => invalidate(place),
+  });
+}
+
+/** Back from the archive with the `active` it had: a paused professional comes back paused. */
+export function useRestoreProfessional() {
+  const client = useApiClient();
+  const { path } = useCatalogScope();
+  const invalidate = useInvalidateProfessionals();
+  return useMutation({
+    mutationFn: ({ id, at = { path } }: RestoreTarget) =>
+      unwrap(
+        client.POST(`${BASE}/professionals/{professional_id}/restore`, {
+          params: { path: { ...at.path, professional_id: id }, header: CSRF },
+        }),
       ),
-    onSuccess: invalidate,
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 
@@ -208,7 +254,7 @@ export function usePutProfessionalServices() {
         }),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -236,7 +282,7 @@ export function useProfessionalAssignment() {
       if (assign) return unwrap(client.PUT(url, { params }));
       return unwrap(client.DELETE(url, { params }));
     },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 

@@ -5,21 +5,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useMe } from "../../../platform/me/me-provider";
 import { Can, useCan } from "../../../platform/permissions/can";
-import {
-  useCompactScreen,
-  useCompactScreenWhileOpen,
-} from "../../../platform/ui/use-compact-screen";
-import {
-  useBranchSchedulesQueries,
-  useCompanyBranchesQuery,
-  useCreateBranch,
-} from "../api/catalog";
+import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
+import { useBranchSchedulesQueries, useCompanyBranchesQuery } from "../api/catalog";
 import { BranchCards } from "../components/branch-cards";
 import { BranchDetail } from "../components/branch-detail";
 import { EditBranchDialog, NewBranchScreen } from "../components/branch-dialog";
-import { BranchForm, type BranchCreateValues } from "../components/branch-form";
 import { BranchesTable, type BranchScheduleStatus } from "../components/branches-table";
-import { CatalogAside } from "../components/catalog-aside";
 import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
 import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
 import { EmptyState } from "../../../platform/ui/empty-state";
@@ -34,7 +25,6 @@ export function BranchesPage() {
   const navigate = useNavigate();
   const compact = useCompactScreen();
   const branches = useCompanyBranchesQuery();
-  const create = useCreateBranch();
   const canCreate = can("platform.branch.create");
   const canUpdate = can("platform.branch.update");
   const route = useCatalogRoute(branches.data?.data, {
@@ -56,17 +46,8 @@ export function BranchesPage() {
   const [now] = useState(() => new Date());
   const defaultTimeZone = context.branch?.time_zone ?? DEFAULT_TIME_ZONE;
 
-  async function createBranch(values: BranchCreateValues, idempotencyKey: string) {
-    const created = await create.mutateAsync({ body: values, idempotencyKey });
-    // A branch is born without hours (closed): the next step is always to set them.
-    route.leaveTo(`/branches/${created.data.id}/schedule`);
-  }
-
   const scheduleLink = selected ? `/branches/${selected.id}/schedule` : "";
   const editData = selected && canUpdate ? () => route.openEdit(selected) : undefined;
-
-  // The two creation flows differ (two steps over the whole screen, or the side panel): one is kept until it closes.
-  const createOnPhone = useCompactScreenWhileOpen(route.creating);
 
   return (
     <>
@@ -162,22 +143,13 @@ export function BranchesPage() {
         </CatalogDetailPanel>
       ) : null}
 
-      {route.creating && createOnPhone ? (
+      {route.creating ? (
         <NewBranchScreen
           defaultTimeZone={defaultTimeZone}
           onOpenChange={route.onOpenChange}
           onDirtyChange={route.setFormDirty}
           onDone={(id) => route.leaveTo(`/branches/${id}`)}
         />
-      ) : null}
-      {route.creating && !createOnPhone ? (
-        <CatalogAside
-          id="branch-panel-new"
-          title={t("catalog.branches.panelNewTitle")}
-          onClose={() => route.onOpenChange(false)}
-        >
-          <BranchForm mode="create" defaultTimeZone={defaultTimeZone} onSubmit={createBranch} />
-        </CatalogAside>
       ) : null}
       {route.edited ? (
         <EditBranchDialog

@@ -56,6 +56,7 @@ module Appointments
         eligibility = Availability.ensure_eligible!(company: @company, branch: @branch, services: @services, professional: @choice,
                                                     from_date: local_date, to_date: local_date, now: @now)
         lock_person
+        ensure_still_bookable
         lock_resource(eligibility.required_kind)
         slot, plan = revalidate(eligibility)
         ensure_person_free(slot, plan)
@@ -94,16 +95,15 @@ module Appointments
       raise InvalidBooking, errors if errors.any?
     end
 
-    # Always in this order (person, then resource), so two bookings can never wait on each other. The lock is held until the
-    # outermost transaction ends, so whoever waits reads the winner's committed rows.
-    # The keys carry the organization so two tenants never contend for (or collide on) the same lock.
-    def lock_person = advisory_lock("appointments.person:#{@company.organization_id}:#{professional.user_id || professional.id}")
+    def lock_person = BookingLocks.person(professional)
 
-    def lock_resource(kind) = (advisory_lock("appointments.resource:#{@company.organization_id}:#{@branch.id}:#{kind}") if kind)
-
-    def advisory_lock(name)
-      ApplicationRecord.connection.select_value("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "Appointments::Book lock", [ name ])
+    # Eligibility read the professional before waiting for the lock. Archiving takes that same lock, so once it is held this
+    # re-read sees any archive that got there first (and any pause committed meanwhile).
+    def ensure_still_bookable
+      raise SlotUnavailable unless Professional.active.exists?(id: professional.id)
     end
+
+    def lock_resource(kind) = (BookingLocks.resource_kind(organization_id: @company.organization_id, branch_id: @branch.id, kind:) if kind)
 
     # The engine is the authority on what can be booked now: a stale answer (a cache, a page left open) ends here as a conflict.
     def revalidate(eligibility)

@@ -8,10 +8,14 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   allPages,
+  CATALOG_FILTER_QUERY,
   CSRF,
   LIST_PAGE,
   useCatalogScope,
+  type CatalogFilter,
+  type CatalogPlace,
   type CatalogScope,
+  type RestoreTarget,
   type WeeklyScheduleInput,
   type WeeklyScheduleSlot,
 } from "./shared";
@@ -27,13 +31,10 @@ export type Branch = Schemas["Branch"];
 export type BranchInput = Schemas["BranchInput"];
 export type BranchUpdate = Schemas["BranchUpdate"];
 
-/** Which services the list shows: paused is "not archived and not active"; archived ignores `active`. */
-export type ServiceFilter = "active" | "paused" | "archived";
-
 // Every key carries organization and company (and branch where it applies): a context switch also drops the cache, but
 // the key alone must never let two companies share an entry.
 export const catalogKeys = {
-  services: (org: string, company: string, filter?: ServiceFilter) =>
+  services: (org: string, company: string, filter?: CatalogFilter) =>
     ["catalog", "services", org, company, ...(filter ? [filter] : [])] as const,
   /** Common prefix of every override listing of a company: a change in one branch invalidates them all. */
   overridesOfCompany: (org: string, company: string) =>
@@ -44,12 +45,6 @@ export const catalogKeys = {
     [...catalogKeys.overridesOfCompany(org, company), "company"] as const,
   schedule: (org: string, company: string, branch: string) =>
     ["catalog", "branch-schedule", org, company, branch] as const,
-};
-
-const FILTER_QUERY: Record<ServiceFilter, { archived: boolean; active?: boolean }> = {
-  active: { archived: false, active: true },
-  paused: { archived: false, active: false },
-  archived: { archived: true },
 };
 
 /** Every service of one archive state, under the prefix the catalog's mutations invalidate. */
@@ -87,7 +82,7 @@ export function useEveryActiveServiceQuery({
   });
 }
 
-export function useServicesQuery(filter: ServiceFilter) {
+export function useServicesQuery(filter: CatalogFilter) {
   const client = useApiClient();
   const { organizationId, companyId, path } = useCatalogScope();
   return useQuery({
@@ -99,7 +94,7 @@ export function useServicesQuery(filter: ServiceFilter) {
           {
             params: {
               path,
-              query: { ...FILTER_QUERY[filter], ...LIST_PAGE },
+              query: { ...CATALOG_FILTER_QUERY[filter], ...LIST_PAGE },
             },
           },
         ),
@@ -124,11 +119,14 @@ export function useServiceQuery(id: string | undefined, { enabled = true } = {})
   });
 }
 
+/** Refreshes the services of the current scope, or of `at` when the change ran in another one. */
 function useInvalidateServices() {
   const queryClient = useQueryClient();
-  const { organizationId, companyId } = useCatalogScope();
-  return () =>
-    queryClient.invalidateQueries({ queryKey: catalogKeys.services(organizationId, companyId) });
+  const { path } = useCatalogScope();
+  return (at: CatalogPlace = { path }) =>
+    queryClient.invalidateQueries({
+      queryKey: catalogKeys.services(at.path.organization_id, at.path.company_id),
+    });
 }
 
 // Form mutations are `silent`: the form shows the failure next to the fields, so the global toast would repeat it.
@@ -145,7 +143,7 @@ export function useCreateService() {
         ),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -165,7 +163,7 @@ export function useUpdateService() {
         ),
       ),
     meta: { silent: true },
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -174,14 +172,16 @@ export function useArchiveService() {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateServices();
   return useMutation({
-    mutationFn: (id: string) =>
-      unwrap(
+    mutationFn: async (id: string): Promise<CatalogPlace> => {
+      await unwrap(
         client.DELETE(
           "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/services/{id}",
           { params: { path: { ...path, id }, header: CSRF } },
         ),
-      ),
-    onSuccess: invalidate,
+      );
+      return { path };
+    },
+    onSuccess: (place) => invalidate(place),
   });
 }
 
@@ -190,14 +190,14 @@ export function useRestoreService() {
   const { path } = useCatalogScope();
   const invalidate = useInvalidateServices();
   return useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id, at = { path } }: RestoreTarget) =>
       unwrap(
         client.POST(
           "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/services/{id}/restore",
-          { params: { path: { ...path, id }, header: CSRF } },
+          { params: { path: { ...at.path, id }, header: CSRF } },
         ),
       ),
-    onSuccess: invalidate,
+    onSuccess: (_data, { at }) => invalidate(at),
   });
 }
 

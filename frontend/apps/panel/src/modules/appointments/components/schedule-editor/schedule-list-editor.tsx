@@ -70,6 +70,8 @@ export interface ScheduleListEditorProps {
   shortcutsHint?: string;
   /** A phone: the week's days and hours, announced as they change. */
   showTotal?: boolean;
+  /** How many days of the week on screen open, as it changes. */
+  onOpenDaysChange?(days: number): void;
 }
 
 const byStart = (a: SlotDraft, b: SlotDraft) => a.start.localeCompare(b.start);
@@ -95,6 +97,7 @@ export function ScheduleListEditor({
   compact = false,
   shortcutsHint,
   showTotal = false,
+  onOpenDaysChange,
 }: ScheduleListEditorProps) {
   const { t } = useTranslation(["appointments", "common"]);
   const editable = onSave !== undefined;
@@ -119,6 +122,8 @@ export function ScheduleListEditor({
   const saved = useMemo(() => toDrafts(slots), [slots]);
   const dirty = !sameWeek(drafts, saved);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  const openDays = weekTotals(drafts).days;
+  useEffect(() => onOpenDaysChange?.(openDays), [openDays, onOpenDaysChange]);
 
   // A pill shows its problem as soon as it has one: a picked time is a deliberate choice, not half-typed text.
   const problems = editable ? validateSlots(drafts) : new Map<string, SlotProblem>();
