@@ -6,13 +6,11 @@
 	auto_https off
 }
 
-:{$PROXY_PORT:8080} {
-	handle /__proxy/health {
-		respond "ok" 200
-	}
-
+# What both hosts send to Rails. Sidekiq Web and Flipper UI live outside /api and answer only on the back-office host:
+# the panel host sends them too, so they get Rails' real 404 instead of the SPA's 200.
+(rails_backend) {
 	# `path /api /api/*`: /api without a trailing slash also goes to the API, not the panel
-	@api path /api /api/*
+	@api path /api /api/* /sidekiq /sidekiq/* /flipper /flipper/*
 	# The branding PATCH is the only multipart body: cap it at the proxy as well (Puma and the app enforce the same 8 MiB), so an
 	# oversized upload is cut off before it reaches Rails.
 	@branding_upload {
@@ -32,6 +30,14 @@
 			header_up -X-Real-Ip
 		}
 	}
+}
+
+:{$PROXY_PORT:8080} {
+	handle /__proxy/health {
+		respond "ok" 200
+	}
+
+	import rails_backend
 
 	# /c without a trailing slash -> /c/ (Vite's base)
 	redir /c /c/ 308
@@ -53,5 +59,21 @@
 	handle {
 		header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss: https://*.ingest.sentry.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		reverse_proxy panel:5173
+	}
+}
+
+# Back-office: its own origin, so an XSS in the panel cannot use the operator's session. A separate site block and not a
+# host matcher: Caddy orders `handle` by path, so the booking route would win on this host.
+http://admin.localhost:{$PROXY_PORT:8080} {
+	handle /__proxy/health {
+		respond "ok" 200
+	}
+
+	import rails_backend
+
+	# Like the panel's CSP, without the error-reporting origin; `data:` is for the enrollment QR.
+	handle {
+		header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		reverse_proxy backoffice:5175
 	}
 }

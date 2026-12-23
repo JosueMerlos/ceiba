@@ -25,12 +25,25 @@ check "GET /api/health lleva nosniff y frame-ancestors"  bash -c "curl -fsSI '$p
 check "Mailpit UI accesible"                      status_is 200 "$mailpit/"
 
 # The HMR websocket upgrade must pass through the proxy (101 Switching Protocols).
-ws_status() {
-  curl -s -o /dev/null -w '%{http_code}' --max-time 3 \
+ws_status() { # url [host header]
+  curl -s -o /dev/null -w '%{http_code}' --max-time 3 ${2:+-H "Host: $2"} \
     -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
     -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Sec-WebSocket-Protocol: vite-hmr' "$1" || true
 }
 check "HMR websocket del panel (101)"   [ "$(ws_status "$proxy/?token=smoke")" = "101" ]
 check "HMR websocket de booking (101)"  [ "$(ws_status "$proxy/c/?token=smoke")" = "101" ]
+
+# Back-office host. --resolve: the host's curl may not resolve *.localhost.
+admin="http://admin.localhost:${PROXY_PORT:-8080}"
+acurl() { curl --resolve "admin.localhost:${PROXY_PORT:-8080}:127.0.0.1" "$@"; }
+admin_status_is() { [ "$(acurl -s -o /dev/null -w '%{http_code}' "$2")" = "$1" ]; }
+check "GET admin / sirve el back-office"           bash -c "curl -fsS --resolve 'admin.localhost:${PROXY_PORT:-8080}:127.0.0.1' '$admin/' | grep -q 'Ceiba · Plataforma'"
+check "admin / lleva la CSP en modo reporte"       bash -c "curl -fsSI --resolve 'admin.localhost:${PROXY_PORT:-8080}:127.0.0.1' '$admin/' | grep -qi '^content-security-policy-report-only:'"
+check "/sidekiq -> 404 en el panel"                status_is 404 "$proxy/sidekiq"
+check "/flipper -> 404 en el panel"                status_is 404 "$proxy/flipper"
+check "/sidekiq -> 404 en el back-office sin sesión" admin_status_is 404 "$admin/sidekiq"
+check "/flipper -> 404 en el back-office sin sesión" admin_status_is 404 "$admin/flipper"
+check "el host admin no sirve la reserva pública"  bash -c "! curl -fsS --resolve 'admin.localhost:${PROXY_PORT:-8080}:127.0.0.1' '$admin/c/demo' | grep -q 'Ceiba · Reserva pública'"
+check "HMR websocket del back-office (101)"        [ "$(ws_status "http://127.0.0.1:${PROXY_PORT:-8080}/?token=smoke" "admin.localhost:${PROXY_PORT:-8080}")" = "101" ]
 
 [ "$failures" -eq 0 ] && echo "Todo en orden." || { echo "$failures verificación(es) fallaron."; exit 1; }

@@ -1,0 +1,4 @@
+@import "@ceiba/ui/styles.css";
+
+/* Tailwind also scans the back-office code. */
+@source "./";
