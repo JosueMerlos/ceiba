@@ -164,7 +164,7 @@ El cron de segundos exige un poll de sidekiq-cron menor que el intervalo (`cron_
 ## Herramientas
 
 - `sidekiq` 8.1 + `sidekiq-cron` 2.4.0 (o el scheduler de Sidekiq Enterprise si algún día se adquiere).
-- La Sidekiq Web UI **no está expuesta** (un spec lo vigila): se monta solo para `PlatformStaff`, en `/platform/sidekiq`, detrás de un constraint de rutas que valida una sesión completa de staff (404 para cualquier otro), en [M4.01a](../milestones/F4-preparacion-pilotos/M4.01a-backoffice-staff-y-soporte.md).
+- La Sidekiq Web UI **no está expuesta** (un spec lo vigila): se monta solo para `PlatformStaff`, en `/sidekiq` del host del back-office, detrás de un constraint de rutas que valida una sesión completa de staff (404 para cualquier otro), en [M4.01a1](../milestones/F4-preparacion-pilotos/M4.01a1-app-de-backoffice-staff-y-2fa.md).
 - Redis: base o namespace exclusivo para colas, separado del de rate limiting ([11](11-security.md)).
 
 ## Pruebas

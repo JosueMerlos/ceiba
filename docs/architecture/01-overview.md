@@ -38,14 +38,16 @@ flowchart LR
     proxy[Proxy<br/>TLS + enrutamiento por ruta]
     panel[panel<br/>SPA React estática]
     booking[booking<br/>SPA React ligera estática]
+    backoffice[backoffice<br/>SPA React estática]
     api[api<br/>Rails 8 API]
     worker[worker<br/>Sidekiq]
     redis[(Redis<br/>colas + rate limit)]
     db[(PostgreSQL 18)]
   end
   browser --> proxy
-  proxy -->|"/"| panel
-  proxy -->|"/c/*"| booking
+  proxy -->|"app. /"| panel
+  proxy -->|"admin. /"| backoffice
+  proxy -->|"app. /c/*"| booking
   proxy -->|"/api/*"| api
   api --> db
   api --> redis
@@ -55,9 +57,10 @@ flowchart LR
 
 | Contenedor | Responsabilidad | Documento |
 | --- | --- | --- |
-| Proxy | TLS y enrutamiento por ruta en **un solo origen** | [10](10-infrastructure.md) |
+| Proxy | TLS y enrutamiento por host y ruta, con **un origen por superficie** (`app.` y `admin.`) | [10](10-infrastructure.md) |
 | `panel` | SPA del staff; módulos cargados según `/api/v1/me` | [08](08-frontend.md) |
 | `booking` | Reserva pública mobile-first, con presupuesto de JS < 150 KB | [08](08-frontend.md) |
+| `backoffice` | SPA del operador de plataforma en `admin.<dominio>` (M4.01a1, [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) | [04](04-access-control.md#operador-de-plataforma) |
 | `api` | Rails 8 en modo API; monolito modular con packs | [02](02-modular-monolith.md) |
 | `worker` | Sidekiq: relay del outbox, consumidores de eventos, notificaciones, escáneres periódicos | [06](06-events-and-jobs.md) |
 | Redis | Colas de Sidekiq y store de Rack::Attack (namespaces separados) | [06](06-events-and-jobs.md), [11](11-security.md) |
@@ -91,7 +94,7 @@ backend/
       appointments/
   spec/support/            harness compartidos (aislamiento de tenant, matriz de autorización)
 frontend/
-  apps/panel/  apps/booking/
+  apps/panel/  apps/booking/  apps/backoffice/ (M4.01a1)
   packages/ui/  packages/api-client/  packages/branding/
 infra/
   docker/  proxy/  kamal/  backup/

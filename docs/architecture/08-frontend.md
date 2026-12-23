@@ -9,6 +9,7 @@ frontend/                      pnpm workspace
   apps/
     panel/                     SPA del staff (escritorio y tablet primero)
     booking/                   reserva pública (móvil primero, 3G)
+    backoffice/                back-office del operador de plataforma, en admin.<dominio> (M4.01a1; aún no existe)
   packages/
     ui/                        design system: primitivas (shadcn/ui), tokens, componentes compuestos
     api-client/                cliente generado desde OpenAPI (M0.06: openapi-fetch, ApiError, unwrap) + CSRF automático y hooks de TanStack Query (M0.12)
@@ -320,6 +321,15 @@ Dos presentaciones sobre el **mismo estado** (`useReducer` de `schedule-editor-s
   sucursal con «Sigue el horario de la sucursal» en vez de «Sin horario».
 - **Errores:** solapes y franjas inválidas se marcan antes de enviar y bloquean el guardado; un 422 deja el editor en
   edición con sus mensajes.
+
+## Back-office (`apps/backoffice`, M4.01a1)
+
+- App aparte en `admin.<dominio>` (`http://admin.localhost:8080` en desarrollo), con su propio origen ([ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)).
+- Usa `@ceiba/ui`, `@ceiba/api-client` e `@ceiba/i18n`. Lo que comparta con el panel se mueve a `packages/`; no se copia ni se
+  importa de `apps/panel`.
+- El modo soporte **no** vive aquí: abre el panel en `/soporte` con un código de un solo uso, y el panel monta su `Workspace`
+  en solo lectura.
+- Pensada para la computadora. Sin presupuesto de 3G, pero `ci-bundle` mide su JS crítico.
 
 ## Booking (`apps/booking`)
 
