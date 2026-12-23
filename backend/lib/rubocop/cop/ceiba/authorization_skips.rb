@@ -12,7 +12,12 @@ module RuboCop
       class AuthorizationSkips < Base
         MSG = "No te saltes la autorización por tu cuenta: usa `skip_authorization!(reason:, only:)` (queda en la allowlist revisada)."
 
-        VERIFICATIONS = %i[verify_authorized verify_policy_scoped verify_collection_scoped].freeze
+        # Pundit's verifications, and the filters that authenticate the operator's controllers (their only opt-out is
+        # platform_auth_endpoint!, which the route spec keeps an exact list of).
+        VERIFICATIONS = %i[
+          verify_authorized verify_policy_scoped verify_collection_scoped
+          verify_platform_origin authenticate_staff verify_platform_csrf
+        ].freeze
         SKIP_CALLBACKS = %i[skip_after_action skip_before_action skip_around_action skip_callback].freeze
         PUNDIT_SKIPS = %i[skip_authorization skip_policy_scope].freeze
 

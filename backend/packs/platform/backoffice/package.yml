@@ -1,4 +1,5 @@
-# Pack platform/backoffice (namespace Backoffice).
+# Pack platform/backoffice (namespace Backoffice): the platform operator (staff), their two-step sessions and the tools
+# served on the back-office host.
 layer: platform
 enforce_dependencies: true
 enforce_privacy: true
@@ -8,3 +9,6 @@ enforce_layers: true
 # A platform pack depends on no module.
 dependencies:
   - "."
+  - "packs/platform/identity"
+  - "packs/platform/access"
+  - "packs/platform/audit"

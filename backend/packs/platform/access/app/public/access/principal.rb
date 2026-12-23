@@ -6,11 +6,12 @@ module Access
   #   System       internal jobs
   #   ApiKey       integrations (Bearer): interface only for now
   #   PublicToken  end customer with a signed link: one appointment, no permission of the matrix
+  #   PlatformStaff  operator on the back-office: no permission of the matrix
   module Principal
     def can?(_permission_key, _scope) = raise(NotImplementedError, "#{self.class} debe implementar can?(permission_key, scope)")
     def kind = raise(NotImplementedError, "#{self.class} debe implementar kind")
 
-    # Contract with audit and idempotency: `actor_type` ("user", "system", "api_key", "public_token") and `id` (the actor's
+    # Contract with audit and idempotency: `actor_type` ("user", "system", "api_key", "public_token", "platform_staff") and `id` (the actor's
     # uuid; nil if the principal has no identity of its own, like system jobs). Audit and Idempotency use them as is and
     # do not derive the type from the class name.
     def actor_type = kind.to_s
