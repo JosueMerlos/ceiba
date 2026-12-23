@@ -14,11 +14,14 @@ RSpec.describe Identity::Totp do
     expect(totp.verify(code_at(now), now:)).to eq(step)
   end
 
-  it "acepta el paso anterior y el siguiente, y rechaza a dos pasos" do
-    expect(totp.verify(code_at(now - 30), now:)).to eq(step - 1)
-    expect(totp.verify(code_at(now + 30), now:)).to eq(step + 1)
-    expect(totp.verify(code_at(now - 60), now:)).to be_nil
-    expect(totp.verify(code_at(now + 60), now:)).to be_nil
+  it "acepta el paso anterior y el siguiente" do
+    accepted = [ -30, 30 ].map { |offset| totp.verify(code_at(now + offset), now:) }
+
+    expect(accepted).to eq([ step - 1, step + 1 ])
+  end
+
+  it "rechaza códigos a dos pasos de distancia" do
+    expect([ -60, 60 ].map { |offset| totp.verify(code_at(now + offset), now:) }).to all(be_nil)
   end
 
   it "rechaza un código de un paso ya usado o anterior a él" do
