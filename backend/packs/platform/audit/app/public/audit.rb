@@ -27,6 +27,16 @@ module Audit
     AuthRecorder.call(action:, user_id:, ip:, user_agent:, metadata:)
   end
 
+  # Records what the platform staff did, in `platform_audit_events` (global, append-only). `organization_id` is the
+  # organization acted on, when there is one. ip and user agent default to Current.
+  #
+  #   Audit.record_platform(action: "staff.logout", staff_id: staff.id)
+  #
+  # NEVER pass passwords, codes or tokens in `metadata:`.
+  def self.record_platform(action:, staff_id: nil, organization_id: nil, grant_id: nil, ip: nil, user_agent: nil, metadata: {})
+    PlatformRecorder.call(action:, staff_id:, organization_id:, grant_id:, ip:, user_agent:, metadata:)
+  end
+
   # Stable pseudonym of personal data (e.g. a failed login's email) to correlate events WITHOUT storing it: HMAC-SHA256
   # keyed from secret_key_base. Still pseudonymized personal data (whoever holds the key can confirm an email), not
   # anonymous.

@@ -603,6 +603,24 @@ CREATE TABLE public.permissions (
 
 
 --
+-- Name: platform_audit_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_audit_events (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    staff_id uuid,
+    organization_id uuid,
+    grant_id uuid,
+    action character varying NOT NULL,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    ip inet,
+    user_agent character varying,
+    request_id character varying,
+    created_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: processed_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1169,6 +1187,14 @@ ALTER TABLE ONLY public.outbox_events
 
 ALTER TABLE ONLY public.permissions
     ADD CONSTRAINT permissions_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: platform_audit_events platform_audit_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_audit_events
+    ADD CONSTRAINT platform_audit_events_pkey PRIMARY KEY (id);
 
 
 --
@@ -1746,6 +1772,27 @@ CREATE INDEX idx_pba_branch ON public.professional_branch_assignments USING btre
 
 
 --
+-- Name: idx_platform_audit_events_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_audit_events_created_at ON public.platform_audit_events USING btree (created_at);
+
+
+--
+-- Name: idx_platform_audit_events_organization; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_audit_events_organization ON public.platform_audit_events USING btree (organization_id, created_at);
+
+
+--
+-- Name: idx_platform_audit_events_staff; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_audit_events_staff ON public.platform_audit_events USING btree (staff_id, created_at);
+
+
+--
 -- Name: idx_processed_events_processed_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2212,6 +2259,13 @@ CREATE TRIGGER audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON p
 --
 
 CREATE TRIGGER auth_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.auth_audit_events FOR EACH STATEMENT EXECUTE FUNCTION public.reject_audit_mutation();
+
+
+--
+-- Name: platform_audit_events platform_audit_events_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER platform_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.platform_audit_events FOR EACH STATEMENT EXECUTE FUNCTION public.reject_audit_mutation();
 
 
 --
@@ -3121,6 +3175,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261223000100'),
 ('20261215234427'),
 ('20261215234330'),
 ('20261214200000'),
