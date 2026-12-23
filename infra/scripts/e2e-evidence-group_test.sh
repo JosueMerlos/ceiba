@@ -21,6 +21,12 @@ expect "feat/m2.02-agenda-del-staff"     "M2.02"
 expect "feat/m10.3-algo"                 "M10.3"
 expect "feat/M2.04-mayusculas"           "M2.04"
 
+# Hitos partidos: el sufijo (a1, b) es parte del hito y va en minúsculas.
+expect "feat/m4.01a1-app-de-backoffice"  "M4.01a1"
+expect "feat/m4.01b-invitaciones"        "M4.01b"
+expect "feat/M4.01A1-mayusculas"         "M4.01a1"
+expect "feat/m4.01abc-algo"              "m4.01abc-algo"
+
 # Fixes sin hito: la carpeta es el slug completo de la rama.
 expect "fix/error_500_endpoint_org" "error_500_endpoint_org"
 expect "fix/picomatch-audit"        "picomatch-audit"
