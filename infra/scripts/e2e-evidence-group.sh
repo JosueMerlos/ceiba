@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the evidence group of a work branch: the milestone (M2.04) for feat/m2.04-<slug>, the branch slug for
+# Prints the evidence group of a work branch: the milestone (M2.04, or M4.01a1 for a split one) for feat/m2.04-<slug>, the branch slug for
 # fix/<slug>, and nothing (no subfolder) for anything else, such as main or a detached HEAD.
 #
 #   infra/scripts/e2e-evidence-group.sh                # the current branch
@@ -22,8 +22,9 @@ slug=$(printf '%s' "$slug" | tr -c 'A-Za-z0-9._-' '-')
 slug=${slug#${slug%%[A-Za-z0-9]*}}
 
 shopt -s nocasematch
-if [[ $slug =~ ^m([0-9]+)\.([0-9]+)(-|$) ]]; then
-  printf 'M%s.%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+if [[ $slug =~ ^m([0-9]+)\.([0-9]+)([a-z][0-9]*)?(-|$) ]]; then
+  # A split milestone keeps its suffix, lowercased (macOS ships bash 3.2, without ${var,,}).
+  printf 'M%s.%s%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "$(printf '%s' "${BASH_REMATCH[3]}" | tr 'A-Z' 'a-z')"
 else
   printf '%s\n' "$slug"
 fi
