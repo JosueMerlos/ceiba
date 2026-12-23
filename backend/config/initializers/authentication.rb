@@ -31,3 +31,17 @@ Rails.application.config.x.auth.allowed_origins =
   else
     []
   end
+
+# The back-office has its own origin (and host): the platform API accepts only this one, the rest of the API only the
+# list above. One value, normalised like APP_ORIGINS.
+#   BACKOFFICE_ORIGIN  e.g. "https://admin.ceiba.example". Without it in production the platform surface does not exist.
+#   development        http://admin.localhost:<PUBLIC_PORT|8080> (the compose proxy)
+#   test               http://admin.example.com
+Rails.application.config.x.backoffice.origin =
+  if ENV["BACKOFFICE_ORIGIN"].present?
+    ENV["BACKOFFICE_ORIGIN"].strip.delete_suffix("/").downcase
+  elsif Rails.env.test?
+    "http://admin.example.com"
+  elsif Rails.env.development?
+    "http://admin.localhost:#{ENV.fetch('PUBLIC_PORT', '8080')}"
+  end
