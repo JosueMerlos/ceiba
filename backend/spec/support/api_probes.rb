@@ -37,6 +37,16 @@ module ApiProbes
     end)
   end
 
+  # Stands for an operator route nobody declared auth/*: this surface has none yet, so the uniform 404 is proven on it.
+  def self.define_platform_controller!
+    return if const_defined?(:PlatformProbesController, false)
+
+    const_set(:PlatformProbesController, Class.new(Api::Platform::BaseController) do
+      def show = render(json: { data: { ok: true } })
+      def create = render(json: { data: typed_params(name: String) }, status: :created)
+    end)
+  end
+
   # Minimal serializer for the pagination probe (one serializer per representation: see Api::Serializer).
   def self.define_serializer!
     return if const_defined?(:OrganizationSerializer, false)
@@ -85,5 +95,25 @@ end
 
 RSpec.shared_context "con endpoints de prueba de la API" do
   before(:context) { extend ApiProbes::Helpers; probes_routes } # rubocop:disable RSpec/BeforeAfterAll -- drawing routes is expensive and global
+  after(:context) { Rails.application.reload_routes! } # rubocop:disable RSpec/BeforeAfterAll
+end
+
+RSpec.shared_context "con la sonda de plataforma" do
+  before(:context) do # rubocop:disable RSpec/BeforeAfterAll -- drawing routes is expensive and global
+    ApiProbes.define_platform_controller!
+    Rails.application.reload_routes_unless_loaded
+    Rails.application.routes.disable_clear_and_finalize = true
+    Rails.application.routes.draw do
+      constraints(Api::BackofficeHost) do
+        scope path: "api/v1/platform", controller: "api_probes/platform_probes" do
+          get "probes", action: :show
+          post "probes", action: :create
+        end
+      end
+    end
+  ensure
+    Rails.application.routes.disable_clear_and_finalize = false
+  end
+
   after(:context) { Rails.application.reload_routes! } # rubocop:disable RSpec/BeforeAfterAll
 end
