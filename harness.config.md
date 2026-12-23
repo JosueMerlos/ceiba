@@ -39,6 +39,16 @@ migrate_command: make migrate
 # La base de test se repara con make migrate / make db-prepare (ver AGENTS.md); reload-test-db no aplica.
 db_recovery: none
 
+# --- Modelos y revisiones --------------------------------------------------------------
+# Quién hace qué y por qué: AGENTS.md, «Modelo de cada rol».
+# Informativo: el modelo de la sesión del hito lo fija quien la abre (claude --model sonnet).
+model_implement: sonnet
+model_plan: opus
+model_review: opus
+model_research: haiku
+# project = thermo-nuclear y adversarial-reviewer o judgment-day (AGENTS.md), en lugar de las revisiones de apply-ticket.
+review_mode: project
+
 # --- Pull requests -----------------------------------------------------------------------
 pr_template: .github/pull_request_template.md
 watch_state_dir: .harness/pr-watch
