@@ -1,6 +1,6 @@
 # 04 — Control de acceso
 
-> **Implementado en M0.08** (`packs/platform/access`); la sección "Implementación (M0.08)" al final resume lo real y los desvíos. Decisiones: [ADR-0007](../adr/0007-pundit-sobre-cancancan.md), [ADR-0008](../adr/0008-permisos-como-datos.md), [ADR-0016](../adr/0016-credenciales-por-superficie.md). Hitos: M0.07, M0.08, M4.01a, M4.01b, M4.02. Operador de plataforma: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md).
+> **Implementado en M0.08** (`packs/platform/access`); la sección "Implementación (M0.08)" al final resume lo real y los desvíos. Decisiones: [ADR-0007](../adr/0007-pundit-sobre-cancancan.md), [ADR-0008](../adr/0008-permisos-como-datos.md), [ADR-0016](../adr/0016-credenciales-por-superficie.md). Hitos: M0.07, M0.08, M4.01a1, M4.01a2, M4.01b, M4.02. Operador de plataforma: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md).
 
 ## Tres capas que no se sustituyen entre sí
 
@@ -12,7 +12,7 @@
 
 ## Principal
 
-> **Contrato con la auditoría y la idempotencia (M0.11, implementado):** todo principal expone `actor_type` e `id`. `Access::Principal` los define (`actor_type` = `kind.to_s`: `user`, `system`, `api_key`, `public_token`; `id` = nil si no tiene identidad propia) e `Identity::Principal::User` declara `user`. `Audit` e `Idempotency` los usan tal cual y **lanzan `ArgumentError` si un principal no declara `actor_type`** (no se deriva del nombre de la clase). `PlatformStaff` y `StaffSupport` (M4.01a) declaran `platform_staff`.
+> **Contrato con la auditoría y la idempotencia (M0.11, implementado):** todo principal expone `actor_type` e `id`. `Access::Principal` los define (`actor_type` = `kind.to_s`: `user`, `system`, `api_key`, `public_token`; `id` = nil si no tiene identidad propia) e `Identity::Principal::User` declara `user`. `Audit` e `Idempotency` los usan tal cual y **lanzan `ArgumentError` si un principal no declara `actor_type`** (no se deriva del nombre de la clase). `PlatformStaff` y `StaffSupport` (M4.01a1 y M4.01a2) declaran `platform_staff`.
 
 La autorización nunca pregunta "¿puede el **usuario**…?" sino "¿puede el **principal**…?":
 
@@ -22,8 +22,8 @@ Access::Principal
   ├── ApiKey(api_key, scopes)            integraciones (Bearer)
   ├── PublicToken(token, appointment)    cliente final con enlace firmado (alcance mínimo)
   ├── System                             jobs internos
-  ├── PlatformStaff(staff)               operador de plataforma: acciones sin grant del back-office (M4.01a)
-  └── StaffSupport(staff, grant)         operador en modo soporte: solo lectura de una organización (M4.01a)
+  ├── PlatformStaff(staff)               operador de plataforma: acciones sin grant del back-office (M4.01a1)
+  └── StaffSupport(staff, grant)         operador en modo soporte: solo lectura de una organización (M4.01a2)
 ```
 
 Todos responden a la misma interfaz: `can?(permission_key, scope) → bool`.
@@ -131,7 +131,7 @@ Correcciones respecto a `plans/`: `org_admin` **sí** edita branding (la decisi�
 **Reglas de composición**
 
 - Deny by default: lo que no está en la matriz, se niega.
-- `org_owner` y `org_admin` ven reportes consolidados **solo como conteos**; el acceso del operador de plataforma a datos personales para soporte es just-in-time, de solo lectura y auditado (M4.01a, ver [Operador de plataforma](#operador-de-plataforma)).
+- `org_owner` y `org_admin` ven reportes consolidados **solo como conteos**; el acceso del operador de plataforma a datos personales para soporte es just-in-time, de solo lectura y auditado (M4.01a2, ver [Operador de plataforma](#operador-de-plataforma)).
 - Invitaciones sin doble aprobación: invita quien tenga un rol de gestión en el alcance de destino. Cambiar un rol y quitar un acceso siguen la misma regla; nadie invita a `org_owner` (la propiedad solo se transfiere) y el dueño no se degrada ni se quita salvo por transferencia. Claves: `platform.membership.read` / `.invite` / `.manage` y `platform.organization.transfer` (M4.01b, [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md)).
 - **Contacto del profesional (M2.07):** `phone` y `email` son PII. Solo los lee quien tiene `appointments.professional.manage`
   en la empresa (hoy, `company_manager`); para cualquier otro rol el `show` de empresa y las respuestas de `create`/`update`
@@ -148,14 +148,15 @@ Correcciones respecto a `plans/`: `org_admin` **sí** edita branding (la decisi�
 
 ## Operador de plataforma
 
-> Decisión: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md). Se implementa en [M4.01a](../milestones/F4-preparacion-pilotos/M4.01a-backoffice-staff-y-soporte.md).
+> Decisiones: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md) y [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md) (app aparte). Se implementa en [M4.01a1](../milestones/F4-preparacion-pilotos/M4.01a1-app-de-backoffice-staff-y-2fa.md) y [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md).
 
 - Tabla `platform_staff` **separada** de `users`: un empleado de la plataforma no es miembro de ningún tenant.
-- Login separado (`/platform/login`), con su tabla `platform_sessions`, su cookie (`ceiba_platform_session`) y 2FA TOTP obligatorio. El back-office vive en el panel bajo `/platform/*`; `/api/v1/platform/*` responde `404` a quien no es staff, con o sin sesión (salvo `/api/v1/platform/auth/*`).
+- Login separado, en `admin.<dominio>`, con su tabla `platform_sessions`, su cookie (`ceiba_platform_session`) y 2FA TOTP obligatorio. El back-office es la app `apps/backoffice`, con su propio origen: el panel nunca recibe la cookie del staff. `/api/v1/platform/*` existe solo en ese host y responde `404` a quien no es staff, con o sin sesión (salvo `/api/v1/platform/auth/*`).
 - **Sin grant** (`Principal::PlatformStaff`): listar organizaciones, provisionar, módulos por empresa, suspender y reactivar, la invitación del dueño, Sidekiq Web y Flipper UI. Escribe datos de un tenant pero no lee PII de sus clientes; lo que escribe en una organización se audita en sus `audit_events` con `actor_type = platform_staff`. El listado es un lector cross-tenant explícito (`Backoffice::OrganizationDirectory`, en `AllowedFiles` de `Ceiba/TenantBypass`).
 - **Con grant** (`Principal::StaffSupport`): acceso a datos de un tenant solo mediante un **grant just-in-time**, `platform_access_grants(staff_id, organization_id, reason, expires_at, revoked_at)`, de 30 min, 1 h o 4 h y con motivo; se conserva 12 meses. Permisos sintéticos: todas las claves registradas con acción `read`, en alcance de organización.
+- **Entrada al panel:** el back-office genera un código de un solo uso (60 s) y el panel lo canjea por `ceiba_support_session`, una sesión atada a ese grant. Se corta si el grant vence o se revoca, o si el operador cierra su sesión o se desactiva.
 - **Solo lectura y SIN bypass de RLS:** el grant abre `Tenancy.with_context(organization:, read_only: true)` como `app_user`; la política `tenant_isolation` aísla la organización del grant. Todo verbo de escritura responde `403 platform.support_read_only` y la transacción `READ ONLY` de la BD es la segunda barrera. (Antes decía que el grant usaba el rol con bypass: lo enmienda ADR-0049.)
-- **PII enmascarada:** teléfono y correo de los clientes salen enmascarados (`principal.masks_pii?`); revelarlos es un `POST` del API de plataforma y queda auditado.
+- **PII enmascarada:** teléfono y correo de los clientes salen enmascarados (`principal.masks_pii?`); revelarlos es un `POST` de `/api/v1/support/*` y queda auditado.
 - **Auditoría global `platform_audit_events`** (append-only): login y 2FA del staff, grants, cada lectura en soporte (`support.viewed`) y cada PII revelada (`support.pii_revealed`, sin el valor). Se escribe en su propia transacción, antes del contexto de solo lectura, y falla cerrado.
 
 ## API keys

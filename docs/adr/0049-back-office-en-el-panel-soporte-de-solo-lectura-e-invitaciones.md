@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Estado | aceptada (enmienda [04-access-control §Operador de plataforma](../architecture/04-access-control.md#operador-de-plataforma) y la fila «Back-office» de [03 §Caminos privilegiados](../architecture/03-multi-tenancy.md#caminos-privilegiados): el grant ya no usa un rol con bypass de RLS) |
+| Estado | aceptada, **enmendada por [ADR-0050](0050-back-office-como-app-aparte-en-su-propio-subdominio.md)** el 2026-12-23: el back-office es una app aparte en `admin.<dominio>` y el soporte entra al panel con un código de un solo uso (cambian las decisiones 1, 2, 4, 7, 9 y 17) (enmienda [04-access-control §Operador de plataforma](../architecture/04-access-control.md#operador-de-plataforma) y la fila «Back-office» de [03 §Caminos privilegiados](../architecture/03-multi-tenancy.md#caminos-privilegiados): el grant ya no usa un rol con bypass de RLS) |
 | Fecha | 2026-12-21 |
 | Origen | Exploración y propuesta de M4.01 (SDD) y revisión de diseños en el lienzo ([página «Back-office, invitaciones y usuarios (M4.01)»](https://claude.ai/artifact/WtdEAxnNRBqKiYPFLY2P4N#page-plataforma5)); el desarrollador resolvió las decisiones y aprobó los diseños el 2026-12-21 |
 
@@ -29,6 +29,9 @@
 
 ## Decisión
 
+> Las decisiones 1, 2, 4, 7, 9 y 17 se leen con los cambios de [ADR-0050](0050-back-office-como-app-aparte-en-su-propio-subdominio.md). El texto original se conserva como
+> historial; donde difieran, manda ADR-0050.
+
 1. **El back-office vive en el panel** (`apps/panel`), bajo `/platform/*`, con rutas lazy y un shell propio. Su código va en
    `frontend/apps/panel/src/backoffice/`: `src/platform/` ya es el núcleo del panel (auth, branding, clientes). No es una app
    separada. En el backend, un pack nuevo `packs/platform/backoffice` (namespace `Backoffice`) con controllers
@@ -40,7 +43,7 @@
      (`__Host-ceiba_platform_session` en producción y staging), con los mismos atributos que la del panel;
    - CSRF propio: HMAC del id de la sesión de staff, con un propósito distinto del panel;
    - las dos cookies pueden coexistir en el mismo navegador; el cliente TS guarda un token CSRF por sesión.
-3. **2FA obligatorio para el staff desde M4.01a** (opción B):
+3. **2FA obligatorio para el staff desde M4.01a1** (opción B):
    - TOTP con `rotp` (ventana de ±1 paso y anti-repetición por paso usado), QR generado en el servidor con `rqrcode` (el
      secreto nunca llega como dato a JavaScript, solo el SVG y la clave para escribirla a mano) y 8 códigos de respaldo de un uso
      (10 caracteres, guardados como digest);
@@ -137,14 +140,14 @@
 17. **Sidekiq Web y Flipper UI** se montan en `/platform/sidekiq` y `/platform/flipper`, detrás de un constraint de rutas que
     valida una sesión completa de staff. Si el constraint no se cumple, la ruta no existe y responde 404. La sesión Rack que
     necesiten se añade solo en esos montajes. Primero se hace un spike (2–3 h), porque la app es `api_only`.
-18. **Se divide el hito** en M4.01a (back-office, staff, 2FA, soporte; ~24 h) y M4.01b (invitaciones, usuarios y roles,
+18. (El 2026-12-23 M4.01a se dividió a su vez en M4.01a1 y M4.01a2.) **Se divide el hito** en M4.01a (back-office, staff, 2FA, soporte; ~24 h) y M4.01b (invitaciones, usuarios y roles,
     propiedad; ~18 h). El TOTP sale de M4.02. Dependencias nuevas aceptadas: `rotp`, `rqrcode` y `flipper-ui`.
 
 ## Alternativas consideradas
 
 | Opción | A favor | En contra |
 | --- | --- | --- |
-| App de back-office separada | Aísla el bundle y el origen | El desarrollador la descartó: duplica shell, cliente y despliegue; el panel ya tiene rutas lazy |
+| App de back-office separada | Aísla el bundle y el origen | Se descartó por creer que duplicaba el despliegue. **Adoptada el 2026-12-23** en [ADR-0050](0050-back-office-como-app-aparte-en-su-propio-subdominio.md) |
 | El operador como un rol más de `users` | Un solo login | Un empleado de la plataforma no es miembro de ningún tenant; mezclaría la matriz con permisos globales y un error de rol abriría todos los tenants |
 | Rol `BYPASSRLS` dentro del grant (lo que decía 04) | Lecturas sin `SET LOCAL` | El grant es por organización: `with_context` como `app_user` ya aísla; el bypass agranda la superficie y acopla M4.01 con M4.03 |
 | Soporte con escritura («impersonar») | Resuelve más casos sin el dueño | Ley 787 y trazabilidad: el negocio debe hacer sus cambios; solo lectura se prueba con la BD |
@@ -179,11 +182,11 @@
 - **Resuelto por el desarrollador (2026-12-21), Mi cita de una organización suspendida:** sigue abierta para las citas ya
   reservadas; permite ver y cancelar y no permite reprogramar (que es reservar). La decisión 11 mantiene los recordatorios, y
   su enlace no lleva a una página cerrada. Ver
-  [M4.01a](../milestones/F4-preparacion-pilotos/M4.01a-backoffice-staff-y-soporte.md#decisiones-resueltas).
+  [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md#decisiones-resueltas).
 - **Resuelto por el desarrollador (2026-12-21), invitar a un par:** no; un `company_manager` o un `branch_manager` invita solo
   roles por debajo del suyo, en su alcance. Ver
   [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md#decisiones-resueltas).
-- **Seguimiento:** [M4.01a](../milestones/F4-preparacion-pilotos/M4.01a-backoffice-staff-y-soporte.md),
+- **Seguimiento:** [M4.01a1](../milestones/F4-preparacion-pilotos/M4.01a1-app-de-backoffice-staff-y-2fa.md), [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md),
   [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md),
   [M4.02](../milestones/F4-preparacion-pilotos/M4.02-seguridad-completa.md) (fuerza el 2FA a `org_owner` y `org_admin`) y
   [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md).

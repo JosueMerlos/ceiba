@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Estado | aceptada |
+| Estado | aceptada (precisada el 2026-12-23 por [ADR-0050](0050-back-office-como-app-aparte-en-su-propio-subdominio.md): un origen por superficie; el back-office vive en `admin.<dominio>` con su propio `/api`, también sin CORS) |
 | Fecha | 2026-11-07 |
 | Origen | Sesión de cimientos |
 

@@ -1,6 +1,6 @@
 # Playbook: dar de alta una organización (onboarding asistido)
 
-> En el MVP no hay auto-registro público: el alta la hace un **operador de plataforma** desde el back-office (`/platform`, [M4.01a](../milestones/F4-preparacion-pilotos/M4.01a-backoffice-staff-y-soporte.md); el dueño por invitación llega con [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md)), o desde la consola mientras no existan. Ambos caminos usan **el mismo** servicio: `Tenancy::ProvisionOrganization`. Decisiones: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md).
+> En el MVP no hay auto-registro público: el alta la hace un **operador de plataforma** desde el back-office (`admin.<dominio>`, [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md); el dueño por invitación llega con [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md)), o desde la consola mientras no existan. Ambos caminos usan **el mismo** servicio: `Tenancy::ProvisionOrganization`. Decisiones: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md) y [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md).
 > Referencias: [03](../architecture/03-multi-tenancy.md), [04](../architecture/04-access-control.md), [05](../architecture/05-module-system.md), [13](../architecture/13-privacy-ley-787.md).
 
 ## 0. Antes del alta (comercial y legal)
@@ -14,7 +14,7 @@
 **Operadores:** se dan de alta por consola con `Backoffice::CreateStaff` (no hay UI ni seed en producción o staging); el
 primer login obliga a activar el 2FA.
 
-**Desde el back-office (camino normal):** el operador entra a `/platform/login` con su contraseña y su 2FA, abre
+**Desde el back-office (camino normal):** el operador entra a `admin.<dominio>` con su contraseña y su 2FA, abre
 *Organizaciones → Dar de alta* y completa el alta guiada: Organización, Empresa (con el enlace de reserva, que se valida
 contra los ocupados), Sucursal, Dueño (nombre y correo) y Revisar. «Crear organización y enviar invitación» hace todo en
 una transacción. El operador **no ve ni escribe la contraseña del dueño**: el dueño la define al aceptar la invitación.
@@ -52,7 +52,7 @@ Esto, en una transacción y mediante hooks:
 - [ ] El dueño abre el enlace (`/invitacion/<token>`), define su contraseña (12+ caracteres), acepta el aviso de privacidad de la plataforma y **activa la verificación en dos pasos** (obligatoria para `org_owner`): escanea el QR y guarda sus 8 códigos de respaldo.
 - [ ] Si ya tenía cuenta en Ceiba (por ejemplo, de otra organización), inicia sesión y acepta: no crea otra contraseña.
 - [ ] En el back-office, la invitación pasa a «aceptada» y el dueño es el único `org_owner` de la organización.
-- [ ] Si el dueño necesita ayuda con sus datos, el operador entra **como soporte** (*Organización → Entrar como soporte*): motivo, 30 min, 1 h o 4 h, solo lectura, teléfonos y correos de clientes enmascarados; cada pantalla queda registrada.
+- [ ] Si el dueño necesita ayuda con sus datos, el operador entra **como soporte** (*Organización → Entrar como soporte*, que abre el panel en otra pestaña): motivo, 30 min, 1 h o 4 h, solo lectura, teléfonos y correos de clientes enmascarados; cada pantalla queda registrada.
 
 ## 3. Configuración inicial (con acompañamiento)
 

@@ -51,6 +51,7 @@
 | Jobs | Sidekiq + Redis con **outbox propio** | [0009](adr/0009-sidekiq-con-outbox.md) |
 | Row Level Security | Preparado desde el día 0; **activado antes de los pilotos** (M4.03) | [0005](adr/0005-rls-preparado-activado-en-piloto.md) |
 | Reserva pública | App React ligera aparte (`apps/booking`), mismo origen | [0015](adr/0015-reserva-publica-app-separada.md) |
+| Back-office | App aparte (`apps/backoffice`) en `admin.<dominio>`, misma API y mismo servidor | [0050](adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md) |
 | Identificadores | UUIDv7 en todas las tablas | [0006](adr/0006-uuidv7-como-clave-primaria.md) |
 | Calendario | Librería gratuita detrás de `AgendaView` | [0014](adr/0014-calendario-gratuito-con-adaptador.md) |
 | Mercado | Solo Nicaragua (Ley 787, NIO/USD, WhatsApp) | [0024](adr/0024-mercado-nicaragua.md) |
@@ -72,7 +73,7 @@
 7. "Encolar después del commit" no es un outbox con Sidekiq → `outbox_events` ([ADR-0009](adr/0009-sidekiq-con-outbox.md)).
 8. Notificaciones dentro de `appointments` → `platform/notifications` ([ADR-0023](adr/0023-notificaciones-como-plataforma.md)).
 9. Rack::Attack con claves `user_id` antes de autenticar → dos capas ([ADR-0027](adr/0027-rate-limiting-en-dos-capas.md)).
-10. Faltaba el operador de plataforma → `PlatformStaff` + back-office (M4.01a y M4.01b, [ADR-0049](adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md)).
+10. Faltaba el operador de plataforma → `PlatformStaff` + back-office (M4.01a1, M4.01a2 y M4.01b, [ADR-0049](adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md), [ADR-0050](adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)).
 11. Entitlement, activación y flag mezclados → separados ([05](architecture/05-module-system.md)).
 12. Prefijo de API key `ok_live_` → `cb_live_` / `cb_test_` (prefijo de Ceiba; distingue los entornos).
 

@@ -61,16 +61,19 @@ Rama `main` protegida; conventional commits; Dependabot mensual.
 ## Producción (M4.04)
 
 ```
-Internet → kamal-proxy (TLS Let's Encrypt) → contenedores
-             ├── web     (Rails + estáticos de panel y booking)
+Internet → kamal-proxy (TLS) → contenedores
+   app.<dominio>    /api → Rails · /c/* → booking · / → panel
+   admin.<dominio>  /api, /sidekiq, /flipper → Rails · / → backoffice
+             ├── web     (Rails + estáticos de panel, booking y backoffice)
              ├── worker  (Sidekiq)
              └── accesorios: PostgreSQL 18, Redis
 ```
 
 - **Kamal 2**: imagen multi-etapa (build de las apps de frontend + gems), deploy sin downtime y rollback con un comando.
-- **Estáticos de frontend:** el build de `panel` y `booking` se sirve desde el mismo origen. Opciones a decidir en M4.04: (a) Rails/Thruster sirviendo `public/` con fallback SPA por prefijo, o (b) un contenedor de estáticos con enrutamiento por ruta en el proxy. Criterio: mantener **un solo origen** y cabeceras de caché correctas (assets con hash → inmutables; `index.html` → sin caché).
+- **Una app de frontend no es un servicio.** Los contenedores `panel` y `booking` de Compose existen solo por el servidor de Vite; en producción cada app es una carpeta de estáticos en la misma imagen. `backoffice` suma una regla por host y un registro DNS, sin procesos ni costo ([ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)).
+- **Estáticos de frontend:** el build de `panel` y `booking` se sirve desde el mismo origen, y el de `backoffice` desde el suyo. Opciones a decidir en M4.04: (a) Rails/Thruster sirviendo `public/` con fallback SPA por prefijo, o (b) un contenedor de estáticos con enrutamiento por ruta en el proxy. Criterio: mantener **un origen por superficie** y cabeceras de caché correctas (assets con hash → inmutables; `index.html` → sin caché).
 - **Secretos:** `kamal secrets` (desde un gestor de contraseñas), Rails credentials por entorno. Nada en el repo.
-- **Variables obligatorias en producción y staging:** `APP_ORIGINS` (orígenes permitidos para la validación de `Origin` en mutaciones, separados por comas; sin ella toda mutación con `Origin` se rechaza — falla cerrado, ver [11 §CSRF](11-security.md)). Además `AR_ENCRYPTION_PRIMARY_KEY`, `AR_ENCRYPTION_DETERMINISTIC_KEY` y `AR_ENCRYPTION_KEY_DERIVATION_SALT` (Active Record Encryption; sin ellas `encrypts` falla cerrado, ver [09](09-data-conventions.md#datos-personales-pii)). La lista completa se consolida en M4.04.
+- **Variables obligatorias en producción y staging:** `APP_ORIGINS` (orígenes permitidos para la validación de `Origin` en mutaciones, separados por comas; sin ella toda mutación con `Origin` se rechaza — falla cerrado, ver [11 §CSRF](11-security.md)) y, desde M4.01a1, `BACKOFFICE_ORIGIN` (el único origen de `/api/v1/platform/*`). Además `AR_ENCRYPTION_PRIMARY_KEY`, `AR_ENCRYPTION_DETERMINISTIC_KEY` y `AR_ENCRYPTION_KEY_DERIVATION_SALT` (Active Record Encryption; sin ellas `encrypts` falla cerrado, ver [09](09-data-conventions.md#datos-personales-pii)). La lista completa se consolida en M4.04.
 - **Migraciones en deploy:** ejecutadas por Kamal antes de cambiar el tráfico; deben ser compatibles hacia atrás (expand/contract) para permitir rollback.
 
 ### Base de datos: gestionada vs autogestionada (decisión pendiente para M4.04)
@@ -83,7 +86,7 @@ Internet → kamal-proxy (TLS Let's Encrypt) → contenedores
 | Réplica y failover | Manual | Opción del proveedor |
 | Requisito | RLS, `btree_gist` y PG 18 disponibles | **Verificar** que el proveedor ofrezca PG 18 y las extensiones necesarias |
 
-Se decide en M4.04 con costos reales. El código no cambia en ningún caso.
+Se decide en M4.04 con costos reales. El código no cambia en ningún caso. La propuesta de partida y los costos consultados el 2026-12-23 están en [M4.04](../milestones/F4-preparacion-pilotos/M4.04-produccion-y-staging.md#propuesta-de-infraestructura-2026-12-23).
 
 ### Backups
 
