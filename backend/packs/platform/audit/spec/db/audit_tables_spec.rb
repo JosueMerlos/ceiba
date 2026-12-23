@@ -5,8 +5,9 @@ require "rails_helper"
 #   audit_events       TENANT table: what happens inside an organization (business).
 #   auth_audit_events  GLOBAL table: identity events (login, logout, revocation), which have no organization
 #                      (users is global).
+#   platform_audit_events  GLOBAL table: what the platform staff did; organization_id names the organization acted on.
 #
-# Both reject UPDATE, DELETE and TRUNCATE with a PostgreSQL trigger: the guarantee lives in the database, not in code.
+# All reject UPDATE, DELETE and TRUNCATE with a PostgreSQL trigger: the guarantee lives in the database, not in code.
 RSpec.describe "Tablas de auditoría" do
   let(:connection) { ApplicationRecord.connection }
 
@@ -63,6 +64,32 @@ RSpec.describe "Tablas de auditoría" do
     end
   end
 
+  describe "platform_audit_events" do
+    it "es global: no está registrada como tabla tenant" do
+      expect(Database::TenantTables.names).not_to include("platform_audit_events")
+    end
+
+    it "tiene las columnas del contrato, sin updated_at" do
+      expect(connection.columns(:platform_audit_events).map(&:name)).to contain_exactly(
+        "id", "staff_id", "organization_id", "grant_id", "action", "metadata", "ip", "user_agent", "request_id", "created_at"
+      )
+    end
+
+    it "solo la acción es obligatoria entre los datos del actor, y no hay FK" do
+      columns = connection.columns(:platform_audit_events).index_by(&:name)
+
+      expect(columns["action"].null).to be(false)
+      expect(columns.values_at("staff_id", "organization_id", "grant_id").map(&:null)).to all(be(true))
+      expect(connection.foreign_keys(:platform_audit_events)).to be_empty
+    end
+
+    it "indexa por staff y fecha, por organización y fecha, y por fecha" do
+      expect(index_on(:platform_audit_events, %w[staff_id created_at])).to be_present
+      expect(index_on(:platform_audit_events, %w[organization_id created_at])).to be_present
+      expect(index_on(:platform_audit_events, %w[created_at])).to be_present
+    end
+  end
+
   # Raw SQL as app_user (the role the application and the suite run as).
   describe "append-only (criterio 1)" do
     let!(:organization) { create(:organization) }
@@ -74,13 +101,14 @@ RSpec.describe "Tablas de auditoría" do
         VALUES ($2, $1, 'user', 'probe.created', 'Probe', $3, now())
       SQL
       connection.exec_insert("INSERT INTO auth_audit_events (id, action, created_at) VALUES ($1, 'auth.login_failed', now())", "seed", [ event_id ])
+      connection.exec_insert("INSERT INTO platform_audit_events (id, action, created_at) VALUES ($1, 'staff.logout', now())", "seed", [ event_id ])
     end
 
     it "la conexión de la suite es app_user, no el dueño" do
       expect(connection.select_value("SELECT current_user")).to eq("app_user")
     end
 
-    %w[audit_events auth_audit_events].each do |table|
+    %w[audit_events auth_audit_events platform_audit_events].each do |table|
       it "#{table}: un UPDATE por SQL crudo es rechazado por PostgreSQL" do
         expect { connection.execute("UPDATE #{table} SET action = 'manipulado'") }
           .to raise_error(ActiveRecord::StatementInvalid, /append-only/)
@@ -124,9 +152,9 @@ RSpec.describe "Tablas de auditoría" do
     end
 
     it "app_user no es dueño de ninguna tabla de auditoría" do
-      owners = ApplicationRecord.connection.select_values("SELECT tableowner FROM pg_tables WHERE tablename IN ('audit_events', 'auth_audit_events')")
+      owners = ApplicationRecord.connection.select_values("SELECT tableowner FROM pg_tables WHERE tablename IN ('audit_events', 'auth_audit_events', 'platform_audit_events')")
 
-      expect(owners).to eq(%w[app_owner app_owner])
+      expect(owners).to eq(%w[app_owner app_owner app_owner])
     end
   end
 
@@ -145,15 +173,15 @@ RSpec.describe "Tablas de auditoría" do
       expect(tenant_with_trigger).to match_array(TenantIsolation::APPEND_ONLY_TABLES)
     end
 
-    it "las dos tablas de auditoría llevan el trigger" do
-      expect(trigger_tables).to eq(%w[audit_events auth_audit_events])
+    it "las tres tablas de auditoría llevan el trigger" do
+      expect(trigger_tables).to eq(%w[audit_events auth_audit_events platform_audit_events])
     end
   end
 
   # No seeded rows: the suite's connection (app_user) must not hold the table locked, or the owner's DDL from another
   # connection would wait forever for the suite's transaction to end.
   describe "el dueño de la tabla" do
-    %w[audit_events auth_audit_events].each do |table|
+    %w[audit_events auth_audit_events platform_audit_events].each do |table|
       it "#{table}: ni siquiera el DUEÑO puede truncarla mientras el trigger exista" do
         OwnerConnection.rolled_back do |owner|
           expect { owner.execute("TRUNCATE #{table}") }.to raise_error(ActiveRecord::StatementInvalid, /append-only/)
