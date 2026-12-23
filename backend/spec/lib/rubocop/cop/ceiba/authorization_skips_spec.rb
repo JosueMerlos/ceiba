@@ -43,6 +43,13 @@ RSpec.describe RuboCop::Cop::Ceiba::AuthorizationSkips, :config do
     expect(flagged("  def show = instance_variable_set(:@_pundit_policy_authorized, true)")).to eq([ "instance_variable_set(:@_pundit_policy_authorized, true)" ])
   end
 
+  # Api::Platform controllers are authenticated by their own callbacks, declared with platform_auth_endpoint!.
+  it "rechaza saltarse o redefinir los filtros de autenticación de plataforma" do
+    expect(flagged("  skip_before_action :authenticate_staff\n  skip_before_action :verify_platform_origin, only: :show\n  def verify_platform_csrf = true")).to eq(
+      [ "skip_before_action :authenticate_staff", "skip_before_action :verify_platform_origin, only: :show", "verify_platform_csrf" ]
+    )
+  end
+
   it "no toca otros skip_after_action" do
     expect(flagged("  skip_after_action :otra_cosa")).to be_empty
   end

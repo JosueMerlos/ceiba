@@ -10,7 +10,8 @@ RSpec.describe "config.filter_parameters" do
     "token" => %w[token csrf_token reset_token api_token],
     "teléfono" => %w[phone phone_number teléfono telefono celular mobile whatsapp],
     "correo" => %w[email correo correo_electronico],
-    "otp" => %w[otp otp_code],
+    "otp" => %w[otp otp_code totp_code],
+    "códigos de respaldo y QR del 2FA" => %w[backup_code backup_codes secret_key qr_svg],
     "notas de clientes" => %w[notes customer_notes],
     "nombre de clientes" => %w[full_name customer_full_name name_prefix],
     "motivo de ausencias" => %w[reason absence_reason]
