@@ -5,7 +5,7 @@ RSpec.describe "POST /api/v1/platform/auth/login" do
 
   def events = ApplicationRecord.connection.select_all("SELECT action, staff_id, metadata, ip FROM platform_audit_events ORDER BY created_at").to_a
 
-  it "con la contraseña correcta deja una sesión pendiente, sin datos del operador" do
+  it "con la contraseña correcta deja una sesión pendiente, sin datos del operador", :aggregate_failures do
     staff_post("login", { email: staff.email, password: StaffAuthenticationHelpers::PASSWORD })
 
     expect(response).to have_http_status(:ok)

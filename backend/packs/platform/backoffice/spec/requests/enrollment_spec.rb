@@ -15,7 +15,7 @@ RSpec.describe "Activación del 2FA de un operador" do
 
   def code_for(secret) = ROTP::TOTP.new(secret).at(Time.current)
 
-  it "entrega el QR, la clave y 8 códigos de respaldo, y guarda solo sus digests" do
+  it "entrega el QR, la clave y 8 códigos de respaldo, y guarda solo sus digests", :aggregate_failures do
     data = enroll
 
     expect(response).to have_http_status(:ok)
@@ -28,7 +28,7 @@ RSpec.describe "Activación del 2FA de un operador" do
     expect(staff.totp_enabled_at).to be_nil
   end
 
-  it "confirmar con un código correcto activa el 2FA y entra con un token nuevo" do
+  it "confirmar con un código correcto activa el 2FA y entra con un token nuevo", :aggregate_failures do
     secret = enroll["secret_key"]
     pending_token = cookies[StaffAuthenticationHelpers::COOKIE]
 

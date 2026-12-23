@@ -1,5 +1,7 @@
 # Helpers for request specs of the back-office. Sign-in is the real one, over HTTP, on the back-office host.
 module StaffAuthenticationHelpers
+  include ActiveSupport::Testing::TimeHelpers
+
   HOST = "admin.example.com".freeze
   ORIGIN = "http://admin.example.com".freeze
   PASSWORD = "una-clave-bien-larga".freeze

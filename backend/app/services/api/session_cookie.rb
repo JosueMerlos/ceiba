@@ -1,30 +1,20 @@
 module Api
-  # The panel session cookie: name and attributes in ONE place.
-  #
-  # - HttpOnly: page JavaScript cannot read it, so an XSS cannot steal the session.
-  # - SameSite=Lax: the browser does not send it on cross-site POST/DELETE (first CSRF defense).
-  # - Secure and `__Host-` prefix in production (config.x.auth.secure_cookies).
-  # - Path=/ and no Domain: it is the exact origin's cookie.
-  # - `expires` = absolute session expiry; inactivity is decided by the server.
+  # The panel session cookie (see Api::HostCookie for its attributes).
   module SessionCookie
     BASE_NAME = "ceiba_session".freeze
-    HOST_PREFIX = "__Host-".freeze
+    HOST_PREFIX = HostCookie::PREFIX
+    COOKIE = HostCookie.new(BASE_NAME)
 
     module_function
 
-    def secure? = Rails.configuration.x.auth.secure_cookies
+    def secure? = COOKIE.secure?
 
-    def name = secure? ? "#{HOST_PREFIX}#{BASE_NAME}" : BASE_NAME
+    def name = COOKIE.name
 
-    def attributes
-      { httponly: true, secure: secure?, same_site: :lax, path: "/" }
-    end
+    def attributes = COOKIE.attributes
 
-    def write(cookies, token, expires_at:)
-      cookies[name] = attributes.merge(value: token, expires: expires_at)
-    end
+    def write(cookies, token, expires_at:) = COOKIE.write(cookies, token, expires_at:)
 
-    # To delete, path/secure/same_site must be repeated: otherwise the browser does not treat it as the "same" cookie.
-    def clear(cookies) = cookies.delete(name, **attributes)
+    def clear(cookies) = COOKIE.clear(cookies)
   end
 end

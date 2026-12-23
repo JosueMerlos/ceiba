@@ -14,7 +14,7 @@ RSpec.describe "POST /api/v1/platform/auth/mfa" do
 
   def get_session = get("/api/v1/platform/auth/session")
 
-  it "con el TOTP correcto rota el token y entra" do
+  it "con el TOTP correcto rota el token y entra", :aggregate_failures do
     csrf = start_staff_sign_in(staff)
     pending_token = cookies[session_cookie]
 
@@ -90,7 +90,7 @@ RSpec.describe "POST /api/v1/platform/auth/mfa" do
 
     staff_post("mfa", { totp_code: totp_code(staff) }, csrf:)
 
-    expect([ response.status, response.parsed_body["code"] ]).to eq([ 404, "http.404" ])
+    expect([ response.status, response.parsed_body["code"] ]).to eq([ 404, "route.not_found" ])
   end
 
   it "sin CSRF, o con el del panel, responde 403" do

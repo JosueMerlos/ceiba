@@ -28,6 +28,11 @@ Rails.application.routes.draw do
       draw(:appointments_public)
     end
 
+    # Operator API: the back-office host only. Anywhere else these routes do not exist.
+    constraints(Api::BackofficeHost) do
+      scope(path: "v1/platform", module: "api/platform") { draw(:backoffice) }
+    end
+
     # Provider webhooks (anonymous, signed by the provider).
     scope path: "webhooks" do
       draw(:notifications_webhooks)

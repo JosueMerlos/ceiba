@@ -1,2 +1,6 @@
 es-NI:
-  backoffice: {}
+  api:
+    errors:
+      platform:
+        mfa_code_invalid: "El código no es válido"
+        mfa_already_enabled: "La verificación en dos pasos ya está activa"
