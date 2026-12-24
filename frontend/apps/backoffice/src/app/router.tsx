@@ -2,6 +2,7 @@ import { createBrowserRouter, createMemoryRouter, type RouteObject } from "react
 import { LoginPage } from "../auth/login-page";
 import { RequireStaffSession } from "../auth/require-staff-session";
 import { HomePage } from "../shell/home-page";
+import { StaffShell } from "../shell/staff-shell";
 import { NotFoundPage } from "../shell/status-pages";
 
 export type History = { type: "browser" } | { type: "memory"; initialEntries: string[] };
@@ -11,8 +12,13 @@ const routes: RouteObject[] = [
   {
     element: <RequireStaffSession />,
     children: [
-      { path: "/", element: <HomePage /> },
-      { path: "*", element: <NotFoundPage /> },
+      {
+        element: <StaffShell />,
+        children: [
+          { path: "/", element: <HomePage /> },
+          { path: "*", element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ];
