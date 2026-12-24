@@ -96,6 +96,9 @@ describe("alta de una organización", () => {
 
     expect(await title("Su primera empresa")).toBeTruthy();
     expect(screen.getByText("Ese enlace ya lo usa otra empresa. Elija otro.")).toBeTruthy();
+    expect(screen.queryByText("Disponible")).toBeNull();
+    await next(user);
+    expect(screen.queryByRole("heading", { name: "Su primera sucursal" })).toBeNull();
   });
 
   test("un 422 de un campo de la sucursal vuelve a ese paso y lo señala", async () => {

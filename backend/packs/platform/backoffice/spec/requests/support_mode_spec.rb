@@ -107,6 +107,17 @@ RSpec.describe "Panel en modo soporte" do
       delete "/api/v1/platform/auth/logout", headers: staff_headers(new_csrf)
       expect_cut
     end
+
+    it "con solo la contraseña no se corta: salir sin segundo factor no toca el soporte" do
+      support
+      intruder = open_session
+      start_staff_sign_in(staff, browser: intruder)
+      intruder.host!(StaffAuthenticationHelpers::HOST)
+      intruder.delete "/api/v1/platform/auth/logout", headers: staff_headers
+
+      support_get
+      expect(support.browser.response).to have_http_status(:ok)
+    end
   end
 
   it "pasadas las 12 horas de la sesión del back-office, el grant vigente sigue" do

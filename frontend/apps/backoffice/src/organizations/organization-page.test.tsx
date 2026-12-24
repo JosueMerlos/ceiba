@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   ORG_ID,
   organizationDetail,
@@ -113,5 +113,21 @@ describe("una organización", () => {
     await renderApp({ route: `/organizaciones/${organizationDetail().id}` });
 
     expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
+
+  test("mientras se crea el acceso de soporte, el diálogo no se puede cerrar", async () => {
+    organizationsBackend({ grant: () => new Promise<never>(() => {}) });
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const { user } = await renderApp({ route });
+    await user.click(await screen.findByRole("button", { name: "Entrar como soporte" }));
+    await user.type(screen.getByRole("textbox"), "Revisar la agenda que reporta el negocio");
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Entrar como soporte" }),
+    );
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancelar" }).hasAttribute("disabled")).toBe(true);
   });
 });
