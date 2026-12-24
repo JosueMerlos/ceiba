@@ -3,6 +3,8 @@ module Backoffice
   module StaffConstraint
     class << self
       def matches?(request)
+        return false if Api::BearerToken.present?(request)
+
         token = request.cookies[CurrentSession.cookie.name]
         CurrentSession.resolve(token, touch: navigation?(request)).present?
       end

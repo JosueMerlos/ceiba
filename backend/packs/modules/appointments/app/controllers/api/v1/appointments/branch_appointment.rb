@@ -13,7 +13,11 @@ module Api
                                                       .find(params[:appointment_id])
         end
 
+        def api_key? = Current.principal.kind == :api_key
+
+        # A key never learns who an appointment is for, whatever the action asked to render.
         def render_appointment(record, status: :ok, serializer: ::Appointments::AppointmentSerializer, params: {})
+          serializer = ::Appointments::CustomerlessAppointmentSerializer if api_key?
           render json: { data: serializer.new(record, params:).serializable_hash }, status:
         end
       end

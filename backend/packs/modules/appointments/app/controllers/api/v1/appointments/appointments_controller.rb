@@ -15,6 +15,7 @@ module Api
         AGENDA_PARAMS = %w[from to professional_id].freeze
 
         requires_module :appointments
+        accepts_api_key! only: %i[index create]
 
         # Authorization runs OUTSIDE the idempotency filter: a replayed response never runs the action, so it would skip the check
         # for a principal whose access was revoked. A denied request never reaches the key either.
@@ -40,6 +41,9 @@ module Api
         end
 
         def create
+          # Notes are about a customer: refused out loud, not dropped.
+          raise ActionController::BadRequest, "An API key cannot write notes" if api_key? && request.request_parameters.key?("notes")
+
           attributes = booking_params
           booked = ::Appointments::Book.call(
             company: Current.context.company, branch: Current.context.branch, customer_id: attributes[:customer_id],

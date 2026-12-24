@@ -1,6 +1,7 @@
 require "rails_helper"
 
 # Who is let in with `Authorization: Bearer`, and that the panel cookie never stands in for it.
+# rubocop:disable RSpec/MultipleMemoizedHelpers -- the booking world, the key and the paths.
 RSpec.describe "Autenticación con clave de API" do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -13,6 +14,7 @@ RSpec.describe "Autenticación con clave de API" do
   let(:branch_path) { "/api/v1/organizations/#{organization.id}/companies/#{world.company_a.id}/appointments/branches/#{world.branch_a1.id}" }
   let(:agenda_path) { "#{branch_path}/appointments?from=2026-11-16&to=2026-11-16" }
   let(:owner) { user_with_role("org_owner", world) }
+  let(:receptionist) { user_with_role("receptionist", world, branch: world.branch_a1) }
   let(:new_appointment) do
     { customer_id: booking.customer.id, service_ids: [ booking.service.id ], professional_id: booking.professional.id, starts_at: "2026-11-16T10:00:00-06:00" }
   end
@@ -29,8 +31,8 @@ RSpec.describe "Autenticación con clave de API" do
     expect(with_tenant(organization) { Access::ApiKey.find(key.id).last_used_at }).to eq(Time.current)
   end
 
-  it "una clave inválida no cae a la cookie de la dueña" do
-    sign_in(owner)
+  it "una clave inválida no cae a la cookie de la recepcionista" do
+    sign_in(receptionist)
 
     [ "Bearer cb_live_#{'x' * 32}", "bearer cb_live_#{'x' * 32}", "BEARER nada", "Bearer", "Bearer " ].each do |authorization|
       get agenda_path, headers: { "Authorization" => authorization }
@@ -39,7 +41,7 @@ RSpec.describe "Autenticación con clave de API" do
   end
 
   it "Basic u otro esquema se ignora y la sesión sigue valiendo" do
-    sign_in(owner)
+    sign_in(receptionist)
 
     get agenda_path, headers: { "Authorization" => "Basic abc" }
 
@@ -47,7 +49,7 @@ RSpec.describe "Autenticación con clave de API" do
   end
 
   it "una clave sin escritura no crea citas aunque venga la cookie de la recepcionista" do
-    session = sign_in(user_with_role("receptionist", world, branch: world.branch_a1))
+    session = sign_in(receptionist)
 
     book(key.headers.merge(session.csrf_headers))
 
@@ -141,3 +143,4 @@ RSpec.describe "Autenticación con clave de API" do
     expect(response).to have_http_status(:not_found)
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers

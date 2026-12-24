@@ -2,6 +2,7 @@ require "rails_helper"
 
 # DENY BY DEFAULT for API keys: a key with every scope walks ALL the router's routes. Only the ones listed here answer it,
 # and none of their answers carries a customer's data.
+# rubocop:disable RSpec/MultipleMemoizedHelpers -- the booking world, the key and the paths.
 RSpec.describe "Rutas que aceptan una clave de API" do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -46,7 +47,7 @@ RSpec.describe "Rutas que aceptan una clave de API" do
   def platform_routes = routes.select { it[:klass] && it[:klass] < Api::Platform::BaseController }
 
   def concrete(path)
-    path.gsub(":slug", world.company_a.slug).gsub(%r{[:*]\w+}) { "0198f0a0-0000-7000-8000-000000000000" }
+    path.gsub(":slug", world.company_a.slug).gsub(":channel", "email").gsub(%r{[:*]\w+}) { "0198f0a0-0000-7000-8000-000000000000" }
   end
 
   it "las rutas que declaran aceptar claves son exactamente estas" do
@@ -183,7 +184,7 @@ RSpec.describe "Rutas que aceptan una clave de API" do
 
     it "con sesión, la cita sigue trayendo el cliente" do
       id = booked(9).fetch("id")
-      sign_in(user_with_role("org_owner", world))
+      sign_in(user_with_role("receptionist", world, branch: world.branch_a1))
 
       get "#{branch}/appointments/#{id}"
 
@@ -191,3 +192,4 @@ RSpec.describe "Rutas que aceptan una clave de API" do
     end
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers
