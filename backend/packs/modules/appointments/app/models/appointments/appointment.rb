@@ -42,6 +42,22 @@ module Appointments
     SQL
     private_constant :BOOKED_AT
 
+    # Channel of the original booking: a move is a new row with the channel of whoever moved it. The chain is walked only for
+    # moved rows.
+    ORIGIN_SOURCE = <<~SQL.squish.freeze
+      CASE WHEN appointments.rescheduled_from_id IS NULL THEN appointments.source ELSE (
+        WITH RECURSIVE chain(id, rescheduled_from_id, source) AS (
+          SELECT appointments.id, appointments.rescheduled_from_id, appointments.source
+          UNION
+          SELECT earlier.id, earlier.rescheduled_from_id, earlier.source
+          FROM appointments earlier JOIN chain ON earlier.id = chain.rescheduled_from_id
+        ) SELECT chain.source FROM chain WHERE chain.rescheduled_from_id IS NULL
+      ) END
+    SQL
+    private_constant :ORIGIN_SOURCE
+
+    def self.booked_online_condition = sanitize_sql([ "(#{ORIGIN_SOURCE}) = ?", "public_booking" ])
+
     # A customer's appointments at ONE branch: what the profile's history and figures read. `since` hides what was booked
     # before the customer was restored, also once moved: the phone number may have belonged to someone else.
     scope :of_customer_at, ->(branch, customer_id, since: nil) {

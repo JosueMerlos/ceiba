@@ -1,5 +1,5 @@
 # One company with a branch in Managua (UTC-6, no DST), one professional and helpers to book at local wall-clock times.
-RSpec.shared_context "with a summary world" do
+RSpec.shared_context "con un negocio de prueba" do
   let(:organization) { create(:organization) }
   let(:company) { create_in(organization, :company) }
   let(:branch) { create_in(organization, :branch, company:, name: "Centro") }
@@ -13,9 +13,10 @@ RSpec.shared_context "with a summary world" do
   def local(*parts) = ActiveSupport::TimeZone["America/Managua"].local(*parts)
 
   # Each call takes its own slot of the day unless `at` says otherwise: one professional cannot be double booked.
+  let(:free_slots) { Enumerator.produce(local(2026, 11, 2, 0, 15)) { it + 15.minutes } }
+
   def book(at: nil, status: "completed", who: professional, where: branch, price: nil, services: nil, **attributes)
-    @next_slot = (@next_slot || local(2026, 11, 2, 0, 0)) + 15.minutes
-    start = at || @next_slot
+    start = at || free_slots.next
     appointment = create(:appointment, professional: who, branch: where, customer:, starts_at: start, ends_at: start + 10.minutes, status:, **attributes)
     Array(services).each_with_index do |service, position|
       create(:appointment_service, appointment:, service:, position:, price_minor: price || service.price_minor)

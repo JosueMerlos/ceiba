@@ -2,7 +2,7 @@ require "rails_helper"
 require_relative "summary/summary_world"
 
 RSpec.describe Appointments::Summary do
-  include_context "with a summary world"
+  include_context "con un negocio de prueba"
 
   def summary(unit: "month", date: Date.new(2026, 11, 10), now: local(2026, 12, 20, 10), branches: [ branch ])
     described_class.call(company:, branches:, unit:, date:, now:)
@@ -70,7 +70,7 @@ RSpec.describe Appointments::Summary do
   it "usa en todas las sucursales la zona de la sucursal más antigua, y suman el total" do
     branch.id
     tokyo = second_branch(name: "Este", time_zone: "Asia/Tokyo")
-    book(at: local(2026, 11, 30, 23, 0), where: tokyo)
+    book(at: local(2026, 11, 30, 22, 0), where: tokyo)
     book(at: local(2026, 11, 30, 23, 0))
 
     result = summary(branches: [ branch, tokyo ])
@@ -138,7 +138,9 @@ RSpec.describe Appointments::Summary do
     end
 
     it "la serie de un año lee las citas por el índice de sucursal e inicio" do
-      statement = statements { summary(unit: "year") }.find { it.include?("date_trunc") }
+      statement = ActiveRecord::Base.connection.unprepared_statement do
+        statements { summary(unit: "year") }.find { it.include?("date_trunc") }
+      end
       seed = <<~SQL
         INSERT INTO {{clone}} (id, organization_id, company_id, branch_id, professional_id, customer_id, status, source, starts_at, ends_at,
           blocks_from, blocks_to, created_by_type, lock_version, created_at, updated_at)

@@ -2,7 +2,7 @@ require "rails_helper"
 require_relative "summary_world"
 
 RSpec.describe Appointments::Summary::Figures do
-  include_context "with a summary world"
+  include_context "con un negocio de prueba"
 
   def figures(range: local(2026, 11, 1).utc...local(2026, 12, 1).utc, branch_ids: [ branch.id ])
     described_class.call(branch_ids:, company:, range:)
@@ -73,7 +73,8 @@ RSpec.describe Appointments::Summary::Figures do
     create(:professional_branch_assignment, professional:, branch: other_branch)
     book(where: other_branch)
     other_company = create(:company)
-    book(who: create(:professional, company: other_company), where: create(:branch, company: other_company))
+    book(who: create(:professional, company: other_company), where: create(:branch, company: other_company),
+         customer: create(:customer, company: other_company))
     foreign = create(:organization)
     with_tenant(foreign) do
       foreign_company = create(:company)
