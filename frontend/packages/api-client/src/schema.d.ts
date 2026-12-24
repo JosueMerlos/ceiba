@@ -6654,6 +6654,418 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Primer paso: correo y contraseña */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        /** Format: password */
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description contraseña aceptada; entrega una sesión PENDIENTE */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformPendingSession"];
+                        };
+                    };
+                };
+                /** @description faltan el correo o la contraseña */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+                /** @description credenciales inválidas (`auth.invalid_credentials`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description `Origin` ajeno (`auth.origin_forbidden`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cierra la sesión de operador */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description sesión revocada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description token CSRF inválido */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description sin sesión */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Segundo paso: código de la aplicación o de respaldo
+         * @description Se envía `totp_code` o `backup_code`, nunca ambos.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        backup_code?: string;
+                        totp_code?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description sesión completa, con cookie nueva */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformSession"];
+                        };
+                    };
+                };
+                /** @description ninguno o los dos códigos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description token CSRF inválido */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description sin sesión pendiente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description código no válido (`platform.mfa_code_invalid`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/mfa/enrollment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Genera el secreto y los códigos de respaldo */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description QR, clave y códigos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformEnrollment"];
+                        };
+                    };
+                };
+                /** @description sin sesión pendiente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description el segundo factor ya está activo (`platform.mfa_already_enabled`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/mfa/enrollment/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activa el segundo factor con un código */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        totp_code?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description activado; sesión completa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformSession"];
+                        };
+                    };
+                };
+                /** @description falta `totp_code` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description sin sesión pendiente */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description ya activo */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description código no válido */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sesión de operador actual */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description la sesión vigente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformSession"];
+                        };
+                    };
+                };
+                /** @description sin sesión completa (también con una pendiente) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7459,6 +7871,41 @@ export interface components {
             has_more: boolean;
             /** @description Cursor opaco para pedir la siguiente página (?after=); null en la última */
             next_cursor: string | null;
+        };
+        /** @description Datos para activar el segundo factor. No se vuelven a mostrar */
+        PlatformEnrollment: {
+            backup_codes: string[];
+            qr_svg: string;
+            secret_key: string;
+        };
+        /** @description La contraseña fue aceptada y falta el segundo factor (10 minutos para completarlo) */
+        PlatformPendingSession: {
+            csrf_token: string;
+            /** Format: date-time */
+            expires_at: string;
+            /**
+             * @description `enroll` en el primer ingreso
+             * @enum {string}
+             */
+            step: "verify" | "enroll";
+        };
+        /** @description Sesión completa de operador y el token CSRF que debe enviar en `X-CSRF-Token` en toda mutación */
+        PlatformSession: {
+            csrf_token: string;
+            /**
+             * Format: date-time
+             * @description Caducidad ABSOLUTA (UTC); la inactividad de 30 min es aparte
+             */
+            expires_at: string;
+            staff: components["schemas"]["PlatformStaff"];
+        };
+        /** @description Operador de la plataforma. No tiene relación con los usuarios del panel */
+        PlatformStaff: {
+            /** Format: email */
+            email: string;
+            full_name: string;
+            /** Format: uuid */
+            id: string;
         };
         /** @description application/problem+json (RFC 9457) */
         Problem: {
