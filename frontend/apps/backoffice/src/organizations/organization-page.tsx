@@ -7,12 +7,14 @@ import {
   type PlatformOrganization,
 } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
-import { Button, initials, LoadingState, PageHeader, StatusPage, Switch } from "@ceiba/ui";
+import { Button, LoadingState, PageHeader, StatusPage, Switch } from "@ceiba/ui";
+import { Eye } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { BackLink } from "./back-link";
 import { longDate } from "./format";
 import { GrantsTable } from "./grants-table";
-import { OwnerInvitation } from "./owner-invitation";
+import { OwnerCard } from "./owner-card";
 import { StatusChip } from "./status-chip";
 import { SupportDialog } from "./support-dialog";
 import { SuspendDialog } from "./suspend-dialog";
@@ -58,9 +60,7 @@ function Organization({ organization }: { organization: PlatformOrganization }) 
   return (
     <div className="grid gap-8">
       <div>
-        <Link to="/organizaciones" className="text-sm text-muted-foreground hover:underline">
-          {t("organization.back")}
-        </Link>
+        <BackLink />
         <PageHeader
           title={
             <span className="flex flex-wrap items-center gap-3">
@@ -80,11 +80,12 @@ function Organization({ organization }: { organization: PlatformOrganization }) 
                   {t("organization.reactivate")}
                 </Button>
               ) : (
-                <Button variant="outline" onClick={() => setDialog("suspend")}>
+                <Button variant="destructive-outline" onClick={() => setDialog("suspend")}>
                   {t("organization.suspend")}
                 </Button>
               )}
-              <Button disabled={suspended} onClick={() => setDialog("support")}>
+              <Button variant="dark" disabled={suspended} onClick={() => setDialog("support")}>
+                <Eye aria-hidden="true" className="text-highlight" />
                 {t("organization.enterSupport")}
               </Button>
             </div>
@@ -95,20 +96,26 @@ function Organization({ organization }: { organization: PlatformOrganization }) 
         ) : null}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         <Companies organization={organization} />
-        <Owner organization={organization} />
+        <OwnerCard organization={organization} />
       </div>
 
       <section className="grid gap-3" aria-labelledby="history-title">
-        <div className="grid gap-1">
-          <h2 id="history-title" className="font-display text-xl font-semibold">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="history-title" className="font-bold">
             {t("organization.history")}
           </h2>
-          <p className="max-w-prose text-sm text-muted-foreground">
-            {t("organization.historyIntro")}
-          </p>
+          <Link
+            to={`/organizaciones/${organization.id}/soporte`}
+            className="text-sm font-semibold text-primary hover:underline"
+          >
+            {t("organization.fullHistory")}
+          </Link>
         </div>
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {t("organization.historyIntro")}
+        </p>
         {grants.data ? (
           <GrantsTable organizationId={organization.id} grants={grants.data.pages[0]?.data ?? []} />
         ) : grants.isError ? (
@@ -120,14 +127,6 @@ function Organization({ organization }: { organization: PlatformOrganization }) 
               {t("common:retry")}
             </Button>
           </div>
-        ) : null}
-        {grants.hasNextPage ? (
-          <Link
-            to={`/organizaciones/${organization.id}/soporte`}
-            className="text-sm font-semibold underline underline-offset-4"
-          >
-            {t("organization.fullHistory")}
-          </Link>
         ) : null}
       </section>
 
@@ -152,14 +151,17 @@ function Companies({ organization }: { organization: PlatformOrganization }) {
   const setModule = useSetModuleMutation(organization.id);
 
   return (
-    <section className="grid content-start gap-3" aria-labelledby="companies-title">
-      <h2 id="companies-title" className="font-display text-xl font-semibold">
+    <section
+      className="grid content-start gap-3 rounded-xl border p-4.5"
+      aria-labelledby="companies-title"
+    >
+      <h2 id="companies-title" className="font-bold">
         {t("organization.companies")}
       </h2>
-      <ul className="divide-y rounded-xl border">
+      <ul className="divide-y border-t">
         {organization.companies.map((company) => (
-          <li key={company.id} className="grid gap-3 p-4">
-            <div>
+          <li key={company.id} className="grid gap-2.5 py-3">
+            <div className="flex flex-wrap items-baseline gap-2">
               <h3 className="font-semibold">{company.name}</h3>
               <p className="text-sm text-muted-foreground">
                 {t("organization.companyLink", {
@@ -176,13 +178,7 @@ function Companies({ organization }: { organization: PlatformOrganization }) {
               // While saving it already shows the chosen value; a failure brings the saved one back.
               const enabled = pending ? setModule.variables!.enabled : module.enabled;
               return (
-                <div key={module.key} className="flex items-center justify-between gap-3">
-                  <div className="grid text-sm">
-                    <span className="font-semibold">{module.name}</span>
-                    <span className="text-muted-foreground">
-                      {t(enabled ? "organization.moduleOn" : "organization.moduleOff")}
-                    </span>
-                  </div>
+                <div key={module.key} className="flex items-center gap-3">
                   <Switch
                     checked={enabled}
                     disabled={pending}
@@ -198,6 +194,12 @@ function Companies({ organization }: { organization: PlatformOrganization }) {
                       })
                     }
                   />
+                  <div className="grid text-sm">
+                    <span className="font-semibold">{module.name}</span>
+                    <span className="text-muted-foreground">
+                      {t(enabled ? "organization.moduleOn" : "organization.moduleOff")}
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -211,41 +213,5 @@ function Companies({ organization }: { organization: PlatformOrganization }) {
       </ul>
       <p className="text-xs text-muted-foreground">{t("organization.companiesNote")}</p>
     </section>
-  );
-}
-
-function Owner({ organization }: { organization: PlatformOrganization }) {
-  const { t } = useTranslation("backoffice");
-  const { owner, owner_invitation: invitation } = organization;
-  return (
-    <section className="grid content-start gap-3" aria-labelledby="owner-title">
-      <h2 id="owner-title" className="font-display text-xl font-semibold">
-        {t("organization.owner")}
-      </h2>
-      {owner ? (
-        <Person name={owner.full_name} email={owner.email} />
-      ) : invitation ? (
-        <OwnerInvitation organizationId={organization.id} invitation={invitation} />
-      ) : (
-        <p className="text-sm text-muted-foreground">{t("organization.noOwnerNoInvitation")}</p>
-      )}
-    </section>
-  );
-}
-
-function Person({ name, email }: { name: string; email: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border p-4">
-      <span
-        aria-hidden="true"
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-highlight text-sm font-bold text-highlight-foreground"
-      >
-        {initials(name)}
-      </span>
-      <div className="grid min-w-0 text-sm">
-        <span className="truncate font-semibold">{name}</span>
-        <span className="truncate text-muted-foreground">{email}</span>
-      </div>
-    </div>
   );
 }

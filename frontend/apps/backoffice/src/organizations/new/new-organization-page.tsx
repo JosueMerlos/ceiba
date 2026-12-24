@@ -237,11 +237,7 @@ function SignUp({ onAnother }: { onAnother(): void }) {
           {step === "owner" ? (
             <>
               <Field label={t("backoffice:signUp.ownerName")} {...ownerNameProps} />
-              <Field
-                label={t("backoffice:signUp.ownerEmail")}
-                type="email"
-                {...ownerEmailProps}
-              />
+              <Field label={t("backoffice:signUp.ownerEmail")} type="email" {...ownerEmailProps} />
               <p className="flex items-start gap-2.5 rounded-xl bg-accent p-3.5 text-sm leading-relaxed text-accent-foreground">
                 <Mail aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 {t("backoffice:signUp.ownerNote")}

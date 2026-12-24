@@ -13,6 +13,7 @@ import {
   RadioGroupItem,
   Textarea,
 } from "@ceiba/ui";
+import { Lock } from "lucide-react";
 import { useState } from "react";
 
 const MIN_REASON = 20;
@@ -36,6 +37,7 @@ export function SupportDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
       <DialogContent closeLabel={t("close")}>
+        <div aria-hidden="true" className="-mx-6 -mt-6 h-1.5 bg-highlight" />
         {/* Mounted only while open: every opening starts clean, and the handoff link does not survive it. */}
         <SupportForm
           organizationId={organizationId}
@@ -65,6 +67,8 @@ function SupportForm({
   const [minutes, setMinutes] = useState<SupportDuration>(60);
   const [short, setShort] = useState(false);
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
+
+  const missing = MIN_REASON - reason.trim().length;
 
   const submit = () => {
     if (reason.trim().length < MIN_REASON) return setShort(true);
@@ -112,19 +116,20 @@ function SupportForm({
             setShort(false);
           }}
         />
-        <p className={short ? "text-sm text-destructive" : "text-xs text-muted-foreground"}>
-          {short
-            ? t("backoffice:support.reasonShort", { min: MIN_REASON })
-            : t("backoffice:support.reasonCount", {
-                count: reason.trim().length,
-                min: MIN_REASON,
-              })}
-        </p>
+        {short ? (
+          <p className="text-sm text-destructive">
+            {t("backoffice:support.reasonShort", { min: MIN_REASON })}
+          </p>
+        ) : missing > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {t("backoffice:support.reasonMissing", { count: missing })}
+          </p>
+        ) : null}
       </div>
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-semibold">{t("backoffice:support.duration")}</legend>
         <RadioGroup
-          className="flex flex-wrap gap-2"
+          className="grid grid-cols-3 gap-2"
           value={String(minutes)}
           onValueChange={(value) => setMinutes(Number(value) as SupportDuration)}
         >
@@ -133,14 +138,17 @@ function SupportForm({
             <RadioGroupItem
               key={option}
               value={String(option)}
-              className="rounded-lg px-3.5 py-2 text-sm font-semibold"
+              className="justify-center rounded-lg px-3.5 py-2.5 text-sm font-bold"
             >
               {t(`backoffice:support.minutes${option}`)}
             </RadioGroupItem>
           ))}
         </RadioGroup>
       </fieldset>
-      <p className="rounded-md border bg-muted p-3 text-sm">{t("backoffice:support.warning")}</p>
+      <p className="flex items-start gap-2.5 rounded-xl bg-warning p-3.5 text-sm leading-relaxed text-warning-foreground">
+        <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        {t("backoffice:support.warning")}
+      </p>
       {enter.error ? (
         <p role="alert" className="text-sm text-destructive">
           {describeError(enter.error, t)}
@@ -164,7 +172,7 @@ function SupportForm({
         <Button type="button" variant="outline" disabled={enter.isPending} onClick={onDone}>
           {t("backoffice:support.cancel")}
         </Button>
-        <Button type="submit" loading={enter.isPending} disabled={!!blockedUrl}>
+        <Button type="submit" variant="dark" loading={enter.isPending} disabled={!!blockedUrl}>
           {t("backoffice:support.confirm")}
         </Button>
       </DialogFooter>

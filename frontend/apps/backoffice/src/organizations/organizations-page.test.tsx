@@ -1,7 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { organizationsBackend, ownerInvitation, problem, summary } from "../test/organizations-backend";
+import {
+  organizationsBackend,
+  ownerInvitation,
+  problem,
+  summary,
+} from "../test/organizations-backend";
 import { renderApp } from "../test/render-app";
 
 const row = (name: string) => screen.findByRole("row", { name: new RegExp(name) });

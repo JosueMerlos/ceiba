@@ -103,7 +103,7 @@ describe("una organización", () => {
     expect(screen.getByText("Faltan 5 caracteres")).toBeTruthy();
     await user.type(reason, " y muchas más para pasar el mínimo");
 
-    expect(screen.queryByText(/caracteres|de 20/)).toBeNull();
+    expect(screen.queryByText(/caracter/)).toBeNull();
   });
 
   test("una organización que no existe no cierra la sesión", async () => {

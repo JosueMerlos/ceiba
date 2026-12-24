@@ -255,7 +255,9 @@ describe("alta de una organización", () => {
     await fillUntilCompany(user);
 
     const steps = within(screen.getByRole("navigation", { name: "Pasos" }));
-    expect(steps.getByRole("button", { name: "Empresa" }).getAttribute("aria-current")).toBe("step");
+    expect(steps.getByRole("button", { name: "Empresa" }).getAttribute("aria-current")).toBe(
+      "step",
+    );
     expect(steps.getByRole("button", { name: "Organización" }).querySelector("svg")).toBeTruthy();
     const unreached = steps.getByRole("button", { name: "Dueño" }) as HTMLButtonElement;
     expect(unreached.disabled).toBe(true);
