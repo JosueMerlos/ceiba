@@ -171,4 +171,32 @@ RSpec.describe "Restablecer la contraseña" do
     ActionMailer::Base.logger = mailer_logger
     Rails.logger.stop_broadcasting_to(sink)
   end
+
+  describe "consultar el enlace" do
+    def lookup(token)
+      post "/api/v1/auth/password-resets/lookup", params: { token: }, as: :json
+      response
+    end
+
+    it "dice para qué cuenta es sin gastar el enlace", :aggregate_failures do
+      token = mailed_token
+
+      expect(lookup(token).status).to eq(200)
+      expect(response.parsed_body).to eq("data" => { "email" => user.email })
+      expect(reset(token).status).to eq(204)
+    end
+
+    it "no dice nada de un enlace usado, vencido o inventado", :aggregate_failures do
+      used = mailed_token
+      reset(used)
+      expired = mailed_token
+      travel 61.minutes
+
+      [ used, expired, "inventado" ].each do |token|
+        expect(lookup(token).status).to eq(422)
+        expect(error_code).to eq("auth.reset_link_invalid")
+        expect(response.body).not_to include(user.email)
+      end
+    end
+  end
 end
