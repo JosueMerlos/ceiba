@@ -142,12 +142,12 @@ function SignUp({ onAnother }: { onAnother(): void }) {
       <BackLink />
       <PageHeader title={t("backoffice:signUp.title")} description={t("backoffice:signUp.intro")} />
 
-      <div className="grid gap-6 lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[12.5rem_minmax(0,35rem)_minmax(15rem,18.75rem)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[12.5rem_minmax(0,35rem)_minmax(15rem,18.75rem)]">
         <StepList step={step} reached={reached} onSelect={goTo} />
         <form
           noValidate
           aria-labelledby="sign-up-step"
-          className="grid content-start gap-4"
+          className="grid grid-cols-[minmax(0,1fr)] content-start gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
@@ -292,7 +292,12 @@ function SignUp({ onAnother }: { onAnother(): void }) {
                 {t("backoffice:signUp.previous")}
               </Button>
             )}
-            <Button type="submit" className="ml-auto" loading={create.isPending}>
+            <Button
+              type="submit"
+              // The longest label has to wrap rather than push the page wider than a phone.
+              className="ml-auto h-auto min-h-(--button-height) min-w-0 shrink py-1.5 whitespace-normal"
+              loading={create.isPending}
+            >
               {t(step === "review" ? "backoffice:signUp.create" : "backoffice:signUp.next")}
             </Button>
           </div>
