@@ -197,6 +197,46 @@ describe("periodo", () => {
     await waitFor(() => expect(asked.at(-1)?.query).toBe("period=month&date=2026-11-01"));
   });
 
+  it("pulsar dos veces «siguiente» mientras carga no pide un periodo futuro", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const month = (from: string) =>
+      summaryFixture({
+        period: { ...summaryFixture().period, from, in_progress: from === "2026-12-01" },
+      });
+    const asked = backend((query) => {
+      const date = query.get("date");
+      return date === "2026-12-01"
+        ? gate.then(() => month(date))
+        : month(date ?? "2026-12-01");
+    });
+    const { user } = await open();
+    await figures();
+    await user.click(screen.getByRole("button", { name: "Periodo anterior" }));
+    await screen.findByText("Noviembre 2026");
+
+    const next = screen.getByRole("button", { name: "Periodo siguiente" });
+    await user.click(next);
+    await user.click(next);
+    release();
+
+    await screen.findByText("Diciembre 2026");
+    expect(asked.map((each) => each.query)).not.toContain("period=month&date=2027-01-01");
+  });
+
+  it("de un periodo que el servidor rechaza, «Reintentar» vuelve al actual", async () => {
+    backend((query) =>
+      query.get("date")
+        ? HttpResponse.json(problem(400, "request.bad_request"), { status: 400 })
+        : summaryFixture(),
+    );
+    const { user } = await open("/agenda/summary?period_date=2030-01-01");
+
+    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
+
+    expect(await figures()).toBeTruthy();
+  });
+
   it("elegir «Trimestre» lo pide y lo deja en la dirección", async () => {
     const asked = backend();
     const { user, app } = await open();
