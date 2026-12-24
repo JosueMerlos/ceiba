@@ -43,11 +43,13 @@ test("solo lectura con datos enmascarados, y el acceso se corta al revocarlo o s
   await reused.close();
 
   await page.reload();
-  await page
-    .getByRole("button", { name: /Revocar el acceso de/ })
-    .first()
-    .click();
-  await expect(page.getByRole("button", { name: /Revocar el acceso de/ })).toHaveCount(0);
+  // Earlier runs may have left grants open over the demo business: revoke every one of them.
+  const revoke = page.getByRole("button", { name: /Revocar el acceso de/ });
+  await expect(revoke.first()).toBeVisible();
+  for (let open = await revoke.count(); open > 0; open--) {
+    await revoke.first().click();
+    await expect(revoke).toHaveCount(open - 1);
+  }
   await tab.getByRole("link", { name: "Clientes" }).first().click();
   await expect(tab.getByRole("alertdialog", { name: "Su acceso de soporte venció" })).toBeVisible();
   await expect(tab.getByText(customer)).toHaveCount(0);
