@@ -224,6 +224,54 @@ RSpec.describe "Aceptar una invitación" do
     end
   end
 
+  describe "la invitación a un rol que exige segundo factor" do
+    def admin_invitation = invite!(organization:, by: owner, email: "admin@ceiba.test", role_key: "org_admin")
+
+    def step(token, path, headers, params = {}) = post("/api/v1/invitations/#{token}/#{path}", params:, headers:, as: :json)
+
+    def start_as_admin(token)
+      accept(token)
+      expect(response.parsed_body.dig("data", "status")).to eq("totp_required")
+      { "X-CSRF-Token" => response.parsed_body.dig("data", "csrf_token") }
+    end
+
+    it "no da el rol hasta que el segundo factor queda activo", :aggregate_failures do
+      invitation, token = admin_invitation
+      headers = start_as_admin(token)
+      user = user_by("admin@ceiba.test")
+      expect(memberships_of(user.id)).to be_empty
+      expect(invitation_record(organization, invitation.id).status).to eq("pending")
+
+      step(token, "accept/totp", headers)
+      secret = response.parsed_body.dig("data", "secret_key")
+      step(token, "accept/totp/confirmation", headers, { totp_code: ROTP::TOTP.new(secret).now })
+
+      expect(memberships_of(user.id)).to eq([ "org_admin" ])
+      expect(invitation_record(organization, invitation.id).status).to eq("accepted")
+    end
+
+    it "una cuenta que ya lo tiene puede confirmar con un código de respaldo" do
+      account = create(:user, email: "admin@ceiba.test", password:)
+      enrollment = Identity::UserTwoFactor.start(user_id: account.id, account: account.email)
+      Identity::UserTwoFactor.confirm(user_id: account.id, code: ROTP::TOTP.new(enrollment.secret_key).now)
+      _invitation, token = admin_invitation
+      headers = sign_in(account, password:).csrf_headers
+      accept(token, {}, headers:)
+
+      step(token, "accept/totp/confirmation", headers, { totp_code: enrollment.backup_codes.first })
+
+      expect(memberships_of(account.id)).to eq([ "org_admin" ])
+    end
+
+    it "recepción entra directo, como siempre" do
+      _invitation, token = reception_invitation
+
+      accept(token)
+
+      expect(response.parsed_body.dig("data", "status")).to eq("accepted")
+    end
+  end
+
   describe "la invitación a Dueño" do
     def totp_step(token, headers) = post("/api/v1/invitations/#{token}/accept/totp", headers:, as: :json)
 
