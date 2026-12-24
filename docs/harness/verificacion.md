@@ -30,6 +30,10 @@ resultado por etapa. Para repetir una etapa: `make ci s=<etapa>`.
 
 - Para cambios visuales, renderiza e inspecciona los estados afectados en escritorio y en 360 px (panel y booking son
   responsive; booking es móvil primero).
+- **Si el hito enlaza artboards, el lienzo es parte de la spec.** Antes de programar, léelos y anota en el plan la estructura de cada
+  pantalla (columnas, orden, tipo de control, estados y textos). Antes de la revisión final, compara cada artboard con la captura de su
+  mismo estado y tamaño, y registra una tabla `artboard | captura | diferencias | corregida o justificada`. Reutilizar un componente
+  que ya existe no justifica cambiar el diseño, y una diferencia sin justificar cuenta como criterio fallando.
 - Para interacciones, ejercita el comportamiento e inspecciona el DOM o el árbol de accesibilidad, no solo una captura.
 - Acompaña las capturas con aserciones concretas; reporta errores de consola y peticiones fallidas.
 - La evidencia se escribe en la carpeta de `E2E_EVIDENCE_DIR`, en la subcarpeta de la rama (`M2.04`, `error_500_endpoint_org`):
