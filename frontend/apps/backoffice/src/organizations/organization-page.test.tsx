@@ -164,4 +164,18 @@ describe("el dueño invitado", () => {
 
     await waitFor(() => expect(backend.of("DELETE", "/owner_invitation")).toHaveLength(1));
   });
+
+  test("si revocar falla, lo dice dentro del diálogo", async () => {
+    organizationsBackend({
+      ...invited(),
+      revokeOwner: () => problem(409, "invitation.busy"),
+    });
+    const { user } = await renderApp({ route });
+
+    await user.click(await screen.findByRole("button", { name: "Revocar invitación" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Revocar invitación" }));
+
+    expect(await within(dialog).findByRole("alert")).toBeTruthy();
+  });
 });
