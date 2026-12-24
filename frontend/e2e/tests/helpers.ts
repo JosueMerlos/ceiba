@@ -2,8 +2,24 @@ import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import zlib from "node:zlib";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { submitTotp } from "./staff-helpers";
 
 export const PASSWORD = process.env.E2E_PASSWORD ?? "ceiba-demo-2026";
+
+// The demo owners have the second factor on (see the development seeds).
+const OWNERS_WITH_SECOND_FACTOR = new Set([
+  "rosa@barberia-guegu.ceiba.test",
+  "luis@salud-estilo.ceiba.test",
+  "ana@multi-org.ceiba.test",
+]);
+const OWNER_TOTP_SECRET = "CEIBADEMOOWNERTOTP234567CEIBADEM";
+
+/** Types the second step of a demo owner, once the password was accepted. */
+export async function passSecondStep(page: Page) {
+  await expect(page.getByRole("heading", { name: "Escriba su código" })).toBeVisible();
+  const home = page.getByRole("navigation", { name: "Navegación principal" });
+  await submitTotp(page, home, OWNER_TOTP_SECRET);
+}
 
 export async function signIn(page: Page, email: string) {
   await page.goto("/");
@@ -11,6 +27,7 @@ export async function signIn(page: Page, email: string) {
   await page.getByLabel("Correo electrónico").fill(email);
   await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
+  if (OWNERS_WITH_SECOND_FACTOR.has(email)) await passSecondStep(page);
 }
 
 /**

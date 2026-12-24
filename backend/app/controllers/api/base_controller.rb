@@ -6,6 +6,7 @@ module Api
     include RequestMetadata
     include Authentication
     include Access::Authorization
+    include PrincipalThrottle
     include Paginated
     include TypedParams
   end

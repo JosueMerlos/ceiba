@@ -1,4 +1,6 @@
-import { Input, Label } from "@ceiba/ui";
+import { useTranslation } from "@ceiba/i18n";
+import { cn, Input, Label } from "@ceiba/ui";
+import { CircleAlert } from "lucide-react";
 import { useId, type ComponentProps, type ReactNode } from "react";
 
 const describedBy = (id: string, help: unknown, error: unknown) =>
@@ -6,47 +8,96 @@ const describedBy = (id: string, help: unknown, error: unknown) =>
 
 function FieldError({ id, error }: { id: string; error?: string }) {
   return error ? (
-    <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+    <p
+      id={`${id}-error`}
+      role="alert"
+      className="flex items-center gap-1.5 text-sm font-semibold text-destructive"
+    >
+      <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
       {error}
     </p>
   ) : null;
 }
 
-/** A labelled control with its help and its error, wired for screen readers. */
+function FieldLabel({ id, label, optional }: { id: string; label: string; optional?: boolean }) {
+  const { t } = useTranslation("backoffice");
+  return (
+    <Label htmlFor={id} className="gap-1 font-semibold">
+      {label}
+      {optional ? (
+        <span className="font-normal text-muted-foreground"> {t("signUp.optional")}</span>
+      ) : null}
+    </Label>
+  );
+}
+
+/**
+ * A labelled control with its error, its state (children) and its help, in that order, wired for screen
+ * readers. `inset` puts fixed text inside the control's border; `prefix`, in a box beside it.
+ */
 export function Field({
   label,
   help,
   error,
   prefix,
+  inset,
+  optional,
   children,
+  className,
   ...input
 }: ComponentProps<typeof Input> & {
   label: string;
   help?: ReactNode;
   error?: string;
   prefix?: string;
+  inset?: string;
+  optional?: boolean;
   children?: ReactNode;
 }) {
   const id = useId();
+  const control = (
+    <Input
+      id={id}
+      aria-invalid={!!error}
+      aria-describedby={describedBy(id, help, error)}
+      className={cn(
+        inset &&
+          "h-full flex-1 border-0 bg-transparent pl-1 font-semibold shadow-none focus-visible:ring-0",
+        className,
+      )}
+      {...input}
+    />
+  );
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
-        {prefix ? <span className="text-sm text-muted-foreground">{prefix}</span> : null}
-        <Input
-          id={id}
-          aria-invalid={!!error}
-          aria-describedby={describedBy(id, help, error)}
-          {...input}
-        />
-      </div>
+    <div className="grid content-start gap-1.5">
+      <FieldLabel id={id} label={label} optional={optional} />
+      {inset ? (
+        <div
+          className={cn(
+            "flex h-(--input-height) items-center rounded-(--input-radius) border border-(--input-border) bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30",
+            error && "border-2 border-destructive",
+          )}
+        >
+          <span className="pl-3.5 text-muted-foreground">{inset}</span>
+          {control}
+        </div>
+      ) : prefix ? (
+        <div className="flex gap-2">
+          <span className="flex h-(--input-height) items-center rounded-(--input-radius) border bg-muted px-3 text-sm font-semibold text-muted-foreground">
+            {prefix}
+          </span>
+          {control}
+        </div>
+      ) : (
+        control
+      )}
+      <FieldError id={id} error={error} />
+      {children}
       {help ? (
         <p id={`${id}-help`} className="text-xs text-muted-foreground">
           {help}
         </p>
       ) : null}
-      <FieldError id={id} error={error} />
-      {children}
     </div>
   );
 }
@@ -68,12 +119,12 @@ export function Choice({
 }) {
   const id = useId();
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="grid content-start gap-1.5">
+      <FieldLabel id={id} label={label} />
       {/* The platform's own picker: short lists, and the phone's wheel on small screens. */}
       <select
         id={id}
-        className="h-9 rounded-md border bg-card px-3 text-sm focus-visible:ring-3 focus-visible:ring-ring/30"
+        className="h-(--input-height) rounded-(--input-radius) border border-(--input-border) bg-card px-3 text-base focus-visible:ring-3 focus-visible:ring-ring/30 md:text-sm"
         aria-invalid={!!error}
         aria-describedby={describedBy(id, help, error)}
         value={value}

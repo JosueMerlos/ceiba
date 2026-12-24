@@ -29,6 +29,47 @@ RSpec.describe "Aceptar una invitación" do
 
   def audit_actors = with_tenant(organization) { Audit::Event.where(action: %w[membership.granted invitation.accepted]).pluck(:action, :actor_type, :actor_id) }
 
+  describe "contraseña conocida por filtraciones" do
+    let(:password) { "password123456" }
+
+    before do
+      sha1 = Digest::SHA1.hexdigest(password).upcase
+      stub_request(:get, "https://api.pwnedpasswords.com/range/#{sha1[0, 5]}").to_return(body: "#{sha1[5..]}:42\r\n")
+    end
+
+    it "responde 422 en el campo de la contraseña y no crea la cuenta", :aggregate_failures do
+      _invitation, token = reception_invitation
+
+      accept(token)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(error_code).to eq("auth.password_breached")
+      expect(response.parsed_body["errors"]).to contain_exactly(include("field" => "password"))
+      expect(user_by("nueva@ceiba.test")).to be_nil
+    end
+
+    it "un enlace inventado responde 404 sin consultar a nadie", :aggregate_failures do
+      accept("#{organization.id}.inventado")
+
+      expect(response).to have_http_status(:not_found)
+      expect(a_request(:get, /pwnedpasswords/)).not_to have_been_made
+    end
+
+    it "consulta antes de bloquear la invitación" do
+      _invitation, token = reception_invitation
+      locks_at_lookup = nil
+      locked = false
+      allow(Tenancy::LockOrganization).to receive(:call).and_wrap_original { |original, *args| locked = true; original.call(*args) }
+      WebMock.after_request { locks_at_lookup = locked }
+
+      accept(token)
+
+      expect(locks_at_lookup).to be(false)
+    ensure
+      WebMock::CallbackRegistry.reset
+    end
+  end
+
   describe "consultar el enlace" do
     it "dice la organización, el rol, el destino, quién invita y si el correo ya tiene cuenta" do
       _invitation, token = reception_invitation
@@ -183,6 +224,54 @@ RSpec.describe "Aceptar una invitación" do
     end
   end
 
+  describe "la invitación a un rol que exige segundo factor" do
+    def admin_invitation = invite!(organization:, by: owner, email: "admin@ceiba.test", role_key: "org_admin")
+
+    def step(token, path, headers, params = {}) = post("/api/v1/invitations/#{token}/#{path}", params:, headers:, as: :json)
+
+    def start_as_admin(token)
+      accept(token)
+      expect(response.parsed_body.dig("data", "status")).to eq("totp_required")
+      { "X-CSRF-Token" => response.parsed_body.dig("data", "csrf_token") }
+    end
+
+    it "no da el rol hasta que el segundo factor queda activo", :aggregate_failures do
+      invitation, token = admin_invitation
+      headers = start_as_admin(token)
+      user = user_by("admin@ceiba.test")
+      expect(memberships_of(user.id)).to be_empty
+      expect(invitation_record(organization, invitation.id).status).to eq("pending")
+
+      step(token, "accept/totp", headers)
+      secret = response.parsed_body.dig("data", "secret_key")
+      step(token, "accept/totp/confirmation", headers, { totp_code: ROTP::TOTP.new(secret).now })
+
+      expect(memberships_of(user.id)).to eq([ "org_admin" ])
+      expect(invitation_record(organization, invitation.id).status).to eq("accepted")
+    end
+
+    it "una cuenta que ya lo tiene puede confirmar con un código de respaldo" do
+      account = create(:user, email: "admin@ceiba.test", password:)
+      enrollment = Identity::UserTwoFactor.start(user_id: account.id, account: account.email)
+      Identity::UserTwoFactor.confirm(user_id: account.id, code: ROTP::TOTP.new(enrollment.secret_key).now)
+      _invitation, token = admin_invitation
+      headers = sign_in(account, password:).csrf_headers
+      accept(token, {}, headers:)
+
+      step(token, "accept/totp/confirmation", headers, { totp_code: enrollment.backup_codes.first })
+
+      expect(memberships_of(account.id)).to eq([ "org_admin" ])
+    end
+
+    it "recepción entra directo, como siempre" do
+      _invitation, token = reception_invitation
+
+      accept(token)
+
+      expect(response.parsed_body.dig("data", "status")).to eq("accepted")
+    end
+  end
+
   describe "la invitación a Dueño" do
     def totp_step(token, headers) = post("/api/v1/invitations/#{token}/accept/totp", headers:, as: :json)
 
@@ -326,6 +415,6 @@ RSpec.describe "Aceptar una invitación" do
       post "/api/v1/invitations/#{token}/#{step}", params: { totp_code: "000000" }, as: :json
       expect([ response.status, response.parsed_body["code"] ]).to eq([ 403, "auth.csrf_invalid" ])
     end
-    expect(OwnerConnection.with { it.select_value("SELECT count(*) FROM user_totp_credentials") }).to eq(0)
+    expect(OwnerConnection.with { it.select_value("SELECT count(*) FROM user_totp_credentials JOIN users ON users.id = user_id WHERE full_name = 'Dueña'") }).to eq(0)
   end
 end

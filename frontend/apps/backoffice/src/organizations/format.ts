@@ -25,3 +25,11 @@ export function duration(minutes: number) {
   if (!hours) return `${rest} min`;
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
+
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE });
+
+/** Calendar days left until `iso`, counted in the operator's time zone; 0 is today. */
+export function daysUntil(iso: string, now = new Date()) {
+  const day = (date: Date) => Date.parse(dayKey.format(date));
+  return Math.max(0, Math.round((day(new Date(iso)) - day(now)) / 86_400_000));
+}

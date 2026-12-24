@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { shot, signIn } from "./helpers";
 import { BACKOFFICE_URL, signInStaff } from "./staff-helpers";
 

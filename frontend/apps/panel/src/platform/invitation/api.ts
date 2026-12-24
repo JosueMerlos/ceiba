@@ -17,7 +17,7 @@ export function useInvitationQuery(token: string) {
 
 /** Signed out is an answer here, not an error to recover from. */
 export function useViewer() {
-  const session = useSessionQuery();
+  const session = useSessionQuery({ refetchOnReconnect: false });
   const signedOut = isApiError(session.error) && session.error.status === 401;
   return {
     pending: session.isPending && !signedOut,

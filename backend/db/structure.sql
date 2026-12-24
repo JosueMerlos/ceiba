@@ -649,6 +649,38 @@ CREATE TABLE public.outbox_events (
 
 
 --
+-- Name: password_resets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.password_resets (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    user_id uuid NOT NULL,
+    token_digest character varying NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    used_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: pending_sign_ins; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pending_sign_ins (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    user_id uuid NOT NULL,
+    token_digest character varying NOT NULL,
+    ip inet,
+    user_agent character varying,
+    expires_at timestamp(6) without time zone NOT NULL,
+    consumed_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: permissions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -988,6 +1020,21 @@ CREATE TABLE public.sessions (
     last_seen_at timestamp(6) without time zone NOT NULL,
     expires_at timestamp(6) without time zone NOT NULL,
     revoked_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: sign_in_lockouts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sign_in_lockouts (
+    email_digest character varying NOT NULL,
+    failures integer DEFAULT 0 NOT NULL,
+    locked_until timestamp(6) without time zone,
+    last_failure_at timestamp(6) without time zone,
+    grace_until timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
 );
@@ -1364,6 +1411,22 @@ ALTER TABLE ONLY public.outbox_events
 
 
 --
+-- Name: password_resets password_resets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT password_resets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: pending_sign_ins pending_sign_ins_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pending_sign_ins
+    ADD CONSTRAINT pending_sign_ins_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: permissions permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1521,6 +1584,14 @@ ALTER TABLE ONLY public.services
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: sign_in_lockouts sign_in_lockouts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sign_in_lockouts
+    ADD CONSTRAINT sign_in_lockouts_pkey PRIMARY KEY (email_digest);
 
 
 --
@@ -2326,6 +2397,34 @@ CREATE INDEX index_memberships_on_user_id ON public.memberships USING btree (use
 
 
 --
+-- Name: index_password_resets_on_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_password_resets_on_token_digest ON public.password_resets USING btree (token_digest);
+
+
+--
+-- Name: index_password_resets_on_user_id_and_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_password_resets_on_user_id_and_created_at ON public.password_resets USING btree (user_id, created_at);
+
+
+--
+-- Name: index_pending_sign_ins_on_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_pending_sign_ins_on_token_digest ON public.pending_sign_ins USING btree (token_digest);
+
+
+--
+-- Name: index_pending_sign_ins_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pending_sign_ins_on_user_id ON public.pending_sign_ins USING btree (user_id);
+
+
+--
 -- Name: index_permissions_on_module_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3043,6 +3142,14 @@ ALTER TABLE ONLY public.outbox_events
 
 
 --
+-- Name: password_resets fk_password_resets_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: professional_branch_assignments fk_pba_branch; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3056,6 +3163,14 @@ ALTER TABLE ONLY public.professional_branch_assignments
 
 ALTER TABLE ONLY public.professional_branch_assignments
     ADD CONSTRAINT fk_pba_professional FOREIGN KEY (organization_id, company_id, professional_id) REFERENCES public.professionals(organization_id, company_id, id);
+
+
+--
+-- Name: pending_sign_ins fk_pending_sign_ins_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pending_sign_ins
+    ADD CONSTRAINT fk_pending_sign_ins_user FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --
@@ -3644,6 +3759,9 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224142536'),
+('20261224131208'),
+('20261224121743'),
 ('20261224080600'),
 ('20261224075900'),
 ('20261224075319'),

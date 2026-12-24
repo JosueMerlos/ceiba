@@ -12,7 +12,7 @@
 
 | Prefijo | Consumidor | Credencial |
 | --- | --- | --- |
-| `/api/v1/...` | Panel (SPA) e integradores | Cookie de sesión (M0.07) **o** API key (`Authorization: Bearer`, M4.02) |
+| `/api/v1/...` | Panel (SPA) e integradores | Cookie de sesión (M0.07) **o** API key (`Authorization: Bearer`, M4.02b) |
 | `/api/public/v1/c/:slug/...` | `apps/booking` (anónimo) | Ninguna; rate limit por IP + slug. Implementado en M1.04: disponibilidad, con la empresa resuelta por `Tenancy::PublicDirectory` y un `404` uniforme para todo lo que no aplica ([ADR-0036](../adr/0036-motor-de-disponibilidad-completo-y-superficie-publica.md)). M3.02 suma la página de reserva (`GET /c/:slug`, todo lo que los tres pasos necesitan en una petición) y la reserva (`POST /c/:slug/appointments`, con `Idempotency-Key`; la respuesta nunca lleva datos del cliente) ([ADR-0044](../adr/0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md)) |
 | `/api/public/v1/manage/:token/...` | Cliente con enlace firmado | Token de un uso |
 | `/api/v1/platform/...` | `apps/backoffice` (M4.01a1), solo en `admin.<dominio>` | Cookie de sesión de `PlatformStaff` (`ceiba_platform_session`) + 2FA. Rutas en M4.01a1: `auth/login`, `auth/mfa`, `auth/mfa/enrollment` y su `confirmation`, `auth/session` y `auth/logout`; errores `422 platform.mfa_code_invalid` y `409 platform.mfa_already_enabled`. `404` uniforme a quien no es staff, con o sin sesión del panel; solo `/api/v1/platform/auth/*` responde a un anónimo ([ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md), [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) |
@@ -107,6 +107,10 @@
 | `idempotency.key_required` / `idempotency.key_invalid` | 400 | Endpoint con `required: true` sin el header; clave vacía, de más de 255 caracteres o no ASCII imprimible (M0.11) |
 | `rate_limit.exceeded` | 429 | Ventana de Rack::Attack agotada (login por IP o correo, catch-all). `Retry-After` y `RateLimit-*`; lo responde un middleware, no un controlador ([11](11-security.md)) |
 | `request.too_large` | 413 | Cuerpo de `POST /api/v1/auth/login` de más de 4 KB (o sin longitud conocida): lo rechaza Rack::Attack. También el `PATCH` multipart de la marca de más de 8 MiB o sin `Content-Length` (`ApiRequestGuard`) |
+| `request.blocked` | 403 | Agente de usuario vacío o de un escáner conocido; lo responde un middleware |
+| `auth.locked` | 429 | Demasiadas contraseñas erróneas para ese correo (tenga o no cuenta). `Retry-After` = lo que queda |
+| `auth.password_breached` | 422 | La contraseña aparece en filtraciones conocidas; `errors[]` señala `password` |
+| `auth.reset_link_invalid` | 422 | El enlace para restablecer no existe, ya se usó o venció |
 | `rate_limit.blocked` | 429 | IP bloqueada 1 h por 404/405 repetidos (regla 8). `Retry-After` = lo que queda de bloqueo |
 | `appointments.has_upcoming_appointments` | 422 | Archivar un profesional o recurso con citas por delante (agendadas o confirmadas que aún no terminan). `details` = `{ upcoming_count, next_starts_at (UTC), next_branch_id }`, esquema `UpcomingAppointmentsProblem`; sin datos de clientes |
 | `appointments.archive_conflict` | 409 | Archivar un profesional o recurso se cruzó con una reserva en curso y la base lo resolvió con un deadlock: no se archivó nada; reintentar |

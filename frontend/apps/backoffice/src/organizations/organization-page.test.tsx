@@ -35,6 +35,77 @@ describe("una organización", () => {
     expect(history.textContent).toContain("4");
   });
 
+  test("el dueño que ya entró aparece con la cuenta activa y su verificación", async () => {
+    organizationsBackend();
+
+    await renderApp({ route });
+    await heading();
+
+    expect(screen.getByText("Cuenta activa")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Aceptó la invitación el 3 de diciembre de 2026. Verificación en dos pasos activa.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Su equipo lo invita el dueño/)).toBeTruthy();
+  });
+
+  test("un dueño sin invitación aceptada ni 2FA lo dice sin fecha", async () => {
+    organizationsBackend({
+      detail: () =>
+        HttpResponse.json({
+          data: organizationDetail({
+            owner: {
+              ...organizationDetail().owner,
+              accepted_at: null,
+              two_factor_enabled: false,
+            },
+          }),
+        }),
+    });
+
+    await renderApp({ route });
+    await heading();
+
+    expect(screen.getByText("Verificación en dos pasos sin activar.")).toBeTruthy();
+  });
+
+  test("«Ver el registro completo» está siempre, también con una sola página", async () => {
+    organizationsBackend();
+
+    await renderApp({ route });
+    await heading();
+
+    expect(
+      screen.getByRole("link", { name: "Ver el registro completo" }).getAttribute("href"),
+    ).toBe(`/organizaciones/${ORG_ID}/soporte`);
+  });
+
+  test("al suspender, las tres consecuencias son una lista", async () => {
+    organizationsBackend();
+    const { user } = await renderApp({ route });
+    await heading();
+
+    await user.click(screen.getByRole("button", { name: "Suspender" }));
+    const dialog = await screen.findByRole("alertdialog");
+
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  test("el motivo de soporte solo dice cuánto falta", async () => {
+    organizationsBackend();
+    const { user } = await renderApp({ route });
+    await heading();
+    await user.click(screen.getByRole("button", { name: "Entrar como soporte" }));
+    const reason = screen.getByRole("textbox");
+
+    await user.type(reason, "Quince letrasss");
+    expect(screen.getByText("Faltan 5 caracteres")).toBeTruthy();
+    await user.type(reason, " y muchas más para pasar el mínimo");
+
+    expect(screen.queryByText(/caracter/)).toBeNull();
+  });
+
   test("una organización que no existe no cierra la sesión", async () => {
     organizationsBackend({ detail: () => problem(404, "resource.not_found") });
 
@@ -147,6 +218,9 @@ describe("el dueño invitado", () => {
 
     expect(await screen.findByText("duena@sonrisas.test")).toBeTruthy();
     expect(screen.getByText("Invitación vencida")).toBeTruthy();
+    expect(
+      screen.getByText("Enviada el 24 de diciembre de 2026. Venció el 31 de diciembre de 2026."),
+    ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Reenviar invitación" }));
 
     await waitFor(() => expect(backend.of("POST", "/owner_invitation/resend")).toHaveLength(1));
@@ -156,7 +230,7 @@ describe("el dueño invitado", () => {
     const backend = organizationsBackend(invited());
     const { user } = await renderApp({ route });
 
-    await user.click(await screen.findByRole("button", { name: "Revocar invitación" }));
+    await user.click(await screen.findByRole("button", { name: "Revocar" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog.textContent).toContain("consola");
     expect(backend.of("DELETE", "/owner_invitation")).toHaveLength(0);
@@ -172,7 +246,7 @@ describe("el dueño invitado", () => {
     });
     const { user } = await renderApp({ route });
 
-    await user.click(await screen.findByRole("button", { name: "Revocar invitación" }));
+    await user.click(await screen.findByRole("button", { name: "Revocar" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Revocar invitación" }));
 

@@ -8,7 +8,13 @@ module Api
 
         include DestinationScope
 
+        include ::Api::ThrottledResponse
+
         reject_support_mode!
+        # Each one sends a mail to an address the caller chooses. One counter per person, across organizations.
+        rate_limit to: RateLimiting.limit(:invite_user), within: RateLimiting.period(:invite_user),
+          by: -> { Current.principal.id }, with: -> { render_limited(:invite_user) },
+          store: Rack::Attack.cache.store, scope: "invite_user", only: %i[create resend], if: -> { Rack::Attack.enabled }
 
         def create
           attributes = typed_params(FIELDS)

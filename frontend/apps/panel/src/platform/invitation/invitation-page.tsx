@@ -2,20 +2,32 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   describeError,
   isApiError,
+  pendingSignIn,
   useLoginMutation,
   useLogoutMutation,
   queryKeys,
+  type PendingSignIn,
 } from "@ceiba/api-client";
 import { formatDate, translator, useTranslation } from "@ceiba/i18n";
-import { Button, CeibaMark, Checkbox, Input, Label, LoadingState, buttonVariants } from "@ceiba/ui";
+import {
+  Button,
+  CeibaMark,
+  Checkbox,
+  Input,
+  Label,
+  LoadingState,
+  buttonVariants,
+  cn,
+} from "@ceiba/ui";
+import { Ban, Clock } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { SecondStep } from "../auth/lazy-second-step";
 import { problemText } from "../forms/problem-text";
 import { useAcceptInvitation, useEnterPanel, useInvitationQuery, useViewer } from "./api";
 import { OwnerStep } from "./owner-step";
+import { MINIMUM_PASSWORD, PasswordField } from "./password-field";
 import { PrivacyNotice } from "./privacy-notice";
-
-const MINIMUM_PASSWORD = 12;
 
 const PROBLEMS = {
   "invitation.expired": "expired",
@@ -31,6 +43,8 @@ const problemOf = (error: unknown) =>
 
 const isAccountExists = (error: unknown) =>
   isApiError(error) && error.code === "invitation.account_exists";
+
+const isBreached = (error: unknown) => isApiError(error) && error.code === "auth.password_breached";
 
 /** /invitacion/:token: what the link offers, and the way in (new account, or the one of that address). */
 export function InvitationPage() {
@@ -70,7 +84,11 @@ export function InvitationPage() {
   if (owner)
     return (
       <Frame>
-        <OwnerStep token={token} onDone={() => void intoPanel()} />
+        <OwnerStep
+          token={token}
+          admin={query.data?.data.role_key === "org_admin"}
+          onDone={() => void intoPanel()}
+        />
       </Frame>
     );
 
@@ -78,7 +96,8 @@ export function InvitationPage() {
   if (problem) return <Problem kind={problem} />;
   if (query.isPending || viewer.pending)
     return <LoadingState label={t("common:loading")} className="min-h-svh" />;
-  if (query.isError)
+  // A failed background refetch must not take away a sign-in in progress or the backup codes.
+  if (query.isError && !query.data)
     return (
       <Frame>
         <p role="alert">{describeError(query.error, t)}</p>
@@ -94,7 +113,7 @@ export function InvitationPage() {
   return (
     <Frame>
       <header className="grid gap-2">
-        <h1 className="font-display text-3xl font-semibold text-balance">
+        <h1 className="font-display text-[1.75rem] leading-tight font-semibold text-balance">
           {t("invitation:title", {
             name: details.full_name.split(" ")[0] ?? "",
             organization: details.organization_name,
@@ -119,11 +138,17 @@ export function InvitationPage() {
       ) : details.account_exists ? (
         <SignIn email={details.email} />
       ) : (
-        <NewAccount details={details} pending={accept.isPending} onSubmit={join} />
+        <NewAccount
+          details={details}
+          pending={accept.isPending}
+          rejection={isBreached(accept.error) ? problemText(accept.error, t) : undefined}
+          onEdit={() => accept.reset()}
+          onSubmit={join}
+        />
       )}
 
       {/* "Sign in to accept" no longer applies once they have. */}
-      {accept.isError && !(mine && isAccountExists(accept.error)) ? (
+      {accept.isError && !isBreached(accept.error) && !(mine && isAccountExists(accept.error)) ? (
         <Failure>{problemText(accept.error, t)}</Failure>
       ) : null}
     </Frame>
@@ -131,17 +156,20 @@ export function InvitationPage() {
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation(["common", "invitation"]);
   return (
-    <main className="grid min-h-svh place-items-start justify-center px-4 py-10 sm:place-items-center">
-      <div className="grid w-full max-w-md gap-6">
-        <div className="flex items-center gap-2.5">
-          <CeibaMark className="size-9" />
-          <span className="font-display text-xl font-semibold">{t("appName")}</span>
-        </div>
-        {children}
+    <div className="flex min-h-svh flex-col items-center gap-6 bg-sidebar px-4 pt-8 pb-12">
+      <div className="flex items-center gap-2.5">
+        <CeibaMark className="size-7" />
+        <span className="font-display text-xl font-bold">{t("common:appName")}</span>
       </div>
-    </main>
+      <main className="grid w-full max-w-130 gap-5 rounded-2xl border bg-card p-5 sm:p-8">
+        {children}
+      </main>
+      <p className="text-center text-[0.8125rem] text-muted-foreground">
+        {t("invitation:byMistake")}
+      </p>
+    </div>
   );
 }
 
@@ -169,11 +197,11 @@ function Offer({ details }: { details: Details }) {
     ],
   ];
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg border bg-card p-4 text-sm">
+    <dl className="grid grid-cols-2 gap-3 rounded-xl bg-muted px-4 py-3.5 text-sm">
       {rows.map(([term, value]) => (
-        <div key={term} className="contents">
-          <dt className="text-muted-foreground">{term}</dt>
-          <dd className="font-medium">{value}</dd>
+        <div key={term}>
+          <dt className="text-xs text-muted-foreground">{term}</dt>
+          <dd className="mt-0.5 font-bold">{value}</dd>
         </div>
       ))}
     </dl>
@@ -199,18 +227,39 @@ function OtherSession({ email, pending, onLogout }: OtherSessionProps) {
 }
 
 function SignIn({ email }: { email: string }) {
-  const { t } = useTranslation(["invitation", "errors"]);
+  const { t } = useTranslation(["invitation", "auth", "errors"]);
   const login = useLoginMutation();
+  const queryClient = useQueryClient();
   const [password, setPassword] = useState("");
+  const [pending, setPending] = useState<PendingSignIn>();
+  const [expired, setExpired] = useState(false);
   const id = useId();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    login.mutate({ email, password });
+    setExpired(false);
+    login.mutate({ email, password }, { onSuccess: (answer) => setPending(pendingSignIn(answer)) });
   };
+
+  const backToPassword = (timedOut: boolean) => {
+    setPassword("");
+    setPending(undefined);
+    setExpired(timedOut);
+  };
+
+  if (pending)
+    return (
+      <SecondStep
+        pending={pending}
+        onDone={(session) => queryClient.setQueryData(queryKeys.session, session)}
+        onExpired={() => backToPassword(true)}
+        onLeave={() => backToPassword(false)}
+      />
+    );
 
   return (
     <form onSubmit={submit} className="grid gap-4">
+      {expired ? <p role="status">{t("auth:login.expiredStep")}</p> : null}
       <ReadonlyEmail email={email} />
       <div className="grid gap-1.5">
         <Label htmlFor={id}>{t("invitation:password")}</Label>
@@ -236,7 +285,14 @@ function ReadonlyEmail({ email }: { email: string }) {
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{t("email")}</Label>
-      <Input id={id} type="email" autoComplete="username" value={email} readOnly />
+      <Input
+        id={id}
+        type="email"
+        autoComplete="username"
+        value={email}
+        readOnly
+        className="bg-muted text-muted-foreground"
+      />
     </div>
   );
 }
@@ -244,24 +300,28 @@ function ReadonlyEmail({ email }: { email: string }) {
 interface NewAccountProps {
   details: Details;
   pending: boolean;
+  rejection?: string;
+  onEdit(): void;
   onSubmit(body: { full_name: string; password: string; privacy_accepted: boolean }): void;
 }
 
-function NewAccount({ details, pending, onSubmit }: NewAccountProps) {
+function NewAccount({ details, pending, rejection, onEdit, onSubmit }: NewAccountProps) {
   const { t } = useTranslation("invitation");
   const [name, setName] = useState(details.full_name);
   const [password, setPassword] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [reading, setReading] = useState(false);
-  const ids = { name: useId(), password: useId(), accepted: useId() };
+  const ids = { name: useId(), accepted: useId() };
   const nameMissing = attempted && !name.trim();
   const short = attempted && password.length < MINIMUM_PASSWORD;
+
+  const ready = !!name.trim() && password.length >= MINIMUM_PASSWORD && accepted;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (!name.trim() || password.length < MINIMUM_PASSWORD || !accepted) return;
+    if (!ready) return;
     onSubmit({ full_name: name.trim(), password, privacy_accepted: true });
   };
 
@@ -279,22 +339,15 @@ function NewAccount({ details, pending, onSubmit }: NewAccountProps) {
         />
         {nameMissing ? <Failure>{t("fullNameRequired")}</Failure> : null}
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor={ids.password}>{t("password")}</Label>
-        <Input
-          id={ids.password}
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          aria-invalid={short}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        {short ? (
-          <Failure>{t("passwordShort")}</Failure>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t("passwordHelp")}</p>
-        )}
-      </div>
+      <PasswordField
+        value={password}
+        invalid={short}
+        rejection={rejection}
+        onChange={(value) => {
+          if (rejection) onEdit();
+          setPassword(value);
+        }}
+      />
       <div className="grid gap-1.5">
         <div className="flex items-start gap-2.5">
           <Checkbox
@@ -302,22 +355,28 @@ function NewAccount({ details, pending, onSubmit }: NewAccountProps) {
             checked={accepted}
             onCheckedChange={(checked) => setAccepted(checked === true)}
           />
-          <Label htmlFor={ids.accepted} className="font-normal">
-            {t("accept")}
+          <Label htmlFor={ids.accepted} className="block leading-relaxed font-normal">
+            {t("acceptStart")}{" "}
+            <button
+              type="button"
+              className="font-medium text-primary underline underline-offset-2"
+              onClick={() => setReading(true)}
+            >
+              {t("noticeLink")}
+            </button>
+            {t("acceptEnd")}
           </Label>
         </div>
-        <Button
-          type="button"
-          variant="link"
-          className="h-auto justify-start p-0"
-          onClick={() => setReading(true)}
-        >
-          {t("readNotice")}
-        </Button>
         {attempted && !accepted ? <Failure>{t("acceptRequired")}</Failure> : null}
       </div>
       <PrivacyNotice open={reading} onOpenChange={setReading} />
-      <Button type="submit" size="lg" loading={pending}>
+      <Button
+        type="submit"
+        size="lg"
+        loading={pending}
+        aria-disabled={!ready}
+        className={cn(!ready && "bg-muted text-muted-foreground hover:bg-muted")}
+      >
         {t("create")}
       </Button>
     </form>
@@ -330,9 +389,21 @@ function Problem({ kind }: { kind: (typeof PROBLEMS)[keyof typeof PROBLEMS] }) {
   // The heading takes focus so that a screen reader hears what happened after submitting.
   const [heading, setHeading] = useState<HTMLHeadingElement | null>(null);
   useEffect(() => heading?.focus(), [heading]);
+  const Icon = kind === "expired" ? Clock : Ban;
   return (
     <Frame>
-      <h1 ref={setHeading} tabIndex={-1} className="font-display text-3xl font-semibold">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-12 place-items-center rounded-full",
+          kind === "expired"
+            ? "bg-warning text-warning-foreground"
+            : "bg-muted text-muted-foreground",
+        )}
+      >
+        <Icon className="size-6" />
+      </span>
+      <h1 ref={setHeading} tabIndex={-1} className="font-display text-[1.75rem] font-semibold">
         {text(`problem.${kind}.title`)}
       </h1>
       <p className="text-muted-foreground">{text(`problem.${kind}.body`)}</p>

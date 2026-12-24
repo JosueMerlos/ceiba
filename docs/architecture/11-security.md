@@ -50,6 +50,15 @@
 | `DELETE /api/v1/auth/logout` | Sesión + CSRF | Revoca la sesión actual → `204` |
 | `DELETE /api/v1/auth/sessions` | Sesión + CSRF | Revoca todas las sesiones del usuario → `204` |
 
+### Segundo paso, bloqueo y restablecimiento (M4.02)
+
+- **Segundo paso.** Con la contraseña correcta, quien tiene 2FA activo o está obligado a tenerlo (`org_owner`, `org_admin`) recibe `202 { step: "verify" | "enroll", csrf_token, expires_at }` y una cookie de **ingreso pendiente** (tabla `pending_sign_ins`, 10 min, un uso, su propio token CSRF). No es una sesión: solo sirve para `POST`/`DELETE /auth/second-factor` y `/auth/second-factor/enrollment[/confirmation]`. Al acertar se emite el token de la sesión. El código se pide en cada ingreso y sus intentos se cuentan por cuenta.
+- **Bloqueo progresivo** (`sign_in_lockouts`, por digest del correo): cada 5 fallos, 1, 5 y 15 min; se olvida a las 24 h. Responde `429 auth.locked` con `Retry-After`, igual exista o no la cuenta y también con la contraseña correcta. El operador no entra: tiene sus propios límites y 2FA.
+- **Restablecer** (`password_resets`): `POST /auth/password-resets` responde `202` siempre y encola el mismo trabajo haya cuenta o no. El enlace lleva el token en el **fragmento** (`/restablecer#…`), dura 1 h, sirve una vez y la base solo guarda su digest. Como mucho 3 correos por hora y cuenta, sin avisarlo. `…/lookup` dice de qué cuenta es sin gastarlo. `…/confirmation` cambia la contraseña, gasta todos los enlaces, revoca sesiones e ingresos pendientes, abre 10 min sin bloqueo para esa cuenta y sin el límite por correo (el límite por IP se mantiene), y **no abre sesión**.
+- **Excepción al outbox** ([ADR-0009](../adr/0009-sidekiq-con-outbox.md)): el secreto del enlace nace en el job y no pasa por Redis ni por el outbox; el envío silencia el log de ActionMailer.
+- **Contraseñas filtradas:** al definirlas se consulta HIBP enviando solo los 5 primeros caracteres del SHA-1. Si el servicio no responde en 1 s, se acepta y queda `breached_password.unavailable` en el log. Desactivado en desarrollo.
+- **Recuperar un 2FA perdido:** [guía](../playbooks/recuperar-2fa.md).
+
 ### Deny by default (M0.07)
 
 `Api::BaseController` incluye `Api::Authentication`: **todo controlador de la API exige sesión** (`before_action :authenticate!`) salvo que declare `skip_authentication!` (con un comentario del porqué). El spec `spec/requests/api/authentication_spec.rb` **recorre todas las rutas del router**, llama sin sesión y exige `401` salvo la allowlist de abajo: una ruta nueva que nadie marcó como pública pasa con `401`, y una que quede abierta por descuido rompe el spec. La allowlist no puede quedar obsoleta (cada entrada debe ser una ruta real).
@@ -58,6 +67,8 @@
 | --- | --- |
 | `GET /api/health`, `GET /api/ready` | Sondas de Docker/proxy; no heredan de `Api::BaseController` y no devuelven datos |
 | `POST /api/v1/auth/login` | Es la puerta de entrada. Protegida por la validación de Origin y por el rate limit de Rack::Attack (reglas 2 y 3, M0.13) |
+| `/api/v1/auth/second-factor…` | El segundo paso del ingreso: lo autentica la cookie del ingreso pendiente, con su CSRF |
+| `/api/v1/auth/password-resets`, `…/lookup`, `…/confirmation` | Quien olvidó la contraseña no puede entrar; la capacidad es el token del enlace |
 | `GET /api/public/v1/c/:slug/branding` | Marca pública de la empresa (colores, textos y URLs de imágenes): la ve la página de reserva. Anónima por diseño, 404 uniforme (slug inexistente, organización suspendida, empresa inactiva), `ETag` y `Cache-Control: public, no-cache`. La limita Rack::Attack (catch-all) |
 | `GET /api/public/v1/c/:slug` | Página de reserva (M3.02): empresa, marca, sucursales con horario y overrides, servicios y profesionales reservables, sin datos de clientes ni contactos de profesionales. Con la reserva pública apagada responde la empresa y sus sucursales (para llamar). 404 uniforme, `ETag` por digest del cuerpo. Regla 5 |
 | `GET /api/public/v1/c/:slug/availability` | Huecos libres (M1.04), sin nombres ni datos de citas; 404 uniforme para toda puerta cerrada. Regla 5 |
@@ -84,7 +95,7 @@ Decisiones tomadas en M0.07:
 - **Fuga en logs (cerrada):** un cuerpo JSON SIN `Content-Type` lo parsea Rack como formulario y la línea `Parameters:` de Rails lo registraba como *clave* (el filtro de parámetros solo oculta valores), con la contraseña en claro. Al rechazarse en el middleware, el controlador no se ejecuta y esa línea nunca se escribe; `filtered_path` ya filtra la query de la línea `Started`. Cubierto por specs que capturan el log. Un cuerpo JSON correcto sigue filtrando por `filter_parameters`.
 - **Orden de los filtros:** Origin (403) → autenticación (401) → token CSRF (403). Una mutación sin sesión responde 401, no 403.
 - **Login:** no lleva token (todavía no hay sesión) pero sí la validación de Origin, que frena el "login CSRF" (iniciar la sesión de la víctima en la cuenta del atacante); `SameSite=Lax` tampoco envía cookies en POST entre sitios.
-- Las requests con API key (`Authorization: Bearer`) **no** usan cookie, así que no aplica CSRF (M4.02).
+- Las requests con API key (`Authorization: Bearer`) **no** usan cookie, así que no aplica CSRF (M4.02b).
 - **Cliente (M0.12):** `packages/api-client` envía `X-CSRF-Token` en toda mutación, captura el token de `POST /auth/login` y de `GET /auth/session` (que el panel llama al arrancar), lo guarda en memoria y lo olvida al cerrar sesión o ante un 401. Probado con MSW (`test/csrf.test.ts`) y de punta a punta en el E2E (logout con `DELETE` + token).
 
 ## Contraseñas y 2FA
@@ -94,10 +105,10 @@ Decisiones tomadas en M0.07:
   - **staff:** obligatorio desde M4.01a1, con login en dos pasos (sesión pendiente de verificación de 10 min; la completa caduca por 30 min de inactividad o 12 h absolutas) y activación en el primer login;
   - **dueño:** lo activa al aceptar su invitación (M4.01b; tablas `user_totp_credentials` y `user_backup_codes`, sin tocar `users`);
   - **cualquier usuario:** puede activarlo desde el panel (con su contraseña actual) y lo necesita para transferir la propiedad;
-  - **`org_owner` y `org_admin` en el login del panel:** M4.02.
+  - **`org_owner` y `org_admin` en el login del panel:** obligatorio desde M4.02 (ver «Segundo paso, bloqueo y restablecimiento»).
 - Bloqueo progresivo por cuenta (1, 5 y 15 min…), además del límite por IP.
 - Respuesta idéntica en login y en reset de contraseña, exista o no la cuenta. **Login (M0.07):** correo inexistente y contraseña errónea dan el mismo `401 auth.invalid_credentials`, mismo cuerpo (solo cambia `request_id`, que es por petición), sin cookie. `User.authenticate_by` calcula bcrypt también cuando la cuenta no existe, así el tiempo no delata las cuentas (`Identity::Authenticate`; un spec exige que `BCrypt::Engine.hash_secret` se ejecute en ambos caminos). Un valor que no es texto (hash en el JSON) → `400`.
-- **Contraseña (M0.07):** `has_secure_password` (bcrypt 3.1.22 fijado), mínimo 12 y máximo 72 bytes (límite de bcrypt, validado por Rails); sin reglas de complejidad. Correo normalizado (`strip` + minúsculas) y `citext` único. HIBP en M4.02. **Invitaciones (M4.01b):** el correo invitado se normaliza con `unicode_normalize(:nfkc)`, `strip` y minúsculas, y se rechazan espacios y controles Unicode (`Access::InvitationEmail`); la normalización de `users` no cambió.
+- **Contraseña (M0.07):** `has_secure_password` (bcrypt 3.1.22 fijado), mínimo 12 y máximo 72 bytes (límite de bcrypt, validado por Rails); sin reglas de complejidad. Correo normalizado (`strip` + minúsculas) y `citext` único. HIBP desde M4.02. **Invitaciones (M4.01b):** el correo invitado se normaliza con `unicode_normalize(:nfkc)`, `strip` y minúsculas, y se rechazan espacios y controles Unicode (`Access::InvitationEmail`); la normalización de `users` no cambió.
 - **Contraseñas de demo (seeds):** `ceiba-demo-2026` en desarrollo y test (pública y documentada aquí; nunca real). En `RAILS_ENV=production` (producción y staging) los seeds **no crean usuarios** salvo que se defina `SEED_DEMO_PASSWORD`. Los correos usan el dominio reservado `.test`.
 - Todos los eventos de autenticación (login correcto o fallido, bloqueo, 2FA, reset, revocación) quedan en la auditoría. **Desvío (M0.11): van a `auth_audit_events`, una tabla GLOBAL hermana de `audit_events`**, no a `audit_events` ([ver Auditoría](#auditoría-append-only-m011)).
 
@@ -190,12 +201,12 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 | # | Regla | Clave | Límite / ventana |
 | --- | --- | --- | --- |
 | 1 | Catch-all | IP | 600 / 5 min |
-| 2 | `POST /api/v1/auth/login` | IP | 5 / 15 min |
+| 2 | `POST /api/v1/auth/login` | IP | 30 / 15 min (un equipo entero comparte IP; la fuerza bruta la frenan la regla 3 y el bloqueo por cuenta) |
 | 3 | `POST /api/v1/auth/login` | email normalizado (del body) | 10 / 15 min |
-| 4 | Reset de contraseña | IP y email | 3 / 1 h |
+| 4 | Reset de contraseña (pedir y confirmar) | IP; por cuenta, al enviar | 10 / 1 h por IP. Por cuenta, 3 correos por hora: las demás peticiones reciben la misma respuesta y no envían |
 | 5 | Disponibilidad pública | IP + slug | 60 / 1 min |
 | 6 | Crear reserva pública | IP + slug | 5 / 10 min |
-| 12 | Invitaciones anónimas (`/api/v1/invitations/…`) | IP | 30 / 15 min (`RATE_LIMIT_INVITATION_IP`) |
+| 12 | Invitaciones anónimas (`/api/v1/invitations/…`) | IP | 120 / 15 min (`RATE_LIMIT_INVITATION_IP`) |
 | 11 | Cambios y disponibilidad desde un enlace firmado (cancelar, reprogramar, recordatorios, horas libres) | IP + slug | 10 / 10 min |
 | 7 | Webhook de WhatsApp | IP de origen | 600 / 1 min (HMAC verificado en el controlador). Fuera del catch-all y del bloqueo por 404 (Meta envía ráfagas desde pocas IPs); `RATE_LIMIT_WHATSAPP_WEBHOOK` (M3.03) |
 | 8 | 404/405 repetidos | IP | 10 / 5 min → bloqueo de 1 h |
@@ -206,9 +217,10 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 
 | Familia | Clave | Límite / ventana |
 | --- | --- | --- |
-| API del panel | `user_id` | 2000 / 5 min |
+| API del panel | `user_id` (el operador, en soporte) | 2000 / 5 min (`RATE_LIMIT_PRINCIPAL`) |
 | Códigos TOTP y contraseña para activar el 2FA | `user_id` (IP sin sesión) | 10 / 15 min (`RATE_LIMIT_USER_TOTP`) |
-| Reportes | `user_id` | 30 / 1 min |
+| Invitar y reenviar, un solo contador | `user_id` | 20 / 1 h (`RATE_LIMIT_INVITE_USER`) |
+| Reportes (cuando existan) | `user_id` | 30 / 1 min |
 | API de integradores | `api_key_id` | 120 / 1 min |
 | Reportes vía API | `api_key_id` | 10 / 1 min |
 
@@ -222,11 +234,13 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 | Regla implementada | Variable de entorno (límite) | `code` del 429 |
 | --- | --- | --- |
 | 1 catch-all por IP, 600 / 5 min (las sondas `/api/health` y `/api/ready` no cuentan) | `RATE_LIMIT_CATCH_ALL` | `rate_limit.exceeded` |
-| 2 login por IP, 5 / 15 min | `RATE_LIMIT_LOGIN_IP` | `rate_limit.exceeded` |
+| 2 login por IP, 30 / 15 min | `RATE_LIMIT_LOGIN_IP` | `rate_limit.exceeded` |
 | 3 login por correo normalizado, 10 / 15 min | `RATE_LIMIT_LOGIN_EMAIL` | `rate_limit.exceeded` |
+| 4 pedir y confirmar el restablecimiento, por IP, 10 / 1 h, con el tope de 4 KB del login | `RATE_LIMIT_PASSWORD_RESET_IP` | `rate_limit.exceeded` |
+| 9 agente de usuario vacío o de un escáner conocido (las sondas y el webhook de WhatsApp quedan exentos; `curl` no está en la lista) | — | `request.blocked` (403) |
 | Operador: login por IP 5 y por correo 10; segundo factor por IP 10; cada 15 min (M4.01a1, contadores propios) | `RATE_LIMIT_PLATFORM_LOGIN_IP`, `RATE_LIMIT_PLATFORM_LOGIN_EMAIL`, `RATE_LIMIT_PLATFORM_MFA_IP` | `rate_limit.exceeded` |
 | Operador: segundo factor por **id de staff**, 10 / 15 min (capa 2, `rate_limit` de Rails en el controlador, porque el cuerpo no lleva el correo; `mfa` y la confirmación comparten contador; falla abierto como la capa 1) | `RATE_LIMIT_PLATFORM_MFA_STAFF` | `rate_limit.exceeded` |
-| 12 invitaciones anónimas por IP, 30 / 15 min (M4.01b) | `RATE_LIMIT_INVITATION_IP` | `rate_limit.exceeded` |
+| 12 invitaciones anónimas por IP, 120 / 15 min | `RATE_LIMIT_INVITATION_IP` | `rate_limit.exceeded` |
 | Contraseña y códigos TOTP de usuarios por `user_id`, 10 / 15 min (capa 2, M4.01b) | `RATE_LIMIT_USER_TOTP` | `rate_limit.exceeded` |
 | 5 página de reserva (`GET /c/:slug`, M3.02) y disponibilidad pública por IP + slug, un mismo contador, 60 / 1 min (M1.04; la ruta se compara decodificada, sin distinguir mayúsculas y con o sin barra final, para que una variante no abra otro contador) | `RATE_LIMIT_PUBLIC_AVAILABILITY` | `rate_limit.exceeded` |
 | 6 crear una reserva pública (`POST /c/:slug/appointments`) por IP + slug, 5 / 10 min (M3.02). Cuenta todo `POST`, también los 422 y las repeticiones con la misma clave: la página valida antes de enviar | `RATE_LIMIT_PUBLIC_BOOKING` | `rate_limit.exceeded` |
@@ -234,7 +248,7 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 | 10 archivos de marca (`/api/storage`) por IP, 300 / 1 min (M2.04) | `RATE_LIMIT_STORAGE` | `rate_limit.exceeded` |
 | 8 cuenta por IP las respuestas de **ruta inexistente** (404/405): a las 10 en 5 min, bloqueo de 1 h | `RATE_LIMIT_NOT_FOUND` | `rate_limit.blocked` |
 
-Las reglas 4, 7 y 9 y el resto de la capa 2 llegan con M4.02 y los módulos que las usan. Los 404 de `/sidekiq` y `/flipper` en el host del back-office no cuentan para la regla 8: un tablero abierto con la sesión vencida los sondea.
+Los límites de reportes y de la API de integradores llegan con los módulos que los usan. Los 404 de `/sidekiq` y `/flipper` en el host del back-office no cuentan para la regla 8: un tablero abierto con la sesión vencida los sondea.
 
 - **Store:** Redis, `RedisCacheStore` con namespace `ratelimit` (claves `ratelimit:rack::attack:...`). En test la URL ya fuerza la base 15 (`config/initializers/redis.rb`). **Falla abierto:** si Redis no responde el límite no se aplica (se registra `rate_limit.store_error`); preferimos dejar pasar a cerrar el login.
 - **Posición:** justo después de `ActionDispatch::RemoteIp` (la clave es `request.env["action_dispatch.remote_ip"]`, la IP del cliente tras los proxies de confianza, no `Rack::Request#ip`) y de `RequestId` (el 429 lleva el `request_id`).
@@ -253,7 +267,7 @@ Las reglas 4, 7 y 9 y el resto de la capa 2 llegan con M4.02 y los módulos que 
 - **Sin CORS**: cada superficie es su propio origen y llama a su propio `/api` (`app.<dominio>` y `admin.<dominio>`, [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)). Si algún día existen integradores desde navegador, se agrega una lista explícita de orígenes, nunca `*`.
 - **Superficie del operador (M4.01a1):** `/api/v1/platform/*` existe solo en el host de `BACKOFFICE_ORIGIN` (se lee `Host`, no `X-Forwarded-Host`) y solo acepta ese `Origin`, y el resto de la API solo `APP_ORIGINS`: `app.` y `admin.` son el mismo *site*, así que `SameSite` no los separa. Fuera de `auth/*` cualquier fallo (host, origen, sesión, CSRF) es el mismo 404 que una ruta inexistente. `/sidekiq` y `/flipper` conservan la CSP de cada herramienta y añaden `frame-ancestors 'none'`. El operador de desarrollo (`operador@plataforma.ceiba.test`, contraseña `ceiba-demo-2026`, secreto TOTP `CEIBADEMOSTAFFTOTP234567CEIBADEM`) no se crea en `RAILS_ENV=production`. Cada cambio hecho en Flipper UI queda en `platform_audit_events` (`flipper.changed`, M4.01a2).
 - En todas las respuestas (M0.13, middleware `SecurityHeaders`, el primero de la pila, así que también cubre los 4xx que responden otros middlewares: `ApiRequestGuard`, Rack::Attack, `HostAuthorization`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'` y `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`. **HSTS** (`max-age=63072000; includeSubDomains; preload`) **solo en producción** (`Rails.env.production?`), pisando el valor que emite `force_ssl`. La CSP de la API es solo `frame-ancestors` porque una CSP más estricta rompería Swagger UI (scripts en línea en desarrollo, test y staging).
-- **CSP:** estricta en booking (`default-src 'self'`, imágenes del bucket propio, sin `unsafe-inline`); en el panel, CSP con nonces o hashes. **Estado (M0.13):** el panel recibe una CSP inicial en modo reporte (`Content-Security-Policy-Report-Only`) desde el proxy; no bloquea y se endurece con el build de producción (M4.04). Booking (M3.02): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, sin `unsafe-inline` (por eso las hojas inferiores usan `<dialog>` nativo: los diálogos de Radix inyectan `<style>` en tiempo de ejecución, y la página arranca su única petición con `prefetch.js`, un archivo propio y no un script en línea). En desarrollo el proxy la envía en modo reporte con `connect-src` abierto a `ws:`/`wss:`, porque el servidor de Vite mete un script en línea y un websocket; aplicada de verdad se prueba contra el build de producción en el smoke `m3.02-reserva.spec.ts`, que falla ante cualquier `securitypolicyviolation`. La cabecera en producción la pone el front que sirva el build (M4.04).
+- **CSP:** estricta en booking (`default-src 'self'`, imágenes del bucket propio, sin `unsafe-inline`); en el panel, CSP con nonces o hashes. **Panel (M4.02):** el proxy la envía **bloqueante** (`script-src 'self'` más el hash del preámbulo de Vite; `style-src` con `unsafe-inline`, que los componentes de Radix necesitan; `img-src` con `data:` y `blob:`). Todo E2E falla ante una violación y el smoke `m4.02-csp.spec.ts` la prueba contra el build de producción. El back-office sigue en modo reporte. Booking (M3.02): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, sin `unsafe-inline` (por eso las hojas inferiores usan `<dialog>` nativo: los diálogos de Radix inyectan `<style>` en tiempo de ejecución, y la página arranca su única petición con `prefetch.js`, un archivo propio y no un script en línea). En desarrollo el proxy la envía en modo reporte con `connect-src` abierto a `ws:`/`wss:`, porque el servidor de Vite mete un script en línea y un websocket; aplicada de verdad se prueba contra el build de producción en el smoke `m3.02-reserva.spec.ts`, que falla ante cualquier `securitypolicyviolation`. La cabecera en producción la pone el front que sirva el build (M4.04).
 - Uploads (branding): PNG, JPG y WebP; **sin SVG** en el MVP; validación del tipo real (magic bytes) y límites de tamaño.
 
 ## Webhooks de WhatsApp
@@ -289,9 +303,9 @@ Access token de 15 min con algoritmo asimétrico (EdDSA o RS256) y `kid` para ro
 - [x] Sesiones en BD revocables y cookies con sus flags (M0.07)
 - [x] CSRF funcional en el panel: token + Origin en el backend (M0.07) y envío automático desde el cliente (M0.12)
 - [ ] `Idempotency-Key` en la creación de citas y en el envío de recordatorios (M0.11, M1.05, M3.03). Recordatorios (M3.03 ✅): clave por despacho `appointment:<id>:reminder:<tipo>`, única por empresa en `reminder_dispatches` y en `deliveries`
-- [ ] Rack::Attack y `rate_limit` con la IP real verificada: Rack::Attack con la IP real tras el proxy de desarrollo (M0.13 ✅); `rate_limit` por usuario y repetir tras el proxy de producción (M4.02, M4.04)
-- [ ] 2FA obligatorio para `PlatformStaff` (M4.01a1), y para `org_owner` y `org_admin` (activación del dueño en M4.01b, exigido en el login en M4.02)
-- [x] Principal `User` pasando por Pundit (M0.08); `ApiKey` y `PublicToken` existen como interfaz que niega todo hasta M4.02 / M3.04
+- [ ] Rack::Attack y `rate_limit` con la IP real verificada: Rack::Attack con la IP real tras el proxy de desarrollo (M0.13 ✅); `rate_limit` por usuario (M4.02 ✅); repetir tras el proxy de producción (M4.04)
+- [x] 2FA obligatorio para `PlatformStaff` (M4.01a1), y para `org_owner` y `org_admin` (activación del dueño en M4.01b, exigido en el login en M4.02)
+- [x] Principal `User` pasando por Pundit (M0.08); `ApiKey` y `PublicToken` existen como interfaz que niega todo hasta M4.02b / M3.04
 - [x] Matriz de autorización en specs (M0.08, `bin/ci backend-test`), con la allowlist de `skip_authorization!` verificada contra las rutas reales y los cops `Ceiba/AccessPolicyRoles` y `Ceiba/AuthorizationSkips`
 - [ ] Suite de aislamiento de tenant (M0.05) y **RLS activo** (M4.03)
 - [ ] `brakeman` + `bundler-audit` en CI (M0.02)

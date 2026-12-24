@@ -1,4 +1,4 @@
-import { useTranslation } from "@ceiba/i18n";
+import { translator, useTranslation } from "@ceiba/i18n";
 import {
   Button,
   Input,
@@ -13,6 +13,7 @@ import {
 import { useId, useState, type FormEvent } from "react";
 import { useMe } from "../me/me-provider";
 import { useActivateTwoFactor, useTeamMutations, type Member } from "./api";
+import { DialogActions } from "./dialog-actions";
 import { Failure, TeamDialog } from "./dialogs";
 import { TotpActivation } from "./totp-activation";
 
@@ -112,6 +113,10 @@ function TransferForm({ members, transfer, onDone }: TransferFormProps) {
   const [code, setCode] = useState("");
   const ids = { recipient: useId(), name: useId(), code: useId() };
   const others = members.filter((member) => member.user_id !== me.principal.id);
+  const chosen = others.find((member) => member.user_id === recipient);
+  const organization = me.context.organization!.name;
+  const roleNames = (member: Member) =>
+    member.memberships.map((access) => translator(t)(`roles.${access.role_key}`)).join(", ");
   const ready = recipient && name.trim() && code.trim();
 
   if (others.length === 0) return <p>{t("transferDialog.noRecipients")}</p>;
@@ -146,18 +151,33 @@ function TransferForm({ members, transfer, onDone }: TransferFormProps) {
           <SelectContent>
             {others.map((member) => (
               <SelectItem key={member.user_id} value={member.user_id}>
-                {member.full_name}
+                {member.full_name}, {roleNames(member)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
-      <p className="text-sm text-muted-foreground">{t("transferDialog.consequence")}</p>
+      {chosen ? (
+        <div className="grid gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm leading-relaxed">
+          <p>
+            <strong>{chosen.full_name}</strong> {t("transferDialog.becomes")}
+          </p>
+          <p>
+            <strong>{t("you")}</strong> {t("transferDialog.youBecome")}
+          </p>
+          <p className="text-[0.8125rem] text-muted-foreground">
+            {t("transferDialog.consequence", { name: chosen.full_name })}
+          </p>
+        </div>
+      ) : null}
       <div className="grid gap-1.5">
-        <Label htmlFor={ids.name}>
-          {t("transferDialog.confirmName", { organization: me.context.organization!.name })}
-        </Label>
-        <Input id={ids.name} value={name} onChange={(event) => setName(event.target.value)} />
+        <Label htmlFor={ids.name}>{t("transferDialog.confirmName")}</Label>
+        <Input
+          id={ids.name}
+          value={name}
+          placeholder={organization}
+          onChange={(event) => setName(event.target.value)}
+        />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor={ids.code}>{t("transferDialog.code")}</Label>
@@ -171,15 +191,14 @@ function TransferForm({ members, transfer, onDone }: TransferFormProps) {
         <p className="text-sm text-muted-foreground">{t("transferDialog.codeHelp")}</p>
       </div>
       <Failure error={transfer.error} />
-      <Button
-        type="submit"
+      <DialogActions
+        onCancel={onDone}
         variant="destructive"
-        size="lg"
         disabled={!ready}
         loading={transfer.isPending}
       >
-        {t("transferDialog.submit")}
-      </Button>
+        {t("transfer")}
+      </DialogActions>
     </form>
   );
 }

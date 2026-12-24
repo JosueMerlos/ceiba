@@ -53,6 +53,7 @@ export async function createApp({
       const { location } = router.state;
       // The invitation page asks who is signed in and works without anyone.
       if (location.pathname === "/login" || location.pathname.startsWith("/invitacion/")) return;
+      if (location.pathname.startsWith("/restablecer")) return;
       // The session ended: nothing cached may be seen by whoever logs in next in this browser.
       if (!fromSession) queryClient.clear();
       // A 401 from the session itself is a cold deep link; any other 401 is a session that expired during use.

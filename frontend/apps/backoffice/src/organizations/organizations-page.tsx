@@ -15,9 +15,11 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@ceiba/ui";
+import { Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { shortDate } from "./format";
+import { InvitationBadge } from "./invitation-badge";
 import { StatusChip } from "./status-chip";
 
 const FILTERS: Record<string, OrganizationStatus> = {
@@ -78,19 +80,28 @@ export function OrganizationsPage() {
         description={t("backoffice:organizations.intro")}
         actions={
           <Button asChild>
-            <Link to="/organizaciones/nueva">{t("backoffice:organizations.signUp")}</Link>
+            <Link to="/organizaciones/nueva">
+              <Plus aria-hidden="true" />
+              {t("backoffice:organizations.signUp")}
+            </Link>
           </Button>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Input
-          type="search"
-          className="w-full sm:max-w-sm"
-          aria-label={t("backoffice:organizations.searchLabel")}
-          placeholder={t("backoffice:organizations.searchPlaceholder")}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
+        <div className="relative w-full sm:max-w-sm">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            className="pl-9"
+            aria-label={t("backoffice:organizations.searchLabel")}
+            placeholder={t("backoffice:organizations.searchPlaceholder")}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </div>
         <ToggleGroup
           aria-label={t("backoffice:organizations.filter")}
           value={estado}
@@ -118,7 +129,7 @@ export function OrganizationsPage() {
           action={<Button onClick={() => void list.refetch()}>{t("common:retry")}</Button>}
         />
       ) : rows.length === 0 ? (
-        <p className="py-10 text-center text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-input px-6 py-8 text-center text-muted-foreground">
           {t("backoffice:organizations.empty")}
         </p>
       ) : (
@@ -150,12 +161,16 @@ export function OrganizationsPage() {
                   <TableCell>{organization.companies_count}</TableCell>
                   <TableCell>{organization.branches_count}</TableCell>
                   <TableCell>
-                    {organization.owner?.full_name ??
-                      (organization.owner_invitation
-                        ? t(
-                            `backoffice:organizations.invitation.${organization.owner_invitation.status}`,
-                          )
-                        : t("backoffice:organizations.noOwner"))}
+                    <div className="grid justify-items-start gap-1">
+                      <span>
+                        {organization.owner?.full_name ??
+                          organization.owner_invitation?.full_name ??
+                          t("backoffice:organizations.noOwner")}
+                      </span>
+                      {organization.owner || organization.owner_invitation ? (
+                        <InvitationBadge invitation={organization.owner_invitation} />
+                      ) : null}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <StatusChip status={organization.status} />

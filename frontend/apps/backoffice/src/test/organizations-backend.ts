@@ -31,7 +31,7 @@ export const organizationDetail = (over: object = {}) => ({
   status: "active",
   created_at: "2026-12-02T15:00:00Z",
   provisioned_by: "Ana Ruiz",
-  owner: summary("x").owner,
+  owner: { ...summary("x").owner, accepted_at: "2026-12-03T15:00:00Z", two_factor_enabled: true },
   owner_invitation: null,
   companies: [
     {
@@ -51,6 +51,7 @@ export const ownerInvitation = (status: "pending" | "expired" = "pending") => ({
   email: "duena@sonrisas.test",
   full_name: "Dueña Nueva",
   status,
+  sent_at: "2026-12-24T12:00:00Z",
   expires_at: "2026-12-31T12:00:00Z",
 });
 

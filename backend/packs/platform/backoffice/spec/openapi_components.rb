@@ -41,10 +41,11 @@ OpenapiComponents.register(
     additionalProperties: false
   },
   PlatformOwnerInvitation: {
-    type: :object, required: %w[email full_name status expires_at], additionalProperties: false,
+    type: :object, required: %w[email full_name status sent_at expires_at], additionalProperties: false,
     description: "La invitación al dueño que sigue sin aceptar.",
     properties: {
       email: { type: :string }, full_name: { type: :string }, status: { type: :string, enum: %w[pending expired] },
+      sent_at: { type: :string, format: "date-time", description: "Último envío: cada reenvío la renueva" },
       expires_at: { type: :string, format: "date-time" }
     }
   },
@@ -65,6 +66,16 @@ OpenapiComponents.register(
     type: :object,
     properties: { id: { type: :string, format: :uuid }, full_name: { type: :string }, email: { type: :string } },
     required: %i[id full_name email],
+    additionalProperties: false
+  },
+  PlatformOwnerDetail: {
+    type: :object,
+    properties: {
+      id: { type: :string, format: :uuid }, full_name: { type: :string }, email: { type: :string },
+      accepted_at: { type: :string, format: "date-time", nullable: true, description: "null si no llegó a ser dueño por una invitación" },
+      two_factor_enabled: { type: :boolean }
+    },
+    required: %i[id full_name email accepted_at two_factor_enabled],
     additionalProperties: false
   },
   PlatformOrganizationModule: {
@@ -92,7 +103,7 @@ OpenapiComponents.register(
       id: { type: :string, format: :uuid }, name: { type: :string }, legal_name: { type: :string, nullable: true },
       status: { type: :string, enum: %w[active suspended] }, created_at: { type: :string, format: "date-time" },
       provisioned_by: { type: :string, nullable: true, description: "Operador que la dio de alta; null si fue por consola" },
-      owner: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwner" } ], nullable: true },
+      owner: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwnerDetail" } ], nullable: true },
       owner_invitation: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwnerInvitation" } ], nullable: true },
       companies: { type: :array, items: { "$ref" => "#/components/schemas/PlatformOrganizationCompany" } }
     },

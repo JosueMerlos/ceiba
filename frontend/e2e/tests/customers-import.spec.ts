@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { shot, signIn } from "./helpers";
 
 // Customer import against the real environment (API, worker and database). It CREATES customers: every run uses its own

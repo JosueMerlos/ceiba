@@ -1,6 +1,7 @@
 import { useSlugAvailabilityQuery } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import { Button } from "@ceiba/ui";
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Field } from "./field";
 
@@ -47,7 +48,7 @@ export function SlugField({
   return (
     <Field
       label={t("signUp.slug")}
-      prefix="ceiba.app/c/"
+      inset="ceiba.app/c/"
       help={t("signUp.slugHelp")}
       value={value}
       autoCapitalize="none"
@@ -67,7 +68,8 @@ export function SlugField({
         </p>
       ) : null}
       {!error && answer?.available ? (
-        <p role="status" className="text-sm text-primary">
+        <p role="status" className="flex items-center gap-1.5 text-sm font-semibold text-primary">
+          <Check aria-hidden="true" className="size-3.5" />
           {t("signUp.slugAvailable")}
         </p>
       ) : null}
@@ -80,6 +82,7 @@ export function SlugField({
               type="button"
               variant="outline"
               size="sm"
+              className="rounded-full font-semibold"
               onClick={() => onChange(suggestion)}
             >
               {suggestion}

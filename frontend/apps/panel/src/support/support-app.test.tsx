@@ -185,6 +185,17 @@ test("«Mostrar» pide solo ese campo, sin enlaces de llamada, y las notas se di
   expect([reveal?.body, reveal?.grant]).toEqual([{ fields: ["phone_e164"] }, GRANT]);
 });
 
+test("«Clientes» en soporte muestra el candado y la nota al pie", async () => {
+  backend();
+  await open({ path: `/soporte/${GRANT}/customers` });
+
+  const locked = await screen.findByText("Crear e importar no están disponibles en soporte");
+  expect(locked.querySelector("svg")).toBeTruthy();
+  expect(
+    screen.getByText(/no se muestran los botones de editar, archivar ni importar/),
+  ).toBeTruthy();
+});
+
 test("un acceso vencido cierra el panel y ofrece pedir otro", async () => {
   backend();
   server.use(
@@ -198,6 +209,7 @@ test("un acceso vencido cierra el panel y ofrece pedir otro", async () => {
   const dialog = await screen.findByRole("alertdialog", { name: "Su acceso de soporte venció" });
   expect(screen.queryByText("Fernanda Ruiz")).toBeNull();
   expect(dialog.textContent).toContain("Barbería El Güegüense");
+  expect(dialog.textContent).not.toMatch(/\d{1,2}:\d{2}/);
   expect(screen.getByRole("link", { name: "Pedir otro acceso" }).getAttribute("href")).toBe(
     BACKOFFICE,
   );

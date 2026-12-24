@@ -5,7 +5,7 @@ export function StatusChip({ status }: { status: string }) {
   const { t } = useTranslation("backoffice");
   const suspended = status === "suspended";
   return (
-    <Badge variant={suspended ? "destructive" : "default"}>
+    <Badge variant={suspended ? "outline" : "default"}>
       {t(suspended ? "organizations.suspended" : "organizations.active")}
     </Badge>
   );

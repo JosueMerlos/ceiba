@@ -7,10 +7,9 @@ import {
 import { useTranslation } from "@ceiba/i18n";
 import { ActionDialog, Button, toast } from "@ceiba/ui";
 import { useState } from "react";
-import { longDate } from "./format";
 
-/** The owner who has not accepted yet: resend the link, or close it knowing what that implies. */
-export function OwnerInvitation({
+/** For an owner who has not accepted: resend the link, or close it knowing what that implies. */
+export function OwnerInvitationActions({
   organizationId,
   invitation,
 }: {
@@ -21,7 +20,6 @@ export function OwnerInvitation({
   const resend = useResendOwnerInvitationMutation(organizationId);
   const revoke = useRevokeOwnerInvitationMutation(organizationId);
   const [confirming, setConfirming] = useState(false);
-  const expired = invitation.status === "expired";
 
   const close = (open: boolean) => {
     if (!open) revoke.reset();
@@ -29,21 +27,7 @@ export function OwnerInvitation({
   };
 
   return (
-    <div className="grid gap-3 rounded-xl border p-4 text-sm">
-      <div className="grid min-w-0">
-        <span className="truncate font-semibold">{invitation.full_name}</span>
-        <span className="truncate text-muted-foreground">{invitation.email}</span>
-      </div>
-      <p className="grid">
-        <span className="font-semibold">
-          {t(`backoffice:organization.ownerInvitation.${invitation.status}`)}
-        </span>
-        <span className="text-muted-foreground">
-          {t(`backoffice:organization.ownerInvitation.${expired ? "expiredOn" : "expires"}`, {
-            date: longDate(invitation.expires_at),
-          })}
-        </span>
-      </p>
+    <div className="grid gap-3 text-sm">
       <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
@@ -57,7 +41,12 @@ export function OwnerInvitation({
         >
           {t("backoffice:organization.ownerInvitation.resend")}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="font-bold text-destructive hover:text-destructive"
+          onClick={() => setConfirming(true)}
+        >
           {t("backoffice:organization.ownerInvitation.revoke")}
         </Button>
       </div>
@@ -90,7 +79,7 @@ export function OwnerInvitation({
             loading={revoke.isPending}
             onClick={() => revoke.mutate(undefined, { onSuccess: () => close(false) })}
           >
-            {t("backoffice:organization.ownerInvitation.revoke")}
+            {t("backoffice:organization.ownerInvitation.revokeConfirm")}
           </Button>
         }
       />

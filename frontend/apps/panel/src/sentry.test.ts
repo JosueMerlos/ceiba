@@ -118,3 +118,15 @@ describe("scrubEvent con enlaces de invitación", () => {
     expect(JSON.stringify(event)).not.toMatch(/secreto|ana@ceiba/);
   });
 });
+
+test("el enlace de restablecer no llega a Sentry: el token va en el fragmento", () => {
+  const url = "https://panel.ceiba.test/restablecer#secreto-123";
+  const event = scrubEvent({
+    type: undefined,
+    message: `falló en ${url}`,
+    breadcrumbs: [{ category: "navigation", data: { from: url, to: "/restablecer#otro-456" } }],
+    request: { url },
+  });
+
+  expect(JSON.stringify(event)).not.toMatch(/secreto-123|otro-456/);
+});

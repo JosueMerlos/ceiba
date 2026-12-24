@@ -42,9 +42,11 @@ export function SuspendDialog({
       cancelLabel={t("backoffice:suspend.cancel")}
       description={
         <div className="grid gap-2">
-          <p>{t("backoffice:suspend.noLogin")}</p>
-          <p>{t("backoffice:suspend.noBookings")}</p>
-          <p>{t("backoffice:suspend.nothingDeleted")}</p>
+          <ul className="grid list-disc gap-2 pl-5 marker:text-muted-foreground">
+            <li>{t("backoffice:suspend.noLogin")}</li>
+            <li>{t("backoffice:suspend.noBookings")}</li>
+            <li>{t("backoffice:suspend.nothingDeleted")}</li>
+          </ul>
           <div className="mt-1 grid gap-1.5">
             <Label htmlFor="suspend-reason">{t("backoffice:suspend.reason")}</Label>
             <Textarea

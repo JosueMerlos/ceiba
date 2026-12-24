@@ -17,6 +17,12 @@ interface TotpActivationProps {
   submitLabel: string;
   pending: boolean;
   error: unknown;
+  /** How the canvas words the code field and what follows it, where it differs. */
+  codeLabel?: string;
+  note?: string;
+  inlineKey?: boolean;
+  /** Whoever already has the factor on may only have a backup code at hand. */
+  acceptsBackupCode?: boolean;
   onSubmit(code: string): void;
 }
 
@@ -26,6 +32,10 @@ export function TotpActivation({
   submitLabel,
   pending,
   error,
+  codeLabel,
+  note,
+  inlineKey,
+  acceptsBackupCode,
   onSubmit,
 }: TotpActivationProps) {
   const { t } = useTranslation(["invitation", "team", "errors"]);
@@ -34,12 +44,14 @@ export function TotpActivation({
   const [attempted, setAttempted] = useState(false);
   const id = useId();
   const digits = code.replace(/\s/g, "");
-  const incomplete = attempted && !/^\d{6}$/.test(digits);
+  const backup = !!acceptsBackupCode && /^[a-z0-9]{5}-?[a-z0-9]{5}$/i.test(digits);
+  const complete = backup || /^\d{6}$/.test(digits);
+  const incomplete = attempted && !complete;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (/^\d{6}$/.test(digits)) onSubmit(digits);
+    if (complete) onSubmit(digits);
   };
 
   return (
@@ -47,33 +59,37 @@ export function TotpActivation({
       {enrollment ? (
         <>
           <TotpQr
+            inlineKey={inlineKey}
             svg={enrollment.qr_svg ?? ""}
             secretKey={enrollment.secret_key ?? ""}
             labels={{ qr: word("qr"), scan: word("scan"), manual: word("manual") }}
           />
-          <BackupCodeList
-            codes={enrollment.backup_codes ?? []}
-            labels={{
-              title: word("codesTitle"),
-              help: word("codesHelp"),
-              download: word("download"),
-              copy: word("copy"),
-              fileName: word("fileName"),
-            }}
-            onCopied={() => toast.success(word("copied"))}
-            onCopyFailed={() => toast.error(word("copyFailed"))}
-          />
+          {enrollment.backup_codes ? (
+            <BackupCodeList
+              codes={enrollment.backup_codes ?? []}
+              labels={{
+                title: word("codesTitle"),
+                help: word("codesHelp"),
+                download: word("download"),
+                copy: word("copy"),
+                fileName: word("fileName"),
+              }}
+              onCopied={() => toast.success(word("copied"))}
+              onCopyFailed={() => toast.error(word("copyFailed"))}
+            />
+          ) : null}
         </>
       ) : null}
       <div className="grid gap-1.5">
-        <Label htmlFor={id}>{translator(t)(`${namespace}.code`)}</Label>
+        <Label htmlFor={id}>{codeLabel ?? translator(t)(`${namespace}.code`)}</Label>
         <Input
           id={id}
           value={code}
-          inputMode="numeric"
+          inputMode={acceptsBackupCode ? "text" : "numeric"}
           autoComplete="one-time-code"
           aria-invalid={incomplete || !!error}
-          className="max-w-50 font-bold tracking-widest"
+          placeholder={translator(t)(`${namespace}.codePlaceholder`)}
+          className="h-12 max-w-50 text-lg font-bold tracking-widest"
           onChange={(event) => setCode(event.target.value)}
         />
         {incomplete ? (
@@ -86,6 +102,9 @@ export function TotpActivation({
         <p role="alert" className="text-sm font-medium text-destructive">
           {describeError(error, t)}
         </p>
+      ) : null}
+      {note ? (
+        <p className="rounded-lg bg-muted px-3.5 py-3 text-sm leading-relaxed">{note}</p>
       ) : null}
       <Button type="submit" size="lg" loading={pending}>
         {submitLabel}

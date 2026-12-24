@@ -23,12 +23,18 @@ module Access
         rows = @memberships.includes(:role).to_a
         users = ::Identity::UserDirectory.summaries(rows.map(&:user_id).uniq)
         enabled = ::Identity::UserTwoFactor.enabled_ids(users.keys)
+        required = required_ids(users.keys)
 
         rows.group_by(&:user_id).map do |user_id, memberships|
           user = users.fetch(user_id)
           { user_id:, full_name: user.full_name, email: email(user.email), two_factor_enabled: enabled.include?(user_id),
-            memberships: memberships.map { membership(it) } }
+            two_factor_required: required.include?(user_id), memberships: memberships.map { membership(it) } }
         end.sort_by { it[:full_name].downcase }
+      end
+
+      # From every role the person holds in this organization, not only those the viewer may read; never from another's.
+      def required_ids(user_ids)
+        Membership.joins(:role).where(user_id: user_ids, roles: { key: SecondFactorRoles::KEYS }).pluck(:user_id).to_set
       end
 
       def invitations

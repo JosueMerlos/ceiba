@@ -24,6 +24,7 @@ const person = (user_id: string, full_name: string, role: string, manageable: bo
   full_name,
   email: `${full_name.split(" ")[0]!.toLowerCase()}@ceiba.test`,
   two_factor_enabled: false,
+  two_factor_required: role === "org_owner" || role === "org_admin",
   memberships: [access(`m-${user_id}`, role, manageable)],
 });
 
@@ -53,6 +54,9 @@ function backend(permissions = PERMISSIONS, data: object = team) {
   server.use(http.get(`${ORGANIZATION}/members`, () => HttpResponse.json(data)));
 }
 
+const toInvitations = async (user: { click(element: Element): Promise<void> }) =>
+  user.click(await screen.findByRole("tab", { name: /Invitaciones pendientes/ }));
+
 describe("usuarios y roles", () => {
   it("lista el equipo y solo ofrece acciones donde se puede", async () => {
     backend();
@@ -64,6 +68,54 @@ describe("usuarios y roles", () => {
     const receptionist = screen.getByRole("row", { name: /Rafa Recepción/ });
     expect(within(receptionist).getByRole("button", { name: "Quitar acceso" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Transferir la propiedad" })).toBeNull();
+  });
+
+  it("dice el estado del segundo paso de cada persona y cuándo vence cada invitación", async () => {
+    const admin = { ...person("u3", "Ana Admin", "org_admin", true), two_factor_enabled: false };
+    backend(PERMISSIONS, {
+      data: {
+        ...team.data,
+        members: [...team.data.members, admin],
+        invitations: [{ ...pending, expires_at: new Date(Date.now() + 6 * 86_400_000 - 1000) }],
+      },
+    });
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    const row = await screen.findByRole("row", { name: /Ana Admin/ });
+    expect(within(row).getByText("Pendiente, obligatoria")).toBeTruthy();
+    const staff = screen.getByRole("row", { name: /Rafa Recepción/ });
+    expect(within(staff).getByText("Sin activar")).toBeTruthy();
+    expect(screen.getByText(/obligatoria para el dueño y los administradores/)).toBeTruthy();
+
+    await toInvitations(user);
+    expect(await screen.findByText("Vence en 6 días")).toBeTruthy();
+  });
+
+  it("el lugar solo se pide cuando el rol lo necesita", async () => {
+    backend(PERMISSIONS, {
+      data: {
+        ...team.data,
+        grantable: [
+          {
+            company_id: null,
+            company_name: null,
+            branch_id: null,
+            branch_name: null,
+            role_keys: ["org_admin"],
+          },
+          ...team.data.grantable,
+        ],
+      },
+    });
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    await user.click(await screen.findByRole("button", { name: "Invitar a alguien" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("radio", { name: /Administrador/ }));
+    expect(within(dialog).queryByRole("combobox")).toBeNull();
+    await user.click(within(dialog).getByRole("radio", { name: /Recepción/ }));
+    expect(within(dialog).getByRole("combobox", { name: "En qué sucursal" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeTruthy();
   });
 
   it("invitar solo ofrece los roles que puede dar y envía el destino", async () => {
@@ -100,12 +152,13 @@ describe("usuarios y roles", () => {
 
     await user.click(await screen.findByRole("button", { name: "Invitar a alguien" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByLabelText("Rol"));
-    const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    const offered = within(dialog)
+      .getAllByRole("radio")
+      .map((option) => option.textContent);
 
     const allowed = team.data.grantable.flatMap((place) => place.role_keys);
     expect(offered.length).toBe(new Set(allowed).size);
-    expect(offered).not.toContain("Dueño");
+    expect(offered.join()).not.toContain("Dueño");
   });
 
   it("el error de la API se muestra en el formulario", async () => {
@@ -150,9 +203,10 @@ describe("usuarios y roles", () => {
     backend(PERMISSIONS, {
       data: { ...team.data, invitations: [{ ...pending, status: "lapsed" }] },
     });
-    await renderApp({ route: "/usuarios" });
+    const { user } = await renderApp({ route: "/usuarios" });
 
-    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+    await toInvitations(user);
+    const row = await screen.findByRole("row", { name: /nueva@ceiba\.test/ });
 
     expect(within(row).getAllByText("Sin efecto").length).toBeGreaterThan(0);
   });
@@ -169,7 +223,8 @@ describe("usuarios y roles", () => {
     );
     const { user } = await renderApp({ route: "/usuarios" });
 
-    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+    await toInvitations(user);
+    const row = await screen.findByRole("row", { name: /nueva@ceiba\.test/ });
     await user.click(within(row).getByRole("button", { name: "Reenviar" }));
     await user.click(within(row).getByRole("button", { name: /Reenviar/ }));
 
@@ -190,10 +245,13 @@ describe("usuarios y roles", () => {
     );
     const { user } = await renderApp({ route: "/usuarios" });
 
-    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+    await toInvitations(user);
+    const row = await screen.findByRole("row", { name: /nueva@ceiba\.test/ });
     await user.click(within(row).getByRole("button", { name: "Reenviar" }));
 
-    await waitFor(() => expect(screen.queryByRole("row", { name: /Nueva Persona/ })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("row", { name: /nueva@ceiba\.test/ })).toBeNull(),
+    );
     expect(await screen.findByText(/Se está enviando|intente de nuevo/i)).toBeTruthy();
   });
 
@@ -209,7 +267,8 @@ describe("usuarios y roles", () => {
     );
     const { user } = await renderApp({ route: "/usuarios" });
 
-    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+    await toInvitations(user);
+    const row = await screen.findByRole("row", { name: /nueva@ceiba\.test/ });
     await user.click(within(row).getByRole("button", { name: "Revocar" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Revocar" }));
@@ -277,12 +336,13 @@ describe("usuarios y roles", () => {
 
   it.each([
     ["Quitar acceso", /Rafa Recepción/, `${ORGANIZATION}/memberships/m-u2`, "Acceso quitado"],
-    ["Revocar", /Nueva Persona/, `${ORGANIZATION}/invitations/i-1`, "Invitación revocada"],
+    ["Revocar", /nueva@ceiba\.test/, `${ORGANIZATION}/invitations/i-1`, "Invitación revocada"],
   ])("«%s» confirma que se hizo", async (action, person, url, done) => {
     backend(PERMISSIONS, { data: { ...team.data, invitations: [pending] } });
     server.use(http.delete(url, () => new HttpResponse(null, { status: 204 })));
     const { user } = await renderApp({ route: "/usuarios" });
 
+    if (action === "Revocar") await toInvitations(user);
     const row = await screen.findByRole("row", { name: person });
     await user.click(within(row).getByRole("button", { name: action }));
     const dialog = await screen.findByRole("alertdialog");
@@ -294,12 +354,13 @@ describe("usuarios y roles", () => {
 
   it.each([
     ["Quitar acceso", /Rafa Recepción/, `${ORGANIZATION}/memberships/m-u2`],
-    ["Revocar", /Nueva Persona/, `${ORGANIZATION}/invitations/i-1`],
+    ["Revocar", /nueva@ceiba\.test/, `${ORGANIZATION}/invitations/i-1`],
   ])("si «%s» falla, lo dice sin cerrar el diálogo", async (action, person, url) => {
     backend(PERMISSIONS, { data: { ...team.data, invitations: [pending] } });
     server.use(http.delete(url, refused));
     const { user } = await renderApp({ route: "/usuarios" });
 
+    if (action === "Revocar") await toInvitations(user);
     const row = await screen.findByRole("row", { name: person });
     await user.click(within(row).getByRole("button", { name: action }));
     const dialog = await screen.findByRole("alertdialog");
@@ -323,10 +384,11 @@ describe("usuarios y roles", () => {
     await user.click(await screen.findByRole("button", { name: "Transferir la propiedad" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("combobox"));
-    await user.click(await screen.findByRole("option", { name: "Rafa Recepción" }));
+    await user.click(await screen.findByRole("option", { name: /Rafa Recepción/ }));
     await user.type(within(dialog).getByLabelText(/nombre de la organización/i), "Barbería");
     await user.type(within(dialog).getByLabelText(/aplicación de autenticación/), "123456");
-    await user.click(within(dialog).getByRole("button", { name: "Transferir" }));
+    expect(dialog.textContent).toContain("Rafa Recepción pasará a ser Dueño.");
+    await user.click(within(dialog).getByRole("button", { name: "Transferir la propiedad" }));
 
     expect(await screen.findByText("La propiedad se transfirió")).toBeTruthy();
   });
@@ -363,7 +425,7 @@ describe("«Usuarios y roles» en el teléfono", () => {
     await user.click(person);
 
     const sheet = await screen.findByRole("dialog", { name: "Rafa Recepción" });
-    expect(within(sheet).getByText("Segundo paso")).toBeTruthy();
+    expect(within(sheet).getByText("Dónde")).toBeTruthy();
     expect(within(sheet).getByRole("button", { name: "Cambiar rol" })).toBeTruthy();
     await user.click(within(sheet).getByRole("button", { name: "Quitar acceso" }));
 
@@ -384,11 +446,11 @@ describe("«Usuarios y roles» en el teléfono", () => {
     const { user } = await open();
 
     await user.click(await screen.findByRole("tab", { name: "Invitaciones (1)" }));
-    const row = await screen.findByRole("button", { name: /Nueva Persona/ });
+    const row = await screen.findByRole("button", { name: /nueva@ceiba\.test/ });
     expect(within(row).getByText("Vencida")).toBeTruthy();
     await user.click(row);
 
-    const sheet = await screen.findByRole("dialog", { name: "Nueva Persona" });
+    const sheet = await screen.findByRole("dialog", { name: "nueva@ceiba.test" });
     expect(within(sheet).getByRole("button", { name: "Reenviar" })).toBeTruthy();
     expect(within(sheet).getByRole("button", { name: "Revocar" })).toBeTruthy();
   });
@@ -407,8 +469,8 @@ describe("«Usuarios y roles» en el teléfono", () => {
     const { user } = await renderApp({ route: "/usuarios" });
 
     await user.click(await screen.findByRole("tab", { name: "Invitaciones (1)" }));
-    await user.click(await screen.findByRole("button", { name: /Nueva Persona/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Nueva Persona" });
+    await user.click(await screen.findByRole("button", { name: /nueva@ceiba\.test/ }));
+    const sheet = await screen.findByRole("dialog", { name: "nueva@ceiba.test" });
     await user.click(within(sheet).getByRole("button", { name: "Reenviar" }));
     await user.click(within(sheet).getByRole("button", { name: "Cerrar" }));
     answer();

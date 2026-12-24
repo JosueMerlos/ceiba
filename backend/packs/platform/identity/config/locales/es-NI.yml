@@ -6,4 +6,6 @@ es-NI:
         unauthenticated: "Necesitas iniciar sesión"
         csrf_invalid: "Falta el token CSRF o no es válido"
         origin_forbidden: "El origen de la solicitud no está permitido"
+        reset_link_invalid: "El enlace ya no sirve. Pida otro."
+        password_breached: "Esta contraseña aparece en filtraciones conocidas. Elija otra."
   identity: {}

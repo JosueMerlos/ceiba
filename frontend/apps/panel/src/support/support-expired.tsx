@@ -27,7 +27,7 @@ export function SupportExpired({
       })}
       cancelLabel={t("backToOrganizations")}
       actions={
-        <Button asChild>
+        <Button asChild variant="dark">
           <a href={session.backoffice_url}>{t("askAgain")}</a>
         </Button>
       }

@@ -8,3 +8,4 @@ enforce_layers: true
 dependencies:
   - "."
   - "packs/platform/audit"
+  - "packs/platform/tenancy"

@@ -30,6 +30,9 @@ export const errors = {
       "El código no es correcto. Revise la aplicación e intente de nuevo.",
     "platform.mfa_already_enabled":
       "La verificación en dos pasos ya está activa. Ingrese de nuevo.",
+    "auth.locked": "Demasiados intentos. Espere unos minutos antes de volver a probar.",
+    "auth.password_breached":
+      "Esta contraseña aparece en filtraciones de otros sitios y es fácil de adivinar. Elija otra; una frase corta funciona bien.",
     "auth.totp_invalid": "El código no es correcto. Revise la aplicación e intente de nuevo.",
     "auth.password_invalid": "La contraseña no es correcta.",
     "invitation.account_exists": "Ese correo ya tiene cuenta. Ingrese para aceptar.",

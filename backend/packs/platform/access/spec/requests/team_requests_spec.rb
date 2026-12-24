@@ -47,6 +47,17 @@ RSpec.describe "Equipo y sus accesos" do
       expect(data["grantable"].pluck("branch_id")).to eq([ world.branch_a1.id ])
     end
 
+    it "dice a quién se le exige el 2FA según sus roles en esta organización", :aggregate_failures do
+      owner
+      elsewhere = build_access_world
+      user_with_role("org_owner", elsewhere, user: receptionist_a2)
+
+      list(owner)
+
+      required = data["members"].to_h { [ _1["user_id"], _1["two_factor_required"] ] }
+      expect(required).to include(owner.id => true, manager_a1.id => false, receptionist_a2.id => false)
+    end
+
     it "marca cada acceso según se pueda administrar" do
       list(manager_a1)
 
@@ -227,9 +238,11 @@ RSpec.describe "Equipo y sus accesos" do
     it "sin 2FA responde 422" do
       other = build_access_world
       actor = user_with_role("org_owner", other)
+      headers = as(actor)
+      ApplicationRecord.connection.delete(ApplicationRecord.sanitize_sql([ "DELETE FROM user_totp_credentials WHERE user_id = ?", actor.id ]))
 
       post "/api/v1/organizations/#{other.organization.id}/ownership_transfer",
-           params: { user_id: actor.id, organization_name: other.organization.name, totp_code: "1" }, headers: as(actor), as: :json
+           params: { user_id: actor.id, organization_name: other.organization.name, totp_code: "1" }, headers:, as: :json
 
       expect(outcome).to eq([ 422, "auth.totp_not_enrolled" ])
     end

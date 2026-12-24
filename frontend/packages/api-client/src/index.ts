@@ -26,6 +26,7 @@ export {
 } from "./platform";
 export {
   ApiClientProvider,
+  pendingSignIn,
   queryKeys,
   useApiClient,
   useBranchesQuery,
@@ -37,7 +38,7 @@ export {
   useOrganizationsQuery,
   useSessionQuery,
 } from "./query";
-export type { MeContext } from "./query";
+export type { MeContext, PendingSignIn } from "./query";
 export type { components, paths } from "./schema";
 export {
   platformOrganizationKeys,

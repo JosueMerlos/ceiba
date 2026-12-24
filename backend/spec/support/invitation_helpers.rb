@@ -15,7 +15,9 @@ module InvitationHelpers
   end
 
   # Confirms with the previous step, so the current code is still unspent for what the spec does next.
+  # Whatever signing in may have turned on is dropped first: the caller needs to know the secret.
   def enable_two_factor(user)
+    ApplicationRecord.connection.delete(ApplicationRecord.sanitize_sql([ "DELETE FROM user_totp_credentials WHERE user_id = ?", user.id ]))
     secret = Identity::UserTwoFactor.start(user_id: user.id, account: user.email).secret_key
     Identity::UserTwoFactor.confirm(user_id: user.id, code: ROTP::TOTP.new(secret).at(Time.current - 30))
     secret

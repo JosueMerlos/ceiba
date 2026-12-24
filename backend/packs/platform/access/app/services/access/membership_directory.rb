@@ -13,6 +13,11 @@ module Access
       ActsAsTenant.without_tenant { Membership.where(user_id:).distinct.pluck(:organization_id) }
     end
 
+    # Whether any membership of the user, in any organization, holds one of the roles.
+    def holds_role?(user_id, role_keys)
+      ActsAsTenant.without_tenant { Membership.joins(:role).exists?(user_id:, roles: { key: role_keys }) }
+    end
+
     # [organization_id, user_id] of the owners of the given organizations, the longest-standing first.
     def owners_of(organization_ids)
       ActsAsTenant.without_tenant { owner_memberships.where(organization_id: organization_ids).order(:created_at).pluck(:organization_id, :user_id) }
