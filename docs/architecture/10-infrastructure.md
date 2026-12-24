@@ -149,7 +149,7 @@ Backend y worker: `sentry-ruby`, `sentry-rails` y `sentry-sidekiq` `7.2.0` (fija
 ### Claves de API
 
 `API_KEY_ENVIRONMENT` marca las claves que se emiten: `live` (por defecto) o `test`. En staging se fija `test`, para que una
-clave de prueba se distinga a simple vista; otro valor detiene la emisión con un error.
+clave de prueba se distinga a simple vista; con otro valor la aplicación (web y worker) no arranca.
 
 ### Proxy y red
 

@@ -28,6 +28,7 @@ export const apiKeys = {
   revokeKey: "Revocar la clave {{name}}",
   limitFull:
     "Puede tener 2 claves activas a la vez. Para crear otra, espere a que la anterior se apague o revóquela.",
+  limitFullLasting: "Puede tener 2 claves activas a la vez. Para crear o rotar una, revoque otra.",
   limitRoom:
     "Puede tener 2 claves activas a la vez. Al rotar una, la anterior sigue funcionando 7 días.",
   empty: {

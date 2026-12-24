@@ -177,6 +177,8 @@ api_keys
 - **Antes de los 120 por clave actúan los límites de la capa 1:** el general por IP (600 / 5 min, unas 120 por minuto) lo
   comparten las claves que salen de una misma dirección, y una petición sin `User-Agent` recibe `403 request.blocked`: la
   integración debe enviar uno.
+- **Una clave no debe enviar `Origin` ni `Referer` ajenos:** la comprobación de origen sigue activa y sus escrituras
+  responderían `403 auth.origin_forbidden`. Una integración de servidor a servidor no los envía.
 
 ## Enlaces de invitación (M4.01b)
 

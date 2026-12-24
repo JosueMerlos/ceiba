@@ -33,6 +33,8 @@ function Keys() {
 
   const keys = query.data?.data ?? [];
   const full = keys.length >= MAX_ACTIVE;
+  // Without a key already ending, waiting frees nothing.
+  const fullNote = keys.some((key) => key.expires_at) ? "limitFull" : "limitFullLasting";
   const close = () => setOpen(null);
   const List = compact ? KeyCards : KeyTable;
 
@@ -71,7 +73,7 @@ function Keys() {
               onRevoke={(key) => setOpen({ kind: "revoke", key })}
             />
             <p id="ak-tope" className="text-[0.8125rem] text-muted-foreground">
-              {t(full ? "limitFull" : "limitRoom")}
+              {t(full ? fullNote : "limitRoom")}
             </p>
           </div>
         )}
