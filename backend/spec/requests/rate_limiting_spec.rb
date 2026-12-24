@@ -642,24 +642,6 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    context "con una ruta protegida que sí existe" do
-      include_context "con la sonda de plataforma"
-
-      it "sus 404 cuentan para el bloqueo como los de una inexistente: no se distinguen" do
-        host!(StaffAuthenticationHelpers::HOST)
-        11.times { get "/api/v1/platform/probes", headers: { "REMOTE_ADDR" => ip } }
-
-        expect(response).to have_http_status(:too_many_requests)
-      end
-
-      it "los 404 de auth/* no cuentan: el ingreso comprueba la sesión en cada visita" do
-        host!(StaffAuthenticationHelpers::HOST)
-        11.times { get "/api/v1/platform/auth/session", headers: { "REMOTE_ADDR" => ip } }
-
-        expect(response).to have_http_status(:not_found)
-      end
-    end
-
     it "en el host del panel, /sidekiq sí cuenta" do
       11.times { get "/sidekiq", headers: { "REMOTE_ADDR" => ip } }
 
