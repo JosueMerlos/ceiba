@@ -48,6 +48,19 @@ RSpec.describe "Resumen de citas" do
     book(world.branch_a2, day: 5)
   end
 
+  it "una clave de API, aun con permiso de lectura de citas, no entra en ninguna de las dos rutas", :aggregate_failures do
+    token = Access::ApiKeys::Token.generate
+    create_in(world.organization, :api_key, token_digest: token.digest, prefix: token.prefix)
+    headers = { "Authorization" => "Bearer #{token.token}" }
+
+    [ "#{base}/summary", "#{base}/branches/#{world.branch_a1.id}/summary" ].each do |path|
+      get(path, headers:)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body["code"]).to eq("api_key.not_allowed")
+    end
+  end
+
   describe "alcance por sucursal" do
     before { seed_two_branches }
 
