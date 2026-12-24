@@ -33,6 +33,18 @@ RSpec.describe "POST /api/v1/platform/auth/login" do
     expect(events.map { _1["action"] }).to eq([ "staff.login_failed" ])
   end
 
+  # The per-email limit reads the body: credentials taken from anywhere else would not be counted.
+  it "solo lee las credenciales del cuerpo: en la query no sirven, ni con un señuelo en el cuerpo" do
+    query = Rack::Utils.build_query(email: staff.email, password: StaffAuthenticationHelpers::PASSWORD)
+
+    statuses = [ {}, { email: "otra@ceiba.test" } ].map do |body|
+      staff_post("login?#{query}", body)
+      response.status
+    end
+
+    expect(statuses).to eq([ 400, 400 ])
+  end
+
   it "la cookie es HttpOnly" do
     staff_post("login", { email: staff.email, password: StaffAuthenticationHelpers::PASSWORD })
 
