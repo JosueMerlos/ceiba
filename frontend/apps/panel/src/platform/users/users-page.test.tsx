@@ -116,6 +116,30 @@ describe("usuarios y roles", () => {
     );
   });
 
+  it("un campo que el servidor rechaza muestra su mensaje", async () => {
+    backend();
+    server.use(
+      http.post(`${ORGANIZATION}/invitations`, () =>
+        HttpResponse.json(
+          {
+            ...problem(422, "validation.failed", "No es válido"),
+            errors: [{ field: "email", code: "invalid", message: "El correo no es válido" }],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    await user.click(await screen.findByRole("button", { name: "Invitar a alguien" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Nombre"), "Jessica");
+    await user.type(within(dialog).getByLabelText("Correo electrónico"), "jessica@ceiba");
+    await user.click(within(dialog).getByRole("button", { name: "Enviar invitación" }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("El correo no es válido");
+  });
+
   it("el dueño sin segundo paso lo activa antes de transferir", async () => {
     backend([...PERMISSIONS, "platform.organization.transfer"]);
     const { user } = await renderApp({ route: "/usuarios" });
