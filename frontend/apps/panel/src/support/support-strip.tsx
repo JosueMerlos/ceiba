@@ -44,13 +44,13 @@ export function SupportStrip({
   return (
     <section
       aria-label={t("mode")}
-      className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-highlight px-4 py-2 text-sm text-highlight-foreground"
+      className="m-2 mb-0 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-highlight py-2 pr-2.5 pl-4 text-sm text-highlight-foreground"
     >
       <span className="flex items-center gap-2 font-bold">
         <Eye aria-hidden="true" className="size-4" />
         {t("mode")}
       </span>
-      <Badge variant="outline">{t("readOnly")}</Badge>
+      <Badge className="bg-foreground font-bold text-highlight">{t("readOnly")}</Badge>
       <span className="font-semibold">{session.organization.name}</span>
       <span className="tabular-nums">
         {t("expiresAt", {
@@ -63,7 +63,7 @@ export function SupportStrip({
       </span>
       <Button
         type="button"
-        variant="outline"
+        variant="dark"
         size="sm"
         loading={exit.isPending}
         onClick={() => exit.mutate()}

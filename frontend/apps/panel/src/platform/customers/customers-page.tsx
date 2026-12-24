@@ -13,7 +13,7 @@ import {
   TableRow,
   toast,
 } from "@ceiba/ui";
-import { FileUp, Plus, Search } from "lucide-react";
+import { FileUp, Lock, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ForbiddenPage } from "../errors/status-pages";
@@ -44,6 +44,7 @@ export function CustomersPage() {
   const [creating, setCreating] = useState(false);
   if (!can("platform.customer.read")) return <ForbiddenPage />;
 
+  const support = useSupportMode();
   return (
     <>
       <CustomersHeader onNew={working.branch ? () => setCreating(true) : undefined} />
@@ -52,6 +53,7 @@ export function CustomersPage() {
           <CustomersList branchId={branch.id} creating={creating} onCreatingChange={setCreating} />
         )}
       </ContextBranchGate>
+      {support ? <p className="mt-4 text-sm text-muted-foreground">{t("support.footer")}</p> : null}
     </>
   );
 }
@@ -66,7 +68,12 @@ function CustomersHeader({ onNew }: { onNew?(): void }) {
       description={t(support ? "support.description" : "description")}
       actions={
         <div className="flex flex-wrap gap-2">
-          {support ? <Badge variant="muted">{t("support.noCreate")}</Badge> : null}
+          {support ? (
+            <Badge variant="muted" className="h-(--button-height) gap-2 rounded-lg px-4 text-sm">
+              <Lock aria-hidden="true" />
+              {t("support.noCreate")}
+            </Badge>
+          ) : null}
           {can("platform.customer.import") ? (
             <Link to="/customers/import" className={buttonVariants({ variant: "outline" })}>
               <FileUp aria-hidden="true" />
