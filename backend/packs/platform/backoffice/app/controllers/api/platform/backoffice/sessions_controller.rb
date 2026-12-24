@@ -23,9 +23,19 @@ module Api
         def show = render_session(Current.session)
 
         def destroy
-          Current.session.revoke!
+          ::Backoffice::SignOut.call(Current.session)
           ::Backoffice::CurrentSession.cookie.clear(cookies)
           head :no_content
+        end
+
+        private
+
+        # An expired session cannot sign out, yet signing out is how the operator closes support access.
+        def session_rejected(token)
+          return unless action_name == "destroy"
+
+          session = ::Backoffice::Session.find_unrevoked(token)
+          ::Backoffice::SignOut.call(::Backoffice::CurrentSession.new(session)) if session
         end
       end
     end

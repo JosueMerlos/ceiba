@@ -58,11 +58,17 @@ module Backoffice
 
       token = cookies[CurrentSession.cookie.name]
       current = required_session == :pending ? CurrentSession.resolve_pending(token) : CurrentSession.resolve(token)
-      not_found! unless current
+      unless current
+        session_rejected(token)
+        not_found!
+      end
 
       Current.session = current
       Current.principal = current.principal
     end
+
+    # For a controller that has something to do with a cookie that no longer authenticates; the answer does not change.
+    def session_rejected(_token) = nil
 
     def verify_platform_csrf
       return if safe_method? || required_session == :none || csrf_matches?(Current.session)
