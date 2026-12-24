@@ -56,6 +56,14 @@ RSpec.describe "Rutas que aceptan una clave de API" do
     expect(declared).to match_array(open_to_keys)
   end
 
+  it "el contrato ofrece la clave en esas mismas operaciones y en ninguna otra" do
+    document = YAML.safe_load_file(Rails.root.join("openapi/v1.yaml"))
+    offered = document.fetch("paths").sum { |_path, item| item.values.grep(Hash).count { it["security"]&.include?("bearerAuth" => []) } }
+
+    expect(offered).to eq(open_to_keys.size)
+    expect(document.dig("components", "securitySchemes", "bearerAuth")).to include("type" => "http", "scheme" => "bearer")
+  end
+
   it "toda ruta está clasificada" do
     unclassified = routes - api_routes - platform_routes
     unclassified.reject! { |route| outside_the_api.include?(label(route)) || mounts.include?(route[:path]) }

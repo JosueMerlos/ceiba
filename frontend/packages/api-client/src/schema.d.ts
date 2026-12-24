@@ -1876,7 +1876,7 @@ export interface paths {
         };
         /**
          * Agenda: las citas de la sucursal entre dos fechas locales
-         * @description Exige `appointments.appointment.read` en la sucursal, o `appointments.appointment.read_own` (el profesional), que solo ve sus propias citas. `from` y `to` son fechas locales de la sucursal (incluidas), hasta 31 días. Todas las citas en cualquier estado, ordenadas por `starts_at`. Sin paginar: por encima de 1000 citas responde 422 (`appointments.agenda_invalid`, `too_many_appointments`) en vez de truncar. Sin notas. Del cliente solo sale `customer_name`, para quien tiene `platform.customer.read` o, en sus propias citas, para el profesional; para el resto es null.
+         * @description Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.read` en la sucursal, o `appointments.appointment.read_own` (el profesional), que solo ve sus propias citas. `from` y `to` son fechas locales de la sucursal (incluidas), hasta 31 días. Todas las citas en cualquier estado, ordenadas por `starts_at`. Sin paginar: por encima de 1000 citas responde 422 (`appointments.agenda_invalid`, `too_many_appointments`) en vez de truncar. Sin notas. Del cliente solo sale `customer_name`, para quien tiene `platform.customer.read` o, en sus propias citas, para el profesional; para el resto es null.
          */
         get: {
             parameters: {
@@ -1941,7 +1941,7 @@ export interface paths {
         put?: never;
         /**
          * Reserva una cita en la sucursal desde el panel
-         * @description Exige `appointments.appointment.create` en la sucursal (company_manager, branch_manager y receptionist); se comprueba ANTES de la clave y de validar. `Idempotency-Key` es obligatoria. Solo un profesional concreto: `professional_id` es el del hueco que mostró la disponibilidad, y `any` responde 422 (`appointments.booking_invalid`, `professional_id: any_not_allowed`). `starts_at` es ISO 8601 con zona horaria y debe ser un inicio que el motor ofrezca (rejilla, horarios y ausencias); el panel no aplica la anticipación mínima ni la máxima. El recurso lo asigna el motor. Un hueco ya ocupado, aunque sea por la carrera de otra petición, responde 409 `appointments.slot_unavailable`; la misma persona (usuario) ocupada en otra empresa del grupo, 409 `appointments.person_unavailable`. Un 409 de agenda no consume la clave: se puede reintentar con la misma. El precio de cada servicio queda congelado en la cita. `notes` (hasta 500 caracteres) se guarda cifrada y no se devuelve en la respuesta.
+         * @description Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.create` en la sucursal (company_manager, branch_manager y receptionist); se comprueba ANTES de la clave y de validar. `Idempotency-Key` es obligatoria. Solo un profesional concreto: `professional_id` es el del hueco que mostró la disponibilidad, y `any` responde 422 (`appointments.booking_invalid`, `professional_id: any_not_allowed`). `starts_at` es ISO 8601 con zona horaria y debe ser un inicio que el motor ofrezca (rejilla, horarios y ausencias); el panel no aplica la anticipación mínima ni la máxima. El recurso lo asigna el motor. Un hueco ya ocupado, aunque sea por la carrera de otra petición, responde 409 `appointments.slot_unavailable`; la misma persona (usuario) ocupada en otra empresa del grupo, 409 `appointments.person_unavailable`. Un 409 de agenda no consume la clave: se puede reintentar con la misma. El precio de cada servicio queda congelado en la cita. `notes` (hasta 500 caracteres) se guarda cifrada y no se devuelve en la respuesta.
          */
         post: {
             parameters: {
@@ -2169,7 +2169,7 @@ export interface paths {
         put?: never;
         /**
          * Cancela una cita
-         * @description Exige `appointments.appointment.update` en la sucursal (el profesional no cancela, ni siquiera las propias). Desde `scheduled` o `confirmed`; libera el hueco. `reason` es un código de la lista cerrada; queda `cancelled_by: staff`. `Idempotency-Key` es opcional.
+         * @description Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal (el profesional no cancela, ni siquiera las propias). Desde `scheduled` o `confirmed`; libera el hueco. `reason` es un código de la lista cerrada; queda `cancelled_by: staff`. `Idempotency-Key` es opcional.
          */
         post: {
             parameters: {
@@ -2247,7 +2247,7 @@ export interface paths {
         put?: never;
         /**
          * Registra la llegada del cliente (check-in)
-         * @description Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `confirmed` o `scheduled` pasa a `checked_in`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.
+         * @description Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `confirmed` o `scheduled` pasa a `checked_in`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.
          */
         post: {
             parameters: {
@@ -2321,7 +2321,7 @@ export interface paths {
         put?: never;
         /**
          * Completa una cita con check-in
-         * @description Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `checked_in` pasa a `completed`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.
+         * @description Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `checked_in` pasa a `completed`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.
          */
         post: {
             parameters: {
@@ -2395,7 +2395,7 @@ export interface paths {
         put?: never;
         /**
          * Confirma una cita
-         * @description Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `scheduled` pasa a `confirmed`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.
+         * @description Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `scheduled` pasa a `confirmed`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.
          */
         post: {
             parameters: {
@@ -2469,7 +2469,7 @@ export interface paths {
         put?: never;
         /**
          * Marca que el cliente no se presentó (solo después del inicio)
-         * @description Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `scheduled` o `confirmed` pasa a `no_show`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`); antes de la hora de inicio, `status: too_early`. Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.
+         * @description Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `scheduled` o `confirmed` pasa a `no_show`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`); antes de la hora de inicio, `status: too_early`. Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.
          */
         post: {
             parameters: {
@@ -2543,7 +2543,7 @@ export interface paths {
         put?: never;
         /**
          * Reprograma una cita
-         * @description Exige `appointments.appointment.update` en la sucursal y `Idempotency-Key`. La cita (`scheduled` o `confirmed`) pasa a `rescheduled` y se reserva una nueva enlazada (`rescheduled_from_id`) en la misma transacción, con el mismo cliente, servicios, notas y precio por servicio de la original y la duración actual del catálogo. El nuevo hueco se valida como una reserva del panel: ocupado, 409 `appointments.slot_unavailable` y la original no cambia; si otra petición ya la reprogramó, 409 `appointments.invalid_transition`. Un 409 no consume la clave. Sin `professional_id` se usa el de la cita; si ya no está asignado a la sucursal, 422 `appointments.availability_invalid` (`professional_id: not_assigned`). Como la reserva nueva se valida igual que un `POST` de reserva, un servicio archivado o un cliente inactivo desde la reserva original responden 422 `appointments.availability_invalid` (`service_ids`) o `appointments.booking_invalid` (`customer_id`).
+         * @description Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal y `Idempotency-Key`. La cita (`scheduled` o `confirmed`) pasa a `rescheduled` y se reserva una nueva enlazada (`rescheduled_from_id`) en la misma transacción, con el mismo cliente, servicios, notas y precio por servicio de la original y la duración actual del catálogo. El nuevo hueco se valida como una reserva del panel: ocupado, 409 `appointments.slot_unavailable` y la original no cambia; si otra petición ya la reprogramó, 409 `appointments.invalid_transition`. Un 409 no consume la clave. Sin `professional_id` se usa el de la cita; si ya no está asignado a la sucursal, 422 `appointments.availability_invalid` (`professional_id: not_assigned`). Como la reserva nueva se valida igual que un `POST` de reserva, un servicio archivado o un cliente inactivo desde la reserva original responden 422 `appointments.availability_invalid` (`service_ids`) o `appointments.booking_invalid` (`customer_id`).
          */
         post: {
             parameters: {

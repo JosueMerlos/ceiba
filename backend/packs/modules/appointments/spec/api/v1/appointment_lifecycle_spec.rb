@@ -59,12 +59,12 @@ RSpec.describe "API v1: ciclo de vida de la cita" do
 
     get "Agenda: las citas de la sucursal entre dos fechas locales" do
       tags "Citas"
-      description "Exige `appointments.appointment.read` en la sucursal, o `appointments.appointment.read_own` (el profesional), que solo ve sus propias citas. " \
+      description "Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.read` en la sucursal, o `appointments.appointment.read_own` (el profesional), que solo ve sus propias citas. " \
                   "`from` y `to` son fechas locales de la sucursal (incluidas), hasta 31 días. Todas las citas en cualquier estado, ordenadas por `starts_at`. " \
                   "Sin paginar: por encima de #{Appointments::Agenda::LIMIT} citas responde 422 (`appointments.agenda_invalid`, `too_many_appointments`) en vez de truncar. " \
                   "Sin notas. Del cliente solo sale `customer_name`, para quien tiene `platform.customer.read` o, en sus propias citas, para el profesional; para el resto es null."
       produces "application/json", "application/problem+json"
-      security [ { cookieAuth: [] } ]
+      security [ { cookieAuth: [] }, { bearerAuth: [] } ]
       parameter name: :from, in: :query, required: true, schema: { type: :string, format: :date }, description: "Primer día (local), `YYYY-MM-DD`"
       parameter name: :to, in: :query, required: true, schema: { type: :string, format: :date }, description: "Último día (local), `YYYY-MM-DD`"
       parameter name: :professional_id, in: :query, required: false, schema: { type: :string, format: :uuid }, description: "Solo las de ese profesional"
@@ -188,12 +188,12 @@ RSpec.describe "API v1: ciclo de vida de la cita" do
 
       post summary do
         tags "Citas"
-        description "Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `#{from}`" \
+        description "Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `#{from}`" \
                     "#{action == 'check_in' ? ' o `scheduled`' : ''}#{action == 'no_show' ? ' o `confirmed`' : ''} pasa a `#{to}`; desde cualquier otro estado, " \
                     "409 `appointments.invalid_transition` (`status: not_allowed`)#{action == 'no_show' ? '; antes de la hora de inicio, `status: too_early`' : ''}. " \
                     "Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional."
         produces "application/json", "application/problem+json"
-        security [ { cookieAuth: [] } ]
+        security [ { cookieAuth: [] }, { bearerAuth: [] } ]
         parameter "$ref" => "#/components/parameters/IdempotencyKey"
         parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
 
@@ -238,11 +238,11 @@ RSpec.describe "API v1: ciclo de vida de la cita" do
 
     post "Cancela una cita" do
       tags "Citas"
-      description "Exige `appointments.appointment.update` en la sucursal (el profesional no cancela, ni siquiera las propias). Desde `scheduled` o `confirmed`; " \
+      description "Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal (el profesional no cancela, ni siquiera las propias). Desde `scheduled` o `confirmed`; " \
                   "libera el hueco. `reason` es un código de la lista cerrada; queda `cancelled_by: staff`. `Idempotency-Key` es opcional."
       consumes "application/json"
       produces "application/json", "application/problem+json"
-      security [ { cookieAuth: [] } ]
+      security [ { cookieAuth: [] }, { bearerAuth: [] } ]
       parameter "$ref" => "#/components/parameters/IdempotencyKey"
       parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
       parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/AppointmentCancelInput" }
@@ -283,7 +283,7 @@ RSpec.describe "API v1: ciclo de vida de la cita" do
 
     post "Reprograma una cita" do
       tags "Citas"
-      description "Exige `appointments.appointment.update` en la sucursal y `Idempotency-Key`. La cita (`scheduled` o `confirmed`) pasa a `rescheduled` y se reserva " \
+      description "Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal y `Idempotency-Key`. La cita (`scheduled` o `confirmed`) pasa a `rescheduled` y se reserva " \
                   "una nueva enlazada (`rescheduled_from_id`) en la misma transacción, con el mismo cliente, servicios, notas y precio por servicio de la original " \
                   "y la duración actual del catálogo. El nuevo hueco se valida como una reserva del panel: ocupado, 409 `appointments.slot_unavailable` y la original no " \
                   "cambia; si otra petición ya la reprogramó, 409 `appointments.invalid_transition`. Un 409 no consume la clave. " \
@@ -292,7 +292,7 @@ RSpec.describe "API v1: ciclo de vida de la cita" do
                   "inactivo desde la reserva original responden 422 `appointments.availability_invalid` (`service_ids`) o `appointments.booking_invalid` (`customer_id`)."
       consumes "application/json"
       produces "application/json", "application/problem+json"
-      security [ { cookieAuth: [] } ]
+      security [ { cookieAuth: [] }, { bearerAuth: [] } ]
       parameter "$ref" => "#/components/parameters/IdempotencyKeyRequired"
       parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
       parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/AppointmentRescheduleInput" }

@@ -39,7 +39,7 @@ RSpec.describe "API v1: servicios del catálogo" do
                   "los de ese estado. Los archivados no aparecen salvo con `archived=true`, que lista SOLO los archivados. Va en orden de creación (el cursor es el id); `position` " \
                   "es el orden de presentación que el cliente aplica. Paginado por cursor."
       produces "application/json", "application/problem+json"
-      security [ { cookieAuth: [] } ]
+      security [ { cookieAuth: [] }, { bearerAuth: [] } ]
       parameter name: :active, in: :query, schema: { type: :boolean }, required: false
       parameter name: :archived, in: :query, schema: { type: :boolean }, required: false,
                 description: "`true` lista SOLO los archivados; `false` (por defecto) solo los no archivados"
@@ -289,7 +289,7 @@ RSpec.describe "API v1: servicios del catálogo" do
       tags "Servicios"
       description "Exige `appointments.service.read`. Un servicio de otra empresa responde 404. Un archivado se puede ver, con `archived_at`."
       produces "application/json", "application/problem+json"
-      security [ { cookieAuth: [] } ]
+      security [ { cookieAuth: [] }, { bearerAuth: [] } ]
 
       response "200", "el servicio" do
         let!(:signed_in) { sign_in(user_with_role("receptionist", world, branch: world.branch_a1)) }
