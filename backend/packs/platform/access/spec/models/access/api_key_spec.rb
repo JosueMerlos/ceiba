@@ -41,4 +41,15 @@ RSpec.describe Access::ApiKey do
   it "guarda solo la huella SHA-256 del token" do
     expect(described_class.digest("cb_live_abc")).to eq(Digest::SHA256.hexdigest("cb_live_abc"))
   end
+
+  describe "#scopes" do
+    it "rechaza un scope desconocido" do
+      expect(build(:api_key, scopes: [ "read:appointments", "read:billing" ])).not_to be_valid
+    end
+
+    it "rechaza escribir sin leer el mismo módulo" do
+      expect(build(:api_key, scopes: [ "write:appointments" ])).not_to be_valid
+      expect(build(:api_key, scopes: [ "read:appointments", "write:appointments" ])).to be_valid
+    end
+  end
 end
