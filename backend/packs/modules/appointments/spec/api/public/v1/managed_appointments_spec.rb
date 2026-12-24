@@ -31,7 +31,7 @@ RSpec.describe "API pública v1: Mi cita (enlace firmado)" do
     create_in(org, :weekly_schedule, branch:, professional:, weekday: 1, starts_at_local: "09:00", ends_at_local: "13:00")
   end
 
-  before { travel_to now }
+  before { travel_to now } # rubocop:disable RSpec/ScatteredSetup
 
   after { travel_back }
 
@@ -382,6 +382,13 @@ RSpec.describe "API pública v1: Mi cita (enlace firmado)" do
                properties: { data: { "$ref" => "#/components/schemas/ManagedAppointment" }, manage_token: { type: :string } }
 
         run_test! { |response| expect(response.parsed_body["data"]["starts_at"]).to eq("2026-11-16T17:00:00Z") }
+      end
+
+      response "422", "el negocio cerró la reserva (appointments.organization_suspended); ver y cancelar siguen disponibles" do
+        schema "$ref" => "#/components/schemas/Problem"
+        before { Tenancy::ChangeOrganizationStatus.suspend(organization_id: org.id, reason: "Fin del piloto") } # rubocop:disable RSpec/ScatteredSetup -- only this response needs it
+
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("appointments.organization_suspended") }
       end
     end
   end

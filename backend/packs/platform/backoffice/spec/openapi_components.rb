@@ -39,5 +39,90 @@ OpenapiComponents.register(
     },
     required: %i[qr_svg secret_key backup_codes],
     additionalProperties: false
+  },
+  PlatformOrganizationSummary: {
+    type: :object,
+    description: "Fila del listado de organizaciones",
+    properties: {
+      id: { type: :string, format: :uuid }, name: { type: :string }, status: { type: :string, enum: %w[active suspended] },
+      created_at: { type: :string, format: "date-time" }, companies_count: { type: :integer }, branches_count: { type: :integer },
+      slugs: { type: :array, items: { type: :string }, description: "Enlaces públicos de sus empresas" },
+      owner: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwner" } ], nullable: true }
+    },
+    required: %i[id name status created_at companies_count branches_count slugs owner],
+    additionalProperties: false
+  },
+  PlatformOwner: {
+    type: :object,
+    properties: { id: { type: :string, format: :uuid }, full_name: { type: :string }, email: { type: :string } },
+    required: %i[id full_name email],
+    additionalProperties: false
+  },
+  PlatformOrganizationModule: {
+    type: :object,
+    properties: { key: { type: :string }, name: { type: :string }, enabled: { type: :boolean } },
+    required: %i[key name enabled],
+    additionalProperties: false
+  },
+  PlatformOrganizationCompany: {
+    type: :object,
+    properties: {
+      id: { type: :string, format: :uuid }, name: { type: :string }, slug: { type: :string }, currency: { type: :string },
+      status: { type: :string },
+      modules: { type: :array, items: { "$ref" => "#/components/schemas/PlatformOrganizationModule" } },
+      branches: { type: :array, items: { type: :object, properties: { id: { type: :string, format: :uuid }, name: { type: :string } },
+                                         required: %i[id name], additionalProperties: false } }
+    },
+    required: %i[id name slug currency status modules branches],
+    additionalProperties: false
+  },
+  PlatformOrganization: {
+    type: :object,
+    description: "Detalle de una organización para el operador",
+    properties: {
+      id: { type: :string, format: :uuid }, name: { type: :string }, legal_name: { type: :string, nullable: true },
+      status: { type: :string, enum: %w[active suspended] }, created_at: { type: :string, format: "date-time" },
+      provisioned_by: { type: :string, nullable: true, description: "Operador que la dio de alta; null si fue por consola" },
+      owner: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwner" } ], nullable: true },
+      companies: { type: :array, items: { "$ref" => "#/components/schemas/PlatformOrganizationCompany" } }
+    },
+    required: %i[id name legal_name status created_at provisioned_by owner companies],
+    additionalProperties: false
+  },
+  PlatformSlugAvailability: {
+    type: :object,
+    properties: {
+      available: { type: :boolean },
+      reason: { type: :string, enum: [ "taken", "reserved", "invalid", nil ], nullable: true },
+      suggestions: { type: :array, items: { type: :string } }
+    },
+    required: %i[available reason suggestions],
+    additionalProperties: false
+  },
+  PlatformSupportGrant: {
+    type: :object,
+    description: "Acceso de soporte de un operador a una organización",
+    properties: {
+      id: { type: :string, format: :uuid }, operator: { type: :string }, reason: { type: :string },
+      created_at: { type: :string, format: "date-time" }, expires_at: { type: :string, format: "date-time" },
+      duration_minutes: { type: :integer, description: "Duración real: hasta que se revocó o hasta que vence" },
+      status: { type: :string, enum: %w[active expired revoked] },
+      screens_viewed: { type: :integer, description: "Pantallas distintas vistas" }, mine: { type: :boolean }
+    },
+    required: %i[id operator reason created_at expires_at duration_minutes status screens_viewed mine],
+    additionalProperties: false
+  },
+  SupportSession: {
+    type: :object,
+    description: "Sesión de soporte de solo lectura en el panel",
+    properties: {
+      grant_id: { type: :string, format: :uuid, description: "Va en `X-Ceiba-Support-Grant` en cada petición" },
+      organization: { type: :object, properties: { id: { type: :string, format: :uuid }, name: { type: :string } },
+                      required: %i[id name], additionalProperties: false },
+      reason: { type: :string }, expires_at: { type: :string, format: "date-time" },
+      csrf_token: { type: :string }, backoffice_url: { type: :string }
+    },
+    required: %i[grant_id organization reason expires_at csrf_token backoffice_url],
+    additionalProperties: false
   }
 )
