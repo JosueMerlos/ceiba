@@ -98,8 +98,109 @@ describe("página de una invitación", () => {
     await user.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
 
     expect(await screen.findByText("ABCD EFGH")).toBeTruthy();
-    expect(screen.getByText("aaaa-bbbb")).toBeTruthy();
+    // The backup codes wait until the code proves the app works.
+    expect(screen.queryByText("aaaa-bbbb")).toBeNull();
     expect(screen.getByRole("button", { name: "Activar y entrar al panel" })).toBeTruthy();
+  });
+
+
+  const enrolling = (confirmation: () => Response) => {
+    signedOutBackend();
+    show(details({ role_key: "org_owner", company_name: null, branch_name: null }));
+    server.use(
+      http.post(`${INVITATION}/accept`, () =>
+        HttpResponse.json({
+          data: { status: "totp_required", organization_id: "o", csrf_token: "nuevo" },
+        }),
+      ),
+      http.post(`${INVITATION}/accept/totp`, () =>
+        HttpResponse.json({
+          data: {
+            enabled: false,
+            qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'/>",
+            secret_key: "ABCDEFGH",
+            backup_codes: ["aaaa-bbbb", "cccc-dddd"],
+          },
+        }),
+      ),
+      http.post(`${INVITATION}/accept/totp/confirmation`, confirmation),
+    );
+  };
+
+  const toSecondStep = async (user: Awaited<ReturnType<typeof open>>["user"]) => {
+    await user.type(await screen.findByLabelText("Contraseña"), "una clave bien larga");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
+    await user.type(await screen.findByLabelText(/Escriba el código de 6 dígitos/), "123456");
+    await user.click(screen.getByRole("button", { name: "Activar y entrar al panel" }));
+  };
+
+  it("muestra los códigos tras validar y no deja entrar sin marcar que los guardó", async () => {
+    enrolling(() => HttpResponse.json({ data: { status: "accepted", organization_id: "o" } }));
+    const { user } = await open();
+
+    await toSecondStep(user);
+
+    expect(await screen.findByText("aaaa-bbbb")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Guarde sus 2 códigos de respaldo" }),
+    ).toBeTruthy();
+    const enter = screen.getByRole("button", { name: "Entrar al panel" });
+    expect(enter.getAttribute("aria-disabled")).toBe("true");
+    await user.click(enter);
+    expect(screen.getByText("aaaa-bbbb")).toBeTruthy();
+    await user.click(screen.getByRole("checkbox", { name: /Guardé mis códigos/ }));
+    expect(enter.getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("con un código erróneo sigue en el segundo paso, sin códigos de respaldo", async () => {
+    enrolling(
+      () =>
+        HttpResponse.json(
+          {
+            type: "urn:ceiba:error:auth.invalid_second_factor",
+            title: "Código incorrecto",
+            status: 422,
+            code: "auth.invalid_second_factor",
+          },
+          { status: 422, headers: { "Content-Type": "application/problem+json" } },
+        ) as Response,
+    );
+    const { user } = await open();
+
+    await toSecondStep(user);
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("aaaa-bbbb")).toBeNull();
+    expect(screen.getByRole("button", { name: "Activar y entrar al panel" })).toBeTruthy();
+  });
+
+  it("la contraseña dice cuánto le falta y se puede mostrar", async () => {
+    signedOutBackend();
+    show(details());
+    const { user } = await open();
+    const password = (await screen.findByLabelText("Contraseña")) as HTMLInputElement;
+
+    await user.type(password, "ocho-car");
+    expect(screen.getByText(/Le faltan 4/)).toBeTruthy();
+    await user.type(password, "acte");
+    expect(screen.getByText("Bien: tiene 12 caracteres.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Mostrar contraseña" }));
+    expect(password.type).toBe("text");
+  });
+
+  it("el aviso de privacidad es un enlace del texto de la casilla y no la marca", async () => {
+    signedOutBackend();
+    show(details());
+    const { user } = await open();
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: /Leí y acepto el aviso de privacidad de Ceiba/,
+    });
+    await user.click(screen.getByRole("button", { name: "aviso de privacidad de Ceiba" }));
+
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(checkbox.getAttribute("aria-checked")).toBe("false");
   });
 
   // A second request would replace the secret on the server while the screen still shows the first one.
