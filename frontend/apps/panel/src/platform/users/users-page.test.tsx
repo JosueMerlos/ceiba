@@ -116,6 +116,32 @@ describe("usuarios y roles", () => {
     );
   });
 
+  const pending = {
+    id: "i-1",
+    full_name: "Nueva Persona",
+    email: "nueva@ceiba.test",
+    role_key: "receptionist",
+    scope_level: "branch",
+    company_id: null,
+    branch_id: null,
+    company_name: null,
+    branch_name: "Sucursal Centro",
+    status: "pending",
+    expires_at: "2026-12-30T12:00:00Z",
+    manageable: true,
+  };
+
+  it("una invitación de quien ya no puede darla sale «Sin efecto»", async () => {
+    backend(PERMISSIONS, {
+      data: { ...team.data, invitations: [{ ...pending, status: "lapsed" }] },
+    });
+    await renderApp({ route: "/usuarios" });
+
+    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+
+    expect(within(row).getAllByText("Sin efecto").length).toBeGreaterThan(0);
+  });
+
   it("un campo que el servidor rechaza muestra su mensaje", async () => {
     backend();
     server.use(
@@ -180,21 +206,6 @@ describe("usuarios y roles", () => {
 
     expect(within(within(row).getAllByRole("cell")[1]!).getByText("Vencida")).toBeTruthy();
   });
-
-  const pending = {
-    id: "i-1",
-    full_name: "Nueva Persona",
-    email: "nueva@ceiba.test",
-    role_key: "receptionist",
-    scope_level: "branch",
-    company_id: null,
-    branch_id: null,
-    company_name: null,
-    branch_name: "Sucursal Centro",
-    status: "pending",
-    expires_at: "2026-12-30T12:00:00Z",
-    manageable: true,
-  };
 
   const refused = () =>
     HttpResponse.json(problem(409, "invitation.busy", "Se está enviando"), { status: 409 });
