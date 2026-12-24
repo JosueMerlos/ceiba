@@ -79,7 +79,12 @@ export function SummaryPage() {
   return (
     <div data-module="appointments-summary" className="flex flex-col gap-[18px] text-sm">
       <Header summary={summary} />
-      <SummaryFilters unit={unit} summary={summary} onUnit={setUnit} onDate={setDate} />
+      <SummaryFilters
+        unit={unit}
+        summary={summary}
+        onUnit={(value) => setUnit(value, { fromCurrent: !!summary?.period.in_progress })}
+        onDate={setDate}
+      />
       {query.isError ? (
         <QueryError
           error={query.error}

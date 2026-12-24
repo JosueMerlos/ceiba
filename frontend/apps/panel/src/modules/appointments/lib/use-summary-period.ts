@@ -31,7 +31,14 @@ export function useSummaryPeriod() {
   return {
     unit,
     date,
-    setUnit: (value: SummaryUnit) => write("period", value),
+    /** From the current period, another kind of period is the current one too: the address may still name its first day. */
+    setUnit: (value: SummaryUnit, { fromCurrent }: { fromCurrent: boolean }) =>
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        next.set("period", value);
+        if (fromCurrent) next.delete("period_date");
+        return next;
+      }),
     setDate: (value: string) => write("period_date", value),
     /** Back to the current period. */
     clearDate: () =>

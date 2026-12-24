@@ -4,6 +4,7 @@ import { customerKeys } from "../../../platform/customers/api";
 import type { StatusAction } from "../lib/agenda-actions";
 import { agendaKeys } from "./agenda";
 import { APPOINTMENTS_BASE as BASE, CSRF, useCatalogScope } from "./shared";
+import { summaryKeys } from "./summary";
 
 type Schemas = components["schemas"];
 export type AppointmentInput = Schemas["AppointmentInput"];
@@ -25,7 +26,7 @@ interface WriteOptions {
 
 /**
  * A write on the agenda. Whatever its outcome, the agenda is fetched again: it may have changed under the user. So are
- * the customers' appointment lists and figures, which count the same appointments.
+ * the customers' appointment lists and figures and the business overview, which count the same appointments.
  */
 function useAgendaWrite<Variables, Result>(
   branchId: string,
@@ -42,8 +43,8 @@ function useAgendaWrite<Variables, Result>(
     networkMode,
     onSettled: () => {
       const refreshed = Promise.all([
-        ...[agendaKeys.all, agendaKeys.availability, agendaKeys.details].map((key) =>
-          queryClient.invalidateQueries({ queryKey: key(organizationId, companyId) }),
+        ...[agendaKeys.all, agendaKeys.availability, agendaKeys.details, summaryKeys.all].map(
+          (key) => queryClient.invalidateQueries({ queryKey: key(organizationId, companyId) }),
         ),
         ...[customerKeys.histories, customerKeys.allStats].map((key) =>
           queryClient.invalidateQueries({ queryKey: key(companyId) }),

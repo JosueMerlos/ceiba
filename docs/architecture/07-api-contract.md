@@ -310,6 +310,9 @@ amplía el alcance. Un valor inválido o repetido, un periodo futuro o anterior 
 - Una cita sin cerrar cuenta como reserva pero no como atendida: un periodo en curso puede salir bajo frente al anterior.
 - La respuesta no lleva ningún dato de clientes.
 
+Un periodo en curso llega hasta ahora por la hora programada de la cita: una completada antes de su hora cuenta cuando esa
+hora pasa.
+
 ## Cómo agregar un endpoint
 
 1. Controlador `Api::V1::<Pack>::XController < Api::BaseController` en el pack (exige sesión **y autorización** por defecto: cada acción debe llamar a `authorize` y cada `index` a `policy_scope`, o falla en test; si el recurso cuelga de `organizations/:organization_id/...` el contexto se resuelve y valida solo; una acción que no autoriza declara `skip_authorization!(reason:)`; solo si DEBE ser público, `skip_authentication!` comentado y en la allowlist del spec; ver más abajo), con su archivo de rutas en el pack (`packs/<capa>/<pack>/config/routes/<pack>.rb`, montado con `draw(:<pack>)` bajo `/api/v1` en `config/routes.rb`).

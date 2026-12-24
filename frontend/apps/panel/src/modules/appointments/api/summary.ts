@@ -4,6 +4,11 @@ import { useMe } from "../../../platform/me/me-provider";
 import type { SummaryUnit } from "../lib/summary-format";
 import { APPOINTMENTS_BASE as BASE, useCatalogScope } from "./shared";
 
+export const summaryKeys = {
+  all: (organizationId: string, companyId: string) =>
+    ["appointments", "summary", organizationId, companyId] as const,
+};
+
 /** The overview of the working branch, or of every branch the person may count in when none is chosen. */
 export function useSummary(period: SummaryUnit, date: string | null) {
   const client = useApiClient();
@@ -11,7 +16,7 @@ export function useSummary(period: SummaryUnit, date: string | null) {
   const { organizationId, companyId, path } = useCatalogScope();
   const scopeKey = branchId ?? "all";
   return useQuery({
-    queryKey: ["appointments", "summary", organizationId, companyId, scopeKey, period, date],
+    queryKey: [...summaryKeys.all(organizationId, companyId), scopeKey, period, date],
     queryFn: () => {
       const query = { period, ...(date ? { date } : {}) };
       return unwrap(
