@@ -25,8 +25,12 @@ module Access
         audit_granted(Membership.create!(attributes), role_key) unless Membership.exists?(attributes)
       end
       nil
-    rescue ActiveRecord::RecordNotUnique
-      nil # two concurrent grants: the unique index wins and the outcome is the same
+    rescue ActiveRecord::RecordNotUnique => error
+      # Two concurrent identical grants: the unique index wins and the outcome is the same. Any other violation (a
+      # second owner) must surface.
+      raise unless error.message.include?("uq_memberships_user_role_scope")
+
+      nil
     end
 
     # Same context and transaction as the grant: no event, no membership. `role` (not `role_key`) because the audit

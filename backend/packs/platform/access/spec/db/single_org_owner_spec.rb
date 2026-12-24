@@ -20,6 +20,26 @@ RSpec.describe "Un solo dueño por organización" do
     connection.execute("INSERT INTO memberships (organization_id, user_id, role_id, scope_level, created_at, updated_at) VALUES (#{values}, now(), now())")
   end
 
+  # Holds the organization row lock in another connection while the block runs.
+  def while_organization_is_locked
+    locked = Concurrent::Event.new
+    release = Concurrent::Event.new
+    holder = Thread.new { ApplicationRecord.connection_pool.with_connection { hold_organization_lock(locked, release) } }
+    locked.wait(30)
+    yield
+  ensure
+    release.set
+    holder.join
+  end
+
+  def hold_organization_lock(locked, release)
+    ApplicationRecord.transaction do
+      ApplicationRecord.connection.execute("SELECT 1 FROM organizations WHERE id = #{ApplicationRecord.connection.quote(organization.id)} FOR NO KEY UPDATE")
+      locked.set
+      release.wait(30)
+    end
+  end
+
   def owner_count
     with_tenant(organization) { Access::Membership.where(role: owner_role).count }
   end
@@ -80,28 +100,20 @@ RSpec.describe "Un solo dueño por organización" do
   end
 
   it "un rol que no es el de dueño no espera el bloqueo de la organización" do
-    locked = Concurrent::Event.new
-    release = Concurrent::Event.new
-    holder = Thread.new do
-      ApplicationRecord.connection_pool.with_connection do
-        ApplicationRecord.transaction do
-          ApplicationRecord.connection.execute("SELECT 1 FROM organizations WHERE id = #{ApplicationRecord.connection.quote(organization.id)} FOR NO KEY UPDATE")
-          locked.set
-          release.wait(30)
+    while_organization_is_locked do
+      expect do
+        with_tenant(organization) do
+          ApplicationRecord.connection.execute("SET LOCAL lock_timeout = '2s'")
+          insert_membership(users[0], admin_role)
         end
-      end
+      end.not_to raise_error
     end
-    locked.wait(30)
+  end
 
-    expect do
-      with_tenant(organization) do
-        ApplicationRecord.connection.execute("SET LOCAL lock_timeout = '2s'")
-        insert_membership(users[0], admin_role)
-      end
-    end.not_to raise_error
-  ensure
-    release&.set
-    holder&.join
+  it "GrantRole fuera de otra transacción no oculta el rechazo de un segundo dueño" do
+    Access::GrantRole.call(user: users[0], role_key: "org_owner", organization:)
+
+    expect { Access::GrantRole.call(user: users[1], role_key: "org_owner", organization:) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 
   it "la migración se niega con dos dueños previos y deja los datos como estaban" do
@@ -113,23 +125,5 @@ RSpec.describe "Un solo dueño por organización" do
     expect(owner_count).to eq(2)
   ensure
     OwnerConnection.with { |owner| owner.execute("ALTER TABLE memberships ENABLE TRIGGER enforce_single_org_owner") }
-  end
-end
-
-RSpec.describe Access::GrantRole do # rubocop:disable RSpec/SpecFilePathFormat
-  self.use_transactional_tests = false
-
-  let!(:organization) { create(:organization) }
-  let!(:users) { create_list(:user, 2) }
-
-  after do
-    purge_organizations(organization, user_ids: users.map(&:id))
-    Identity::User.where(id: users.map(&:id)).delete_all
-  end
-
-  it "no oculta el rechazo de un segundo dueño concedido fuera de otra transacción" do
-    described_class.call(user: users[0], role_key: "org_owner", organization:)
-
-    expect { described_class.call(user: users[1], role_key: "org_owner", organization:) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 end
