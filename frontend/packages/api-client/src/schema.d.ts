@@ -10282,8 +10282,11 @@ export interface components {
                 role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
                 /** @enum {string} */
                 scope_level: "organization" | "company" | "branch";
-                /** @enum {string} */
-                status: "pending" | "expired";
+                /**
+                 * @description `lapsed`: quien invitó ya no puede dar ese rol
+                 * @enum {string}
+                 */
+                status: "pending" | "expired" | "lapsed";
             }[];
             members: {
                 email: string;

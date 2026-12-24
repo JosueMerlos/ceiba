@@ -25,12 +25,16 @@ module Access
       # An expired invitation is replaced only by someone who could have revoked it; otherwise the answer is the same as
       # for a live one, and says nothing about the role or place of the other.
       def retire_pending!(email, inviter)
-        previous = Invitation.pending_or_expired.lock.find_by(email:)
+        previous = Invitation.pending_or_expired.find_by(email:)
         return unless previous
 
         raise Errors::AlreadyPending, "Ya hay una invitación pendiente para ese correo" unless previous.status == "expired" && manageable_by?(previous, inviter)
 
+        # NOWAIT: with the organization locked, waiting for a mail delivery would stall everything else there.
+        previous.lock!("FOR UPDATE NOWAIT")
         Revoke.close!(previous, inviter)
+      rescue ActiveRecord::LockWaitTimeout
+        raise Errors::Busy, "La invitación se está enviando; intente de nuevo en unos segundos"
       end
 
       def manageable_by?(invitation, inviter) = inviter.may_give?(invitation.role_key, company_id: invitation.company_id, branch_id: invitation.branch_id)

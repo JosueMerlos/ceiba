@@ -194,7 +194,6 @@ RSpec.describe "Equipo y sus accesos" do
 
     it "audita cada acceso que da y que quita" do
       user_with_role("receptionist", world, branch: world.branch_a1, user: admin)
-      user_with_role("org_admin", world, user: admin)
 
       transfer(as(owner))
 

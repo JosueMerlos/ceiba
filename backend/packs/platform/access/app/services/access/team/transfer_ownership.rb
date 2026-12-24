@@ -51,14 +51,18 @@ module Access
 
       # The previous owner leaves first: the other order would be two owners for a moment.
       def move(owner, recipient)
+        step_down(owner)
+        recipient.select { it.scope_level == "organization" }.each { RemoveMember.remove!(it) }
+        GrantRole.call(user: ::Identity::Principal::User.new(id: @recipient_id, email: nil, full_name: nil), role_key: Invitations::Ownership::ROLE, organization: ActsAsTenant.current_tenant)
+      end
+
+      def step_down(owner)
         admin = Role.find_by!(key: ADMIN_ROLE)
-        if Membership.exists?(user_id: @actor_id, role: admin)
-          owner.destroy!
-        else
-          owner.update!(role: admin)
-        end
-        recipient.select { it.scope_level == "organization" }.each(&:destroy!)
-        Membership.create!(user_id: @recipient_id, role: Role.find_by!(key: Invitations::Ownership::ROLE))
+        return RemoveMember.remove!(owner) if Membership.exists?(user_id: @actor_id, role: admin)
+
+        before = LockedMembership.summary(owner)
+        owner.update!(role: admin)
+        Audit.record(action: "membership.changed", subject: owner, before:, after: LockedMembership.summary(owner))
       end
 
       def audit(organization)

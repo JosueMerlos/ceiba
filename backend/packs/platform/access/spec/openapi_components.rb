@@ -69,7 +69,7 @@ OpenapiComponents.register(
         properties: {
           id: { type: :string, format: :uuid }, email: { type: :string }, full_name: { type: :string },
           role_key: { type: :string, enum: role_keys }, scope_level: { type: :string, enum: %w[organization company branch] },
-          company_id: nullable_uuid, branch_id: nullable_uuid, status: { type: :string, enum: %w[pending expired] },
+          company_id: nullable_uuid, branch_id: nullable_uuid, status: { type: :string, enum: %w[pending expired lapsed], description: "`lapsed`: quien invitó ya no puede dar ese rol" },
           expires_at: { type: :string, format: "date-time" }, company_name: { type: :string, nullable: true },
           branch_name: { type: :string, nullable: true }, manageable: { type: :boolean }
         }

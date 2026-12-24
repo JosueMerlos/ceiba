@@ -3144,9 +3144,11 @@ components:
                 - branch
                 type: string
               status:
+                description: "`lapsed`: quien invitó ya no puede dar ese rol"
                 enum:
                 - pending
                 - expired
+                - lapsed
                 type: string
             required:
             - id

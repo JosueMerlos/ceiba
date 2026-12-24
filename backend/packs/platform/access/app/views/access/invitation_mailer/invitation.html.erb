@@ -8,7 +8,7 @@
         <p style="margin:0 0 12px;">Hola, <%= @invitation.full_name %>:</p>
         <p style="margin:0 0 20px;"><%= @inviter_name %> le invita a <%= @organization_name %> en Ceiba con el rol de <%= @role_label %>.</p>
         <p style="margin:0 0 20px;"><a href="<%= @link %>" style="display:inline-block;padding:12px 20px;background:#1D6C4E;color:#FFFFFF;text-decoration:none;border-radius:8px;">Aceptar invitación</a></p>
-        <p style="margin:0;font-size:13px;color:#5B6B63;">El enlace vence el <%= l(@invitation.expires_at.to_date, format: :long) %>. Si no esperaba esta invitación, puede ignorar este correo.</p>
+        <p style="margin:0;font-size:13px;color:#5B6B63;">El enlace vence el <%= l(@expires_on, format: :long) %>. Si no esperaba esta invitación, puede ignorar este correo.</p>
       </td></tr>
     </table>
   </body>

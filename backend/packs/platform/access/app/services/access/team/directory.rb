@@ -33,11 +33,20 @@ module Access
 
       def invitations
         pending = Invitation.pending_or_expired.includes(:role).order(:created_at).to_a
-        pending.select { @reach.covers?(company_id: it.company_id, branch_id: it.branch_id) }.map do |invitation|
-          InvitationSerializer.new(invitation).serializable_hash.symbolize_keys.merge(
-            email: email(invitation.email), **place(invitation), manageable: manageable?(invitation, invitation.role_key)
-          )
+        visible = pending.select { @reach.covers?(company_id: it.company_id, branch_id: it.branch_id) }
+        senders = Membership.where(user_id: visible.map(&:invited_by_id)).includes(:role).group_by(&:user_id)
+
+        visible.map do |invitation|
+          attributes = InvitationSerializer.new(invitation).serializable_hash.symbolize_keys
+          attributes[:status] = "lapsed" if lapsed?(invitation, senders.fetch(invitation.invited_by_id, []))
+          attributes.merge(email: email(invitation.email), **place(invitation), manageable: manageable?(invitation, invitation.role_key))
         end
+      end
+
+      # The link is already dead when its sender could no longer send it. An operator's is not rechecked.
+      def lapsed?(invitation, sender)
+        invitation.invited_by_type == "user" &&
+          GrantableRoles.from(sender, company_id: invitation.company_id, branch_id: invitation.branch_id).exclude?(invitation.role_key)
       end
 
       def membership(record)

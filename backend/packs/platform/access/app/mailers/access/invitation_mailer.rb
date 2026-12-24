@@ -9,6 +9,7 @@ module Access
       company = invitation.company_id && Tenancy::Directory.company!(invitation.company_id)
       @branding = company ? Tenancy::MessageBranding.for(company) : Tenancy::MessageBranding.ceiba
       @invitation = invitation
+      @expires_on = invitation.expires_at.in_time_zone(time_zone(invitation)).to_date
       @link = link
       @organization_name = ActsAsTenant.current_tenant.name
       @role_label = I18n.t("access.roles.#{invitation.role_key}")
@@ -18,6 +19,13 @@ module Access
     end
 
     private
+
+    # The invitee reads a date in the place they are going to; a role wider than a branch takes the oldest one's zone.
+    def time_zone(invitation)
+      branches = Tenancy::Directory.branches
+      branch = (invitation.branch_id && branches.find_by(id: invitation.branch_id)) || branches.order(:created_at).first
+      branch&.time_zone || "UTC"
+    end
 
     def sender_name = single_line(@branding.name)
 
