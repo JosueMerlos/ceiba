@@ -106,4 +106,32 @@ describe("organizaciones", () => {
 
     expect(app.router.state.location.search).toBe("");
   });
+
+  test("«Atrás» tras limpiar desde la barra lateral recupera la búsqueda", async () => {
+    organizationsBackend();
+    const { user, app } = await renderApp({ route: "/organizaciones" });
+    const search = (await screen.findByRole("searchbox")) as HTMLInputElement;
+    await user.type(search, "sonrisa");
+    await waitFor(() => expect(app.router.state.location.search).toBe("?q=sonrisa"));
+    await user.click(screen.getByRole("link", { name: "Organizaciones" }));
+    await waitFor(() => expect(search.value).toBe(""));
+
+    await app.router.navigate(-1);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(app.router.state.location.search).toBe("?q=sonrisa");
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("sonrisa");
+  });
+
+  test("seguir escribiendo mientras la búsqueda llega a la dirección no pierde letras", async () => {
+    organizationsBackend();
+    const { user, app } = await renderApp({ route: "/organizaciones" });
+    const search = (await screen.findByRole("searchbox")) as HTMLInputElement;
+    await user.type(search, "son");
+    await waitFor(() => expect(app.router.state.location.search).toBe("?q=son"));
+    await user.type(search, "risa");
+
+    await waitFor(() => expect(app.router.state.location.search).toBe("?q=sonrisa"));
+    expect(search.value).toBe("sonrisa");
+  });
 });
