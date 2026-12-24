@@ -188,6 +188,14 @@ RSpec.describe "Restablecer la contraseña" do
     expect(Identity::PasswordReset.where(user_id: user.id)).to be_empty
   end
 
+  it "un tipo o un byte que no es texto válido responde 400, no 500", :aggregate_failures do
+    post "/api/v1/auth/password-resets", params: { email: "ana\u0000@ceiba.test" }, as: :json
+    expect(response).to have_http_status(:bad_request)
+
+    post "/api/v1/auth/password-resets/confirmation", params: { token: "x", password: 12_345_678_901 }, as: :json
+    expect(response).to have_http_status(:bad_request)
+  end
+
   describe "consultar el enlace" do
     def lookup(token)
       post "/api/v1/auth/password-resets/lookup", params: { token: }, as: :json

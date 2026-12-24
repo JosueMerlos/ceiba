@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import { queryKeys } from "@ceiba/api-client";
 import { http, HttpResponse } from "msw";
@@ -117,6 +118,48 @@ describe("segundo paso al entrar", () => {
     await user.click(screen.getByRole("checkbox", { name: /Guardé mis códigos/ }));
     await user.click(screen.getByRole("button", { name: "Entrar al panel" }));
     expect(await mainNav()).toBeTruthy();
+  });
+
+  const reconnect = async () => {
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+
+  it("al recuperar la red sigue en el código, sin volver a la contraseña", async () => {
+    await signInWith("verify");
+    await screen.findByRole("heading", { name: "Escriba su código" });
+
+    await reconnect();
+
+    expect(screen.getByRole("heading", { name: "Escriba su código" })).toBeTruthy();
+  });
+
+  it("al recuperar la red no se salta los códigos de respaldo", async () => {
+    const { user } = await signInWith("enroll");
+    server.use(
+      http.post(`${AUTH}/second-factor/enrollment`, () =>
+        HttpResponse.json({
+          data: {
+            enabled: false,
+            qr_svg: "<svg></svg>",
+            secret_key: "KZXW6YTBOI4DQZLM",
+            backup_codes: ["aaaaa-11111"],
+          },
+        }),
+      ),
+      http.post(`${AUTH}/second-factor/enrollment/confirmation`, () => {
+        signedInBackend();
+        return HttpResponse.json(authSession("Julia Reyes"));
+      }),
+    );
+    await user.type(await screen.findByLabelText("2. Escriba el código de 6 dígitos"), "123456");
+    await user.click(screen.getByRole("button", { name: "Activar" }));
+    await screen.findByText("aaaaa-11111");
+
+    await reconnect();
+
+    expect(screen.getByText("aaaaa-11111")).toBeTruthy();
   });
 
   it("entrar con otra cuenta abandona el ingreso y vuelve al formulario", async () => {

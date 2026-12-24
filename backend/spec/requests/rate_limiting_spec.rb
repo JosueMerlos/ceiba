@@ -539,6 +539,34 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     expect(response).to have_http_status(:unauthorized)
   end
 
+  describe "regla 3 tras restablecer la contraseña" do
+    let(:user) { create(:user, email: "ana@ceiba.test", password: "contraseña-segura-1") }
+
+    it "quien acaba de restablecer entra aunque alguien siga fallando a propósito con su correo", :aggregate_failures do
+      10.times { login(email: user.email, from: "198.51.100.1") }
+      token = Identity::PasswordReset.issue!(user:).token
+      post "/api/v1/auth/password-resets/confirmation", params: { token:, password: "otra-contraseña-larga" }, headers: { "REMOTE_ADDR" => ip }, as: :json
+      expect(response).to have_http_status(:no_content)
+      10.times { login(email: user.email, from: "198.51.100.2") }
+
+      post "/api/v1/auth/login", params: { email: " ANA@ceiba.test", password: "otra-contraseña-larga" }, headers: { "REMOTE_ADDR" => ip }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "regla 2: variantes de la ruta de ingreso" do
+    [ "/api/v1/auth/login/", "/api/v1//auth/login" ].each do |path|
+      it "#{path} cuenta en el mismo contador" do
+        30.times { login }
+
+        post path, params: { email: "ana@ceiba.test", password: "x" }, headers: { "REMOTE_ADDR" => ip }, as: :json
+
+        expect_rate_limited(retry_after: 899, limit: 30)
+      end
+    end
+  end
+
   describe "regla 4: pedir restablecer la contraseña por IP (10 / 1 h)" do
     def ask(from: ip, path: "/api/v1/auth/password-resets")
       post path, params: { email: "ana@ceiba.test" }, headers: { "REMOTE_ADDR" => from }, as: :json
