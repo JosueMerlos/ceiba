@@ -392,4 +392,27 @@ describe("«Usuarios y roles» en el teléfono", () => {
     expect(within(sheet).getByRole("button", { name: "Reenviar" })).toBeTruthy();
     expect(within(sheet).getByRole("button", { name: "Revocar" })).toBeTruthy();
   });
+
+  it("el resultado de reenviar se dice aunque se cierre la hoja antes de la respuesta", async () => {
+    phoneScreen();
+    backend(PERMISSIONS, { data: { ...team.data, invitations: [invitation] } });
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.post(`${ORGANIZATION}/invitations/i-1/resend`, async () => {
+        await held;
+        return HttpResponse.json({ data: {} });
+      }),
+    );
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones (1)" }));
+    await user.click(await screen.findByRole("button", { name: /Nueva Persona/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Nueva Persona" });
+    await user.click(within(sheet).getByRole("button", { name: "Reenviar" }));
+    await user.click(within(sheet).getByRole("button", { name: "Cerrar" }));
+    answer();
+
+    expect(await screen.findByText("Invitación reenviada")).toBeTruthy();
+  });
 });

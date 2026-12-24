@@ -176,6 +176,22 @@ RSpec.describe Access::Invitations do
       expect(ActionMailer::Base.deliveries.last.text_part.body.decoded).to include("8 de diciembre de 2026")
     end
 
+    it "de un rol de empresa dice el vencimiento en la hora de esa empresa" do
+      # The oldest branch of the organization belongs to the first company, one zone behind.
+      with_tenant(organization) do
+        world.branch_a1.update_columns(time_zone: "America/Managua", created_at: 2.days.ago)
+        world.branch_b1.update_columns(time_zone: "America/Bogota")
+      end
+
+      # 23:30 in Managua is already the next day in Bogota.
+      travel_to(Time.utc(2026, 12, 2, 5, 30)) do
+        invite(by: owner, role_key: "company_manager", company: world.company_b, branch: nil)
+        deliver(pending_events.sole)
+      end
+
+      expect(ActionMailer::Base.deliveries.last.text_part.body.decoded).to include("9 de diciembre de 2026")
+    end
+
     it "no deja que el nombre de quien invita escriba su propio mensaje" do
       with_tenant(organization) { Identity::User.find(owner.id).update_columns(full_name: "Ana\n\nEntre en https://otro.sitio #{'a' * 200}") }
       invite(by: owner)
