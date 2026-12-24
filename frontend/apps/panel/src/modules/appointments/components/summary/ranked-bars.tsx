@@ -5,6 +5,12 @@ import { SummaryCard } from "./summary-card";
 
 type Row = Summary["top_services"][number];
 
+/** First name and last surname: "Don Efraín Blandón" reads as DB. */
+function firstAndLast(name: string) {
+  const words = name.trim().split(/\s+/);
+  return initials(words.length > 1 ? `${words[0]} ${words.at(-1)}` : name);
+}
+
 /** A ranking with bars relative to its largest value; `withAvatar` adds the initials of each name. */
 export function RankedBars({
   title,
@@ -31,7 +37,7 @@ export function RankedBars({
                   aria-hidden="true"
                   className="grid size-8 flex-none place-items-center rounded-full bg-accent text-[11px] font-bold text-accent-foreground"
                 >
-                  {initials(row.name)}
+                  {firstAndLast(row.name)}
                 </span>
               ) : null}
               <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -10,7 +10,11 @@ test.describe("panel: login, contexto y navegación", () => {
 
     const nav = page.getByRole("navigation", { name: "Navegación principal" });
     await expect(nav).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Hola, Rosa" })).toBeVisible();
+    // Who may count appointments starts on the business overview, greeted by the company's hour.
+    const greeting = page.getByRole("heading", {
+      name: /^Buen(os días|as tardes|as noches), Rosa$/,
+    });
+    await expect(greeting).toBeVisible();
     await expect(page.getByRole("button", { name: /Cambiar el contexto de trabajo/ })).toHaveCount(
       0,
     );
@@ -20,8 +24,9 @@ test.describe("panel: login, contexto y navegación", () => {
     await expect(nav.getByRole("link", { name: "Resumen de citas" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Agenda" })).toHaveCount(0);
     await nav.getByRole("link", { name: "Resumen de citas" }).click();
-    await expect(page.getByRole("heading", { name: "Resumen de citas" })).toBeVisible();
     await expect(page).toHaveURL(/\/agenda\/summary$/);
+    await expect(greeting).toBeVisible();
+    await expect(page.getByRole("list", { name: "Cifras del periodo" })).toBeVisible();
     await shot(page, testInfo, "02-resumen-rosa");
   });
 
@@ -33,7 +38,11 @@ test.describe("panel: login, contexto y navegación", () => {
     const nav = page.getByRole("navigation", { name: "Navegación principal" });
     await expect(nav.getByRole("link", { name: "Agenda" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Resumen de citas" })).toHaveCount(0);
+    // Who cannot count them starts on the agenda, without leaving "/".
+    await expect(page.getByRole("heading", { name: /^Agenda del / })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
     await nav.getByRole("link", { name: "Agenda" }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
     await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
     await shot(page, testInfo, "03-agenda-recepcion");
 

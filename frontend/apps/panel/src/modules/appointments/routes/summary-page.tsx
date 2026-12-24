@@ -57,7 +57,7 @@ function Sections({ summary }: { summary: Summary }) {
   const { scope, today, branch_ranking: branches } = summary;
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-3.5">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-3.5">
       <SummarySeries summary={summary} />
       <RankedBars title={t("summary.services")} rows={summary.top_services} />
       <RankedBars title={t("summary.professionals")} rows={summary.top_professionals} withAvatar />
@@ -77,7 +77,7 @@ export function SummaryPage() {
   if (query.isPending) return <LoadingState label={t("summary.loading")} />;
 
   return (
-    <div data-module="appointments-summary" className="flex flex-col gap-[18px]">
+    <div data-module="appointments-summary" className="flex flex-col gap-[18px] text-sm">
       <Header summary={summary} />
       <SummaryFilters unit={unit} date={date} summary={summary} onUnit={setUnit} onDate={setDate} />
       {query.isError ? (

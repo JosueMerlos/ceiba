@@ -4,7 +4,7 @@ import { bucketLabel, periodNote, type Summary } from "../../lib/summary-format"
 import { SummaryCard } from "./summary-card";
 
 /** More bars than this leave no room for every label on a narrow screen. */
-const CROWDED = 12;
+const CROWDED = 16;
 
 /** Attended appointments over the period: bars for the eye, a sentence and a table for who cannot see them. */
 export function SummarySeries({ summary }: { summary: Summary }) {
