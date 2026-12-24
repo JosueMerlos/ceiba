@@ -6,10 +6,14 @@ RSpec.describe "Último uso de una clave en una lectura" do
   self.use_transactional_tests = false
 
   let!(:world) { build_access_world }
-  let!(:key) { issue_api_key(world.organization) }
+  let!(:creator) { create(:user) } # committed for real here, so it is removed by hand
+  let!(:key) { issue_api_key(world.organization, created_by_user_id: creator.id) }
 
   before { with_tenant(world.organization) { Modules::Enable.call(company: world.company_a, key: "appointments") } }
-  after { purge_organizations([ world.organization ]) }
+  after do
+    purge_organizations([ world.organization ], user_ids: [ creator.id ])
+    Identity::User.where(id: creator.id).delete_all
+  end
 
   it "queda anotado aunque el GET sea de solo lectura" do
     get "/api/v1/organizations/#{world.organization.id}/companies/#{world.company_a.id}/appointments/services", headers: key.headers
