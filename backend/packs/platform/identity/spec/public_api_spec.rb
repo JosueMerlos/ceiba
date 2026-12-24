@@ -10,7 +10,7 @@ RSpec.describe "API pública de identity" do
     expect(public_files).to contain_exactly(
       "identity/authenticate.rb", "identity/current_session.rb", "identity/provision_user.rb", "identity/principal/user.rb",
       "identity/error.rb", "identity/invalid_credentials.rb", "identity/unauthenticated.rb",
-      "identity/invalid_csrf_token.rb", "identity/forbidden_origin.rb", "identity/totp.rb", "identity/backup_codes.rb"
+      "identity/invalid_csrf_token.rb", "identity/forbidden_origin.rb", "identity/totp.rb", "identity/backup_codes.rb", "identity/user_directory.rb"
     )
   end
 

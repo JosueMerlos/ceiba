@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # The operator's organizations: list, detail, guided signup, modules and suspension.
-RSpec.describe "Organizaciones del back-office" do
+RSpec.describe "Organizaciones del back-office" do # rubocop:disable RSpec/MultipleMemoizedHelpers
   before { travel_to(Time.utc(2026, 1, 15, 12, 0, 10)) }
 
   let(:staff) { create(:platform_staff, :enrolled, full_name: "Ada Operadora") }
@@ -223,7 +223,7 @@ RSpec.describe "Organizaciones del back-office" do
       expect(response.parsed_body["code"]).to eq("tenancy.suspension_invalid")
     end
 
-    it "suspende y reactiva: el panel y la reserva se cierran y vuelven", :aggregate_failures do
+    it "suspende y reactiva: el panel y la reserva se cierran y vuelven", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
       member = create(:user, password: AuthenticationHelpers::DEFAULT_PASSWORD)
       organization = Tenancy::Directory.organization!(id)
       with_tenant(organization) { Access::GrantRole.call(user: principal_of(member), role_key: "org_owner", organization:) }

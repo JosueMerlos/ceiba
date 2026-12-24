@@ -15,6 +15,11 @@ module Audit
     Recorder.call(action:, subject:, before:, after:, metadata:, actor:)
   end
 
+  # The platform operator who provisioned the organization of the current context, or nil (console, seeds).
+  def self.provisioning_operator_id
+    Event.where(action: "organization.provisioned", actor_type: "platform_staff").order(:created_at).pick(:actor_id)
+  end
+
   # Records an identity event (login, logout, revocation) in `auth_audit_events`. These events have NO organization
   # (users and sessions are global; a failed login with an unknown email belongs to none), so they go to a separate
   # global table and need no tenancy context.

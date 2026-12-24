@@ -78,7 +78,7 @@ RSpec.describe "Auditoría de los cambios en Flipper UI" do
       expect do
         flipper_post "/features", value: flag
         flipper_post "/features/#{flag}/boolean", action: "Enable"
-      end.not_to change { events.size }
+      end.not_to change(events, :size)
     end
 
     it "importar un archivo deja un evento por cada cambio" do
