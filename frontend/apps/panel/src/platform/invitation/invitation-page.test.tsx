@@ -26,6 +26,11 @@ const details = (over: object = {}) => ({
 const show = (body: object = details(), status = 200) =>
   server.use(http.get(INVITATION, () => HttpResponse.json(body, { status })));
 
+const sessionOf = (email: string) => {
+  const session = authSession("Persona Nueva");
+  return { data: { ...session.data, user: { ...session.data.user, email } } };
+};
+
 const open = () => renderApp({ route: `/invitacion/${TOKEN}` });
 
 describe("página de una invitación", () => {
@@ -309,5 +314,49 @@ describe("página de una invitación", () => {
 
     expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Crear mi cuenta" })).toBeNull();
+  });
+
+  it("con cuenta que pide segundo paso, lo completa y sigue en la invitación para aceptarla", async () => {
+    signedOutBackend();
+    show(details({ account_exists: true }));
+    const { user } = await open();
+    server.use(
+      http.post(`${API}/api/v1/auth/login`, () =>
+        HttpResponse.json(
+          { data: { step: "verify", csrf_token: "p", expires_at: "2026-12-31T12:00:00Z" } },
+          { status: 202 },
+        ),
+      ),
+      http.post(`${API}/api/v1/auth/second-factor`, () => {
+        signedInBackend({ session: sessionOf("nueva@ceiba.test") });
+        return HttpResponse.json(authSession("Persona Nueva"));
+      }),
+    );
+
+    await user.type(await screen.findByLabelText("Contraseña"), "ceiba-demo-2026");
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    await user.type(await screen.findByLabelText("Dígito 1"), "123456");
+    await user.click(screen.getByRole("button", { name: "Verificar y entrar" }));
+
+    expect(await screen.findByRole("button", { name: "Aceptar la invitación" })).toBeTruthy();
+  });
+
+  it("una contraseña filtrada al crear la cuenta queda señalada en el campo", async () => {
+    signedOutBackend();
+    show();
+    server.use(
+      http.post(`${INVITATION}/accept`, () =>
+        HttpResponse.json(problem(422, "auth.password_breached"), { status: 422 }),
+      ),
+    );
+    const { user } = await open();
+
+    const password = await screen.findByLabelText("Contraseña");
+    await user.type(password, "password123456");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
+
+    await waitFor(() => expect(password.getAttribute("aria-invalid")).toBe("true"));
+    expect(screen.getByRole("alert").textContent).toContain("filtraciones");
   });
 });
