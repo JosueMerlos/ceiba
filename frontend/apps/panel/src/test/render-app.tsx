@@ -12,7 +12,8 @@ import { API } from "./fixtures";
 export async function renderApp({
   route = "/",
   workspaceChildren,
-}: { route?: string; workspaceChildren?: RouteObject[] } = {}) {
+  strict = false,
+}: { route?: string; workspaceChildren?: RouteObject[]; strict?: boolean } = {}) {
   const app = await createApp({
     apiBaseUrl: API,
     history: { type: "memory", initialEntries: [route] },
@@ -21,6 +22,6 @@ export async function renderApp({
     onMissingKey: "throw",
   });
   const user = userEvent.setup();
-  const view = render(<App app={app} />);
+  const view = render(<App app={app} />, { reactStrictMode: strict });
   return { app, user, ...view };
 }

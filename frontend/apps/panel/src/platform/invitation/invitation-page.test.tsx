@@ -102,6 +102,39 @@ describe("página de una invitación", () => {
     expect(screen.getByRole("button", { name: "Activar y entrar al panel" })).toBeTruthy();
   });
 
+  // A second request would replace the secret on the server while the screen still shows the first one.
+  it("pide un solo secreto para el segundo paso, también en modo estricto", async () => {
+    signedOutBackend();
+    show(details({ role_key: "org_owner", company_name: null, branch_name: null }));
+    let secrets = 0;
+    server.use(
+      http.post(`${INVITATION}/accept`, () =>
+        HttpResponse.json({
+          data: { status: "totp_required", organization_id: "o", csrf_token: "nuevo" },
+        }),
+      ),
+      http.post(`${INVITATION}/accept/totp`, () => {
+        secrets += 1;
+        return HttpResponse.json({
+          data: {
+            enabled: false,
+            qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'/>",
+            secret_key: "ABCDEFGH",
+            backup_codes: ["aaaa-bbbb"],
+          },
+        });
+      }),
+    );
+    const { user } = await renderApp({ route: `/invitacion/${TOKEN}`, strict: true });
+
+    await user.type(await screen.findByLabelText("Contraseña"), "una clave bien larga");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
+    await screen.findByText("ABCD EFGH");
+
+    expect(secrets).toBe(1);
+  });
+
   it("con la sesión de otra dirección no deja aceptar", async () => {
     signedInBackend({ session: authSession() });
     show(details({ email: "otra@ceiba.test", account_exists: true }));
