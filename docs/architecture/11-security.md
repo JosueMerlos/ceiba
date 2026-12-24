@@ -18,7 +18,7 @@
 | Panel (SPA, mismo origen) | Cookie de sesión `httpOnly`, respaldada en BD | Token CSRF + `SameSite=Lax` + validación de `Origin` | IP (Rack::Attack); `user_id` (Rails `rate_limit`) |
 | Reserva pública | Ninguna | N/A (sin cookie de sesión) | IP + slug |
 | Gestionar cita desde un mensaje | Token firmado de un uso | N/A | token / IP |
-| Integraciones | API key opaca (`Bearer`) | N/A | `api_key_id` (Rails `rate_limit`) |
+| Integraciones | API key opaca (`Bearer`); con ella no se lee ninguna cookie ([ADR-0051](../adr/0051-claves-de-api-por-declaracion-expresa-y-sin-datos-de-clientes.md)) | N/A | `api_key_id` (Rails `rate_limit`) |
 | Webhook de WhatsApp | HMAC `X-Hub-Signature-256` | N/A | fuente |
 | Back-office (`admin.<dominio>`, M4.01a1) | Cookie `ceiba_platform_session` de `PlatformStaff` (tabla `platform_sessions`) + 2FA TOTP obligatorio; `404` a quien no es staff | Token CSRF propio (HMAC de la sesión de staff) + `Origin` exclusivo (`BACKOFFICE_ORIGIN`). `SameSite=Lax` no separa `app.` de `admin.`: son el mismo *site* | IP + correo de staff (login y MFA) |
 | Soporte en el panel (M4.01a2) | Cookie `ceiba_support_session` de un solo grant, obtenida con un código de un solo uso, más el header `X-Ceiba-Support-Grant`; solo lectura ([ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) | Token CSRF propio + `Origin` del panel | IP: el canje del código cae bajo el límite general (el código tiene 256 bits y dura 60 s) |
@@ -153,15 +153,27 @@ Decisiones tomadas en M0.07:
 
 ```
 api_keys
-  id, organization_id, name, token_digest (SHA-256), prefix (8 visibles), scopes text[],
+  id, organization_id, name, token_digest (SHA-256), prefix (16 visibles: marca y 8 caracteres), scopes text[],
   last_used_at, expires_at NULL, revoked_at NULL, created_by_user_id, timestamps
 ```
 
-- Formato `cb_live_<32 alfanuméricos>` (`cb_test_` en staging); el token en claro se muestra **una sola vez**.
-- Búsqueda por digest; comparación en tiempo constante.
-- Máximo 2 claves activas por organización (rotación con 7 días de solapamiento).
-- Scopes `read:<modulo>` / `write:<modulo>`, traducidos a permisos por el manifiesto del módulo ([05](05-module-system.md)).
-- El principal `ApiKey` tiene alcance de **organización**. Las empresas a las que accede se limitan a las que tienen el módulo activo.
+- Formato `cb_live_<32 alfanuméricos>`; `cb_test_` donde `API_KEY_ENVIRONMENT=test` (staging). El token en claro se muestra
+  **una sola vez**, con `Cache-Control: no-store`, y emitirlo no usa `Idempotency-Key`.
+- Se busca por la huella: es la única consulta sin filtro de organización ([03](03-multi-tenancy.md#caminos-privilegiados)).
+- Máximo 2 claves activas por organización. No vencen solas: se revocan (efecto inmediato) o se rotan, y la anterior sigue
+  7 días.
+- Scopes `read:appointments` y `write:appointments`, traducidos a permisos por el manifiesto del módulo
+  ([05](05-module-system.md)); no hay escritura sin lectura.
+- El principal `ApiKey` tiene alcance de **organización**. Las empresas a las que accede se limitan a las que tienen el módulo
+  activo. La clave es de la organización y **sobrevive** a que se quite o degrade a quien la creó: se revoca a mano.
+- Crear, listar, rotar y revocar exigen `platform.api_key.manage` (`org_owner` y `org_admin`) y una sesión completa; crear y
+  rotar, además, la verificación en dos pasos activa. El soporte no ve las claves. Límite conocido: activar el segundo factor no
+  cierra las sesiones abiertas antes.
+- **Rutas abiertas, solo por declaración (`accepts_api_key!`):** listar y crear citas; confirmar, registrar llegada, completar,
+  marcar ausencia, cancelar y reprogramar; listar y ver servicios. Cualquier otra responde `403 api_key.not_allowed`; la
+  plataforma y los tableros de operador, el `404` uniforme. Una clave inválida, revocada o vencida es `401`.
+- **Sin datos de clientes:** las citas salen sin `customer_id`, `customer_name` ni `notes`, y crear con `notes` es `400`.
+- El token no llega a logs, Sentry (backend y panel), auditoría ni caché del navegador.
 
 ## Enlaces de invitación (M4.01b)
 
@@ -249,7 +261,7 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 | 10 archivos de marca (`/api/storage`) por IP, 300 / 1 min (M2.04) | `RATE_LIMIT_STORAGE` | `rate_limit.exceeded` |
 | 8 cuenta por IP las respuestas de **ruta inexistente** (404/405): a las 10 en 5 min, bloqueo de 1 h | `RATE_LIMIT_NOT_FOUND` | `rate_limit.blocked` |
 
-Los límites de reportes y de la API de integradores llegan con los módulos que los usan. Los 404 de `/sidekiq` y `/flipper` en el host del back-office no cuentan para la regla 8: un tablero abierto con la sesión vencida los sondea.
+Los límites de reportes llegan con los módulos que los usan; el de la API de integradores es `RATE_LIMIT_API_KEY`, con contador propio por clave. Los 404 de `/sidekiq` y `/flipper` en el host del back-office no cuentan para la regla 8: un tablero abierto con la sesión vencida los sondea.
 
 - **Store:** Redis, `RedisCacheStore` con namespace `ratelimit` (claves `ratelimit:rack::attack:...`). En test la URL ya fuerza la base 15 (`config/initializers/redis.rb`). **Falla abierto:** si Redis no responde el límite no se aplica (se registra `rate_limit.store_error`); preferimos dejar pasar a cerrar el login.
 - **Posición:** justo después de `ActionDispatch::RemoteIp` (la clave es `request.env["action_dispatch.remote_ip"]`, la IP del cliente tras los proxies de confianza, no `Rack::Request#ip`) y de `RequestId` (el 429 lleva el `request_id`).
@@ -306,7 +318,7 @@ Access token de 15 min con algoritmo asimétrico (EdDSA o RS256) y `kid` para ro
 - [ ] `Idempotency-Key` en la creación de citas y en el envío de recordatorios (M0.11, M1.05, M3.03). Recordatorios (M3.03 ✅): clave por despacho `appointment:<id>:reminder:<tipo>`, única por empresa en `reminder_dispatches` y en `deliveries`
 - [ ] Rack::Attack y `rate_limit` con la IP real verificada: Rack::Attack con la IP real tras el proxy de desarrollo (M0.13 ✅); `rate_limit` por usuario (M4.02 ✅); repetir tras el proxy de producción (M4.04)
 - [x] 2FA obligatorio para `PlatformStaff` (M4.01a1), y para `org_owner` y `org_admin` (activación del dueño en M4.01b, exigido en el login en M4.02)
-- [x] Principal `User` pasando por Pundit (M0.08); `ApiKey` y `PublicToken` existen como interfaz que niega todo hasta M4.02b / M3.04
+- [x] Principal `User` pasando por Pundit (M0.08); `ApiKey` con sus scopes (M4.02b) y `PublicToken` como interfaz que niega todo (M3.04)
 - [x] Matriz de autorización en specs (M0.08, `bin/ci backend-test`), con la allowlist de `skip_authorization!` verificada contra las rutas reales y los cops `Ceiba/AccessPolicyRoles` y `Ceiba/AuthorizationSkips`
 - [ ] Suite de aislamiento de tenant (M0.05) y **RLS activo** (M4.03)
 - [ ] `brakeman` + `bundler-audit` en CI (M0.02)
