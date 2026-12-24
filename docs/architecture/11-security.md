@@ -93,6 +93,7 @@ Decisiones tomadas en M0.07:
 - **2FA TOTP** (`rotp`, ±1 paso, anti-repetición por paso usado; QR en SVG generado en el servidor con `rqrcode`) obligatorio para `org_owner`, `org_admin` y `PlatformStaff`; opcional para el resto. 8 códigos de respaldo de un uso (10 caracteres), guardados como digest. Primitivas `Identity::Totp` e `Identity::BackupCodes` ([ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md)):
   - **staff:** obligatorio desde M4.01a1, con login en dos pasos (sesión pendiente de verificación de 10 min; la completa caduca por 30 min de inactividad o 12 h absolutas) y activación en el primer login;
   - **dueño:** lo activa al aceptar su invitación (M4.01b; tablas `user_totp_credentials` y `user_backup_codes`, sin tocar `users`);
+  - **cualquier usuario:** puede activarlo desde el panel (con su contraseña actual) y lo necesita para transferir la propiedad;
   - **`org_owner` y `org_admin` en el login del panel:** M4.02.
 - Bloqueo progresivo por cuenta (1, 5 y 15 min…), además del límite por IP.
 - Respuesta idéntica en login y en reset de contraseña, exista o no la cuenta. **Login (M0.07):** correo inexistente y contraseña errónea dan el mismo `401 auth.invalid_credentials`, mismo cuerpo (solo cambia `request_id`, que es por petición), sin cookie. `User.authenticate_by` calcula bcrypt también cuando la cuenta no existe, así el tiempo no delata las cuentas (`Identity::Authenticate`; un spec exige que `BCrypt::Engine.hash_secret` se ejecute en ambos caminos). Un valor que no es texto (hash en el JSON) → `400`.
@@ -150,6 +151,12 @@ api_keys
 - Scopes `read:<modulo>` / `write:<modulo>`, traducidos a permisos por el manifiesto del módulo ([05](05-module-system.md)).
 - El principal `ApiKey` tiene alcance de **organización**. Las empresas a las que accede se limitan a las que tienen el módulo activo.
 
+## Enlaces de invitación (M4.01b)
+
+El token de una invitación es un secreto de acceso: solo se guarda su digest, rota al reenviar y muere al usarse. No
+aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una organización inventada responden el mismo
+`404`, y no se toma ningún candado antes de encontrar el digest.
+
 ## Enlaces firmados (cliente final)
 
 - Token aleatorio de 32 bytes (43 caracteres urlsafe), guardado como digest SHA-256 en `public_tokens`, con `purpose`
@@ -188,6 +195,7 @@ api_keys
 | 4 | Reset de contraseña | IP y email | 3 / 1 h |
 | 5 | Disponibilidad pública | IP + slug | 60 / 1 min |
 | 6 | Crear reserva pública | IP + slug | 5 / 10 min |
+| 12 | Invitaciones anónimas (`/api/v1/invitations/…`) | IP | 30 / 15 min (`RATE_LIMIT_INVITATION_IP`) |
 | 11 | Cambios y disponibilidad desde un enlace firmado (cancelar, reprogramar, recordatorios, horas libres) | IP + slug | 10 / 10 min |
 | 7 | Webhook de WhatsApp | IP de origen | 600 / 1 min (HMAC verificado en el controlador). Fuera del catch-all y del bloqueo por 404 (Meta envía ráfagas desde pocas IPs); `RATE_LIMIT_WHATSAPP_WEBHOOK` (M3.03) |
 | 8 | 404/405 repetidos | IP | 10 / 5 min → bloqueo de 1 h |
@@ -199,6 +207,7 @@ api_keys
 | Familia | Clave | Límite / ventana |
 | --- | --- | --- |
 | API del panel | `user_id` | 2000 / 5 min |
+| Códigos TOTP y contraseña para activar el 2FA | `user_id` (IP sin sesión) | 10 / 15 min (`RATE_LIMIT_USER_TOTP`) |
 | Reportes | `user_id` | 30 / 1 min |
 | API de integradores | `api_key_id` | 120 / 1 min |
 | Reportes vía API | `api_key_id` | 10 / 1 min |

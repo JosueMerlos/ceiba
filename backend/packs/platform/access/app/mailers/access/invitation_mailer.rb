@@ -14,13 +14,15 @@ module Access
       @role_label = I18n.t("access.roles.#{invitation.role_key}")
       @inviter_name = inviter_name(invitation)
 
-      mail(to: invitation.email, from: email_address_with_name(ApplicationMailer.sender_address, sender_name), subject: "Invitación a #{sender_name} en Ceiba")
+      mail(to: invitation.email, from: email_address_with_name(ApplicationMailer.sender_address, sender_name), subject: "Invitación a #{single_line(company ? @branding.name : @organization_name)} en Ceiba")
     end
 
     private
 
-    # A brand name can never add a header.
-    def sender_name = @branding.name.gsub(/[[:cntrl:]]/, " ").squish
+    def sender_name = single_line(@branding.name)
+
+    # A name typed by someone can never add a header.
+    def single_line(text) = text.gsub(/[[:cntrl:]]/, " ").squish
 
     def inviter_name(invitation) = Invitations::InviterName.for(invitation)
   end

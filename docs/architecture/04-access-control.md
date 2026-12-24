@@ -266,6 +266,23 @@ Con la decisión "lectura de su alcance", `receptionist` y `professional` leen s
 
 `Tenancy::ProvisionOrganization.call(organization:, company:, branch:, extras: { owner: })`. `extras` es un Hash que Tenancy **no interpreta**; llega congelado a los hooks en `result.extras` (sin `extras:` todo funciona como antes). El hook `Access::OwnerHook` (clave `:access_owner`, registrado en `config.to_prepare`) espera `owner` = `Identity::Principal::User` (lo que devuelve `Identity::ProvisionUser.call(email:, full_name:, password:)`), crea el membership `org_owner` **en la misma transacción** y un `owner` de otro tipo revierte todo. Sin `owner` la organización nace sin dueño (el alta con invitación llega con M4.01b: `extras[:owner_invitation]` crea la invitación `org_owner` en la misma transacción y la organización queda sin dueño hasta que se acepta). `Access::GrantRole.call(user:, role_key:, organization:, company: nil, branch: nil)` es el camino público para el resto de concesiones (seeds; invitaciones en M4.01).
 
+### Invitaciones, equipo y propiedad (M4.01b)
+
+- **Invitación** (`invitations`): un rol en un alcance para un correo, 7 días, un solo uso; solo se guarda el SHA-256 de la
+  parte aleatoria del token. El enlace es `/invitacion/<organization_id>.<secreto>`. El correo lo envía un suscriptor de
+  `platform.invitation_requested.v1`, que es quien genera el token: nunca viaja en el outbox.
+- **Aceptar** crea la cuenta (o usa la sesión del mismo correo) y la membership. Después del candado se comprueba que quien
+  invitó todavía puede dar ese rol en ese alcance; si no, responde como revocada (`410 invitation.revoked`) y no crea nada.
+  Las del operador de plataforma no se revalidan.
+- **Dueño:** la invitación `org_owner` solo la crea el operador (alta o consola); queda pendiente hasta que activa el 2FA.
+- **Equipo** (`GET …/members`): solo lo que alcanza `platform.membership.read`. En soporte se ven los correos de miembros e
+  invitados enmascarados, sin acciones ni revelado.
+- **Un solo dueño:** el trigger diferido `enforce_single_org_owner` sobre `memberships` rechaza un segundo `org_owner`
+  venga de donde venga. La transferencia (nombre de la organización y TOTP del dueño actual) promueve y degrada a
+  `org_admin` en una transacción, bajo el candado de la organización.
+- **Claves antiguas:** `platform.user.invite` y `platform.organization.transfer_ownership` siguen registradas, sin uso,
+  hasta que un despliegue pueda podarlas (**pendiente**).
+
 ### Módulos y permisos (M0.09)
 
 - **`Access.module_gate`**: el permiso de un módulo exige además que el módulo esté activo en la empresa del alcance ([05](05-module-system.md#implementación-m009)). access no depende de modules (ciclo): `platform/modules` instala un gate (`gated?`, `active_companies_by_module`) al arrancar. `Principal::User#can?`/`reach` lo consultan; la consulta es perezosa, **una por principal** y no se hace al activar ni para permisos `platform.*` (el spec de "UNA consulta al activar" sigue en pie). Sin contexto de tenancy el gate niega.

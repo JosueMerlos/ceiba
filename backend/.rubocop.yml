@@ -184,7 +184,8 @@ Ceiba/TenantBypass:
     - "packs/platform/tenancy/app/public/tenancy.rb"
     # Outbox reads across all organizations (relay, purges, lag).
     - "packs/platform/events/app/services/events/cross_tenant.rb"
-    # Context selector: reads a user's memberships across all organizations.
+    # Context selector: reads a user's memberships across all organizations; the operator's listing also reads who owns each
+    # one and which owner invitations are still open.
     - "packs/platform/access/app/services/access/membership_directory.rb"
     # Anonymous lookup of a company by its public slug, before any tenant exists (one company and its organization, readonly).
     - "packs/platform/tenancy/app/public/tenancy/public_directory.rb"
