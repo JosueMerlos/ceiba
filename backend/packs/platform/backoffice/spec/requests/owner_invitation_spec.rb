@@ -48,6 +48,43 @@ RSpec.describe "Invitación al dueño desde el back-office" do
     end
   end
 
+  it "el detalle dice cuándo se envió la invitación, también tras reenviarla" do
+    freeze_time do
+      id = signed_up
+      expect(data["owner_invitation"]["sent_at"]).to eq(Time.current.iso8601)
+
+      travel 2.days
+      operator(:post, "organizations/#{id}/owner_invitation/resend")
+
+      expect(data["owner_invitation"]["sent_at"]).to eq(Time.current.iso8601)
+    end
+  end
+
+  it "el detalle del dueño dice cuándo aceptó y si tiene la verificación en dos pasos", :aggregate_failures do
+    id = signed_up
+    organization = Tenancy::Directory.organization!(id)
+    owner = create(:user)
+    with_tenant(organization) do
+      invitation = Access::Invitation.sole
+      create(:membership, user_id: owner.id, role: invitation.role)
+      invitation.update!(accepted_at: Time.zone.parse("2026-12-03 10:00"), accepted_user_id: owner.id)
+    end
+
+    operator(:get, "organizations/#{id}")
+
+    expect(data["owner"]).to include("accepted_at" => Time.zone.parse("2026-12-03 10:00").iso8601, "two_factor_enabled" => false)
+  end
+
+  it "un dueño sin invitación aceptada no tiene fecha de aceptación" do
+    id = signed_up(signup.except(:owner))
+    organization = Tenancy::Directory.organization!(id)
+    with_tenant(organization) { create(:membership, user_id: create(:user).id, role_key: "org_owner") }
+
+    operator(:get, "organizations/#{id}")
+
+    expect(data["owner"]).to include("accepted_at" => nil)
+  end
+
   it "un correo inválido revierte toda el alta y señala el campo" do
     expect { operator(:post, "organizations", signup.deep_merge(owner: { email: "no-es-correo" })) }.not_to change { OwnerConnection.with { it.select_value("SELECT count(*) FROM organizations") } }
 

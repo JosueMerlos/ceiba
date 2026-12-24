@@ -47,6 +47,17 @@ RSpec.describe "Equipo y sus accesos" do
       expect(data["grantable"].pluck("branch_id")).to eq([ world.branch_a1.id ])
     end
 
+    it "dice a quién se le exige el 2FA según sus roles en esta organización", :aggregate_failures do
+      owner
+      elsewhere = build_access_world
+      user_with_role("org_owner", elsewhere, user: receptionist_a2)
+
+      list(owner)
+
+      required = data["members"].to_h { [ _1["user_id"], _1["two_factor_required"] ] }
+      expect(required).to include(owner.id => true, manager_a1.id => false, receptionist_a2.id => false)
+    end
+
     it "marca cada acceso según se pueda administrar" do
       list(manager_a1)
 
