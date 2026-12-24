@@ -14,6 +14,12 @@
 **Operadores:** se dan de alta por consola con `Backoffice::CreateStaff` (no hay UI ni seed en producción o staging); el
 primer login obliga a activar el 2FA.
 
+```sh
+docker compose exec -e STAFF_EMAIL=persona@ejemplo.com -e STAFF_NAME="Nombre Apellido" api bin/rails backoffice:create_staff
+```
+
+La contraseña (mínimo 12 caracteres) se pide por consola y no se muestra.
+
 **Desde el back-office (camino normal):** el operador entra a `admin.<dominio>` con su contraseña y su 2FA, abre
 *Organizaciones → Dar de alta* y completa el alta guiada: Organización, Empresa (con el enlace de reserva, que se valida
 contra los ocupados), Sucursal, Dueño (nombre y correo) y Revisar. «Crear organización y enviar invitación» hace todo en

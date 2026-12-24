@@ -32,18 +32,21 @@ make smoke                       # health, ready, panel, booking, Mailpit y webs
 
 ## URLs
 
-Todo se sirve desde **un solo origen**, `http://localhost:8080` ([ADR-0013](docs/adr/0013-monorepo-y-mismo-origen.md)): sin CORS y con las cookies y el CSRF comportándose igual que en producción.
+El panel y la reserva se sirven desde **un solo origen**, `http://localhost:8080` ([ADR-0013](docs/adr/0013-monorepo-y-mismo-origen.md)); el back-office, desde el suyo, `http://admin.localhost:8080` ([ADR-0050](docs/adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)). Sin CORS y con las cookies y el CSRF comportándose igual que en producción.
+
+El operador de desarrollo entra con `operador@plataforma.ceiba.test` / `ceiba-demo-2026` y el código de este secreto TOTP (agrégalo a tu app de autenticación): `CEIBADEMOSTAFFTOTP234567CEIBADEM`. Lo crea `db:seed`, nunca en producción. Si ya tenías el entorno, reconstruye la imagen del frontend (`make up`).
 
 | Qué | URL |
 | --- | --- |
 | Panel (staff) | <http://localhost:8080/> |
+| Back-office (operador de plataforma) | <http://admin.localhost:8080/> |
 | Reserva pública (booking) | <http://localhost:8080/c/demo> |
 | API | <http://localhost:8080/api/...> |
 | Liveness (sin tocar la BD) | <http://localhost:8080/api/health> |
 | Readiness (PostgreSQL + Redis) | <http://localhost:8080/api/ready> |
 | Mailpit (correos de desarrollo) | <http://localhost:8025> |
 
-Servicios de `compose.yaml`: `db` (PostgreSQL 18), `redis`, `api` (Rails), `worker` (Sidekiq), `panel` y `booking` (Vite), `mailpit` y `proxy` (Caddy). Solo `proxy` (8080) y `mailpit` (8025) publican puertos en el host.
+Servicios de `compose.yaml`: `db` (PostgreSQL 18), `redis`, `api` (Rails), `worker` (Sidekiq), `panel`, `booking` y `backoffice` (Vite), `mailpit` y `proxy` (Caddy). Solo `proxy` (8080) y `mailpit` (8025) publican puertos en el host.
 
 ## Comandos
 
@@ -74,7 +77,7 @@ Cualquier otro comando se ejecuta dentro del contenedor, por ejemplo `docker com
 
 ```
 backend/     Rails 8 en modo API (rutas bajo /api)
-frontend/    workspace pnpm: apps/panel, apps/booking, packages/config (ESLint, Prettier, tsconfig), packages/api-client (cliente TS generado desde OpenAPI)
+frontend/    workspace pnpm: apps/panel, apps/booking, apps/backoffice, packages/config (ESLint, Prettier, tsconfig), packages/api-client (cliente TS generado desde OpenAPI)
 infra/       docker/ (Dockerfiles de desarrollo), proxy/ (Caddy), scripts/ (verificación), github/ (protección de rama)
 .github/     workflows de CI, Dependabot y plantilla de PR
 bin/ci       los mismos pasos que CI, dentro de Docker

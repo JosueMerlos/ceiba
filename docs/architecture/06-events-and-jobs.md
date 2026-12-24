@@ -164,7 +164,7 @@ El cron de segundos exige un poll de sidekiq-cron menor que el intervalo (`cron_
 ## Herramientas
 
 - `sidekiq` 8.1 + `sidekiq-cron` 2.4.0 (o el scheduler de Sidekiq Enterprise si algún día se adquiere).
-- La Sidekiq Web UI **no está expuesta** (un spec lo vigila): se monta solo para `PlatformStaff`, en `/sidekiq` del host del back-office, detrás de un constraint de rutas que valida una sesión completa de staff (404 para cualquier otro), en [M4.01a1](../milestones/F4-preparacion-pilotos/M4.01a1-app-de-backoffice-staff-y-2fa.md).
+- La Sidekiq Web UI (y Flipper UI en `/flipper`) se sirve solo a `PlatformStaff`, en `/sidekiq` del host del back-office (M4.01a1): `constraints(Api::BackofficeHost)` + `constraints(Backoffice::StaffConstraint)`; sin sesión completa la ruta no existe (404). Cada montaje tiene su propia sesión Rack con cookie limitada a su ruta, sin pestaña Cron ni envío de perfiles a terceros. Solo una navegación renueva la sesión del operador: el sondeo del tablero no.
 - Redis: base o namespace exclusivo para colas, separado del de rate limiting ([11](11-security.md)).
 
 ## Pruebas

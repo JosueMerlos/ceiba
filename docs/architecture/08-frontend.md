@@ -9,7 +9,7 @@ frontend/                      pnpm workspace
   apps/
     panel/                     SPA del staff (escritorio y tablet primero)
     booking/                   reserva pública (móvil primero, 3G)
-    backoffice/                back-office del operador de plataforma, en admin.<dominio> (M4.01a1; aún no existe)
+    backoffice/                back-office del operador de plataforma, en admin.<dominio> (M4.01a1)
   packages/
     ui/                        design system: primitivas (shadcn/ui), tokens, componentes compuestos
     api-client/                cliente generado desde OpenAPI (M0.06: openapi-fetch, ApiError, unwrap) + CSRF automático y hooks de TanStack Query (M0.12)
@@ -329,7 +329,9 @@ Dos presentaciones sobre el **mismo estado** (`useReducer` de `schedule-editor-s
   importa de `apps/panel`.
 - El modo soporte **no** vive aquí: abre el panel en `/soporte` con un código de un solo uso, y el panel monta su `Workspace`
   en solo lectura.
-- Pensada para la computadora. Sin presupuesto de 3G, pero `ci-bundle` mide su JS crítico.
+- Pensada para la computadora. Sin presupuesto de 3G, pero `ci-bundle` mide su JS crítico: 189 KiB gzip medidos en M4.01a1, límite 210 KiB.
+- Pantallas (M4.01a1): ingreso, código o código de respaldo, activación del 2FA y shell con los enlaces a `/sidekiq` y `/flipper`, que sirve Rails (son `<a href>`, no rutas del router). El paso del ingreso vive en el estado de la pantalla: recargar lo reinicia. La clave y los códigos de respaldo no se guardan ni en el navegador ni en la caché de consultas. Textos en el namespace `backoffice`.
+- A `packages/` pasaron `createQueryClient` y `describeError` (`@ceiba/api-client`) e `initials` (`@ceiba/ui`); `CodeInput` es nuevo en `@ceiba/ui`.
 
 ## Booking (`apps/booking`)
 
