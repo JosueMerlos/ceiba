@@ -34,6 +34,18 @@ const sessionOf = (email: string) => {
 const open = () => renderApp({ route: `/invitacion/${TOKEN}` });
 
 describe("página de una invitación", () => {
+  it("si la recarga al recuperar la red falla, no quita lo que ya estaba en pantalla", async () => {
+    signedOutBackend();
+    show();
+    const { app } = await open();
+    await screen.findByRole("heading", { name: /Grupo Salud/ });
+    show({ status: 500 }, 500);
+
+    await app.queryClient.refetchQueries();
+
+    expect(screen.getByRole("heading", { name: /Grupo Salud/ })).toBeTruthy();
+  });
+
   it("sin sesión muestra a qué lo invitan y exige contraseña larga y aceptar el aviso", async () => {
     signedOutBackend();
     show();
@@ -130,7 +142,8 @@ describe("página de una invitación", () => {
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
 
-    await user.type(await screen.findByLabelText(/o uno de respaldo/), "7kq2m-9mxd4");
+    expect(await screen.findByText(/espere a que la aplicación muestre el siguiente/)).toBeTruthy();
+    await user.type(screen.getByLabelText(/o uno de respaldo/), "7kq2m-9mxd4");
     await user.click(screen.getByRole("button", { name: "Activar y entrar al panel" }));
 
     await waitFor(() => expect(sent).toEqual({ totp_code: "7kq2m-9mxd4" }));
