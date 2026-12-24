@@ -603,6 +603,22 @@ CREATE TABLE public.permissions (
 
 
 --
+-- Name: platform_access_grants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_access_grants (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    staff_id uuid NOT NULL,
+    organization_id uuid NOT NULL,
+    reason character varying NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    revoked_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_platform_access_grants_reason CHECK ((char_length(btrim((reason)::text)) >= 20))
+);
+
+
+--
 -- Name: platform_audit_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -668,6 +684,24 @@ CREATE TABLE public.platform_staff (
     active boolean DEFAULT true NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: platform_support_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_support_sessions (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    grant_id uuid NOT NULL,
+    platform_session_id uuid NOT NULL,
+    code_digest character varying NOT NULL,
+    code_expires_at timestamp(6) without time zone NOT NULL,
+    redeemed_at timestamp(6) without time zone,
+    token_digest character varying,
+    revoked_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_platform_support_sessions_redeemed CHECK (((redeemed_at IS NULL) = (token_digest IS NULL)))
 );
 
 
@@ -1241,6 +1275,14 @@ ALTER TABLE ONLY public.permissions
 
 
 --
+-- Name: platform_access_grants platform_access_grants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_access_grants
+    ADD CONSTRAINT platform_access_grants_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: platform_audit_events platform_audit_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1270,6 +1312,14 @@ ALTER TABLE ONLY public.platform_sessions
 
 ALTER TABLE ONLY public.platform_staff
     ADD CONSTRAINT platform_staff_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: platform_support_sessions platform_support_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_support_sessions
+    ADD CONSTRAINT platform_support_sessions_pkey PRIMARY KEY (id);
 
 
 --
@@ -1847,10 +1897,31 @@ CREATE INDEX idx_pba_branch ON public.professional_branch_assignments USING btre
 
 
 --
+-- Name: idx_platform_access_grants_organization; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_access_grants_organization ON public.platform_access_grants USING btree (organization_id, created_at);
+
+
+--
+-- Name: idx_platform_access_grants_staff; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_access_grants_staff ON public.platform_access_grants USING btree (staff_id, organization_id, expires_at);
+
+
+--
 -- Name: idx_platform_audit_events_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_platform_audit_events_created_at ON public.platform_audit_events USING btree (created_at);
+
+
+--
+-- Name: idx_platform_audit_events_grant; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_audit_events_grant ON public.platform_audit_events USING btree (grant_id, created_at);
 
 
 --
@@ -1893,6 +1964,34 @@ CREATE UNIQUE INDEX idx_platform_sessions_token_digest ON public.platform_sessio
 --
 
 CREATE UNIQUE INDEX idx_platform_staff_email ON public.platform_staff USING btree (email);
+
+
+--
+-- Name: idx_platform_support_sessions_code; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_platform_support_sessions_code ON public.platform_support_sessions USING btree (code_digest);
+
+
+--
+-- Name: idx_platform_support_sessions_grant; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_support_sessions_grant ON public.platform_support_sessions USING btree (grant_id);
+
+
+--
+-- Name: idx_platform_support_sessions_session; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_support_sessions_session ON public.platform_support_sessions USING btree (platform_session_id);
+
+
+--
+-- Name: idx_platform_support_sessions_token; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_platform_support_sessions_token ON public.platform_support_sessions USING btree (token_digest);
 
 
 --
@@ -2868,11 +2967,27 @@ ALTER TABLE ONLY public.public_tokens
 
 
 --
+-- Name: platform_access_grants fk_rails_5da4023cc0; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_access_grants
+    ADD CONSTRAINT fk_rails_5da4023cc0 FOREIGN KEY (staff_id) REFERENCES public.platform_staff(id);
+
+
+--
 -- Name: sessions fk_rails_758836b4f0; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT fk_rails_758836b4f0 FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: platform_access_grants fk_rails_7bc00aadae; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_access_grants
+    ADD CONSTRAINT fk_rails_7bc00aadae FOREIGN KEY (organization_id) REFERENCES public.organizations(id);
 
 
 --
@@ -2889,6 +3004,22 @@ ALTER TABLE ONLY public.platform_sessions
 
 ALTER TABLE ONLY public.active_storage_variant_records
     ADD CONSTRAINT fk_rails_993965df05 FOREIGN KEY (blob_id) REFERENCES public.active_storage_blobs(id);
+
+
+--
+-- Name: platform_support_sessions fk_rails_b362c017e3; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_support_sessions
+    ADD CONSTRAINT fk_rails_b362c017e3 FOREIGN KEY (platform_session_id) REFERENCES public.platform_sessions(id);
+
+
+--
+-- Name: platform_support_sessions fk_rails_bb7849c421; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_support_sessions
+    ADD CONSTRAINT fk_rails_bb7849c421 FOREIGN KEY (grant_id) REFERENCES public.platform_access_grants(id);
 
 
 --
@@ -3294,6 +3425,8 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224000200'),
+('20261224000100'),
 ('20261223000200'),
 ('20261223000100'),
 ('20261215234427'),
