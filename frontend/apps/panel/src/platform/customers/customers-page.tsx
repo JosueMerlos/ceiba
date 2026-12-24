@@ -63,7 +63,7 @@ function CustomersHeader({ onNew }: { onNew?(): void }) {
   return (
     <PageHeader
       title={t("title")}
-      description={t("description")}
+      description={t(support ? "support.description" : "description")}
       actions={
         <div className="flex flex-wrap gap-2">
           {support ? <Badge variant="muted">{t("support.noCreate")}</Badge> : null}

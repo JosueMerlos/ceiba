@@ -164,6 +164,7 @@ test("la lista no ofrece crear ni buscar por teléfono", async () => {
 
   const search = await screen.findByRole("searchbox", { name: "Buscar por nombre" });
   expect(screen.getByText("Crear e importar no están disponibles en soporte")).toBeDefined();
+  expect(screen.queryByText(/por teléfono/)).toBeNull();
   await user.type(search, "8812");
 
   await screen.findByText("En modo soporte no se puede buscar por teléfono. Busque por nombre.");

@@ -6,6 +6,7 @@ export const customers = {
   searchLabel: "Buscar clientes",
   searchPlaceholder: "Nombre o teléfono",
   support: {
+    description: "Las personas que atiende la empresa. Busque por nombre.",
     searchLabel: "Buscar por nombre",
     searchPlaceholder: "Nombre",
     noPhoneSearch: "En modo soporte no se puede buscar por teléfono. Busque por nombre.",

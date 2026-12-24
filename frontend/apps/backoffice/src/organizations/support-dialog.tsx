@@ -117,15 +117,19 @@ function SupportForm({
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-semibold">{t("backoffice:support.duration")}</legend>
         <RadioGroup
-          className="flex flex-wrap gap-4"
+          className="flex flex-wrap gap-2"
           value={String(minutes)}
           onValueChange={(value) => setMinutes(Number(value) as SupportDuration)}
         >
           {DURATIONS.map((option) => (
-            <label key={option} className="flex items-center gap-2 text-sm">
-              <RadioGroupItem value={String(option)} />
+            // The item is the whole chip: it has no dot of its own.
+            <RadioGroupItem
+              key={option}
+              value={String(option)}
+              className="rounded-lg px-3.5 py-2 text-sm font-semibold"
+            >
               {t(`backoffice:support.minutes${option}`)}
-            </label>
+            </RadioGroupItem>
           ))}
         </RadioGroup>
       </fieldset>

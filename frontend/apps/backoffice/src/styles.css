@@ -9,6 +9,8 @@
   --sidebar-foreground: var(--palette-kapok-0);
   --sidebar-accent: color-mix(in oklab, var(--palette-kapok-0) 14%, transparent);
   --sidebar-accent-foreground: var(--palette-kapok-0);
+  /* Declared again here: inherited, it would keep the value it resolved to outside (white on white text). */
+  --nav-item-active-bg: var(--sidebar-accent);
   --sidebar-border: transparent;
   --muted-foreground: var(--palette-kapok-300);
   --accent: var(--sidebar-accent);

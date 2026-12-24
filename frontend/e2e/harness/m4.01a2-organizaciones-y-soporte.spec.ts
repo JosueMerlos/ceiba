@@ -15,6 +15,17 @@ test.describe.configure({ timeout: 150_000 });
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByText(/^Cargando/)).toHaveCount(0);
+  await expect(page.locator('[data-slot="context-skeleton"]')).toHaveCount(0);
+  // Dialogs fade in: capture them settled.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   expect(await horizontalOverflow(page), name).toBeLessThanOrEqual(0);
   await shot(page, testInfo, name);
 }
@@ -22,6 +33,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 test("lista, alta, organización, suspender y soporte", async ({ page }, testInfo) => {
   await signInStaff(page);
   const problems = watch(page);
+  await expect(page.getByRole("link", { name: DEMO_ORGANIZATION, exact: true })).toBeVisible();
   await capture(page, testInfo, "1-organizaciones");
 
   const organization = await signUpOrganization(page, Date.now(), (name) =>
@@ -47,6 +59,7 @@ test("lista, alta, organización, suspender y soporte", async ({ page }, testInf
   await expect(tab).toHaveURL(new RegExp(`^${BACKOFFICE_URL}/organizaciones/`));
   await page.reload();
   await expect(page.getByRole("heading", { name: "Accesos de soporte" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Operador Demo/ }).first()).toBeVisible();
   await capture(page, testInfo, "8-historial");
 
   expect(organization.slug).toContain("e2e-");
