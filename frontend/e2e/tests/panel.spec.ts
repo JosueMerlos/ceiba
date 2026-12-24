@@ -63,7 +63,9 @@ test.describe("panel: login, contexto y navegación", () => {
     // Salón Estilo has no appointments module active: no menu item and the URL is "not found".
     await expect(selector).toContainText("Salón Estilo");
     await expect(page.getByText("Su empresa todavía no tiene módulos activos.")).toBeVisible();
-    await expect(nav).toHaveCount(0);
+    // The team screen is not a module: whoever manages people keeps it.
+    await expect(nav.getByRole("link", { name: "Resumen de citas" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Usuarios" })).toBeVisible();
     await page.goto("/agenda/summary");
     await expect(page.getByRole("heading", { name: "No encontramos esta página" })).toBeVisible();
     await shot(page, testInfo, "07-empresa-sin-modulo");
