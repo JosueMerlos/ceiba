@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
+import { agendaBackend } from "../../test/agenda-backend";
 import { API, authSession, ids, meFixture, organization, problem } from "../../test/fixtures";
 import { renderApp } from "../../test/render-app";
 import { server } from "../../test/server";
@@ -21,6 +22,8 @@ const EMPTY = {
 afterEach(() => vi.unstubAllEnvs());
 
 function backend(organizations: unknown[], me: (organizationId: string | null) => Response) {
+  // The start page of the active organization is the agenda.
+  agendaBackend();
   server.use(
     http.get(`${API}/api/v1/auth/session`, () => HttpResponse.json(authSession())),
     http.get(`${API}/api/v1/organizations`, () =>
@@ -66,7 +69,7 @@ test("con otra organización activa entra en ella en vez de la pantalla", async 
 
   await renderApp();
 
-  await screen.findByRole("heading", { name: /Hola/ });
+  await screen.findByRole("heading", { name: /^Agenda del / });
   expect(asked).toContain(ids.orgA);
   expect(screen.queryByRole("heading", HEADING)).toBeNull();
 });
@@ -81,7 +84,7 @@ test("si se suspende con la sesión abierta, la siguiente consulta lleva a la pa
     ),
   );
   const { app } = await renderApp();
-  await screen.findByRole("heading", { name: /Hola/ });
+  await screen.findByRole("heading", { name: /^Agenda del / });
   suspended = true;
 
   await app.router.navigate("/customers");

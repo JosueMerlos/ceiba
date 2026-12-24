@@ -52,11 +52,16 @@ describe("variaciones", () => {
   });
 
   it("sin citas en el periodo no hay ninguna variación, ni siquiera el primer periodo", () => {
-    const figures = summaryFigures({ attended: 0, bookings: 0, online_rate: null, no_show_rate: null });
+    const figures = summaryFigures({
+      attended: 0,
+      bookings: 0,
+      online_rate: null,
+      no_show_rate: null,
+    });
 
-    expect(deltas({ figures, comparison: comparison({ first_period: true, figures: null }) })).toEqual(
-      ["", "", "", ""],
-    );
+    expect(
+      deltas({ figures, comparison: comparison({ first_period: true, figures: null }) }),
+    ).toEqual(["", "", "", ""]);
   });
 
   it("el primer periodo con citas lo dice solo en la primera cifra", () => {
@@ -77,7 +82,11 @@ describe("variaciones", () => {
   });
 
   it("con base cero o porcentajes sin dato no inventa un porcentaje", () => {
-    const previous = summaryFigures({ attended: 0, no_show_rate: null, revenue: { amount_minor: 0, currency: "NIO" } });
+    const previous = summaryFigures({
+      attended: 0,
+      no_show_rate: null,
+      revenue: { amount_minor: 0, currency: "NIO" },
+    });
     const result = deltas({ comparison: comparison({ figures: previous }) });
 
     expect(result[0]).toBe("");

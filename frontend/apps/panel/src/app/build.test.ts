@@ -71,9 +71,9 @@ describe("build de producción del panel", () => {
   });
 
   it("el código de las páginas del módulo no está en el chunk de arranque", () => {
-    // `data-module="appointments"` is written only by the module's page.
-    expect(read(entry().file)).not.toContain("appointments-placeholder");
-    expect(read(manifest[MODULE_ENTRY]!.file)).toContain("appointments-placeholder");
+    // `data-module="appointments-summary"` is written only by the module's page.
+    expect(read(entry().file)).not.toContain("appointments-summary");
+    expect(read(manifest[MODULE_ENTRY]!.file)).toContain("appointments-summary");
   });
 
   it("el arranque solo lo importa dinámicamente (no con un import estático)", () => {

@@ -214,7 +214,9 @@ describe("periodo", () => {
     backend();
     await open();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Buenas noches, Julia" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Buenas noches, Julia" }),
+    ).toBeTruthy();
   });
 });
 

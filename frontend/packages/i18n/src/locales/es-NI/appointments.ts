@@ -273,6 +273,7 @@ export const appointments = {
       evening: "Buenas noches, {{name}}",
     },
     hello: "Hola, {{name}}",
+    loading: "Cargando el resumen",
     scopeAll: "{{company}} · todas las sucursales",
     scopeBranch: "{{company}} · {{branch}}",
     openAgenda: "Ir a la agenda",
@@ -287,6 +288,7 @@ export const appointments = {
       next: "Periodo siguiente",
     },
     figures: {
+      label: "Cifras del periodo",
       attended: "Citas atendidas",
       noShows: "Ausencias",
       online: "Reservas en línea",

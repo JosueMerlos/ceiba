@@ -1,9 +1,4 @@
-import {
-  formatMinor,
-  formatMonthHeading,
-  formatNumber,
-  type Translate,
-} from "@ceiba/i18n";
+import { formatMinor, formatMonthHeading, formatNumber, type Translate } from "@ceiba/i18n";
 import type { components } from "@ceiba/api-client";
 
 export type Summary = components["schemas"]["AppointmentsSummary"];
@@ -107,9 +102,7 @@ export function figureDeltas(summary: Summary, t: Translate): [string, string, s
     });
   };
   const name = previousName(summary);
-  const attendedAgainst = period.in_progress
-    ? t("summary.delta.toDate", { previous: name })
-    : name;
+  const attendedAgainst = period.in_progress ? t("summary.delta.toDate", { previous: name }) : name;
 
   return [
     change(figures.attended, before.attended, attendedAgainst),
