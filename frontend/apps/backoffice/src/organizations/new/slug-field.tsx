@@ -61,12 +61,12 @@ export function SlugField({
           {t("signUp.slugChecking")}
         </p>
       ) : null}
-      {check.failed ? (
+      {!error && check.failed ? (
         <p role="status" className="text-sm text-muted-foreground">
           {t("signUp.slugUnchecked")}
         </p>
       ) : null}
-      {answer?.available ? (
+      {!error && answer?.available ? (
         <p role="status" className="text-sm text-primary">
           {t("signUp.slugAvailable")}
         </p>

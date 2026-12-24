@@ -16,7 +16,7 @@ import {
   ToggleGroupItem,
 } from "@ceiba/ui";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { shortDate } from "./format";
 import { StatusChip } from "./status-chip";
 
@@ -31,6 +31,7 @@ export function OrganizationsPage() {
   const { t } = useTranslation(["backoffice", "common", "errors"]);
   // Search and filter live in the URL: going back from an organization keeps them.
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const q = params.get("q") ?? "";
   const estado = params.get("estado") ?? "";
   const [text, setText] = useState(q);
@@ -38,7 +39,8 @@ export function OrganizationsPage() {
   // The URL can change from outside, as with the sidebar link: the box follows it.
   if (seen !== q) {
     setSeen(q);
-    if (text.trim() !== q) setText(q);
+    // Its own write can land after more typing: only a change from elsewhere replaces the text.
+    if (!(state as { typed?: boolean } | null)?.typed) setText(q);
   }
   const list = usePlatformOrganizationsQuery({ q, status: FILTERS[estado] });
 
@@ -50,7 +52,7 @@ export function OrganizationsPage() {
         else next.delete(name);
         return next;
       },
-      { replace: true },
+      { replace: true, state: { typed: name === "q" } },
     );
 
   useEffect(() => {

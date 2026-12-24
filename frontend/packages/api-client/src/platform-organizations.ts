@@ -91,7 +91,12 @@ export function useCreateOrganizationMutation() {
         unwrap(client.POST("/api/v1/platform/organizations", { params: { header: CSRF }, body })),
       ),
     meta: { silent: true },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: organizations }),
+    // A rejection too: what the check said about the slug is stale either way.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: organizations }),
+        queryClient.invalidateQueries({ queryKey: ["platform", "slug"] }),
+      ]),
   });
 }
 

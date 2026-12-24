@@ -30,14 +30,17 @@ export function SupportDialog({
   onOpenChange(open: boolean): void;
 }) {
   const { t } = useTranslation("common");
+  // Closing mid-request would leave the access open and its tab blank: the form that handles both would be gone.
+  const [busy, setBusy] = useState(false);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
       <DialogContent closeLabel={t("close")}>
         {/* Mounted only while open: every opening starts clean, and the handoff link does not survive it. */}
         <SupportForm
           organizationId={organizationId}
           name={name}
+          onBusyChange={setBusy}
           onDone={() => onOpenChange(false)}
         />
       </DialogContent>
@@ -48,10 +51,12 @@ export function SupportDialog({
 function SupportForm({
   organizationId,
   name,
+  onBusyChange,
   onDone,
 }: {
   organizationId: string;
   name: string;
+  onBusyChange(busy: boolean): void;
   onDone(): void;
 }) {
   const { t } = useTranslation(["backoffice", "errors"]);
@@ -66,6 +71,7 @@ function SupportForm({
     // Opened inside the click: after the request answers, the browser would block it.
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
+    onBusyChange(true);
     enter.mutate(
       { reason: reason.trim(), duration_minutes: minutes },
       {
@@ -75,6 +81,7 @@ function SupportForm({
           onDone();
         },
         onError: () => tab?.close(),
+        onSettled: () => onBusyChange(false),
       },
     );
   };
@@ -154,7 +161,7 @@ function SupportForm({
         </div>
       ) : null}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" disabled={enter.isPending} onClick={onDone}>
           {t("backoffice:support.cancel")}
         </Button>
         <Button type="submit" loading={enter.isPending} disabled={!!blockedUrl}>

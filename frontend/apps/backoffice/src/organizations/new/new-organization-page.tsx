@@ -118,7 +118,8 @@ function SignUp({ onAnother }: { onAnother(): void }) {
     }
     if (step === "review") return send();
     // Without an answer the operator goes on: the creation itself rejects a taken slug.
-    if (step === "company" && !slugCheck.answer?.available && !slugCheck.failed) return;
+    if (step === "company" && (errors.slug || (!slugCheck.answer?.available && !slugCheck.failed)))
+      return;
     goTo(STEPS[STEPS.indexOf(step) + 1]!);
   };
 
