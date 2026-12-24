@@ -1,5 +1,7 @@
 require "rails_helper"
 
+# rubocop:disable RSpec/MultipleMemoizedHelpers -- every example needs the operator, the organization and the support session.
+
 # In support mode a customer's phone and email leave masked, from every endpoint of the panel.
 RSpec.describe "Clientes enmascarados en soporte" do
   before { travel_to(Time.utc(2026, 1, 15, 12, 0, 10)) }
@@ -8,7 +10,7 @@ RSpec.describe "Clientes enmascarados en soporte" do
   let!(:csrf) { sign_in_staff(staff) }
   let(:setup) { new_support_organization }
   let(:organization) { setup[:organization] }
-  let(:base) { "/api/v1/organizations/#{organization.id}/companies/#{setup[:company].id}/customers" }
+  let(:base) { "/api/v1/organizations/#{organization.id}/companies/#{setup[:company].id}/branches/#{setup[:branch].id}/customers" }
   let!(:customer) { create_in(organization, :customer, company: setup[:company], phone_e164: "+50588772210", email: "mariela@correo.com") }
   let!(:short) { create_in(organization, :customer, company: setup[:company], phone_e164: "+50588770001", email: "a@b.co") }
   let(:support) { enter_support(self, csrf, organization.id) }
@@ -41,14 +43,13 @@ RSpec.describe "Clientes enmascarados en soporte" do
     expect(data["email"]).to be_nil
   end
 
-  it "un usuario del negocio los ve completos" do
-    member = sign_in(browser: browser = open_session)
-    with_tenant(organization) do
-      Access::GrantRole.call(user: Identity::Principal::User.new(id: member.user.id, email: member.user.email, full_name: member.user.full_name),
-                             role_key: "org_owner", organization:)
-    end
+  it "la recepción del negocio los ve completos" do
+    world = build_access_world
+    owner = create_in(world.organization, :customer, company: world.company_a, phone_e164: "+50588772210")
+    browser = open_session
+    sign_in(user_with_role("receptionist", world, branch: world.branch_a1), browser:)
 
-    browser.get "#{base}/#{customer.id}"
+    browser.get "/api/v1/organizations/#{world.organization.id}/companies/#{world.company_a.id}/branches/#{world.branch_a1.id}/customers/#{owner.id}"
 
     expect(browser.response.parsed_body.dig("data", "phone_e164")).to eq("+50588772210")
   end
@@ -72,3 +73,4 @@ RSpec.describe "Clientes enmascarados en soporte" do
     expect(leaked).to eq([])
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers

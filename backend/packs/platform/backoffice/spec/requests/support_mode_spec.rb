@@ -1,5 +1,7 @@
 require "rails_helper"
 
+# rubocop:disable RSpec/MultipleMemoizedHelpers -- every example needs the operator, the organization and the support session.
+
 # The panel in support mode: read-only, only with the grant's cookie and header, and every read on record.
 RSpec.describe "Panel en modo soporte" do
   before { travel_to(Time.utc(2026, 1, 15, 12, 0, 10)) }
@@ -9,7 +11,7 @@ RSpec.describe "Panel en modo soporte" do
   let(:setup) { new_support_organization }
   let(:organization) { setup[:organization] }
   let(:company) { setup[:company] }
-  let(:customers_path) { "/api/v1/organizations/#{organization.id}/companies/#{company.id}/customers" }
+  let(:customers_path) { "/api/v1/organizations/#{organization.id}/companies/#{company.id}/branches/#{setup[:branch].id}/customers" }
   let(:support) { enter_support(self, csrf, organization.id) }
   let!(:customer) { create_in(organization, :customer, company:) }
 
@@ -25,7 +27,7 @@ RSpec.describe "Panel en modo soporte" do
     expect(support.browser.response).to have_http_status(:ok)
     event = platform_audit("support.viewed").sole
     expect(event).to include("staff_id" => staff.id, "grant_id" => support.grant_id, "organization_id" => organization.id, "request_id" => be_present)
-    expect(event["metadata"]["route"]).to eq("/api/v1/organizations/:organization_id/companies/:company_id/customers")
+    expect(event["metadata"]["route"]).to eq("/api/v1/organizations/:organization_id/companies/:company_id/branches/:branch_id/customers")
   end
 
   it "sin grant, la sesión del back-office no abre el panel" do
@@ -37,12 +39,14 @@ RSpec.describe "Panel en modo soporte" do
 
   %i[post put patch delete].each do |verb|
     it "#{verb.upcase} responde support_read_only, con o sin CSRF, y ninguna fila cambia", :aggregate_failures do
-      path = verb == :post ? customers_path : "#{customers_path}/#{customer.id}"
+      # Customers have no PUT route: a service override does.
+      override = "/api/v1/organizations/#{organization.id}/companies/#{company.id}/appointments/branches/#{setup[:branch].id}/services/#{SecureRandom.uuid_v7}/override"
+      path = { post: customers_path, put: override }.fetch(verb, "#{customers_path}/#{customer.id}")
       before = with_tenant(organization) { ::Customers::Customer.pluck(:id, :updated_at) }
 
       [ false, true ].each do |with_csrf|
         support.browser.public_send(verb, path, params: { full_name: "Otro", phone_e164: "+50577776666" }, headers: support.headers(csrf: with_csrf), as: :json)
-        expect(answer).to eq([ 403, "platform.support_read_only" ]) unless support.browser.response.status == 404 && verb == :delete
+        expect(answer).to eq([ 403, "platform.support_read_only" ])
       end
 
       expect(with_tenant(organization) { ::Customers::Customer.pluck(:id, :updated_at) }).to eq(before)
@@ -155,3 +159,4 @@ RSpec.describe "Panel en modo soporte" do
     expect(support.browser.response.body).not_to include(customer.full_name)
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers

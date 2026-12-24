@@ -1,5 +1,7 @@
 require "rails_helper"
 
+# rubocop:disable RSpec/MultipleMemoizedHelpers -- every example needs the operator, the organization and the support session.
+
 # «Mostrar»: the only way an operator sees a customer's phone or email, and it is on record.
 RSpec.describe "Revelar un contacto en soporte" do
   before { travel_to(Time.utc(2026, 1, 15, 12, 0, 10)) }
@@ -60,3 +62,4 @@ RSpec.describe "Revelar un contacto en soporte" do
     expect(support.browser.response.body).not_to include("88772210")
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers

@@ -12,7 +12,7 @@ RSpec.describe "Sesión de soporte" do
 
   def body_of(browser) = [ browser.response.status, browser.response.parsed_body.except("request_id", "instance") ]
 
-  it "canjea el código por una cookie de soporte sin sesión previa" do
+  it "canjea el código por una cookie de soporte sin sesión previa", :aggregate_failures do
     redeem(browser, handoff_token(self, csrf, grant_id))
 
     expect(browser.response).to have_http_status(:created)

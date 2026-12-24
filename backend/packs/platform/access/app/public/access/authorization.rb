@@ -89,7 +89,7 @@ module Access
       # path_parameters comes solely from the router.
       route = request.path_parameters
       organization_id = route[route_context_params.fetch(:organization)]
-      return yield unless principal.is_a?(Principal::User) && organization_id.present?
+      return yield unless (principal.is_a?(Principal::User) || principal.is_a?(Principal::StaffSupport)) && organization_id.present?
 
       RouteContextResolver.call(
         principal:, organization_id:,

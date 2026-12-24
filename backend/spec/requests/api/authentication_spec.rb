@@ -22,6 +22,7 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
       "GET /api/storage/representations/proxy/:signed_blob_id/:variation_key/*filename" => "variantes de imagen de la marca ya procesadas: públicas por diseño (las ve la página de reserva); URL firmada, nunca procesa ni escribe, y es la única ruta de archivos",
       "GET /api/webhooks/whatsapp" => "verificación de la suscripción de Meta: anónima por diseño, solo devuelve el desafío con el verify token correcto",
       "POST /api/webhooks/whatsapp" => "webhook de Meta: anónimo por diseño, exige la firma HMAC del cuerpo con el app secret (401 sin ella) y la limita Rack::Attack (regla 7)",
+      "POST /api/v1/support/session" => "canje del código de traspaso de soporte (un solo uso, 60 s): es la entrada al modo soporte; protegido por Origin",
       "POST /api/v1/auth/login" => "es la puerta de entrada: aún no hay sesión; protegido por Origin y, en M0.13, por rate limit",
       "POST /api/v1/platform/auth/login" => "puerta de entrada del operador, solo en el host del back-office: protegido por Origin y por rate limit",
       # Rswag mounts TWO engines at /api/docs (UI and contract) and their subroutes (/api/docs/v1.yaml, assets) do not

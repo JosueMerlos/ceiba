@@ -7,6 +7,10 @@ RSpec.describe "Autorización obligatoria por defecto (allowlist de skip_authori
   # "Controller#action" => why it does not authorize a resource. Adding an entry is a security decision: reviewed in the PR.
   let(:allowlist) do
     {
+      "Api::V1::Backoffice::SupportSessionsController#create" => "canjea el código de traspaso: aún no hay sesión; no toca recursos de la organización",
+      "Api::V1::Backoffice::SupportSessionsController#show" => "describe la propia sesión de soporte",
+      "Api::V1::Backoffice::SupportSessionsController#destroy" => "cierra la propia sesión de soporte y su grant",
+      "Api::V1::Backoffice::SupportContactsController#create" => "la autorización es el grant de soporte: el controlador comprueba platform.customer.read con su principal",
       "Api::V1::Identity::SessionsController#create" => "login: aún no hay principal ni recurso de una organización",
       "Api::V1::Identity::SessionsController#show" => "devuelve la propia sesión del principal autenticado",
       "Api::V1::Identity::SessionsController#destroy" => "revoca la propia sesión",

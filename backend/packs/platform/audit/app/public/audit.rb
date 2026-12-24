@@ -20,6 +20,11 @@ module Audit
     Event.where(action: "organization.provisioned", actor_type: "platform_staff").order(:created_at).pick(:actor_id)
   end
 
+  # { grant_id => distinct routes the support sessions of that grant read }.
+  def self.support_screens_by_grant(grant_ids)
+    PlatformEvent.where(grant_id: grant_ids, action: "support.viewed").group(:grant_id).count(Arel.sql("DISTINCT metadata->>'route'"))
+  end
+
   # Records an identity event (login, logout, revocation) in `auth_audit_events`. These events have NO organization
   # (users and sessions are global; a failed login with an unknown email belongs to none), so they go to a separate
   # global table and need no tenancy context.

@@ -1,7 +1,9 @@
 require "rails_helper"
 
+# rubocop:disable RSpec/MultipleMemoizedHelpers -- every example needs the operator, the organization and the support session.
+
 # The operator's organizations: list, detail, guided signup, modules and suspension.
-RSpec.describe "Organizaciones del back-office" do # rubocop:disable RSpec/MultipleMemoizedHelpers
+RSpec.describe "Organizaciones del back-office" do
   before { travel_to(Time.utc(2026, 1, 15, 12, 0, 10)) }
 
   let(:staff) { create(:platform_staff, :enrolled, full_name: "Ada Operadora") }
@@ -262,3 +264,4 @@ RSpec.describe "Organizaciones del back-office" do # rubocop:disable RSpec/Multi
     end
   end
 end
+# rubocop:enable RSpec/MultipleMemoizedHelpers

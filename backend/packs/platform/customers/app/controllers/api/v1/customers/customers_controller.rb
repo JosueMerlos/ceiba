@@ -16,7 +16,12 @@ module Api
         def index
           authorize company_customers, :index?, policy_class: ::Customers::CustomerPolicy
           customers = policy_scope(company_customers.active, policy_scope_class: ::Customers::CustomerPolicy::Scope)
-          customers = customers.with_phone(text_param(:phone)) if text_param(:phone)
+          if text_param(:phone)
+            # An exact-match search would confirm a whole number without leaving it on record.
+            raise ActionController::BadRequest, "En modo soporte no se puede buscar por teléfono" if Current.principal.masks_pii?
+
+            customers = customers.with_phone(text_param(:phone))
+          end
           customers = customers.name_prefix(text_param(:name_prefix)) if text_param(:name_prefix)
           render_page(customers, serializer: ::Customers::CustomerSerializer)
         end

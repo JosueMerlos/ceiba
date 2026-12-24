@@ -29,6 +29,7 @@ Rails.application.routes.draw do
       draw(:notifications)
       draw(:imports)
       draw(:appointments)
+      draw(:backoffice_support)
     end
 
     # Public API v1: anonymous, by company slug. Each pack contributes its controllers under Api::Public::V1::<Pack>.

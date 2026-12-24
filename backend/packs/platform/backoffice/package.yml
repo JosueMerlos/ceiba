@@ -16,3 +16,5 @@ dependencies:
   - "packs/platform/tenancy"
   # Turning a company's modules on and off.
   - "packs/platform/modules"
+  # «Mostrar» in support mode reads one customer's contact data.
+  - "packs/platform/customers"

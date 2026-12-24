@@ -21,7 +21,7 @@ RSpec.describe Access::Principal::StaffSupport do
 
     keys = with_tenant(organization) { principal.activate!(organization.id).permission_keys_in(company_id: company.id) }
 
-    expected = Access.permission_keys.select { it.split(".").last == "read" }.sort
+    expected = Access.permission_keys.select { it.split(".").last == "read" && !it.start_with?("sample") }.sort
     expect(keys).to eq(expected)
   end
 
@@ -41,11 +41,21 @@ RSpec.describe Access::Principal::StaffSupport do
     expect { Access.with_context(principal:, organization_id: other.id) { nil } }.to raise_error(ActiveRecord::RecordNotFound)
   end
 
-  it "Access.with_context abre SIEMPRE en solo lectura: PostgreSQL rechaza la escritura" do
-    modes = Access.with_context(principal:, organization_id: organization.id) do
-      ApplicationRecord.connection.select_value("SHOW transaction_read_only")
-    end
+  # No transactional fixtures: the context only sets READ ONLY on a real outermost transaction.
+  describe "contexto de solo lectura" do
+    self.use_transactional_tests = false
 
-    expect(modes).to eq("on")
+    let!(:organization) { Tenancy::Organization.create!(name: "Soporte") }
+    let(:principal) { described_class.new(id: SecureRandom.uuid_v7, email: "op@ceiba.test", full_name: "Operadora", organization_id: organization.id, grant_id: SecureRandom.uuid_v7) }
+
+    after { Tenancy::Organization.where(id: organization.id).delete_all }
+
+    it "Access.with_context abre en solo lectura sin pedirlo: PostgreSQL rechaza la escritura" do
+      mode = Access.with_context(principal:, organization_id: organization.id) do
+        ApplicationRecord.connection.select_value("SHOW transaction_read_only")
+      end
+
+      expect(mode).to eq("on")
+    end
   end
 end

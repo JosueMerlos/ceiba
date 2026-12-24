@@ -18,3 +18,8 @@ scope path: "organizations/:organization_id" do
   post "suspension", to: "backoffice/suspensions#create"
   delete "suspension", to: "backoffice/suspensions#destroy"
 end
+
+get "organizations/:organization_id/support_grants", to: "backoffice/support_grants#index"
+post "organizations/:organization_id/support_grants", to: "backoffice/support_grants#create"
+delete "support_grants/:id", to: "backoffice/support_grants#destroy"
+post "support_grants/:id/handoff", to: "backoffice/support_grants#handoff"
