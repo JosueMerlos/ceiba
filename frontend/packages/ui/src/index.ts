@@ -1,7 +1,10 @@
 export { cn } from "./lib/cn";
+export { initials } from "./lib/initials";
 export { Button, buttonVariants } from "./components/button";
 export type { ButtonProps } from "./components/button";
 export { CeibaMark } from "./components/ceiba-mark";
+export { CodeInput } from "./components/code-input";
+export type { CodeInputHandle, CodeInputProps } from "./components/code-input";
 export { ActionDialog, ConfirmDialog } from "./components/alert-dialog";
 export type { ActionDialogProps, ConfirmDialogProps } from "./components/alert-dialog";
 export { ColorField } from "./components/color-field";

@@ -57,6 +57,13 @@ module NetworkTrust
 
     module_function
 
+    # Without app origins nothing is restricted (their mutations already fail closed).
+    def for_surfaces(app_origins:, backoffice_origin:)
+      return [] if app_origins.empty?
+
+      from_origins(app_origins + [ backoffice_origin ].compact)
+    end
+
     def from_origins(origins)
       origins.map { |origin| URI.parse(origin).then { |uri| uri.port == uri.default_port ? uri.host : "#{uri.host}:#{uri.port}" } }
     end

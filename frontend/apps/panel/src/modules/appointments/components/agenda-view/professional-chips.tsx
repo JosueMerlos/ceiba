@@ -1,7 +1,6 @@
 import { useTranslation } from "@ceiba/i18n";
-import { cn } from "@ceiba/ui";
+import { cn, initials } from "@ceiba/ui";
 import { useMemo } from "react";
-import { initials } from "../../../../platform/shell/initials";
 import type { AgendaViewEvent, AgendaViewResource } from "./types";
 
 /** The id of the «everyone» chip. */

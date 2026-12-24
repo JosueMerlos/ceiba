@@ -15,4 +15,23 @@ RSpec.describe SecurityHeaders do
 
     expect(headers["X-Frame-Options"]).to eq("DENY")
   end
+
+  # Sidekiq Web and Flipper UI send their own policy, with nonces.
+  it "en /sidekiq y /flipper conserva la CSP de la herramienta y le añade frame-ancestors, en una sola cabecera" do
+    tool = ->(_env) { [ 200, { "content-security-policy" => "default-src 'self';" }, [ "ok" ] ] }
+
+    %w[/sidekiq /flipper/features].each do |path|
+      _status, headers, = described_class.new(tool, hsts: false).call(Rack::MockRequest.env_for(path))
+
+      expect(headers.select { |name, _| name.casecmp?("content-security-policy") }.values).to eq([ "default-src 'self'; frame-ancestors 'none'" ])
+    end
+  end
+
+  it "fuera de esas rutas pisa la CSP de la aplicación" do
+    lax = ->(_env) { [ 200, { "Content-Security-Policy" => "default-src *" }, [ "ok" ] ] }
+
+    _status, headers, = described_class.new(lax, hsts: false).call(Rack::MockRequest.env_for("/sidekiqx"))
+
+    expect(headers["Content-Security-Policy"]).to eq("frame-ancestors 'none'")
+  end
 end

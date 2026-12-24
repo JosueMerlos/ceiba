@@ -19,7 +19,10 @@ module TenantIsolation
 
   # table => reason. Tables with organization_id that are NOT tenant tables (no tenant_isolation policy): the same exemption,
   # with the same reason, as in the tenant-table guard.
-  GLOBAL_TABLES = { "whatsapp_message_routes" => "enrutamiento global del webhook de WhatsApp: se lee antes de conocer el tenant" }.freeze
+  GLOBAL_TABLES = {
+    "whatsapp_message_routes" => "enrutamiento global del webhook de WhatsApp: se lee antes de conocer el tenant",
+    "platform_audit_events" => "auditoría global del operador: organization_id dice sobre qué organización actuó, no a quién pertenece la fila"
+  }.freeze
 
   class MissingFactory < StandardError; end
 

@@ -41,6 +41,7 @@ x-frontend: &frontend
     - frontend_node_modules:/app/frontend/node_modules
     - panel_node_modules:/app/frontend/apps/panel/node_modules
     - booking_node_modules:/app/frontend/apps/booking/node_modules
+    - backoffice_node_modules:/app/frontend/apps/backoffice/node_modules
     - config_node_modules:/app/frontend/packages/config/node_modules
     - api_client_node_modules:/app/frontend/packages/api-client/node_modules
     - ui_node_modules:/app/frontend/packages/ui/node_modules
@@ -133,6 +134,20 @@ services:
       retries: 30
       start_period: 60s
 
+  backoffice:
+    <<: *frontend
+    working_dir: /app/frontend/apps/backoffice
+    command: ["pnpm", "dev"]
+    depends_on:
+      # panel installs the workspace dependencies; the back-office waits for it
+      panel: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5175/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+
   # Playwright E2E. Profile "e2e": not started by `make up`; run it with `bin/ci e2e` or `make e2e`.
   # Shares the proxy network (network_mode) to reach http://localhost:8080 like a real browser, so Host and Origin match
   # the dev environment and Rails `config.hosts` needs no change.
@@ -150,6 +165,7 @@ services:
       proxy: { condition: service_healthy }
     environment:
       PLAYWRIGHT_BASE_URL: http://localhost:${PROXY_PORT:-8080}
+      PLAYWRIGHT_BACKOFFICE_URL: http://admin.localhost:${PROXY_PORT:-8080}
       E2E_PASSWORD: ${E2E_PASSWORD:-ceiba-demo-2026}
       E2E_RETRIES: ${E2E_RETRIES:-0}
       # Evidence root inside the container; the host folder is mounted below.
@@ -175,6 +191,8 @@ services:
       retries: 10
 
   proxy:
+    # Node inside the e2e container (it shares this network) does not resolve *.localhost on its own.
+    extra_hosts: ["admin.localhost:127.0.0.1"]
     image: caddy:2.11.9-alpine
     ports:
       # Caddy listens on the SAME port that is published (PROXY_PORT), so the browser's Host and Origin, and the E2E
@@ -188,6 +206,7 @@ services:
       api: { condition: service_healthy }
       panel: { condition: service_healthy }
       booking: { condition: service_healthy }
+      backoffice: { condition: service_healthy }
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:$${PROXY_PORT}/__proxy/health"]
       interval: 5s
@@ -201,6 +220,7 @@ volumes:
   frontend_node_modules:
   panel_node_modules:
   booking_node_modules:
+  backoffice_node_modules:
   config_node_modules:
   api_client_node_modules:
   ui_node_modules:

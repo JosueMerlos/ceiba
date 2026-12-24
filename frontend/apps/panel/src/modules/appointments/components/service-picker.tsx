@@ -1,9 +1,9 @@
+import { describeError } from "@ceiba/api-client";
 import { formatMinor, formatDuration, useTranslation } from "@ceiba/i18n";
 import { Button, Checkbox, cn, Input } from "@ceiba/ui";
 import { ChevronRight, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import type { Service } from "../api/catalog";
-import { describeError } from "../../../platform/errors/global-errors";
 import { FormAlert } from "./form-alert";
 
 interface ServicePickerProps {

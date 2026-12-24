@@ -1,5 +1,5 @@
 import { dateBlock, formatDate, formatSinceMonth, formatTime, useTranslation } from "@ceiba/i18n";
-import { Badge, Button, buttonVariants, LoadingState, toast } from "@ceiba/ui";
+import { Badge, Button, buttonVariants, LoadingState, toast, initials } from "@ceiba/ui";
 import { ChevronLeft, Pencil, Phone, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
@@ -7,7 +7,6 @@ import { ContextBranchGate } from "../context/context-branch-gate";
 import { ForbiddenPage, NotFoundPage } from "../errors/status-pages";
 import { useMe } from "../me/me-provider";
 import { useCan } from "../permissions/can";
-import { initials } from "../shell/initials";
 import {
   useCustomerConsents,
   useCustomerQuery,

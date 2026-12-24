@@ -66,7 +66,7 @@ qa-ui: ## Smokes de UI QA del hito (frontend/e2e/harness); SPEC=m2.04-branding.s
 smoke: ## Verifica el entorno de punta a punta a través del proxy
 	./infra/scripts/smoke.sh
 
-hmr-check: ## Edita un componente y verifica el HMR a través del proxy (panel y booking)
+hmr-check: ## Edita un componente y verifica el HMR a través del proxy (panel, booking y back-office)
 	./infra/scripts/hmr-check.sh
 
 ci: ## Corre en Docker los mismos pasos que CI (make ci s="backend-test" para una etapa)

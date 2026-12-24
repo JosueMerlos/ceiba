@@ -69,6 +69,31 @@ RSpec.describe RuboCop::Cop::Ceiba::PackNamespace, :config do
       RUBY
     end
 
+    it "acepta Api::Platform::Pack en los controladores (la superficie del operador)" do
+      expect_no_offenses(<<~RUBY, "packs/platform/backoffice/app/controllers/api/platform/backoffice/sessions_controller.rb")
+        module Api
+          module Platform
+            module Backoffice
+              class SessionsController < ApplicationController; end
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "rechaza Api::Platform con el namespace de otro pack" do
+      expect_offense(<<~RUBY, "packs/platform/backoffice/app/controllers/api/platform/identity/probes_controller.rb")
+        module Api
+          module Platform
+            module Identity
+                   ^^^^^^^^ El namespace debe empezar por `Backoffice` (pack packs/platform/backoffice).
+              class ProbesController < ApplicationController; end
+            end
+          end
+        end
+      RUBY
+    end
+
     it "rechaza Api::Public::V1::Pack fuera de los controladores" do
       expect_offense(<<~RUBY, "packs/modules/appointments/app/models/api/public/v1/appointments/booking.rb")
         module Api

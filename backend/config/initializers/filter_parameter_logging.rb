@@ -7,8 +7,8 @@ Rails.application.config.filter_parameters += [
   :passw, :secret, :token, :_key, :crypt, :salt, :certificate, :ssn, :cvv, :cvc,
   # Password (Spanish included: "contraseña" and "contrasena")
   :contrase,
-  # Second factor
-  :otp,
+  # Second factor (:secret above covers secret_key)
+  :otp, :backup_code, :qr_svg,
   # Email
   :email, :correo,
   # Phone

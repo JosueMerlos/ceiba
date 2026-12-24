@@ -9,8 +9,8 @@ module RuboCop
       # Zeitwerk already requires the file path to match the constant; this cop requires the constant to start with the
       # pack the file belongs to, so a file cannot "sneak" into another pack's namespace or sit without one.
       #
-      # Controllers may hang from `Api::V1::<Pack>` (routes under /api/v1) or `Api::Public::V1::<Pack>` (the anonymous
-      # surface under /api/public/v1).
+      # Controllers may hang from `Api::V1::<Pack>` (routes under /api/v1), `Api::Public::V1::<Pack>` (the anonymous
+      # surface under /api/public/v1) or `Api::Platform::<Pack>` (the operator's surface under /api/v1/platform).
       #
       # @example
       #   # bad (packs/modules/appointments/app/models/appointments/booking.rb)
@@ -22,7 +22,7 @@ module RuboCop
       #   end
       class PackNamespace < Base
         # Controllers may also live under the API namespaces; each is followed by the pack's own.
-        API_PREFIXES = %w[Api::V1 Api::Public::V1].freeze
+        API_PREFIXES = %w[Api::V1 Api::Public::V1 Api::Platform].freeze
         PACK_PATH = %r{\A(?<root>.*?packs/[^/]+/(?<name>[^/]+))/app/(?<kind>[^/]+)/}
 
         def on_new_investigation
@@ -52,7 +52,7 @@ module RuboCop
 
         # Walks ALL definitions. Each is resolved against its enclosing namespace (`::X` is absolute) and must end up
         # inside the pack; the only outsiders admitted are modules on the way to it (`Api`, `Api::V1`,
-        # `Api::Public`, `Api::Public::V1` for controllers).
+        # `Api::Public`, `Api::Public::V1`, `Api::Platform` for controllers).
         def check_definitions(nodes, parent)
           nodes.each do |node|
             next unless node.is_a?(RuboCop::AST::Node)

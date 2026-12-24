@@ -1,11 +1,10 @@
 import { formatDayMonth, useTranslation } from "@ceiba/i18n";
-import { Button, LoadingState } from "@ceiba/ui";
+import { Button, LoadingState, initials } from "@ceiba/ui";
 import { Plus, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useCustomerStats } from "../../../../../platform/customers/api";
 import { formatPhone } from "../../../../../platform/customers/lib";
 import { useCan } from "../../../../../platform/permissions/can";
-import { initials } from "../../../../../platform/shell/initials";
 import { useCustomerSearch } from "../../../api/agenda-customers";
 import { useAgendaPermissions } from "../../../lib/agenda-permissions";
 import type { PickedCustomer } from "../../../lib/use-new-appointment";

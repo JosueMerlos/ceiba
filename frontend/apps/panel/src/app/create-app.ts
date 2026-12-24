@@ -1,8 +1,12 @@
-import { createApiClient, createCsrfStore } from "@ceiba/api-client";
+import {
+  createApiClient,
+  createCsrfStore,
+  describeError,
+  createQueryClient,
+} from "@ceiba/api-client";
 import { createI18n, type CreateI18nOptions } from "@ceiba/i18n";
 import type { RouteObject } from "react-router";
 import { toast } from "@ceiba/ui";
-import { describeError, createQueryClient } from "../platform/errors/global-errors";
 import { loginPathFor } from "../platform/auth/return-path";
 import { createAppRouter, type History } from "./router";
 

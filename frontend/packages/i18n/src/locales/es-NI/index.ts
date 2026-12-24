@@ -1,5 +1,6 @@
 import { appointments } from "./appointments";
 import { auth } from "./auth";
+import { backoffice } from "./backoffice";
 import { booking } from "./booking";
 import { branding } from "./branding";
 import { common } from "./common";
@@ -14,6 +15,7 @@ export const esNI = {
   shell,
   errors,
   appointments,
+  backoffice,
   booking,
   branding,
   customers,

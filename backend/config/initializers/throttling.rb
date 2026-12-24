@@ -3,12 +3,15 @@
 #   catch-all per IP                       600 / 5 min   (the /api/health and /api/ready probes do not count)
 #   login per IP                             5 / 15 min
 #   login per normalized email              10 / 15 min  (the key is a SHA-256 digest, never the email)
+#   operator login per IP / per email        5 and 10 / 15 min (own counters)
+#   operator second factor per IP           10 / 15 min  (also 10 per operator, counted by the controller)
 #   public booking page and availability   60 / 1 min    per IP + slug (the slug is lowercased and the path decoded: variants share the counter)
 #   public booking (POST) per IP + slug     5 / 10 min   (every POST counts, 422s and replays too: the page validates before sending)
 #   signed-link changes per IP + slug     10 / 10 min   (cancel, reschedule, reminders and availability; viewing does not count)
 #   branding files (/api/storage) per IP  300 / 1 min
 #   WhatsApp webhook per IP                600 / 1 min   (outside the catch-all and the 404 ban: Meta's bursts)
-#   404/405 on a NONEXISTENT ROUTE          10 / 5 min -> 1 h block (business 404s do not count)
+#   404/405 on a NONEXISTENT ROUTE          10 / 5 min -> 1 h block (business 404s and Sidekiq/Flipper on the
+#                                           back-office host do not count)
 #   login with a body > 4 KB                413 (closes the padding that would dodge the per-email rule)
 #   The per-IP key groups IPv6 by /64.
 #
@@ -52,6 +55,18 @@ end
 
 Rack::Attack.throttle("login/email", limit: ->(_request) { RateLimiting.limit(:login_email) }, period: RateLimiting.period(:login_email)) do |request|
   RateLimiting.login_email_digest(request)
+end
+
+Rack::Attack.throttle("platform-login/ip", limit: ->(_request) { RateLimiting.limit(:platform_login_ip) }, period: RateLimiting.period(:platform_login_ip)) do |request|
+  RateLimiting.client_key(request) if RateLimiting.platform_login?(request)
+end
+
+Rack::Attack.throttle("platform-login/email", limit: ->(_request) { RateLimiting.limit(:platform_login_email) }, period: RateLimiting.period(:platform_login_email)) do |request|
+  RateLimiting.platform_login_email_digest(request)
+end
+
+Rack::Attack.throttle("platform-mfa/ip", limit: ->(_request) { RateLimiting.limit(:platform_mfa_ip) }, period: RateLimiting.period(:platform_mfa_ip)) do |request|
+  RateLimiting.client_key(request) if RateLimiting.platform_mfa?(request)
 end
 
 Rack::Attack.throttle("public-availability/ip-slug", limit: ->(_request) { RateLimiting.limit(:public_availability) }, period: RateLimiting.period(:public_availability)) do |request|

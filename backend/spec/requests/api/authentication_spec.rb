@@ -23,6 +23,7 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
       "GET /api/webhooks/whatsapp" => "verificación de la suscripción de Meta: anónima por diseño, solo devuelve el desafío con el verify token correcto",
       "POST /api/webhooks/whatsapp" => "webhook de Meta: anónimo por diseño, exige la firma HMAC del cuerpo con el app secret (401 sin ella) y la limita Rack::Attack (regla 7)",
       "POST /api/v1/auth/login" => "es la puerta de entrada: aún no hay sesión; protegido por Origin y, en M0.13, por rate limit",
+      "POST /api/v1/platform/auth/login" => "puerta de entrada del operador, solo en el host del back-office: protegido por Origin y por rate limit",
       # Rswag mounts TWO engines at /api/docs (UI and contract) and their subroutes (/api/docs/v1.yaml, assets) do not
       # appear in the app's route table, so this spec does not walk them: public by design and only present where
       # Api::Docs.enabled? (development, test, staging); in production the route does not exist.
@@ -36,12 +37,28 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
     end
   end
 
+  # Rack apps mounted for operators: no controller to inherit from.
+  let(:operator_mounts) { [ "/sidekiq", "/flipper" ] }
+
+  # Operator routes, told apart by what their controller inherits, not by their path.
+  let(:platform_routes) do
+    Rails.application.routes.routes.filter_map do |route|
+      klass = "#{route.defaults[:controller].to_s.camelize}Controller".safe_constantize
+      next unless klass && klass < Api::Platform::BaseController
+
+      { verb: route.verb.presence || "GET", path: route.path.spec.to_s.sub("(.:format)", ""), klass:, action: route.defaults[:action] }
+    end
+  end
+
   def concrete(path) = path.gsub(%r{/[:*]\w+}, "/0198f0a0-0000-7000-8000-000000000000")
 
   def label(route) = "#{route[:verb]} #{route[:path]}"
 
   it "todas las rutas, salvo la allowlist, responden 401 sin sesión" do
-    protected_routes = routes.reject { |route| public_routes.key?(label(route)) }
+    platform = platform_routes.map { |route| label(route) }
+    protected_routes = routes.reject do |route|
+      public_routes.key?(label(route)) || platform.include?(label(route)) || operator_mounts.include?(route[:path])
+    end
     expect(protected_routes).not_to be_empty
 
     offenders = protected_routes.filter_map do |route|
@@ -50,6 +67,58 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
     end
 
     expect(offenders).to be_empty
+  end
+
+  # The operator's surface never says 401: without a session it does not exist. A plain 404 is not enough, since a
+  # missing record also answers 404.
+  describe "superficie del operador" do
+    def offenders(routes)
+      routes.filter_map do |route|
+        host!(StaffAuthenticationHelpers::HOST)
+        process(route[:verb].downcase, concrete(route[:path]))
+        "#{label(route)} -> #{response.status} #{response.parsed_body['code']}" unless
+          [ response.status, response.parsed_body["code"] ] == [ 404, "route.not_found" ]
+      end
+    end
+
+    def protected_platform_routes = platform_routes.reject { |route| public_routes.key?(label(route)) }
+
+    it "todas sus rutas, salvo la allowlist, responden el 404 uniforme sin sesión" do
+      expect(protected_platform_routes).not_to be_empty
+      expect(offenders(protected_platform_routes)).to be_empty
+    end
+
+    it "Sidekiq y Flipper están montados y sin sesión no existen" do
+      expect(routes.map { _1[:path] }).to include(*operator_mounts)
+
+      statuses = operator_mounts.map do |path|
+        host!(StaffAuthenticationHelpers::HOST)
+        get path
+        response.status
+      end
+
+      expect(statuses).to eq([ 404, 404 ])
+    end
+
+    it "las acciones que piden menos que una sesión completa o responden 403 son EXACTAMENTE estas" do
+      declared = platform_routes.map { _1[:klass] }.uniq.flat_map do |klass|
+        klass.platform_auth_endpoints.map { |action, session| [ "#{klass.controller_path}##{action}", session ] }
+      end
+
+      expect(declared.to_h).to eq(
+        "api/platform/backoffice/sessions#create" => :none, "api/platform/backoffice/sessions#destroy" => :full,
+        "api/platform/backoffice/sessions#show" => :full,
+        "api/platform/backoffice/mfa#create" => :pending, "api/platform/backoffice/mfa_enrollments#create" => :pending,
+        "api/platform/backoffice/mfa_enrollments#confirm" => :pending
+      )
+    end
+
+    it "con una sesión pendiente solo responden las que la declaran" do
+      start_staff_sign_in(create(:platform_staff, :enrolled))
+      closed = protected_platform_routes.reject { _1[:klass].platform_auth_endpoints[_1[:action]] == :pending }
+
+      expect(offenders(closed)).to be_empty
+    end
   end
 
   it "ninguna ruta de ActiveStorage escribe (serían subidas sin sesión): solo existe el GET del proxy de representaciones, bajo /api/storage" do

@@ -603,6 +603,75 @@ CREATE TABLE public.permissions (
 
 
 --
+-- Name: platform_audit_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_audit_events (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    staff_id uuid,
+    organization_id uuid,
+    grant_id uuid,
+    action character varying NOT NULL,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    ip inet,
+    user_agent character varying,
+    request_id character varying,
+    created_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: platform_backup_codes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_backup_codes (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    staff_id uuid NOT NULL,
+    code_digest character varying NOT NULL,
+    used_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: platform_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_sessions (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    staff_id uuid NOT NULL,
+    token_digest character varying NOT NULL,
+    mfa_verified_at timestamp(6) without time zone,
+    ip inet,
+    user_agent character varying,
+    last_seen_at timestamp(6) without time zone NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    revoked_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: platform_staff; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_staff (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    email public.citext NOT NULL,
+    full_name character varying NOT NULL,
+    password_digest character varying NOT NULL,
+    totp_secret text,
+    totp_enabled_at timestamp(6) without time zone,
+    totp_last_step bigint,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: processed_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1169,6 +1238,38 @@ ALTER TABLE ONLY public.outbox_events
 
 ALTER TABLE ONLY public.permissions
     ADD CONSTRAINT permissions_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: platform_audit_events platform_audit_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_audit_events
+    ADD CONSTRAINT platform_audit_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: platform_backup_codes platform_backup_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_backup_codes
+    ADD CONSTRAINT platform_backup_codes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: platform_sessions platform_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_sessions
+    ADD CONSTRAINT platform_sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: platform_staff platform_staff_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_staff
+    ADD CONSTRAINT platform_staff_pkey PRIMARY KEY (id);
 
 
 --
@@ -1746,6 +1847,55 @@ CREATE INDEX idx_pba_branch ON public.professional_branch_assignments USING btre
 
 
 --
+-- Name: idx_platform_audit_events_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_audit_events_created_at ON public.platform_audit_events USING btree (created_at);
+
+
+--
+-- Name: idx_platform_audit_events_organization; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_audit_events_organization ON public.platform_audit_events USING btree (organization_id, created_at);
+
+
+--
+-- Name: idx_platform_audit_events_staff; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_audit_events_staff ON public.platform_audit_events USING btree (staff_id, created_at);
+
+
+--
+-- Name: idx_platform_backup_codes_staff_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_platform_backup_codes_staff_digest ON public.platform_backup_codes USING btree (staff_id, code_digest);
+
+
+--
+-- Name: idx_platform_sessions_staff; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_platform_sessions_staff ON public.platform_sessions USING btree (staff_id);
+
+
+--
+-- Name: idx_platform_sessions_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_platform_sessions_token_digest ON public.platform_sessions USING btree (token_digest);
+
+
+--
+-- Name: idx_platform_staff_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_platform_staff_email ON public.platform_staff USING btree (email);
+
+
+--
 -- Name: idx_processed_events_processed_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2212,6 +2362,13 @@ CREATE TRIGGER audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON p
 --
 
 CREATE TRIGGER auth_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.auth_audit_events FOR EACH STATEMENT EXECUTE FUNCTION public.reject_audit_mutation();
+
+
+--
+-- Name: platform_audit_events platform_audit_events_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER platform_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.platform_audit_events FOR EACH STATEMENT EXECUTE FUNCTION public.reject_audit_mutation();
 
 
 --
@@ -2719,6 +2876,14 @@ ALTER TABLE ONLY public.sessions
 
 
 --
+-- Name: platform_sessions fk_rails_9321d51f61; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_sessions
+    ADD CONSTRAINT fk_rails_9321d51f61 FOREIGN KEY (staff_id) REFERENCES public.platform_staff(id);
+
+
+--
 -- Name: active_storage_variant_records fk_rails_993965df05; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2732,6 +2897,14 @@ ALTER TABLE ONLY public.active_storage_variant_records
 
 ALTER TABLE ONLY public.active_storage_attachments
     ADD CONSTRAINT fk_rails_c3b3935057 FOREIGN KEY (blob_id) REFERENCES public.active_storage_blobs(id);
+
+
+--
+-- Name: platform_backup_codes fk_rails_dbb619ff82; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_backup_codes
+    ADD CONSTRAINT fk_rails_dbb619ff82 FOREIGN KEY (staff_id) REFERENCES public.platform_staff(id);
 
 
 --
@@ -3121,6 +3294,8 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261223000200'),
+('20261223000100'),
 ('20261215234427'),
 ('20261215234330'),
 ('20261214200000'),

@@ -1,5 +1,14 @@
 Rails.application.routes.draw do
-  # Everything lives under /api: the proxy does not strip the prefix, so development and production match.
+  # Operator tools, outside /api (their forms are not JSON): on the back-office host and with a full operator session,
+  # or the route does not exist.
+  constraints(Api::BackofficeHost) do
+    constraints(Backoffice::StaffConstraint) do
+      mount Backoffice::Console.sidekiq => OperatorTools::SIDEKIQ, as: :backoffice_sidekiq
+      mount Backoffice::Console.flipper => OperatorTools::FLIPPER, as: :backoffice_flipper
+    end
+  end
+
+  # Everything else lives under /api: the proxy does not strip the prefix, so development and production match.
   # format: false because the API takes no format extension (/login.json would dodge the per-path Rack::Attack rules).
   scope path: "api", format: false do
     get "health", to: "health#show"
@@ -26,6 +35,11 @@ Rails.application.routes.draw do
     scope path: "public/v1", module: "api/public/v1" do
       draw(:tenancy_public)
       draw(:appointments_public)
+    end
+
+    # Operator API: the back-office host only. Anywhere else these routes do not exist.
+    constraints(Api::BackofficeHost) do
+      scope(path: "v1/platform", module: "api/platform") { draw(:backoffice) }
     end
 
     # Provider webhooks (anonymous, signed by the provider).

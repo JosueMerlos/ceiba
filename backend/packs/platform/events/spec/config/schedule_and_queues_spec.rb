@@ -63,11 +63,11 @@ RSpec.describe "Programación (sidekiq-cron) y colas del outbox" do
   end
 
   describe "Web UI de Sidekiq" do
-    it "no está expuesta (llega en M4.01 con PlatformStaff)" do
-      paths = Rails.application.routes.routes.map { |route| route.path.spec.to_s }
+    it "solo está montada detrás del host del back-office y de la sesión de operador" do
+      mounts = Rails.application.routes.routes.select { |route| route.path.spec.to_s.match?(/sidekiq/i) }
 
-      expect(paths.grep(/sidekiq/i)).to be_empty
-      expect(defined?(Sidekiq::Web)).to be_nil
+      expect(mounts.map { |route| route.path.spec.to_s }).to eq([ "/sidekiq" ])
+      expect(mounts.first.app.constraints.map(&:to_s)).to eq(%w[Api::BackofficeHost Backoffice::StaffConstraint])
     end
   end
 end

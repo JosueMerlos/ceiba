@@ -1,3 +1,4 @@
+import { initials } from "@ceiba/ui";
 import { useTranslation } from "@ceiba/i18n";
 import { useMemo, useState } from "react";
 import { useContextBranch } from "../../../platform/context/use-context-branch";
@@ -25,7 +26,6 @@ import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
 import { ArchiveConfirm } from "../components/archive-confirm";
 import { isUnlisted, useCatalogStatusList } from "../lib/use-catalog-status-list";
 import { useOpenAgenda } from "../lib/use-open-agenda";
-import { initials } from "../../../platform/shell/initials";
 import { CatalogListLayout } from "../components/catalog-list-layout";
 
 export function ProfessionalsPage() {

@@ -1,6 +1,6 @@
 // Checks Vite HMR through the proxy: upgrades to a websocket on the PROXY port with Host "localhost:8080" (like a
 // browser), edits a component and waits for Vite's "update" message.
-// Invoked from infra/scripts/hmr-check.sh: node - <panel|booking> <websocket-path>
+// Invoked from infra/scripts/hmr-check.sh: node - <panel|booking|backoffice> <websocket-path>
 //
 // Uses http instead of the global WebSocket because the latter cannot set the Host header, and Vite rejects unknown
 // hosts (proxy:8080) just as it would for a misconfigured browser.
@@ -12,12 +12,14 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 
 const [app, path] = process.argv.slice(-2).length === 2 ? process.argv.slice(-2) : [];
-// Root component of each app (the panel's lives in src/app/app.tsx).
-const rootComponent = app === "panel" ? "src/app/app.tsx" : "src/App.tsx";
+// Root component of each app (the panel's and the back-office's live in src/app/app.tsx).
+const rootComponent = app === "booking" ? "src/App.tsx" : "src/app/app.tsx";
 const file = `/app/frontend/apps/${app}/${rootComponent}`;
 const modulePath = `${path}${rootComponent}`;
 // Public proxy port (PROXY_PORT; the Vite containers receive it as PUBLIC_PORT).
 const publicPort = Number(process.env.PUBLIC_PORT ?? 8080);
+// The back-office answers only on its own host.
+const publicHost = `${app === "backoffice" ? "admin." : ""}localhost:${publicPort}`;
 const UPDATE_TIMEOUT_MS = 10_000;
 const MAX_ATTEMPTS = 2;
 
@@ -28,7 +30,7 @@ process.on("exit", restore);
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
 
 const proxyOptions = (requestPath, headers = {}) => ({
-  host: "proxy", port: publicPort, path: requestPath, headers: { Host: `localhost:${publicPort}`, ...headers },
+  host: "proxy", port: publicPort, path: requestPath, headers: { Host: publicHost, ...headers },
 });
 
 // Requests the module from Vite through the proxy so it enters Vite's module graph.

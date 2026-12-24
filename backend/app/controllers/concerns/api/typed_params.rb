@@ -22,8 +22,8 @@ module Api
     def well_typed?(type, value)
       return [ true, false ].include?(value) if type == :boolean
 
-      # A NUL byte in a string is rejected by PostgreSQL with an exception (500); it is never valid text.
-      return false if value.is_a?(String) && value.include?("\u0000")
+      # PostgreSQL rejects a NUL byte and invalid UTF-8 with an exception (500); neither is ever valid text.
+      return false if value.is_a?(String) && (!value.valid_encoding? || value.include?("\u0000"))
 
       value.nil? || value.is_a?(type)
     end

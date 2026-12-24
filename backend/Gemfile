@@ -14,6 +14,7 @@ gem "sidekiq-cron", "2.4.0"
 gem "json_schemer", "2.5.0"
 # Per-organization feature flags: they roll out NEW functionality and do not replace module activation.
 gem "flipper", "1.4.2"
+gem "flipper-ui", "1.4.2", require: false
 # require: false because loading it defines Active Record models, which would load ActiveRecord::Base before the
 # encryption config; it is required from the platform/modules initializer.
 gem "flipper-active_record", "1.4.2", require: false
@@ -44,6 +45,9 @@ gem "ostruct", "0.6.3"
 
 # Identity and sessions: has_secure_password uses bcrypt. Pinned version.
 gem "bcrypt", "3.1.22"
+# Second factor: TOTP codes and the enrollment QR.
+gem "rotp", "6.4.0"
+gem "rqrcode", "3.2.0"
 
 # Branding images: variants are re-encoded with libvips (libvips42t64 in the api image). aws-sdk-s3 backs the R2 storage service
 # (loaded only when that service is configured).

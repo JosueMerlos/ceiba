@@ -1,8 +1,7 @@
-import { isApiError, type components } from "@ceiba/api-client";
+import { isApiError, type components, describeError } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import { toast } from "@ceiba/ui";
 import { useState } from "react";
-import { describeError } from "../../../platform/errors/global-errors";
 import { validationMessage } from "../../../platform/forms/api-error-messages";
 import type { CatalogPlace, RestoreTarget } from "../api/shared";
 

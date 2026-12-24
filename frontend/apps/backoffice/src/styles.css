@@ -1,0 +1,29 @@
+@import "@ceiba/ui/styles.css";
+
+/* Tailwind also scans the back-office code. */
+@source "./";
+
+/* The back-office frame: the sidebar is a dark card, so an operator never mistakes it for a business panel. Only the
+   sidebar's tokens change, inside it. */
+[data-slot="app-sidebar"] {
+  --sidebar-foreground: var(--palette-kapok-0);
+  --sidebar-accent: color-mix(in oklab, var(--palette-kapok-0) 14%, transparent);
+  --sidebar-accent-foreground: var(--palette-kapok-0);
+  --sidebar-border: transparent;
+  --muted-foreground: var(--palette-kapok-300);
+  --accent: var(--sidebar-accent);
+  --accent-foreground: var(--palette-kapok-0);
+  --ring: var(--palette-canopy-200);
+
+  background: var(--palette-kapok-900);
+  color: var(--sidebar-foreground);
+  margin: 0.5rem 0.5rem 0;
+  border-radius: 1rem;
+}
+
+@media (min-width: 48rem) {
+  [data-slot="app-sidebar"] {
+    height: calc(100% - 1rem);
+    margin: 0.5rem;
+  }
+}

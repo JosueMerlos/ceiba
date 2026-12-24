@@ -1,4 +1,5 @@
 {
   "booking": { "dist": "apps/booking/dist", "limitKiB": 150 },
-  "panel": { "dist": "apps/panel/dist", "limitKiB": 220 }
+  "panel": { "dist": "apps/panel/dist", "limitKiB": 220 },
+  "backoffice": { "dist": "apps/backoffice/dist", "limitKiB": 210 }
 }

@@ -6,7 +6,7 @@ RSpec.describe "API pública de audit" do
   let(:root) { Rails.root.join("packs/platform/audit/app/public") }
   let(:public_files) { root.glob("**/*.rb").map { |file| file.relative_path_from(root).to_s } }
 
-  it "expone solo Audit.record/record_auth y los errores de dominio" do
+  it "expone solo Audit.record/record_auth/record_platform y los errores de dominio" do
     expect(public_files).to contain_exactly("audit.rb", "audit/error.rb", "audit/no_context.rb")
   end
 

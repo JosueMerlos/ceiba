@@ -104,6 +104,15 @@ RSpec.describe "IP real del cliente tras el proxy" do
       expect(described_class.from_origins([])).to eq([])
     end
 
+    it "los hosts de producción incluyen el panel y el back-office" do
+      expect(described_class.for_surfaces(app_origins: [ "https://app.ceiba.example" ], backoffice_origin: "https://admin.ceiba.example"))
+        .to eq([ "app.ceiba.example", "admin.ceiba.example" ])
+    end
+
+    it "sin orígenes de la app no restringe nada, aunque haya back-office" do
+      expect(described_class.for_surfaces(app_origins: [], backoffice_origin: "https://admin.ceiba.example")).to eq([])
+    end
+
     it "las sondas de infraestructura se excluyen de la comprobación de Host (healthchecks por IP interna)" do
       exclusion = described_class::EXCLUDE
 

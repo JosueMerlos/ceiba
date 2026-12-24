@@ -25,6 +25,11 @@ export const errors = {
     "request.too_large": "Los archivos pesan demasiado en total. Elija unos más livianos.",
     "http.413": "Los archivos pesan demasiado en total. Elija unos más livianos.",
     rate_limited: "Demasiados intentos seguidos. Espere un momento e intente de nuevo.",
+    "rate_limit.exceeded": "Demasiados intentos seguidos. Espere unos minutos e intente de nuevo.",
+    "platform.mfa_code_invalid":
+      "El código no es correcto. Revise la aplicación e intente de nuevo.",
+    "platform.mfa_already_enabled":
+      "La verificación en dos pasos ya está activa. Ingrese de nuevo.",
     "access.organization_suspended": "Esta organización está suspendida. Contacte a soporte.",
     "slot.unavailable": "El horario ya no está disponible. Elija otro.",
     "appointments.slot_unavailable": "El horario ya no está disponible. Elija otro.",

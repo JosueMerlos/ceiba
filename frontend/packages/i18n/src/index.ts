@@ -66,6 +66,7 @@ export type LazyNamespace = Exclude<keyof Catalog, keyof typeof startupCatalog>;
 // locales/es-NI/index.ts without its loader does not compile.
 const loaders: { [N in LazyNamespace]: () => Promise<Catalog[N]> } = {
   appointments: () => import("./locales/es-NI/appointments").then((file) => file.appointments),
+  backoffice: () => import("./locales/es-NI/backoffice").then((file) => file.backoffice),
   booking: () => import("./locales/es-NI/booking").then((file) => file.booking),
   branding: () => import("./locales/es-NI/branding").then((file) => file.branding),
   customers: () => import("./locales/es-NI/customers").then((file) => file.customers),

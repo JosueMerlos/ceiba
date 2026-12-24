@@ -8,12 +8,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   RailTooltip,
+  initials,
 } from "@ceiba/ui";
 import { LogOut, ShieldOff } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMe } from "../me/me-provider";
-import { initials } from "./initials";
 
 // The dialog loads the first time it is requested (it does not weigh on panel startup).
 const LogoutAllDialog = lazy(() => import("./logout-all-dialog"));

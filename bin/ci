@@ -39,9 +39,9 @@ stage_backend_security() { backend bin/ci-security; }
 stage_frontend_lint()    { frontend bin/ci-lint; }
 stage_frontend_test()    { frontend bin/ci-test; }
 stage_frontend_security() { frontend bin/ci-security; }
-# Bundle budgets: critical JS of booking < 150 KiB and of panel < 220 KiB gzip (bundle-budgets.json).
+# Bundle budgets: critical JS of booking, panel and back-office, in gzip (limits in bundle-budgets.json).
 stage_frontend_bundle()  { frontend bin/ci-bundle; }
-# E2E: DB roles, full environment (API with seeds, panel, booking, proxy), smoke (infra/scripts/smoke.sh: titles, CSP,
+# E2E: DB roles, full environment (API with seeds, panel, booking, back-office, proxy), smoke (infra/scripts/smoke.sh: titles, CSP,
 # HMR) and Playwright. Screenshots land in the evidence folder (E2E_EVIDENCE_DIR, see AGENTS.md), grouped by the branch;
 # the report and traces stay in frontend/e2e (playwright-report, test-results).
 stage_e2e() {

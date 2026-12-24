@@ -1,6 +1,5 @@
-import { Button, cn } from "@ceiba/ui";
+import { Button, cn, initials } from "@ceiba/ui";
 import type { ComponentProps, ReactNode } from "react";
-import { initials } from "../../../platform/shell/initials";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { CatalogAside } from "./catalog-aside";
 import { CatalogDetailScreen } from "./catalog-detail-screen";
