@@ -9,7 +9,8 @@ configurado": la skill lo resuelve desde `AGENTS.md` o se detiene y pregunta. Nu
 ```yaml
 # --- Origen del ticket ------------------------------------------------------------
 # No hay Jira/Linear: el "ticket" es un hito, archivo docs/milestones/<fase>/M<fase>.<nn>-*.md (ver AGENTS.md).
-ticket_source: pasted
+ticket_source: file
+ticket_file: 'docs/milestones/**/{TICKET}-*.md'
 ticket_key_pattern: 'M[0-9]+\.[0-9]+([a-z][0-9]*)?'
 ticket_url_prefix:
 
