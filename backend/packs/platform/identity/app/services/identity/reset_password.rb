@@ -24,6 +24,7 @@ module Identity
       BreachedPassword.ensure_safe!(@password)
 
       User.transaction { apply(user.lock!, link) }
+      RateLimiting.exempt_login_email(user.email, period: Lockout::GRACE)
       nil
     end
 

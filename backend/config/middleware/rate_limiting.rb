@@ -163,8 +163,19 @@ module RateLimiting
 
   # Digest of the normalized email (as Identity::User does): the email is never stored in Redis. Only reads small JSON bodies.
   def login_email_digest(request)
-    email_digest(request) if login?(request)
+    digest = email_digest(request) if login?(request)
+    digest unless digest && Rack::Attack.cache.read(exemption_key(digest))
   end
+
+  # For a while, one address is not counted by email: whoever just proved its inbox must get in even if someone keeps
+  # failing on purpose. The limit per origin still applies.
+  def exempt_login_email(email, period:)
+    Rack::Attack.cache.write(exemption_key(digest_of(email)), 1, period.to_i)
+  end
+
+  def exemption_key(digest) = "login-exempt:#{digest}"
+
+  def digest_of(email) = Digest::SHA256.hexdigest(email.strip.downcase)
 
   def platform_login_email_digest(request)
     email_digest(request) if platform_login?(request)
@@ -178,7 +189,7 @@ module RateLimiting
     body = request.body.read(MAX_LOGIN_BODY_BYTES)
     request.body.rewind
     email = JSON.parse(body.to_s)["email"] if body.to_s.lstrip.start_with?("{")
-    Digest::SHA256.hexdigest(email.strip.downcase) if email.is_a?(String) && email.valid_encoding? && email.present?
+    digest_of(email) if email.is_a?(String) && email.valid_encoding? && email.present?
   rescue JSON::ParserError
     nil
   end

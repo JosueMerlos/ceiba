@@ -55,13 +55,14 @@ const CSRF_PLACEHOLDER = "";
 
 const SELECTOR_PAGE = { limit: 100 };
 
-export function useSessionQuery() {
+export function useSessionQuery({ refetchOnReconnect = true } = {}) {
   const client = useApiClient();
   return useQuery({
     queryKey: queryKeys.session,
     queryFn: () => unwrap(client.GET("/api/v1/auth/session")),
     // A session that already answered 401 is not requested again when login mounts (a single GET on startup).
     retryOnMount: false,
+    refetchOnReconnect,
   });
 }
 

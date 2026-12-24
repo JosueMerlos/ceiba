@@ -37,7 +37,8 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const next = safeReturnPath(params.get("next"));
   const sessionExpired = params.get("expired") === "1";
-  const session = useSessionQuery();
+  // A refetch on reconnect would drop the second step, or leave before the backup codes are saved.
+  const session = useSessionQuery({ refetchOnReconnect: false });
 
   // With a live session (or one just started: login leaves it in the cache) there is nothing to do here.
   if (session.isSuccess) return <Navigate to={next} replace />;

@@ -9,6 +9,7 @@ module Api
 
         # 202 and nothing else, with or without an account.
         def create
+          typed_params(email: String)
           ::Identity::RequestPasswordReset.call(email: params.expect(:email))
           head :accepted
         end
@@ -16,10 +17,12 @@ module Api
         # For the screen to say whose password it is. It spends nothing.
         def lookup
           response.set_header("Cache-Control", "no-store")
+          typed_params(token: String)
           render json: { data: { email: ::Identity::ResetPassword.account_of(params.expect(:token)) } }
         end
 
         def confirm
+          typed_params(token: String, password: String)
           token, password = params.expect(:token, :password)
           ::Identity::ResetPassword.call(token:, password:)
           head :no_content

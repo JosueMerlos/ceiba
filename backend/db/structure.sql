@@ -3759,9 +3759,9 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
-('20261224140000'),
-('20261224130000'),
-('20261224120000'),
+('20261224142536'),
+('20261224131208'),
+('20261224121743'),
 ('20261224080600'),
 ('20261224075900'),
 ('20261224075319'),

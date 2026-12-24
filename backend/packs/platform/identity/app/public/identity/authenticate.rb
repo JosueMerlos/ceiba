@@ -36,13 +36,12 @@ module Identity
       end
       lockout.clear
 
-      User.transaction do
+      opened = User.transaction do
         verified_digest = user.password_digest
         # The password may have been changed while bcrypt was running: a session must never outlive that change.
-        reject_credentials! unless user.lock!.password_digest == verified_digest
-
-        open(user)
+        open(user) if user.lock!.password_digest == verified_digest
       end
+      opened || reject_credentials!
     end
 
     private
