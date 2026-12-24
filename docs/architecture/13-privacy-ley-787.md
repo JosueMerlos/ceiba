@@ -142,6 +142,11 @@ Cada solicitud queda registrada (`data_subject_requests`) con la fecha de recepc
   el consentimiento de cada fila queda con `source = import` y en la evidencia el lote, quien lo declaró y la fuente que
   dice el archivo (M3.01, enmienda de ADR-0042).
 
+**Soporte del equipo de Ceiba (M4.01a2):** teléfono y correo salen enmascarados; ver uno completo es una acción explícita
+(«Mostrar») que pide solo ese campo y queda auditada (`support.pii_revealed`, con el nombre del campo, nunca el valor). Todo
+acceso tiene motivo, plazo y registro. *Provisional, pendiente de decisión:* las notas del cliente no se muestran en soporte y
+no se puede buscar por teléfono.
+
 ## Checklist antes de los pilotos
 
 - [ ] Revisión legal del aviso de privacidad y del acuerdo de tratamiento de datos.
