@@ -18,7 +18,7 @@ module Appointments
       Result.new(period:, figures: Figures.call(branch_ids:, company:, range: period.range),
                  comparison: comparison(company, branch_ids, period), series: Series.call(completed:, period:),
                  top_services: Rankings.services(completed:, company:), top_professionals: Rankings.professionals(completed:, company:),
-                 branch_ranking: branches.size > 1 ? Rankings.branches(completed:, branches:) : nil, today: nil)
+                 branch_ranking: branches.size > 1 ? Rankings.branches(completed:, branches:) : nil, today: branches.size == 1 ? Today.call(company:, branch: branches.first, now:) : nil)
     end
 
     # A company has no time zone of its own: its oldest branch gives it, whatever the scope, so branches add up to the total.
