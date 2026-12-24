@@ -37,14 +37,16 @@ describe("página de una invitación", () => {
   it("si la recarga al recuperar la red falla, no quita lo que ya estaba en pantalla", async () => {
     signedOutBackend();
     show();
-    const { app } = await open();
-    await screen.findByRole("heading", { name: /Grupo Salud/ });
+    const { app, user } = await open();
+    await user.type(await screen.findByLabelText("Contraseña"), "a medio escribir");
     show({ status: 500 }, 500);
 
-    await app.queryClient.refetchQueries();
+    await app.queryClient.refetchQueries({
+      predicate: (query) => JSON.stringify(query.queryKey).includes(TOKEN),
+    });
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(screen.getByRole("heading", { name: /Grupo Salud/ })).toBeTruthy();
+    expect(screen.getByLabelText("Contraseña")).toHaveProperty("value", "a medio escribir");
   });
 
   it("sin sesión muestra a qué lo invitan y exige contraseña larga y aceptar el aviso", async () => {
