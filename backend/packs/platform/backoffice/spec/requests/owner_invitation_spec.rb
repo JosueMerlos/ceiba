@@ -133,5 +133,4 @@ RSpec.describe "Invitación al dueño desde el back-office" do
     end
     expect(OwnerConnection.with { it.select_value("SELECT count(*) FROM organizations") }).to eq(0)
   end
-
 end

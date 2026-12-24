@@ -328,5 +328,4 @@ RSpec.describe "Aceptar una invitación" do
     end
     expect(OwnerConnection.with { it.select_value("SELECT count(*) FROM user_totp_credentials") }).to eq(0)
   end
-
 end

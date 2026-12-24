@@ -106,5 +106,4 @@ RSpec.describe "Invitar desde el panel" do
 
     expect([ response.status, invitation_record(organization, invitation.id).status ]).to eq([ 403, "pending" ])
   end
-
 end

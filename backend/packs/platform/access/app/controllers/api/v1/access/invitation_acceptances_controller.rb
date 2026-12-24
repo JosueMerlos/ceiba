@@ -11,9 +11,8 @@ module Api
         skip_authentication! only: %i[show create]
         reject_support_mode!
         before_action :reject_support_mode_header!, only: %i[show create]
-        skip_before_action :verify_csrf_token!, only: :create
-        before_action :resolve_optional_session, only: :create
-        before_action :verify_csrf_token!, only: :create
+        # Ahead of the inherited CSRF check, which only asks for the token when it finds a session.
+        prepend_before_action :resolve_optional_session, only: :create
         before_action { response.set_header("Cache-Control", "no-store") }
         skip_authorization! reason: "aceptar una invitación: la autoriza el token del enlace, no una membresía previa", only: %i[show create totp confirm_totp]
 

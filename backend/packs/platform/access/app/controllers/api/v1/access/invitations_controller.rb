@@ -32,7 +32,16 @@ module Api
 
         def authorize_existing
           invitation = ::Access::Invitation.find(params[:id])
+          ensure_visible!(invitation)
           authorize destination_scope(invitation.company_id, invitation.branch_id), :"#{action_name}?", policy_class: ::Access::InvitationPolicy
+        end
+
+        # What the member listing would not show does not exist, rather than being forbidden.
+        def ensure_visible!(invitation)
+          reach = Current.principal.reach("platform.membership.read")
+          return if reach.organization? || reach.branch_ids.include?(invitation.branch_id) || reach.company_ids.include?(invitation.company_id)
+
+          raise ActiveRecord::RecordNotFound, "No se encontró la invitación"
         end
 
         # An unknown branch or company is left to the service, which names the field; for someone without the permission

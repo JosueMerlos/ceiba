@@ -53,8 +53,12 @@ module Api
 
         # The owner is invited, never created: without the section the organization is born with neither.
         def owner_extras
+          return {} unless request.request_parameters.key?("owner")
+
           owner = section_params("owner", OWNER_FIELDS)
-          owner ? { owner_invitation: { email: owner[:email], full_name: owner[:full_name], operator_id: Current.principal.id } } : {}
+          raise ActionController::BadRequest, "owner debe ser un objeto" unless owner
+
+          { owner_invitation: { email: owner[:email], full_name: owner[:full_name], operator_id: Current.principal.id } }
         end
 
         def section_params(section, fields)
