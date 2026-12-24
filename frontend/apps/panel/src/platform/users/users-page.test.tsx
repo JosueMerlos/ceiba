@@ -94,6 +94,20 @@ describe("usuarios y roles", () => {
     );
   });
 
+  it("el modal solo lista los roles que el servidor dice que puede dar", async () => {
+    backend();
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    await user.click(await screen.findByRole("button", { name: "Invitar a alguien" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByLabelText("Rol"));
+    const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
+
+    const allowed = team.data.grantable.flatMap((place) => place.role_keys);
+    expect(offered.length).toBe(new Set(allowed).size);
+    expect(offered).not.toContain("Dueño");
+  });
+
   it("el error de la API se muestra en el formulario", async () => {
     backend();
     server.use(
