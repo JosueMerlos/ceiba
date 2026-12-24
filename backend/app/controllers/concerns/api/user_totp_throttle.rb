@@ -5,16 +5,14 @@ module Api
     extend ActiveSupport::Concern
 
     class_methods do
-      def throttle_user_totp(only:)
+      def throttle_user_totp(only:, by: -> { Current.session&.principal&.id || request.remote_ip })
         rate_limit to: RateLimiting.limit(:user_totp), within: RateLimiting.period(:user_totp),
-          by: -> { user_totp_subject }, with: -> { render_user_totp_limited },
+          by:, with: -> { render_user_totp_limited },
           store: Rack::Attack.cache.store, scope: "user_totp", only:, if: -> { Rack::Attack.enabled }
       end
     end
 
     private
-
-    def user_totp_subject = Current.session&.principal&.id || request.remote_ip
 
     def render_user_totp_limited
       status, headers, body = RateLimiting.respond(

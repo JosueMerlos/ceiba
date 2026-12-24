@@ -16,7 +16,7 @@ RSpec.describe "Segundo paso del login en paralelo" do
     end
   end
 
-  it "el mismo ingreso pendiente abre una sola sesión" do
+  it "el mismo ingreso pendiente abre una sola sesión" do # rubocop:disable RSpec/ExampleLength
     token = Identity::PendingSignIn.issue!(user:).token
     barrier = Concurrent::CyclicBarrier.new(2)
 

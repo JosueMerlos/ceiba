@@ -7,7 +7,7 @@ module Api
 
         skip_authorization! reason: "segundo paso del propio ingreso: todavía no hay sesión ni recurso de una organización", only: %i[create confirm]
 
-        throttle_user_totp only: %i[create confirm]
+        throttle_user_totp only: %i[create confirm], by: -> { pending.user_id }
 
         def create
           enrollment = ::Identity::UserTwoFactor.start(user_id: pending.user_id, account: pending.email)

@@ -7,7 +7,8 @@ module Api
 
         skip_authorization! reason: "segundo paso del propio ingreso: todavía no hay sesión ni recurso de una organización", only: %i[create destroy]
 
-        throttle_user_totp only: :create
+        # Guesses are counted per account, not per address: a whole clinic may share one.
+        throttle_user_totp only: :create, by: -> { pending.user_id }
 
         def create
           codes = typed_params(totp_code: String, backup_code: String)
