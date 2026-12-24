@@ -329,7 +329,7 @@ function Invitations({
               </span>
               {/* The status column is folded away on a phone. */}
               <Badge
-                variant={invitation.status === "expired" ? "outline" : "muted"}
+                variant={invitation.status === "pending" ? "muted" : "outline"}
                 className="mt-1 sm:hidden"
               >
                 {t(`team:status.${invitation.status}`)}
@@ -361,7 +361,7 @@ function Invitations({
               ) : null}
             </TableCell>
             <TableCell className="hidden align-top sm:table-cell">
-              <Badge variant={invitation.status === "expired" ? "outline" : "muted"}>
+              <Badge variant={invitation.status === "pending" ? "muted" : "outline"}>
                 {t(`team:status.${invitation.status}`)}
               </Badge>
             </TableCell>

@@ -23,7 +23,7 @@ export const team = {
   changed: "Rol cambiado",
   invitations: "Invitaciones pendientes",
   invitationsHelp: "Duran 7 días. Reenviar crea un enlace nuevo y anula el anterior.",
-  status: { pending: "Pendiente", expired: "Vencida" },
+  status: { pending: "Pendiente", expired: "Vencida", lapsed: "Sin efecto" },
   resend: "Reenviar",
   revoke: "Revocar",
   revokeTitle: "¿Revocar la invitación de {{email}}?",
