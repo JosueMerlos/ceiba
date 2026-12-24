@@ -7,7 +7,7 @@
 #   bin/ci backend-test          # only the given ones (CI job names)
 #
 # The e2e stage brings up the full Compose environment with demo seeds and runs Playwright in its container; on GitHub
-# it runs only on `main` (e2e job in ci.yml).
+# it runs on pull requests too (e2e job in ci.yml).
 #
 # Extra local stages: repo-checks (version consistency, action SHA pins, PR title validator and large-file guard, which
 # run inside backend-lint in CI) and workflows (actionlint, pinned Docker image).
