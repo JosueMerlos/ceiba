@@ -144,8 +144,8 @@ Cada solicitud queda registrada (`data_subject_requests`) con la fecha de recepc
 
 **Soporte del equipo de Ceiba (M4.01a2):** teléfono y correo salen enmascarados; ver uno completo es una acción explícita
 («Mostrar») que pide solo ese campo y queda auditada (`support.pii_revealed`, con el nombre del campo, nunca el valor). Todo
-acceso tiene motivo, plazo y registro. *Provisional, pendiente de decisión:* las notas del cliente no se muestran en soporte y
-no se puede buscar por teléfono.
+acceso tiene motivo, plazo y registro. *Provisional, pendiente de decisión:* en soporte no se muestran las notas del cliente ni
+el motivo de las ausencias del personal, y no se puede buscar por teléfono.
 
 ## Checklist antes de los pilotos
 

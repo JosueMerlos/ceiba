@@ -168,7 +168,8 @@ una queda en `platform_audit_events` (`support.viewed`) antes de leer. Comparte 
 `Access::MembershipChecks` y su spec de contrato.
 
 **Provisional (decisión pendiente del desarrollador):** en soporte las notas del cliente no se devuelven (`notes: null`, y el
-panel dice que están ocultas) y el listado rechaza el filtro por teléfono. Es la opción más protectora mientras se decide; no
+panel dice que están ocultas), el motivo de las ausencias tampoco (`reason: null`, con el mismo aviso) y el listado rechaza
+el filtro por teléfono. Es la opción más protectora mientras se decide; no
 cambia el ADR.
 
 ## API keys
