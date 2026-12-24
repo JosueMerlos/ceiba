@@ -515,6 +515,36 @@ CREATE TABLE public.import_rows (
 
 
 --
+-- Name: invitations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invitations (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    email character varying NOT NULL,
+    full_name character varying NOT NULL,
+    role_id uuid NOT NULL,
+    scope_level character varying NOT NULL,
+    company_id uuid,
+    branch_id uuid,
+    invited_by_type character varying NOT NULL,
+    invited_by_id uuid NOT NULL,
+    token_digest character varying NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    accepted_at timestamp(6) without time zone,
+    accepted_user_id uuid,
+    revoked_at timestamp(6) without time zone,
+    privacy_notice_version character varying,
+    privacy_accepted_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_invitations_invited_by CHECK ((((invited_by_type)::text = 'user'::text) OR ((invited_by_type)::text = 'platform_staff'::text))),
+    CONSTRAINT chk_invitations_scope CHECK (((((scope_level)::text = 'organization'::text) AND (company_id IS NULL) AND (branch_id IS NULL)) OR (((scope_level)::text = 'company'::text) AND (company_id IS NOT NULL) AND (branch_id IS NULL)) OR (((scope_level)::text = 'branch'::text) AND (company_id IS NOT NULL) AND (branch_id IS NOT NULL)))),
+    CONSTRAINT chk_invitations_single_outcome CHECK (((accepted_at IS NULL) OR (revoked_at IS NULL)))
+);
+
+
+--
 -- Name: memberships; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1219,6 +1249,14 @@ ALTER TABLE ONLY public.import_rows
 
 
 --
+-- Name: invitations invitations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT invitations_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: memberships memberships_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1568,6 +1606,14 @@ ALTER TABLE ONLY public.import_batches
 
 ALTER TABLE ONLY public.import_rows
     ADD CONSTRAINT uq_import_rows_organization_id_id UNIQUE (organization_id, id);
+
+
+--
+-- Name: invitations uq_invitations_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT uq_invitations_organization_id_id UNIQUE (organization_id, id);
 
 
 --
@@ -2170,6 +2216,20 @@ CREATE UNIQUE INDEX index_flipper_gates_on_feature_key_and_key_and_value ON publ
 
 
 --
+-- Name: index_invitations_on_organization_id_and_company_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_invitations_on_organization_id_and_company_id ON public.invitations USING btree (organization_id, company_id);
+
+
+--
+-- Name: index_invitations_on_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_invitations_on_token_digest ON public.invitations USING btree (token_digest);
+
+
+--
 -- Name: index_memberships_on_organization_id_and_branch_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2300,6 +2360,13 @@ CREATE UNIQUE INDEX uq_import_batches_running ON public.import_batches USING btr
 --
 
 CREATE UNIQUE INDEX uq_import_rows_batch_row ON public.import_rows USING btree (organization_id, import_batch_id, row_number);
+
+
+--
+-- Name: uq_invitations_pending_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_invitations_pending_email ON public.invitations USING btree (organization_id, email) WHERE ((accepted_at IS NULL) AND (revoked_at IS NULL));
 
 
 --
@@ -2780,6 +2847,46 @@ ALTER TABLE ONLY public.import_rows
 
 ALTER TABLE ONLY public.import_rows
     ADD CONSTRAINT fk_import_rows_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: invitations fk_invitations_accepted_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_accepted_user FOREIGN KEY (accepted_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: invitations fk_invitations_branch; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_branch FOREIGN KEY (organization_id, company_id, branch_id) REFERENCES public.branches(organization_id, company_id, id);
+
+
+--
+-- Name: invitations fk_invitations_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_company FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: invitations fk_invitations_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: invitations fk_invitations_role_scope; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_role_scope FOREIGN KEY (role_id, scope_level) REFERENCES public.roles(id, scope_level);
 
 
 --
@@ -3321,6 +3428,13 @@ CREATE POLICY tenant_isolation ON public.import_rows USING ((organization_id = (
 
 
 --
+-- Name: invitations tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invitations USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: memberships tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3425,6 +3539,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224075319'),
 ('20261224000200'),
 ('20261224000100'),
 ('20261223000200'),

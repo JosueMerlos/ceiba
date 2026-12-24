@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Access::Invitation do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:organization) { create(:organization) }
   let(:connection) { ApplicationRecord.connection }
 
@@ -71,10 +73,12 @@ RSpec.describe Access::Invitation do
   describe "#status" do
     it "distingue vigente, vencida, aceptada y revocada" do
       freeze_time do
-        expect(described_class.new(expires_at: 1.second.from_now).status).to eq("pending")
-        expect(described_class.new(expires_at: Time.current).status).to eq("expired")
-        expect(described_class.new(expires_at: 1.day.ago, accepted_at: Time.current).status).to eq("accepted")
-        expect(described_class.new(expires_at: 1.day.from_now, revoked_at: Time.current).status).to eq("revoked")
+        with_tenant(organization) do
+          expect(described_class.new(expires_at: 1.second.from_now).status).to eq("pending")
+          expect(described_class.new(expires_at: Time.current).status).to eq("expired")
+          expect(described_class.new(expires_at: 1.day.ago, accepted_at: Time.current).status).to eq("accepted")
+          expect(described_class.new(expires_at: 1.day.from_now, revoked_at: Time.current).status).to eq("revoked")
+        end
       end
     end
   end
