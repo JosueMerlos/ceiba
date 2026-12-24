@@ -126,4 +126,34 @@ describe("usuarios y roles", () => {
     expect(within(dialog).getByLabelText("Su contraseña")).toBeTruthy();
     expect(within(dialog).queryByLabelText(/nombre de la organización/i)).toBeNull();
   });
+
+  // jsdom applies no stylesheet: what a phone shows is the badge in the cell that is never folded away.
+  it("el estado de una invitación también está en la celda visible del teléfono", async () => {
+    backend(PERMISSIONS, {
+      data: {
+        ...team.data,
+        invitations: [
+          {
+            id: "i-1",
+            full_name: "Nueva Persona",
+            email: "nueva@ceiba.test",
+            role_key: "receptionist",
+            scope_level: "branch",
+            company_id: null,
+            branch_id: null,
+            company_name: null,
+            branch_name: "Sucursal Centro",
+            status: "expired",
+            expires_at: "2026-12-20T12:00:00Z",
+            manageable: true,
+          },
+        ],
+      },
+    });
+    await renderApp({ route: "/usuarios" });
+
+    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+
+    expect(within(within(row).getAllByRole("cell")[1]!).getByText("Vencida")).toBeTruthy();
+  });
 });
