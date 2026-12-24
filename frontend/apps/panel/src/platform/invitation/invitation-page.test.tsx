@@ -42,6 +42,7 @@ describe("página de una invitación", () => {
     show({ status: 500 }, 500);
 
     await app.queryClient.refetchQueries();
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(screen.getByRole("heading", { name: /Grupo Salud/ })).toBeTruthy();
   });

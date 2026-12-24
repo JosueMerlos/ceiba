@@ -96,7 +96,8 @@ export function InvitationPage() {
   if (problem) return <Problem kind={problem} />;
   if (query.isPending || viewer.pending)
     return <LoadingState label={t("common:loading")} className="min-h-svh" />;
-  if (query.isError)
+  // A failed background refetch must not take away a sign-in in progress or the backup codes.
+  if (query.isError && !query.data)
     return (
       <Frame>
         <p role="alert">{describeError(query.error, t)}</p>
