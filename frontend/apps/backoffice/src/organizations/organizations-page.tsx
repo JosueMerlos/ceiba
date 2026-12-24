@@ -34,6 +34,12 @@ export function OrganizationsPage() {
   const q = params.get("q") ?? "";
   const estado = params.get("estado") ?? "";
   const [text, setText] = useState(q);
+  const [seen, setSeen] = useState(q);
+  // The URL can change from outside, as with the sidebar link: the box follows it.
+  if (seen !== q) {
+    setSeen(q);
+    if (text.trim() !== q) setText(q);
+  }
   const list = usePlatformOrganizationsQuery({ q, status: FILTERS[estado] });
 
   const update = (name: string, value: string) =>

@@ -14,6 +14,7 @@ import {
   CURRENCIES,
   EMPTY_DRAFT,
   FIELD_OF,
+  REQUIRED,
   STEPS,
   TIME_ZONES,
   toBody,
@@ -70,19 +71,12 @@ function SignUp({ onAnother }: { onAnother(): void }) {
     setReached((current) => Math.max(current, STEPS.indexOf(target)));
   };
 
-  const missing = (): Errors => {
-    const required: Record<Step, (keyof Draft)[]> = {
-      organization: ["name"],
-      company: ["companyName", "slug"],
-      branch: ["branchName"],
-      review: [],
-    };
-    return Object.fromEntries(
-      required[step]
+  const missing = (target: Step): Errors =>
+    Object.fromEntries(
+      REQUIRED[target]
         .filter((name) => !draft[name].trim())
         .map((name) => [name, t("backoffice:signUp.required")]),
     );
-  };
 
   const send = () => {
     // The mutation's state lags behind a double click.
@@ -114,9 +108,15 @@ function SignUp({ onAnother }: { onAnother(): void }) {
   };
 
   const submit = () => {
+    // The step pills go back and forth without validating, so the review checks every step again.
+    for (const target of step === "review" ? STEPS : [step]) {
+      const empty = missing(target);
+      if (Object.keys(empty).length) {
+        setErrors(empty);
+        return goTo(target);
+      }
+    }
     if (step === "review") return send();
-    const empty = missing();
-    if (Object.keys(empty).length) return setErrors(empty);
     if (step === "company" && !slugCheck?.available) return;
     goTo(STEPS[STEPS.indexOf(step) + 1]!);
   };

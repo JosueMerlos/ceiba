@@ -30,16 +30,25 @@ export const EMPTY_DRAFT = {
 export type Draft = typeof EMPTY_DRAFT;
 export type Errors = Partial<Record<keyof Draft, string>>;
 
-/** The field the API names in a validation error, and the step that holds it. */
+/** The field the API names in a validation error (the branch's carry no section), and the step that holds it. */
 export const FIELD_OF: Record<string, { field: keyof Draft; step: Step }> = {
-  name: { field: "name", step: "organization" },
-  legal_name: { field: "legal_name", step: "organization" },
-  slug: { field: "slug", step: "company" },
-  business_type: { field: "business_type", step: "company" },
-  currency: { field: "currency", step: "company" },
+  "organization.name": { field: "name", step: "organization" },
+  "organization.legal_name": { field: "legal_name", step: "organization" },
+  "company.name": { field: "companyName", step: "company" },
+  "company.slug": { field: "slug", step: "company" },
+  "company.business_type": { field: "business_type", step: "company" },
+  "company.currency": { field: "currency", step: "company" },
+  name: { field: "branchName", step: "branch" },
   address: { field: "address", step: "branch" },
   phone_e164: { field: "phone", step: "branch" },
   time_zone: { field: "time_zone", step: "branch" },
+};
+
+export const REQUIRED: Record<Step, (keyof Draft)[]> = {
+  organization: ["name"],
+  company: ["companyName", "slug"],
+  branch: ["branchName"],
+  review: [],
 };
 
 export function toBody(draft: Draft): NewOrganization {
