@@ -13,6 +13,9 @@
 #   Permissions-Policy      no camera, microphone, geolocation or payments
 #   Strict-Transport-Security only with `hsts: true` (production and staging, which serve HTTPS)
 #
+# Sidekiq Web and Flipper UI (/sidekiq, /flipper) send their own stricter policy with nonces: it is kept, with
+# frame-ancestors added.
+#
 # The panel's CSP (the one that matters for XSS) is sent by the proxy.
 class SecurityHeaders
   HEADERS = {
@@ -22,6 +25,7 @@ class SecurityHeaders
     "Content-Security-Policy" => "frame-ancestors 'none'",
     "Permissions-Policy" => "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
   }.freeze
+  TOOL_PATHS = %r{\A/(sidekiq|flipper)(/|\z)}
   HSTS = "max-age=63072000; includeSubDomains; preload".freeze
 
   def initialize(app, hsts: false)
@@ -30,8 +34,20 @@ class SecurityHeaders
   end
 
   def call(env)
+    # Read before the call: a mounted app rewrites PATH_INFO.
+    tool = TOOL_PATHS.match?(env["PATH_INFO"])
     status, headers, body = @app.call(env)
+    own_policy = tool && take_policy(headers)
     @headers.each { |name, value| headers[name] = value }
+    headers["Content-Security-Policy"] = "#{own_policy.strip.delete_suffix(';')}; #{HEADERS['Content-Security-Policy']}" if own_policy
     [ status, headers, body ]
+  end
+
+  private
+
+  # Removes the app's policy whatever its casing, so only one header goes out.
+  def take_policy(headers)
+    name = headers.keys.find { _1.casecmp?("content-security-policy") }
+    name && headers.delete(name)
   end
 end

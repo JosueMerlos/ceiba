@@ -38,7 +38,7 @@ RSpec.describe "Sidekiq Web y Flipper UI del back-office" do
   end
 
   %w[/sidekiq /sidekiq/stats /flipper /flipper/features].each do |path|
-    it "#{path} no existe sin sesión, con sesión del panel ni con una pendiente" do
+    it "#{path} no existe sin sesión, con sesión del panel ni con una pendiente", :aggregate_failures do
       expected = nonexistent
       admin_get path
       expect(shape).to eq(expected)
@@ -73,7 +73,7 @@ RSpec.describe "Sidekiq Web y Flipper UI del back-office" do
     host!(StaffAuthenticationHelpers::HOST)
 
     statuses = %w[same-origin same-site].map do |site|
-      post "/sidekiq/change_locale", params: { locale: "es" }, headers: { "Sec-Fetch-Site" => site }
+      post "/sidekiq/change_locale", params: { locale: "es" }, headers: { "Sec-Fetch-Site" => site, "Referer" => "#{StaffAuthenticationHelpers::ORIGIN}/sidekiq/" }
       response.status
     end
 
