@@ -16,25 +16,30 @@ RSpec.describe "Cambios simultáneos en el equipo" do
     Identity::User.where(id: ids).delete_all
   end
 
-  it "de dos transferencias a la vez gana una y queda exactamente un dueño", :aggregate_failures do
-    secret = enable_two_factor(owner)
-    base = "/api/v1/organizations/#{world.organization.id}"
-    # Two different steps, so neither is refused as a repeated code and only the ownership decides.
-    codes = [ ROTP::TOTP.new(secret).now, ROTP::TOTP.new(secret).at(Time.current + 30) ]
-    sessions = [ first, second ].map do |recipient|
-      browser = open_session
-      [ browser, sign_in(owner, browser:).csrf_headers, recipient ]
-    end
+  def signed_in_owner
+    browser = open_session
+    [ browser, sign_in(owner, browser:).csrf_headers ]
+  end
+
+  # Two owner sessions ask at the same instant; returns both statuses.
+  def transfer_at_once(recipients, codes)
+    requests = recipients.zip(codes).map { |recipient, totp_code| [ *signed_in_owner, { user_id: recipient.id, organization_name: world.organization.name, totp_code: } ] }
     barrier = Concurrent::CyclicBarrier.new(2)
 
-    statuses = sessions.zip(codes).map do |(browser, headers, recipient), totp_code|
+    requests.map do |browser, headers, params|
       Thread.new do
         raise "barrier timeout" unless barrier.wait(30)
 
-        browser.post "#{base}/ownership_transfer", params: { user_id: recipient.id, organization_name: world.organization.name, totp_code: }, headers:, as: :json
+        browser.post "/api/v1/organizations/#{world.organization.id}/ownership_transfer", params:, headers:, as: :json
         browser.response.status
       end
     end.map(&:value)
+  end
+
+  it "de dos transferencias a la vez gana una y queda exactamente un dueño", :aggregate_failures do
+    secret = enable_two_factor(owner)
+    # Two different steps, so neither is refused as a repeated code and only the ownership decides.
+    statuses = transfer_at_once([ first, second ], [ ROTP::TOTP.new(secret).now, ROTP::TOTP.new(secret).at(Time.current + 30) ])
 
     owners = with_tenant(world.organization) { Access::Membership.joins(:role).where(roles: { key: "org_owner" }).pluck(:user_id) }
     expect(statuses.sort).to eq([ 200, 403 ])
