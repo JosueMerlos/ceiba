@@ -40,7 +40,7 @@ describe("página de una invitación", () => {
     await user.type(screen.getByLabelText("Contraseña"), "corta");
     await user.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
 
-    expect(await screen.findByText("Use al menos 12 caracteres")).toBeTruthy();
+    expect(await screen.findByText(/^Use al menos 12 caracteres/)).toBeTruthy();
     expect(screen.getByText("Acepte el aviso de privacidad para continuar")).toBeTruthy();
   });
 
@@ -103,7 +103,6 @@ describe("página de una invitación", () => {
     expect(screen.getByRole("button", { name: "Activar y entrar al panel" })).toBeTruthy();
   });
 
-
   const enrolling = (confirmation: () => Response) => {
     signedOutBackend();
     show(details({ role_key: "org_owner", company_name: null, branch_name: null }));
@@ -142,9 +141,7 @@ describe("página de una invitación", () => {
     await toSecondStep(user);
 
     expect(await screen.findByText("aaaa-bbbb")).toBeTruthy();
-    expect(
-      screen.getByRole("heading", { name: "Guarde sus 2 códigos de respaldo" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Guarde sus 2 códigos de respaldo" })).toBeTruthy();
     const enter = screen.getByRole("button", { name: "Entrar al panel" });
     expect(enter.getAttribute("aria-disabled")).toBe("true");
     await user.click(enter);

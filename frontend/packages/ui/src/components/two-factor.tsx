@@ -5,10 +5,13 @@ export interface TotpQrProps {
   svg: string;
   secretKey: string;
   labels: { qr: string; scan: string; manual: string };
+  /** The key runs inside the sentence instead of in its own box. */
+  inlineKey?: boolean;
 }
 
 /** The QR of a second factor and its key, to type it by hand. */
-export function TotpQr({ svg, secretKey, labels }: TotpQrProps) {
+export function TotpQr({ svg, secretKey, labels, inlineKey }: TotpQrProps) {
+  const key = secretKey.replace(/(.{4})(?=.)/g, "$1 ");
   return (
     <div className="flex flex-wrap items-start gap-4.5">
       {/* As an image, never as markup: the SVG comes from the server. */}
@@ -19,10 +22,19 @@ export function TotpQr({ svg, secretKey, labels }: TotpQrProps) {
       />
       <div className="grid min-w-55 flex-1 gap-2">
         <p className="font-semibold">{labels.scan}</p>
-        <p className="text-[0.8125rem] text-muted-foreground">{labels.manual}</p>
-        <p className="rounded-lg bg-muted px-2.5 py-2 text-sm font-bold tracking-widest break-words">
-          {secretKey.replace(/(.{4})(?=.)/g, "$1 ")}
-        </p>
+        {inlineKey ? (
+          <p className="text-[0.8125rem] text-muted-foreground">
+            {labels.manual}{" "}
+            <strong className="tracking-widest break-words text-foreground">{key}</strong>
+          </p>
+        ) : (
+          <>
+            <p className="text-[0.8125rem] text-muted-foreground">{labels.manual}</p>
+            <p className="rounded-lg bg-muted px-2.5 py-2 text-sm font-bold tracking-widest break-words">
+              {key}
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

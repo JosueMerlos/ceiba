@@ -54,7 +54,7 @@ for (const [size, viewport] of [
     await owner.goto(await invitationPath(page, organization.owner.email));
     await expect(owner.getByRole("heading", { level: 1 })).toContainText(organization.name);
     await capture(owner, testInfo, `${size}-5-invitacion`);
-    await owner.getByRole("button", { name: "Leer el aviso de privacidad" }).click();
+    await owner.getByRole("button", { name: "aviso de privacidad de Ceiba" }).click();
     await capture(owner, testInfo, `${size}-6-aviso`);
     await owner.keyboard.press("Escape");
     await createAccount(owner);
