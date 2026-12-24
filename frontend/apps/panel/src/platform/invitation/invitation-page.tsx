@@ -29,6 +29,9 @@ const PROBLEMS = {
 const problemOf = (error: unknown) =>
   isApiError(error) ? PROBLEMS[error.code as keyof typeof PROBLEMS] : undefined;
 
+const isAccountExists = (error: unknown) =>
+  isApiError(error) && error.code === "invitation.account_exists";
+
 /** /invitacion/:token: what the link offers, and the way in (new account, or the one of that address). */
 export function InvitationPage() {
   const { t } = useTranslation(["invitation", "common", "errors"]);
@@ -52,7 +55,7 @@ export function InvitationPage() {
     accept.mutate(body, {
       // The account appeared after the page loaded: ask again, so that it offers to sign in.
       onError: (error) => {
-        if (!isApiError(error) || error.code !== "invitation.account_exists") return;
+        if (!isAccountExists(error)) return;
         // The session may be the one that ended: forget it rather than keep offering to join with it.
         void queryClient.resetQueries({ queryKey: queryKeys.session });
         void query.refetch();
@@ -119,7 +122,10 @@ export function InvitationPage() {
         <NewAccount details={details} pending={accept.isPending} onSubmit={join} />
       )}
 
-      {accept.isError ? <Failure>{problemText(accept.error, t)}</Failure> : null}
+      {/* "Sign in to accept" no longer applies once they have. */}
+      {accept.isError && !(mine && isAccountExists(accept.error)) ? (
+        <Failure>{problemText(accept.error, t)}</Failure>
+      ) : null}
     </Frame>
   );
 }

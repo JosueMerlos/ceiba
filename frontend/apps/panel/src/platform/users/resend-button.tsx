@@ -13,11 +13,12 @@ export function ResendButton({ id, size = "sm" }: { id: string; size?: "sm" | "l
       variant="outline"
       size={size}
       loading={resend.isPending}
+      // Not through the call's callbacks: closing the sheet unmounts this button before they would run.
       onClick={() =>
-        resend.mutate(id, {
-          onSuccess: () => toast.success(t("team:resent")),
-          onError: (error) => toast.error(describeError(error, t)),
-        })
+        void resend.mutateAsync(id).then(
+          () => toast.success(t("team:resent")),
+          (error: unknown) => toast.error(describeError(error, t)),
+        )
       }
     >
       {t("team:resend")}
