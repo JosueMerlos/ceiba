@@ -158,6 +158,14 @@ RSpec.describe Access::Invitations do
       expect(ActionMailer::Base.deliveries.last.to).to eq([ invitation.email ])
     end
 
+    it "el asunto de un rol de toda la organización la nombra" do
+      invite(by: owner, role_key: "org_admin", branch: nil)
+
+      deliver(pending_events.sole)
+
+      expect(ActionMailer::Base.deliveries.last.subject).to eq("Invitación a #{organization.name} en Ceiba")
+    end
+
     it "no deja el token en la bandeja de salida ni en los registros" do
       log = StringIO.new
       sink = ActiveSupport::Logger.new(log).tap { it.level = Logger::DEBUG }
