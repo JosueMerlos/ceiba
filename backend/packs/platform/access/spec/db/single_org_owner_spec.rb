@@ -115,3 +115,21 @@ RSpec.describe "Un solo dueño por organización" do
     OwnerConnection.with { |owner| owner.execute("ALTER TABLE memberships ENABLE TRIGGER enforce_single_org_owner") }
   end
 end
+
+RSpec.describe Access::GrantRole do # rubocop:disable RSpec/SpecFilePathFormat
+  self.use_transactional_tests = false
+
+  let!(:organization) { create(:organization) }
+  let!(:users) { create_list(:user, 2) }
+
+  after do
+    purge_organizations(organization, user_ids: users.map(&:id))
+    Identity::User.where(id: users.map(&:id)).delete_all
+  end
+
+  it "no oculta el rechazo de un segundo dueño concedido fuera de otra transacción" do
+    described_class.call(user: users[0], role_key: "org_owner", organization:)
+
+    expect { described_class.call(user: users[1], role_key: "org_owner", organization:) }.to raise_error(ActiveRecord::RecordNotUnique)
+  end
+end
