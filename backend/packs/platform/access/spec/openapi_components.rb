@@ -47,10 +47,11 @@ OpenapiComponents.register(
     description: "El equipo al alcance de quien mira. En soporte los correos salen enmascarados y no se ofrece nada",
     properties: {
       members: { type: :array, items: {
-        type: :object, additionalProperties: false, required: %i[user_id full_name email two_factor_enabled memberships],
+        type: :object, additionalProperties: false, required: %i[user_id full_name email two_factor_enabled two_factor_required memberships],
         properties: {
           user_id: { type: :string, format: :uuid }, full_name: { type: :string }, email: { type: :string },
           two_factor_enabled: { type: :boolean },
+          two_factor_required: { type: :boolean, description: "Algún rol suyo en esta organización la exige" },
           memberships: { type: :array, items: {
             type: :object, additionalProperties: false,
             required: %i[id role_key scope_level company_id branch_id company_name branch_name manageable],

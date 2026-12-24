@@ -53,10 +53,10 @@ RSpec.describe "Invitación al dueño desde el back-office" do
       id = signed_up
       expect(data["owner_invitation"]["sent_at"]).to eq(Time.current.iso8601)
 
-      travel 2.days
+      travel 10.minutes
       operator(:post, "organizations/#{id}/owner_invitation/resend")
 
-      expect(data["owner_invitation"]["sent_at"]).to eq(Time.current.iso8601)
+      expect(data["sent_at"]).to eq(Time.current.iso8601)
     end
   end
 

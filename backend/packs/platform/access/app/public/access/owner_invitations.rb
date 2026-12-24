@@ -4,7 +4,7 @@ module Access
   #
   #   Access::OwnerInvitations.invite(organization:, email:, full_name:, operator_id: Backoffice::Staff id)
   module OwnerInvitations
-    Summary = Data.define(:email, :full_name, :status, :expires_at)
+    Summary = Data.define(:email, :full_name, :status, :sent_at, :expires_at)
 
     module_function
 
@@ -37,7 +37,15 @@ module Access
     # { organization_id => Summary } of the organizations still waiting for their owner.
     def summaries(organization_ids)
       MembershipDirectory.owner_invitations_of(organization_ids).to_h do |invitation|
-        [ invitation.organization_id, Summary.new(email: invitation.email, full_name: invitation.full_name, status: invitation.status, expires_at: invitation.expires_at) ]
+        [ invitation.organization_id, Summary.new(email: invitation.email, full_name: invitation.full_name, status: invitation.status,
+                                      sent_at: invitation.expires_at - Invitation::LIFETIME, expires_at: invitation.expires_at) ]
+      end
+    end
+
+    # When the owner accepted the invitation that made them one; nil for an owner created or promoted otherwise.
+    def accepted_at(organization_id:, user_id:)
+      in_organization(organization_id) do
+        Invitation.joins(:role).where(accepted_user_id: user_id, roles: { key: Invitations::Ownership::ROLE }).maximum(:accepted_at)
       end
     end
 

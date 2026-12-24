@@ -9703,7 +9703,7 @@ export interface components {
             id: string;
             legal_name: string | null;
             name: string;
-            owner: components["schemas"]["PlatformOwner"] | null;
+            owner: components["schemas"]["PlatformOwnerDetail"] | null;
             owner_invitation: components["schemas"]["PlatformOwnerInvitation"] | null;
             /** @description Operador que la dio de alta; null si fue por consola */
             provisioned_by: string | null;
@@ -9751,12 +9751,29 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        PlatformOwnerDetail: {
+            /**
+             * Format: date-time
+             * @description null si no llegó a ser dueño por una invitación
+             */
+            accepted_at: string | null;
+            email: string;
+            full_name: string;
+            /** Format: uuid */
+            id: string;
+            two_factor_enabled: boolean;
+        };
         /** @description La invitación al dueño que sigue sin aceptar. */
         PlatformOwnerInvitation: {
             email: string;
             /** Format: date-time */
             expires_at: string;
             full_name: string;
+            /**
+             * Format: date-time
+             * @description Último envío: cada reenvío la renueva
+             */
+            sent_at: string;
             /** @enum {string} */
             status: "pending" | "expired";
         };
@@ -10307,6 +10324,8 @@ export interface components {
                     scope_level: "organization" | "company" | "branch";
                 }[];
                 two_factor_enabled: boolean;
+                /** @description Algún rol suyo en esta organización la exige */
+                two_factor_required: boolean;
                 /** Format: uuid */
                 user_id: string;
             }[];

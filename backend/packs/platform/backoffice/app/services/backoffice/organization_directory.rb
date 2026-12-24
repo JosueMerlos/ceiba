@@ -21,7 +21,7 @@ module Backoffice
 
     def find!(id)
       organization = Tenancy::Directory.organization!(id)
-      owner = owners([ organization.id ])[organization.id]
+      owner = owner_detail(organization.id)
       owner_invitation = owner_invitations([ organization.id ])[organization.id]
 
       Tenancy.with_context(organization:) do
@@ -64,9 +64,19 @@ module Backoffice
       user_ids.transform_values { |user_id| users[user_id]&.to_h }.compact
     end
 
-    # { organization_id => { email:, full_name:, status:, expires_at: } }
+    def owner_detail(organization_id)
+      owner = owners([ organization_id ])[organization_id]
+      return unless owner
+
+      accepted_at = Access::OwnerInvitations.accepted_at(organization_id:, user_id: owner[:id])
+      owner.merge(accepted_at: accepted_at&.iso8601, two_factor_enabled: Identity::UserTwoFactor.enabled?(owner[:id]))
+    end
+
+    # { organization_id => { email:, full_name:, status:, sent_at:, expires_at: } }
     def owner_invitations(organization_ids)
-      Access::OwnerInvitations.summaries(organization_ids).transform_values { it.to_h.merge(expires_at: it.expires_at.iso8601) }
+      Access::OwnerInvitations.summaries(organization_ids).transform_values do
+        it.to_h.merge(sent_at: it.sent_at.iso8601, expires_at: it.expires_at.iso8601)
+      end
     end
 
     def provisioned_by
@@ -84,6 +94,6 @@ module Backoffice
         )
       end
     end
-    private_class_method :matching_ids, :rows, :owners, :owner_invitations, :provisioned_by, :companies_of_current_tenant
+    private_class_method :matching_ids, :rows, :owners, :owner_detail, :owner_invitations, :provisioned_by, :companies_of_current_tenant
   end
 end

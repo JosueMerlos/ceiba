@@ -1835,7 +1835,7 @@ components:
           type: string
         owner:
           allOf:
-          - "$ref": "#/components/schemas/PlatformOwner"
+          - "$ref": "#/components/schemas/PlatformOwnerDetail"
           nullable: true
         owner_invitation:
           allOf:
@@ -1976,6 +1976,30 @@ components:
       - full_name
       - email
       type: object
+    PlatformOwnerDetail:
+      additionalProperties: false
+      properties:
+        accepted_at:
+          description: null si no llegó a ser dueño por una invitación
+          format: date-time
+          nullable: true
+          type: string
+        email:
+          type: string
+        full_name:
+          type: string
+        id:
+          format: uuid
+          type: string
+        two_factor_enabled:
+          type: boolean
+      required:
+      - id
+      - full_name
+      - email
+      - accepted_at
+      - two_factor_enabled
+      type: object
     PlatformOwnerInvitation:
       additionalProperties: false
       description: La invitación al dueño que sigue sin aceptar.
@@ -1987,6 +2011,10 @@ components:
           type: string
         full_name:
           type: string
+        sent_at:
+          description: 'Último envío: cada reenvío la renueva'
+          format: date-time
+          type: string
         status:
           enum:
           - pending
@@ -1996,6 +2024,7 @@ components:
       - email
       - full_name
       - status
+      - sent_at
       - expires_at
       type: object
     PlatformPendingSession:
@@ -3224,6 +3253,9 @@ components:
                 type: array
               two_factor_enabled:
                 type: boolean
+              two_factor_required:
+                description: Algún rol suyo en esta organización la exige
+                type: boolean
               user_id:
                 format: uuid
                 type: string
@@ -3232,6 +3264,7 @@ components:
             - full_name
             - email
             - two_factor_enabled
+            - two_factor_required
             - memberships
             type: object
           type: array
