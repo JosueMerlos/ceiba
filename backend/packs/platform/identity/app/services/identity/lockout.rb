@@ -17,6 +17,13 @@ module Identity
       RETURNING failures
     SQL
 
+    GRANT_GRACE = <<~SQL.squish.freeze
+      INSERT INTO sign_in_lockouts (email_digest, failures, grace_until, created_at, updated_at)
+      VALUES (:digest, 0, :until, :now, :now)
+      ON CONFLICT (email_digest) DO UPDATE SET
+        failures = 0, locked_until = NULL, last_failure_at = NULL, grace_until = :until, updated_at = :now
+    SQL
+
     def initialize(email, now: Time.current)
       @digest = Audit.pseudonymize(User.normalize_value_for(:email, email.to_s))
       @now = now
@@ -38,6 +45,15 @@ module Identity
 
       wait = LADDER.fetch((failures / ATTEMPTS) - 1, LADDER.last)
       SignInLockout.where(email_digest: digest).update_all(locked_until: @now + wait, updated_at: @now)
+    end
+
+    GRACE = 10.minutes
+
+    # Lifts the lock and, for a while, stops counting: the owner who just proved the inbox gets to sign in even if someone
+    # keeps failing on purpose. The first successful sign-in ends it; the limit per address of origin still applies.
+    def grant_grace
+      sql = SignInLockout.sanitize_sql([ GRANT_GRACE, { digest:, now: @now, until: @now + GRACE } ])
+      SignInLockout.connection.execute(sql)
     end
 
     def clear = SignInLockout.where(email_digest: digest).delete_all

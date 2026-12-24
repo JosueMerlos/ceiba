@@ -649,6 +649,21 @@ CREATE TABLE public.outbox_events (
 
 
 --
+-- Name: password_resets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.password_resets (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    user_id uuid NOT NULL,
+    token_digest character varying NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    used_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: pending_sign_ins; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1393,6 +1408,14 @@ ALTER TABLE ONLY public.organizations
 
 ALTER TABLE ONLY public.outbox_events
     ADD CONSTRAINT outbox_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: password_resets password_resets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT password_resets_pkey PRIMARY KEY (id);
 
 
 --
@@ -2374,6 +2397,20 @@ CREATE INDEX index_memberships_on_user_id ON public.memberships USING btree (use
 
 
 --
+-- Name: index_password_resets_on_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_password_resets_on_token_digest ON public.password_resets USING btree (token_digest);
+
+
+--
+-- Name: index_password_resets_on_user_id_and_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_password_resets_on_user_id_and_created_at ON public.password_resets USING btree (user_id, created_at);
+
+
+--
 -- Name: index_pending_sign_ins_on_token_digest; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3105,6 +3142,14 @@ ALTER TABLE ONLY public.outbox_events
 
 
 --
+-- Name: password_resets fk_password_resets_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: professional_branch_assignments fk_pba_branch; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3714,6 +3759,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224140000'),
 ('20261224130000'),
 ('20261224120000'),
 ('20261224080600'),

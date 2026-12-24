@@ -7,6 +7,8 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
   # Routes that do NOT require a session, with the reason. Adding one here is a security decision: reviewed in the PR.
   let(:public_routes) do
     {
+      "POST /api/v1/auth/password-resets" => "pedir el enlace para restablecer la contraseña: quien lo usa no puede entrar; responde igual haya cuenta o no y la limita Rack::Attack",
+      "POST /api/v1/auth/password-resets/confirmation" => "fijar la contraseña nueva: la credencial es el token del enlace (solo su SHA-256 en la BD), de un uso; la limita Rack::Attack",
       "GET /api/health" => "sonda de vida del proxy/Docker: infraestructura, no devuelve datos",
       "GET /api/ready" => "sonda de disponibilidad (BD, Redis): infraestructura",
       "GET /api/v1/invitations/:token" => "enlace de invitación: la credencial es el token (solo su SHA-256 en la BD, redactado de logs y Sentry); la limita Rack::Attack",
