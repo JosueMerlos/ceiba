@@ -473,6 +473,178 @@ components:
       - price_minor
       - currency
       type: object
+    AppointmentsSummary:
+      additionalProperties: false
+      description: 'Resumen del negocio en un periodo. Solo conteos y dinero: ningún dato de cliente. Los límites se calculan en la zona de la empresa (la de su sucursal más antigua).'
+      properties:
+        branch_ranking:
+          description: Nulo cuando las cifras son de una sola sucursal
+          items:
+            "$ref": "#/components/schemas/SummaryRankingRow"
+          nullable: true
+          type: array
+        comparison:
+          additionalProperties: false
+          description: El mismo tramo del periodo anterior si este está en curso; el periodo anterior completo si ya cerró
+          properties:
+            figures:
+              allOf:
+              - "$ref": "#/components/schemas/SummaryFigures"
+              description: Nulo cuando el tramo comparado no tuvo citas
+              nullable: true
+            first_period:
+              description: No hay ninguna cita anterior al periodo
+              type: boolean
+            from:
+              format: date
+              type: string
+            through:
+              format: date
+              type: string
+          required:
+          - from
+          - through
+          - first_period
+          - figures
+          type: object
+        figures:
+          "$ref": "#/components/schemas/SummaryFigures"
+        period:
+          additionalProperties: false
+          properties:
+            from:
+              format: date
+              type: string
+            in_progress:
+              type: boolean
+            through:
+              description: 'Hasta dónde se midió: hoy si el periodo está en curso'
+              format: date
+              type: string
+            time_zone:
+              type: string
+            to:
+              description: Inclusivo
+              format: date
+              type: string
+            unit:
+              enum:
+              - month
+              - quarter
+              - year
+              type: string
+          required:
+          - unit
+          - from
+          - to
+          - through
+          - in_progress
+          - time_zone
+          type: object
+        scope:
+          additionalProperties: false
+          properties:
+            branch:
+              additionalProperties: false
+              description: La sucursal cuando las cifras son de una sola
+              nullable: true
+              properties:
+                id:
+                  format: uuid
+                  type: string
+                name:
+                  type: string
+              required:
+              - id
+              - name
+              type: object
+            branches:
+              description: Las sucursales que la persona puede elegir
+              items:
+                additionalProperties: false
+                properties:
+                  active:
+                    type: boolean
+                  id:
+                    format: uuid
+                    type: string
+                  name:
+                    type: string
+                required:
+                - id
+                - name
+                - active
+                type: object
+              type: array
+          required:
+          - branch
+          - branches
+          type: object
+        series:
+          additionalProperties: false
+          properties:
+            buckets:
+              items:
+                additionalProperties: false
+                properties:
+                  attended:
+                    type: integer
+                  from:
+                    format: date
+                    type: string
+                required:
+                - from
+                - attended
+                type: object
+              type: array
+            unit:
+              enum:
+              - day
+              - week
+              - month
+              type: string
+          required:
+          - unit
+          - buckets
+          type: object
+        today:
+          additionalProperties: false
+          description: 'Solo con una sucursal: el día de hoy en su zona, sea cual sea el periodo'
+          nullable: true
+          properties:
+            appointments:
+              type: integer
+            free_gaps:
+              description: Intervalos libres continuos por profesional desde las 12:00, de al menos un paso de reserva
+              type: integer
+            to_confirm:
+              type: integer
+          required:
+          - appointments
+          - to_confirm
+          - free_gaps
+          type: object
+        top_professionals:
+          items:
+            "$ref": "#/components/schemas/SummaryRankingRow"
+          maxItems: 4
+          type: array
+        top_services:
+          items:
+            "$ref": "#/components/schemas/SummaryRankingRow"
+          maxItems: 5
+          type: array
+      required:
+      - period
+      - scope
+      - figures
+      - comparison
+      - series
+      - top_services
+      - top_professionals
+      - branch_ranking
+      - today
+      type: object
     AuthSession:
       additionalProperties: false
       description: 'Sesión del panel: quién es y el token CSRF que debe enviar en `X-CSRF-Token` en toda mutación'
@@ -3067,6 +3239,55 @@ components:
           uniqueItems: true
       required:
       - kinds
+      type: object
+    SummaryFigures:
+      additionalProperties: false
+      description: Las cuatro cifras de un tramo. Atendidas son solo las citas completadas; las canceladas y reprogramadas no cuentan en ninguna cifra.
+      properties:
+        attended:
+          type: integer
+        bookings:
+          description: Citas del tramo sin canceladas ni reprogramadas, también las que siguen sin cerrar
+          type: integer
+        no_show_rate:
+          description: 'Porcentaje con un decimal: ausencias sobre completadas + ausencias; nulo sin ninguna de las dos'
+          nullable: true
+          type: number
+        no_shows:
+          type: integer
+        online_bookings:
+          type: integer
+        online_rate:
+          description: Porcentaje de `bookings` cuya reserva original fue en línea (una cita movida conserva el origen de la primera); nulo sin citas
+          nullable: true
+          type: integer
+        revenue:
+          allOf:
+          - "$ref": "#/components/schemas/AvailabilityPrice"
+          description: Suma de los precios copiados en las citas completadas al reservar, en la moneda de la empresa
+      required:
+      - attended
+      - no_shows
+      - no_show_rate
+      - bookings
+      - online_bookings
+      - online_rate
+      - revenue
+      type: object
+    SummaryRankingRow:
+      additionalProperties: false
+      properties:
+        attended:
+          type: integer
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
+      - attended
       type: object
     SupportSession:
       additionalProperties: false
@@ -7518,6 +7739,74 @@ paths:
       summary: Fija o cambia el override de un servicio en una sucursal
       tags:
       - Servicios
+  "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/summary":
+    get:
+      description: 'Exige `appointments.appointment.count`. Cifras, serie, rankings y, con una sola sucursal, el día de hoy. `period` es `month` (por defecto), `quarter` o `year`; `date` es cualquier día del periodo (por defecto hoy en la zona de la empresa). Un valor inválido o repetido, un periodo futuro o anterior a 2000 responden 400 `request.bad_request`. Las citas sin cerrar cuentan como reservas pero no como atendidas, así que un periodo en curso puede salir bajo. Límite: 30 por minuto y persona (429 `rate_limit.exceeded`).'
+      parameters:
+      - in: query
+        name: period
+        required: false
+        schema:
+          enum:
+          - month
+          - quarter
+          - year
+          type: string
+      - in: query
+        name: date
+        required: false
+        schema:
+          format: date
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/AppointmentsSummary"
+                required:
+                - data
+                type: object
+          description: el periodo pedido
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: un periodo que no existe
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin permiso para contar citas
+      security:
+      - cookieAuth: []
+      summary: Resumen de una sucursal
+      tags:
+      - Resumen
+    parameters:
+    - in: path
+      name: organization_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: company_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: branch_id
+      required: true
+      schema:
+        format: uuid
+        type: string
   "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/professionals":
     get:
       description: Exige `appointments.professional.read` en la empresa (los roles de sucursal con ese permiso lo tienen por `from_descendants`). Devuelve los profesionales no archivados, con las sucursales a las que están asignados y los servicios que prestan; no trae datos de la persona vinculada (solo su `user_id`). El filtro opcional `active` (`true` o `false`) deja solo los de ese estado; los archivados no aparecen salvo con `archived=true`, que lista SOLO los archivados. Va en orden de creación (el cursor es el id). Paginado por cursor.
@@ -8613,6 +8902,68 @@ paths:
       summary: Reemplaza los tipos de recurso que necesita el servicio
       tags:
       - Servicios
+  "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/summary":
+    get:
+      description: 'Exige `appointments.appointment.count`. Cifras, serie, rankings y, con una sola sucursal, el día de hoy. `period` es `month` (por defecto), `quarter` o `year`; `date` es cualquier día del periodo (por defecto hoy en la zona de la empresa). Un valor inválido o repetido, un periodo futuro o anterior a 2000 responden 400 `request.bad_request`. Las citas sin cerrar cuentan como reservas pero no como atendidas, así que un periodo en curso puede salir bajo. Límite: 30 por minuto y persona (429 `rate_limit.exceeded`).'
+      parameters:
+      - in: query
+        name: period
+        required: false
+        schema:
+          enum:
+          - month
+          - quarter
+          - year
+          type: string
+      - in: query
+        name: date
+        required: false
+        schema:
+          format: date
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/AppointmentsSummary"
+                required:
+                - data
+                type: object
+          description: el periodo pedido
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: un periodo que no existe
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin permiso para contar citas
+      security:
+      - cookieAuth: []
+      summary: 'Resumen de la empresa: las sucursales donde se puede contar'
+      tags:
+      - Resumen
+    parameters:
+    - in: path
+      name: organization_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    - in: path
+      name: company_id
+      required: true
+      schema:
+        format: uuid
+        type: string
   "/api/v1/organizations/{organization_id}/companies/{company_id}/branches":
     get:
       description: 'Solo las sucursales donde el usuario tiene `platform.branch.read`: un company_manager ve todas las de su empresa; un branch_manager, la suya.'
