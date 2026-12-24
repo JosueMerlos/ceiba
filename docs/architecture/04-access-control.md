@@ -273,10 +273,11 @@ Con la decisión "lectura de su alcance", `receptionist` y `professional` leen s
   `platform.invitation_requested.v1`, que es quien genera el token: nunca viaja en el outbox.
 - **Aceptar** crea la cuenta (o usa la sesión del mismo correo) y la membership. Después del candado se comprueba que quien
   invitó todavía puede dar ese rol en ese alcance; si no, responde como revocada (`410 invitation.revoked`) y no crea nada.
-  Las del operador de plataforma no se revalidan.
+  Las del operador de plataforma no se revalidan. **Provisional**, pendiente de confirmación del
+  desarrollador.
 - **Dueño:** la invitación `org_owner` solo la crea el operador (alta o consola); queda pendiente hasta que activa el 2FA.
 - **Equipo** (`GET …/members`): solo lo que alcanza `platform.membership.read`. En soporte se ven los correos de miembros e
-  invitados enmascarados, sin acciones ni revelado.
+  invitados enmascarados, sin acciones ni revelado (**provisional**).
 - **Un solo dueño:** el trigger diferido `enforce_single_org_owner` sobre `memberships` rechaza un segundo `org_owner`
   venga de donde venga. La transferencia (nombre de la organización y TOTP del dueño actual) promueve y degrada a
   `org_admin` en una transacción, bajo el candado de la organización.

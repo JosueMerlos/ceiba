@@ -1,6 +1,6 @@
 # Playbook: dar de alta una organización (onboarding asistido)
 
-> En el MVP no hay auto-registro público: el alta la hace un **operador de plataforma** desde el back-office (`admin.<dominio>`, [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md); el dueño por invitación llega con [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md)), o desde la consola mientras no existan. Ambos caminos usan **el mismo** servicio: `Tenancy::ProvisionOrganization`. Decisiones: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md) y [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md).
+> En el MVP no hay auto-registro público: el alta la hace un **operador de plataforma** desde el back-office (`admin.<dominio>`, [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md); el dueño entra por invitación, [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md)), o desde la consola. Ambos caminos usan **el mismo** servicio: `Tenancy::ProvisionOrganization`. Decisiones: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md) y [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md).
 > Referencias: [03](../architecture/03-multi-tenancy.md), [04](../architecture/04-access-control.md), [05](../architecture/05-module-system.md), [13](../architecture/13-privacy-ley-787.md).
 
 ## 0. Antes del alta (comercial y legal)
@@ -25,7 +25,7 @@ La contraseña (mínimo 12 caracteres) se pide por consola y no se muestra.
 contra los ocupados), Sucursal, Dueño (nombre y correo) y Revisar. «Crear organización y enviar invitación» hace todo en una
 transacción; el operador nunca ve ni escribe la contraseña del dueño.
 
-**Desde la consola** (equivalente, mientras el back-office no exista o para soporte):
+**Desde la consola** (equivalente, para soporte):
 
 ```ruby
 Tenancy::ProvisionOrganization.call(
