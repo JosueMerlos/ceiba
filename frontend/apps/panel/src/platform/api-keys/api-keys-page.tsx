@@ -45,7 +45,7 @@ function Keys() {
           keys.length ? (
             <Button
               type="button"
-              className="h-11 font-bold aria-disabled:bg-border aria-disabled:text-muted-foreground aria-disabled:shadow-none"
+              className="h-11 self-start font-bold aria-disabled:bg-border aria-disabled:text-muted-foreground aria-disabled:shadow-none"
               aria-disabled={full}
               aria-describedby="ak-tope"
               onClick={() => {
@@ -86,7 +86,7 @@ function Keys() {
 function NoKeys({ onCreate }: { onCreate(): void }) {
   const { t } = useTranslation("apiKeys");
   return (
-    <section className="mx-auto grid max-w-110 justify-items-center gap-3.5 px-4 py-10 text-center">
+    <section className="mx-auto grid max-w-110 justify-items-center gap-3.5 px-4 py-10 text-center text-sm">
       <span
         aria-hidden="true"
         className="grid size-14 place-items-center rounded-full bg-accent text-primary"

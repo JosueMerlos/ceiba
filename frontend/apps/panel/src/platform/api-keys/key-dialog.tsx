@@ -19,7 +19,7 @@ export function KeyDialog({
         closeLabel={false}
         aria-describedby={undefined}
         overlayClassName="bg-foreground/32 backdrop-blur-none"
-        className="rounded-[18px] sm:max-w-135"
+        className="rounded-[18px] text-sm sm:max-w-135"
       >
         <DialogHeader className="pr-0">
           <DialogTitle className="text-[1.375rem]">{title}</DialogTitle>

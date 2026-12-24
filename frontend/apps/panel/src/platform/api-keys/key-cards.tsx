@@ -18,7 +18,7 @@ export function KeyCards({ keys, onRotate, onRevoke }: KeyListProps) {
           <li
             key={key.id}
             aria-label={said.name}
-            className="grid gap-2.5 rounded-[14px] border p-3.5"
+            className="grid gap-2.5 rounded-[14px] border p-3.5 text-sm"
           >
             <div className="flex flex-wrap items-start gap-2.5">
               <span className="min-w-0 flex-1 text-[0.9375rem] font-bold">{said.name}</span>
