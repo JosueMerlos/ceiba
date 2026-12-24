@@ -1,6 +1,6 @@
 # Playbook: dar de alta una organización (onboarding asistido)
 
-> En el MVP no hay auto-registro público: el alta la hace un **operador de plataforma** desde el back-office (`admin.<dominio>`, [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md); el dueño por invitación llega con [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md)), o desde la consola mientras no existan. Ambos caminos usan **el mismo** servicio: `Tenancy::ProvisionOrganization`. Decisiones: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md) y [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md).
+> En el MVP no hay auto-registro público: el alta la hace un **operador de plataforma** desde el back-office (`admin.<dominio>`, [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md); el dueño entra por invitación, [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md)), o desde la consola. Ambos caminos usan **el mismo** servicio: `Tenancy::ProvisionOrganization`. Decisiones: [ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md) y [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md).
 > Referencias: [03](../architecture/03-multi-tenancy.md), [04](../architecture/04-access-control.md), [05](../architecture/05-module-system.md), [13](../architecture/13-privacy-ley-787.md).
 
 ## 0. Antes del alta (comercial y legal)
@@ -22,23 +22,22 @@ La contraseña (mínimo 12 caracteres) se pide por consola y no se muestra.
 
 **Desde el back-office (camino normal):** el operador entra a `admin.<dominio>` con su contraseña y su 2FA, abre
 *Organizaciones → Dar de alta* y completa el alta guiada: Organización, Empresa (con el enlace de reserva, que se valida
-contra los ocupados), Sucursal y Revisar. «Crear organización» hace todo en una transacción. **Hasta M4.01b la organización
-queda sin dueño** y el dueño se crea por consola; con M4.01b el alta pedirá su nombre y correo y enviará la invitación, sin
-que el operador vea ni escriba nunca su contraseña.
+contra los ocupados), Sucursal, Dueño (nombre y correo) y Revisar. «Crear organización y enviar invitación» hace todo en una
+transacción; el operador nunca ve ni escribe la contraseña del dueño.
 
-**Desde la consola** (equivalente, mientras el back-office no exista o para soporte):
+**Desde la consola** (equivalente, para soporte):
 
 ```ruby
 Tenancy::ProvisionOrganization.call(
   organization: { name: "Grupo Salud & Estilo", legal_name: "…" },
   company:      { name: "Clínica Dental Sonrisa", slug: "sonrisa", business_type: "dental", currency: "USD" },
   branch:       { name: "Managua Centro", time_zone: "America/Managua" },
-  extras:       { owner_invitation: { email: "dueno@ejemplo.com", full_name: "…" } } # desde M4.01b
+  extras:       { owner_invitation: { email: "dueno@ejemplo.com", full_name: "…",
+                                      operator_id: Backoffice::Staff.find_by!(email: "persona@ejemplo.com").id } }
 )
 ```
 
-Antes de M4.01b, la consola usa `extras: { owner: Identity::ProvisionUser.call(email:, full_name:, password:) }`
-(dueño con contraseña, sin invitación); los seeds y los E2E siguen usando ese camino.
+`extras: { owner: }` (dueño con contraseña, sin invitación) queda para los seeds y las pruebas.
 
 Esto, en una transacción y mediante hooks:
 
@@ -53,6 +52,18 @@ Esto, en una transacción y mediante hooks:
 
 - [ ] Verificar en el back-office que la organización aparece con su empresa, su sucursal, el módulo de citas activo y la invitación del dueño «pendiente».
 - [ ] Si la invitación vence (7 días) o el correo se escribió mal: *Organización → Dueño → Reenviar invitación* (el enlace anterior deja de servir) o *Revocar*. No hay forma de que el dueño pida el reenvío por su cuenta.
+- [ ] **Si se revocó** (o la organización quedó sin dueño ni invitación), el back-office no permite crear otra: se hace por
+  consola. El id de la organización está en la dirección de su ficha (`/organizaciones/<id>`).
+
+  ```sh
+  docker compose exec api bin/rails runner '
+    Access::OwnerInvitations.invite(
+      organization: Tenancy::Directory.organization!("<id de la organización>"),
+      email: "dueno@ejemplo.com", full_name: "Nombre Apellido",
+      operator_id: Backoffice::Staff.find_by!(email: "persona@ejemplo.com").id
+    )
+  '
+  ```
 
 ## 2. Primer acceso del dueño
 

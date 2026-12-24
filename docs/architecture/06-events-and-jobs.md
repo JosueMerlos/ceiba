@@ -86,6 +86,9 @@ Eventos de plataforma:
 | `platform.notification_requested.v1` | Emitido por `Notifications.deliver` (M3.01) por cada entrega `pending`. Payload: `delivery_id`. Interno del pack: su suscriptor `notifications.send` (cola `notifications`) bloquea la entrega, vuelve a comprobar el consentimiento y envía como último paso de su transacción (al menos una vez, ver [14](14-notifications.md)) |
 | `platform.import_chunk_requested.v1` | Emitido por `Imports::ConfirmBatch` y por cada tramo aplicado (M2.03): pide el siguiente tramo de 200 filas de un lote, cada uno en su transacción. Payload: `import_batch_id`. Su suscriptor es idempotente (un tramo repetido no aplica filas ya aplicadas) |
 
+`platform.invitation_requested.v1` (`invitation_id`, `placeholder_digest`): envía o reenvía el correo de una invitación; el
+suscriptor genera el token, lo que evita guardarlo en el outbox.
+
 ## Jobs: reglas
 
 | Regla | Motivo |

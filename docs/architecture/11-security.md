@@ -21,7 +21,7 @@
 | Integraciones | API key opaca (`Bearer`) | N/A | `api_key_id` (Rails `rate_limit`) |
 | Webhook de WhatsApp | HMAC `X-Hub-Signature-256` | N/A | fuente |
 | Back-office (`admin.<dominio>`, M4.01a1) | Cookie `ceiba_platform_session` de `PlatformStaff` (tabla `platform_sessions`) + 2FA TOTP obligatorio; `404` a quien no es staff | Token CSRF propio (HMAC de la sesión de staff) + `Origin` exclusivo (`BACKOFFICE_ORIGIN`). `SameSite=Lax` no separa `app.` de `admin.`: son el mismo *site* | IP + correo de staff (login y MFA) |
-| Soporte en el panel (M4.01a2) | Cookie `ceiba_support_session` de un solo grant, obtenida con un código de un solo uso, más el header `X-Ceiba-Support-Grant`; solo lectura ([ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) | Token CSRF propio + `Origin` del panel | IP (canje del código) |
+| Soporte en el panel (M4.01a2) | Cookie `ceiba_support_session` de un solo grant, obtenida con un código de un solo uso, más el header `X-Ceiba-Support-Grant`; solo lectura ([ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) | Token CSRF propio + `Origin` del panel | IP: el canje del código cae bajo el límite general (el código tiene 256 bits y dura 60 s) |
 | Jobs | `Principal::System` | — | — |
 | App móvil (futuro) | JWT corto + refresh rotativo | N/A | `user_id` |
 
@@ -93,10 +93,11 @@ Decisiones tomadas en M0.07:
 - **2FA TOTP** (`rotp`, ±1 paso, anti-repetición por paso usado; QR en SVG generado en el servidor con `rqrcode`) obligatorio para `org_owner`, `org_admin` y `PlatformStaff`; opcional para el resto. 8 códigos de respaldo de un uso (10 caracteres), guardados como digest. Primitivas `Identity::Totp` e `Identity::BackupCodes` ([ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md)):
   - **staff:** obligatorio desde M4.01a1, con login en dos pasos (sesión pendiente de verificación de 10 min; la completa caduca por 30 min de inactividad o 12 h absolutas) y activación en el primer login;
   - **dueño:** lo activa al aceptar su invitación (M4.01b; tablas `user_totp_credentials` y `user_backup_codes`, sin tocar `users`);
+  - **cualquier usuario:** puede activarlo desde el panel (con su contraseña actual) y lo necesita para transferir la propiedad;
   - **`org_owner` y `org_admin` en el login del panel:** M4.02.
 - Bloqueo progresivo por cuenta (1, 5 y 15 min…), además del límite por IP.
 - Respuesta idéntica en login y en reset de contraseña, exista o no la cuenta. **Login (M0.07):** correo inexistente y contraseña errónea dan el mismo `401 auth.invalid_credentials`, mismo cuerpo (solo cambia `request_id`, que es por petición), sin cookie. `User.authenticate_by` calcula bcrypt también cuando la cuenta no existe, así el tiempo no delata las cuentas (`Identity::Authenticate`; un spec exige que `BCrypt::Engine.hash_secret` se ejecute en ambos caminos). Un valor que no es texto (hash en el JSON) → `400`.
-- **Contraseña (M0.07):** `has_secure_password` (bcrypt 3.1.22 fijado), mínimo 12 y máximo 72 bytes (límite de bcrypt, validado por Rails); sin reglas de complejidad. Correo normalizado (`strip` + minúsculas) y `citext` único. HIBP en M4.02. **Riesgo para M4.01b (invitaciones):** `strip` no quita el NBSP (U+00A0) ni normaliza equivalentes Unicode, y `citext` compara con `lower()` del locale; dos correos visualmente iguales pero con distintos codepoints serían cuentas distintas. Al aceptar correos de terceros, normalizar con `unicode_normalize(:nfkc)` y rechazar espacios/controles Unicode antes de guardar.
+- **Contraseña (M0.07):** `has_secure_password` (bcrypt 3.1.22 fijado), mínimo 12 y máximo 72 bytes (límite de bcrypt, validado por Rails); sin reglas de complejidad. Correo normalizado (`strip` + minúsculas) y `citext` único. HIBP en M4.02. **Invitaciones (M4.01b):** el correo invitado se normaliza con `unicode_normalize(:nfkc)`, `strip` y minúsculas, y se rechazan espacios y controles Unicode (`Access::InvitationEmail`); la normalización de `users` no cambió.
 - **Contraseñas de demo (seeds):** `ceiba-demo-2026` en desarrollo y test (pública y documentada aquí; nunca real). En `RAILS_ENV=production` (producción y staging) los seeds **no crean usuarios** salvo que se defina `SEED_DEMO_PASSWORD`. Los correos usan el dominio reservado `.test`.
 - Todos los eventos de autenticación (login correcto o fallido, bloqueo, 2FA, reset, revocación) quedan en la auditoría. **Desvío (M0.11): van a `auth_audit_events`, una tabla GLOBAL hermana de `audit_events`**, no a `audit_events` ([ver Auditoría](#auditoría-append-only-m011)).
 
@@ -121,15 +122,15 @@ Decisiones tomadas en M0.07:
 - **Falla cerrado:** la auditoría de identidad es parte del login. Un login **correcto** y su evento son atómicos (misma transacción: si falla el evento, no hay sesión) y un login **fallido** cuyo evento no se puede escribir responde `500`, no `401`: preferimos no autenticar ni rechazar en silencio sin dejar rastro. Costo: una indisponibilidad de la tabla de auditoría detiene el login; es el comportamiento buscado en una plataforma que exige trazabilidad.
 - **Retención propuesta de `auth_audit_events` (PENDIENTE, dueño: M4.x con el aviso de privacidad y el rate limiting M0.13/M4.04):** IP y user agent son datos personales. Propuesta: conservar 12 meses (ventana útil de investigación de incidentes) y luego borrar o anonimizar (IP truncada, sin user agent), con un procedimiento privilegiado del dueño de la tabla porque el trigger impide el `DELETE` desde la aplicación; particionar por mes (`created_at`) lo haría un `DROP PARTITION`. Sin decidir hasta tener la política de retención de la Ley 787 ([13](13-privacy-ley-787.md)).
 - **Conectado:** login correcto o fallido, logout y revocación de todas las sesiones (identity), y `organization.provisioned` (`Audit::ProvisioningHook`, vía `ProvisionOrganization.after_provision`, clave `:audit_organization_provisioned`, desde `config.to_prepare`).
-- **Memberships (conectado en M0.11 tras M0.08):** `Access::GrantRole` (único camino que escribe memberships: seeds, `OwnerHook` de la provisión, invitaciones de M4.01b) registra `membership.granted` (sujeto: el membership; `after`: `user_id`, `role`, `scope_level`, `company_id`, `branch_id`) en la MISMA transacción; si la auditoría falla, la concesión se revierte, y repetir una concesión (idempotente) no genera otro evento. El campo se llama `role` y no `role_key` porque el filtro del diff enmascara todo nombre con `_key`. **`membership.changed` / `membership.revoked` no existen aún** porque ningún servicio cambia ni revoca memberships (llegan con M4.01b): quien los cree debe llamar `Audit.record` en su transacción. Pendiente de M0.09: `module.enabled/disabled` (tarea explícita en el hito).
+- **Memberships (conectado en M0.11 tras M0.08):** `Access::GrantRole` (único camino que escribe memberships: seeds, `OwnerHook` de la provisión, invitaciones de M4.01b) registra `membership.granted` (sujeto: el membership; `after`: `user_id`, `role`, `scope_level`, `company_id`, `branch_id`) en la MISMA transacción; si la auditoría falla, la concesión se revierte, y repetir una concesión (idempotente) no genera otro evento. El campo se llama `role` y no `role_key` porque el filtro del diff enmascara todo nombre con `_key`. **Desde M4.01b** el panel cambia, revoca y transfiere (`Access::Team`), y cada cambio audita `membership.changed` o `membership.revoked` (o la transferencia) en su transacción. Pendiente de M0.09: `module.enabled/disabled` (tarea explícita en el hito).
 - **Auditoría y GET:** los GET corren en una transacción de SOLO LECTURA (`Access::RouteContextResolver`): un `Audit.record` o un `idempotent` dentro de un GET falla (500) en vez de escribir; nada audita lecturas. Los eventos de identidad (login, logout) no pasan por ahí. `idempotent` se declara después del `around_action` del contexto de `Access::Authorization` (hereda de `Api::BaseController`) y las acciones públicas abren su propio contexto antes.
 - **Crecimiento:** una fila por acción y por evento de identidad, sin purga ni retención (no se pide). Índices `(organization_id, auditable_type, auditable_id)` y `(organization_id, created_at)`; `auth_audit_events` por `(user_id, created_at)` y `created_at`. Cuando la tabla afecte al rendimiento: particionar por mes (`created_at`) — el trigger y la FK deberán recrearse por partición (ADR-0022).
 
 ### Modo soporte (M4.01a2)
 
 - **Acceso:** cookie `ceiba_support_session` (solo en el host del panel) **y** cabecera `X-Ceiba-Support-Grant` del mismo
-  grant. Se corta al vencer el grant, al revocarlo, al desactivar al operador, al suspender la organización y al cerrar la
-  sesión del back-office. El traspaso es un código de un solo uso y de vida corta; solo se guardan digests.
+  grant. Se corta al vencer el grant, al revocarlo, al desactivar al operador y al suspender la organización. Cerrar la
+  sesión del back-office corta **todos** los accesos de soporte del operador, también los de otras pestañas. El traspaso es un código de un solo uso y de vida corta; solo se guardan digests.
 - **Límite por IP:** el 404 de una sesión de back-office vencida no cuenta para el bloqueo por rutas inexistentes.
 - **Retención (12 meses), manual, la ejecuta el dueño de las tablas (`app_owner`), no se automatiza:** en este orden,
   `platform_support_sessions` de los grants vencidos hace más de 12 meses, esos `platform_access_grants` y los eventos
@@ -149,6 +150,12 @@ api_keys
 - Máximo 2 claves activas por organización (rotación con 7 días de solapamiento).
 - Scopes `read:<modulo>` / `write:<modulo>`, traducidos a permisos por el manifiesto del módulo ([05](05-module-system.md)).
 - El principal `ApiKey` tiene alcance de **organización**. Las empresas a las que accede se limitan a las que tienen el módulo activo.
+
+## Enlaces de invitación (M4.01b)
+
+El token de una invitación es un secreto de acceso: solo se guarda su digest, rota al reenviar y muere al usarse. No
+aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una organización inventada responden el mismo
+`404`, y no se toma ningún candado antes de encontrar el digest.
 
 ## Enlaces firmados (cliente final)
 
@@ -188,6 +195,7 @@ api_keys
 | 4 | Reset de contraseña | IP y email | 3 / 1 h |
 | 5 | Disponibilidad pública | IP + slug | 60 / 1 min |
 | 6 | Crear reserva pública | IP + slug | 5 / 10 min |
+| 12 | Invitaciones anónimas (`/api/v1/invitations/…`) | IP | 30 / 15 min (`RATE_LIMIT_INVITATION_IP`) |
 | 11 | Cambios y disponibilidad desde un enlace firmado (cancelar, reprogramar, recordatorios, horas libres) | IP + slug | 10 / 10 min |
 | 7 | Webhook de WhatsApp | IP de origen | 600 / 1 min (HMAC verificado en el controlador). Fuera del catch-all y del bloqueo por 404 (Meta envía ráfagas desde pocas IPs); `RATE_LIMIT_WHATSAPP_WEBHOOK` (M3.03) |
 | 8 | 404/405 repetidos | IP | 10 / 5 min → bloqueo de 1 h |
@@ -199,6 +207,7 @@ api_keys
 | Familia | Clave | Límite / ventana |
 | --- | --- | --- |
 | API del panel | `user_id` | 2000 / 5 min |
+| Códigos TOTP y contraseña para activar el 2FA | `user_id` (IP sin sesión) | 10 / 15 min (`RATE_LIMIT_USER_TOTP`) |
 | Reportes | `user_id` | 30 / 1 min |
 | API de integradores | `api_key_id` | 120 / 1 min |
 | Reportes vía API | `api_key_id` | 10 / 1 min |
@@ -217,6 +226,8 @@ api_keys
 | 3 login por correo normalizado, 10 / 15 min | `RATE_LIMIT_LOGIN_EMAIL` | `rate_limit.exceeded` |
 | Operador: login por IP 5 y por correo 10; segundo factor por IP 10; cada 15 min (M4.01a1, contadores propios) | `RATE_LIMIT_PLATFORM_LOGIN_IP`, `RATE_LIMIT_PLATFORM_LOGIN_EMAIL`, `RATE_LIMIT_PLATFORM_MFA_IP` | `rate_limit.exceeded` |
 | Operador: segundo factor por **id de staff**, 10 / 15 min (capa 2, `rate_limit` de Rails en el controlador, porque el cuerpo no lleva el correo; `mfa` y la confirmación comparten contador; falla abierto como la capa 1) | `RATE_LIMIT_PLATFORM_MFA_STAFF` | `rate_limit.exceeded` |
+| 12 invitaciones anónimas por IP, 30 / 15 min (M4.01b) | `RATE_LIMIT_INVITATION_IP` | `rate_limit.exceeded` |
+| Contraseña y códigos TOTP de usuarios por `user_id`, 10 / 15 min (capa 2, M4.01b) | `RATE_LIMIT_USER_TOTP` | `rate_limit.exceeded` |
 | 5 página de reserva (`GET /c/:slug`, M3.02) y disponibilidad pública por IP + slug, un mismo contador, 60 / 1 min (M1.04; la ruta se compara decodificada, sin distinguir mayúsculas y con o sin barra final, para que una variante no abra otro contador) | `RATE_LIMIT_PUBLIC_AVAILABILITY` | `rate_limit.exceeded` |
 | 6 crear una reserva pública (`POST /c/:slug/appointments`) por IP + slug, 5 / 10 min (M3.02). Cuenta todo `POST`, también los 422 y las repeticiones con la misma clave: la página valida antes de enviar | `RATE_LIMIT_PUBLIC_BOOKING` | `rate_limit.exceeded` |
 | 11 cambios desde un enlace firmado (`POST`/`PUT`/`DELETE` de `cancellation`, `reschedule` y `reminders/:channel` bajo `/c/:slug/manage/:token`) y su disponibilidad (`GET .../availability`, que corre el motor entero: quien reserva una vez no gana búsquedas extra) por IP + slug, un mismo contador, 10 / 10 min (M3.04). Ver la cita no cuenta | `RATE_LIMIT_PUBLIC_MANAGE` | `rate_limit.exceeded` |

@@ -54,6 +54,11 @@ La condición de la política difiere en un detalle de la del doc 03: usa `NULLI
 
 `organizations`, `companies` y `branches` existen desde M0.05 (pack `platform/tenancy`). Los specs de las convenciones crean sus tablas de prueba (incluida una `organizations` mínima) **solo dentro del spec**, en un esquema `tenant_probe` dentro de una transacción de dueño que se revierte (`spec/support/tenant_schema_helpers.rb`), para no chocar con las tablas reales; no hay tablas de prueba en migraciones. Nota de M0.05: una FK `ON DELETE RESTRICT` falla con `PG::RestrictViolation` (`ActiveRecord::StatementInvalid`), no con `InvalidForeignKey`; `NO ACTION` sí daría `InvalidForeignKey`.
 
+**M4.01b:** `invitations` es tenant (índice único parcial por organización y correo mientras no se acepte ni se revoque; el
+estado se deriva, no se guarda). `user_totp_credentials` y `user_backup_codes` son globales como `users`. El trigger
+diferido `enforce_single_org_owner` limita cada organización a un `org_owner`; su migración falla, sin tocar datos, si ya
+hubiera dos.
+
 ## Roles de base de datos
 
 | Rol | Quién lo usa | Permisos |

@@ -19,11 +19,11 @@ function base32Bytes(secret: string): Buffer {
   return Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
 }
 
-/** RFC 6238 code of the development operator for now. */
-function totpCode(): string {
+/** RFC 6238 code for now, of the development operator unless another secret is given. */
+export function totpCode(secret = TOTP_SECRET): string {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / STEP_MS)));
-  const digest = createHmac("sha1", base32Bytes(TOTP_SECRET)).update(counter).digest();
+  const digest = createHmac("sha1", base32Bytes(secret)).update(counter).digest();
   const offset = digest[digest.length - 1]! & 0xf;
   const number = digest.readUInt32BE(offset) & 0x7fffffff;
   return String(number % 1_000_000).padStart(6, "0");

@@ -39,6 +39,37 @@ COMMENT ON EXTENSION citext IS 'data type for case-insensitive character strings
 
 
 --
+-- Name: enforce_single_org_owner(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enforce_single_org_owner() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  previous_setting text;
+  owners integer;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM roles WHERE id = NEW.role_id AND key = 'org_owner') THEN
+    RETURN NULL;
+  END IF;
+
+  previous_setting := current_setting('app.organization_id', true);
+  PERFORM set_config('app.organization_id', NEW.organization_id::text, true);
+  PERFORM 1 FROM organizations WHERE id = NEW.organization_id FOR NO KEY UPDATE;
+  SELECT count(*) INTO owners FROM memberships m JOIN roles r ON r.id = m.role_id
+    WHERE m.organization_id = NEW.organization_id AND r.key = 'org_owner';
+  PERFORM set_config('app.organization_id', coalesce(previous_setting, ''), true);
+
+  IF owners > 1 THEN
+    RAISE EXCEPTION 'la organización % ya tiene dueño', NEW.organization_id
+      USING ERRCODE = '23505', CONSTRAINT = 'single_org_owner';
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+
+--
 -- Name: reject_audit_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -515,6 +546,36 @@ CREATE TABLE public.import_rows (
 
 
 --
+-- Name: invitations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invitations (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    email character varying NOT NULL,
+    full_name character varying NOT NULL,
+    role_id uuid NOT NULL,
+    scope_level character varying NOT NULL,
+    company_id uuid,
+    branch_id uuid,
+    invited_by_type character varying NOT NULL,
+    invited_by_id uuid NOT NULL,
+    token_digest character varying NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    accepted_at timestamp(6) without time zone,
+    accepted_user_id uuid,
+    revoked_at timestamp(6) without time zone,
+    privacy_notice_version character varying,
+    privacy_accepted_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_invitations_invited_by CHECK ((((invited_by_type)::text = 'user'::text) OR ((invited_by_type)::text = 'platform_staff'::text))),
+    CONSTRAINT chk_invitations_scope CHECK (((((scope_level)::text = 'organization'::text) AND (company_id IS NULL) AND (branch_id IS NULL)) OR (((scope_level)::text = 'company'::text) AND (company_id IS NOT NULL) AND (branch_id IS NULL)) OR (((scope_level)::text = 'branch'::text) AND (company_id IS NOT NULL) AND (branch_id IS NOT NULL)))),
+    CONSTRAINT chk_invitations_single_outcome CHECK (((accepted_at IS NULL) OR (revoked_at IS NULL)))
+);
+
+
+--
 -- Name: memberships; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -955,6 +1016,34 @@ CREATE TABLE public.time_offs (
 
 
 --
+-- Name: user_backup_codes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_backup_codes (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    user_id uuid NOT NULL,
+    code_digest character varying NOT NULL,
+    used_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: user_totp_credentials; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_totp_credentials (
+    user_id uuid NOT NULL,
+    secret character varying NOT NULL,
+    enabled_at timestamp(6) without time zone,
+    last_step bigint,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1216,6 +1305,14 @@ ALTER TABLE ONLY public.import_batches
 
 ALTER TABLE ONLY public.import_rows
     ADD CONSTRAINT import_rows_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: invitations invitations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT invitations_pkey PRIMARY KEY (id);
 
 
 --
@@ -1571,6 +1668,14 @@ ALTER TABLE ONLY public.import_rows
 
 
 --
+-- Name: invitations uq_invitations_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT uq_invitations_organization_id_id UNIQUE (organization_id, id);
+
+
+--
 -- Name: memberships uq_memberships_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1680,6 +1785,22 @@ ALTER TABLE ONLY public.time_offs
 
 ALTER TABLE ONLY public.weekly_schedules
     ADD CONSTRAINT uq_weekly_schedules_organization_id_id UNIQUE (organization_id, id);
+
+
+--
+-- Name: user_backup_codes user_backup_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_backup_codes
+    ADD CONSTRAINT user_backup_codes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_totp_credentials user_totp_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_totp_credentials
+    ADD CONSTRAINT user_totp_credentials_pkey PRIMARY KEY (user_id);
 
 
 --
@@ -2170,6 +2291,20 @@ CREATE UNIQUE INDEX index_flipper_gates_on_feature_key_and_key_and_value ON publ
 
 
 --
+-- Name: index_invitations_on_organization_id_and_company_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_invitations_on_organization_id_and_company_id ON public.invitations USING btree (organization_id, company_id);
+
+
+--
+-- Name: index_invitations_on_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_invitations_on_token_digest ON public.invitations USING btree (token_digest);
+
+
+--
 -- Name: index_memberships_on_organization_id_and_branch_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2216,6 +2351,13 @@ CREATE UNIQUE INDEX index_sessions_on_token_digest ON public.sessions USING btre
 --
 
 CREATE INDEX index_sessions_on_user_id ON public.sessions USING btree (user_id);
+
+
+--
+-- Name: index_user_backup_codes_on_user_id_and_code_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_user_backup_codes_on_user_id_and_code_digest ON public.user_backup_codes USING btree (user_id, code_digest);
 
 
 --
@@ -2300,6 +2442,13 @@ CREATE UNIQUE INDEX uq_import_batches_running ON public.import_batches USING btr
 --
 
 CREATE UNIQUE INDEX uq_import_rows_batch_row ON public.import_rows USING btree (organization_id, import_batch_id, row_number);
+
+
+--
+-- Name: uq_invitations_pending_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_invitations_pending_email ON public.invitations USING btree (organization_id, email) WHERE ((accepted_at IS NULL) AND (revoked_at IS NULL));
 
 
 --
@@ -2461,6 +2610,13 @@ CREATE TRIGGER audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON p
 --
 
 CREATE TRIGGER auth_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.auth_audit_events FOR EACH STATEMENT EXECUTE FUNCTION public.reject_audit_mutation();
+
+
+--
+-- Name: memberships enforce_single_org_owner; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER enforce_single_org_owner AFTER INSERT OR UPDATE OF role_id, organization_id ON public.memberships DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.enforce_single_org_owner();
 
 
 --
@@ -2780,6 +2936,46 @@ ALTER TABLE ONLY public.import_rows
 
 ALTER TABLE ONLY public.import_rows
     ADD CONSTRAINT fk_import_rows_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: invitations fk_invitations_accepted_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_accepted_user FOREIGN KEY (accepted_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: invitations fk_invitations_branch; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_branch FOREIGN KEY (organization_id, company_id, branch_id) REFERENCES public.branches(organization_id, company_id, id);
+
+
+--
+-- Name: invitations fk_invitations_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_company FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: invitations fk_invitations_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: invitations fk_invitations_role_scope; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invitations
+    ADD CONSTRAINT fk_invitations_role_scope FOREIGN KEY (role_id, scope_level) REFERENCES public.roles(id, scope_level);
 
 
 --
@@ -3175,6 +3371,22 @@ ALTER TABLE ONLY public.time_offs
 
 
 --
+-- Name: user_backup_codes fk_user_backup_codes_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_backup_codes
+    ADD CONSTRAINT fk_user_backup_codes_user FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: user_totp_credentials fk_user_totp_credentials_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_totp_credentials
+    ADD CONSTRAINT fk_user_totp_credentials_user FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: weekly_schedules fk_weekly_schedules_company; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3321,6 +3533,13 @@ CREATE POLICY tenant_isolation ON public.import_rows USING ((organization_id = (
 
 
 --
+-- Name: invitations tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invitations USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: memberships tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3425,6 +3644,9 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224080600'),
+('20261224075900'),
+('20261224075319'),
 ('20261224000200'),
 ('20261224000100'),
 ('20261223000200'),

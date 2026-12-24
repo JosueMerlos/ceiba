@@ -17,7 +17,7 @@ export interface ApiClientOptions {
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 // Each surface has its own sign-in routes; a new step is added to its list.
 const PANEL = {
-  issuesToken: ["/api/v1/auth/login", "/api/v1/auth/session"],
+  issuesToken: ["/api/v1/auth/login", "/api/v1/auth/session", "/api/v1/invitations/{token}/accept"],
   endsSession: ["/api/v1/auth/logout", "/api/v1/auth/sessions"],
   // A rejected password is not an expired session.
   login: "/api/v1/auth/login",

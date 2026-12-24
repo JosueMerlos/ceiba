@@ -11,6 +11,10 @@ RSpec.describe "Autorización obligatoria por defecto (allowlist de skip_authori
       "Api::V1::Backoffice::SupportSessionsController#show" => "describe la propia sesión de soporte",
       "Api::V1::Backoffice::SupportSessionsController#destroy" => "cierra la propia sesión de soporte y su grant",
       "Api::V1::Backoffice::SupportContactsController#create" => "la autorización es el grant de soporte: el controlador comprueba platform.customer.read con su principal",
+      "Api::V1::Access::InvitationAcceptancesController#show" => "invitación: la autoriza el token del enlace, no una membresía previa",
+      "Api::V1::Access::InvitationAcceptancesController#create" => "invitación: la autoriza el token del enlace, no una membresía previa",
+      "Api::V1::Access::InvitationAcceptancesController#totp" => "invitación: la autoriza el token del enlace, no una membresía previa",
+      "Api::V1::Access::InvitationAcceptancesController#confirm_totp" => "invitación: la autoriza el token del enlace, no una membresía previa",
       "Api::V1::Identity::SessionsController#create" => "login: aún no hay principal ni recurso de una organización",
       "Api::V1::Identity::SessionsController#show" => "devuelve la propia sesión del principal autenticado",
       "Api::V1::Identity::SessionsController#destroy" => "revoca la propia sesión",
@@ -27,6 +31,8 @@ RSpec.describe "Autorización obligatoria por defecto (allowlist de skip_authori
       "Api::Public::V1::Tenancy::BrandingsController#show" => "endpoint anónimo: no hay principal; solo expone colores, textos y URLs de imágenes de la marca de una empresa activa",
       "Notifications::Webhooks::WhatsappController#show" => "webhook de Meta: no hay principal; el POST exige la firma HMAC del cuerpo con el app secret y el GET el verify token",
       "Notifications::Webhooks::WhatsappController#create" => "webhook de Meta: no hay principal; el POST exige la firma HMAC del cuerpo con el app secret y el GET el verify token",
+      "Api::V1::Identity::TwoFactorController#create" => "el 2FA es de la propia cuenta: exige sesión y la contraseña actual",
+      "Api::V1::Identity::TwoFactorController#confirm" => "el 2FA es de la propia cuenta: exige sesión y un código de la app",
       "Api::V1::Modules::MeController#show" => "devuelve el contexto y los permisos del propio principal; el contexto se resuelve con Access.with_context (membership validado)"
     }
   end

@@ -219,6 +219,26 @@ Códigos nuevos: `platform.support_grant_expired` (403), `platform.support_read_
 `platform.organization_suspended` (409), `platform.support_fields_invalid` (422) y `appointments.organization_suspended`
 (422, al reprogramar desde «Mi cita»).
 
+## Invitaciones y equipo (M4.01b)
+
+| Método y ruta | Para qué |
+| --- | --- |
+| `GET /invitations/{token}`, `POST /invitations/{token}/accept` | Ver y aceptar (anónimos o con la sesión del mismo correo) |
+| `POST /invitations/{token}/accept/totp`, `…/totp/confirmation` | 2FA del dueño antes de tomar la organización |
+| `GET /organizations/{organization_id}/members` | Equipo, invitaciones pendientes y qué puede dar quien mira |
+| `POST /organizations/{organization_id}/invitations`, `…/{id}/resend`, `DELETE …/{id}` | Invitar, reenviar y revocar |
+| `PATCH/DELETE /organizations/{organization_id}/memberships/{id}` | Cambiar rol y quitar un acceso |
+| `POST /organizations/{organization_id}/ownership_transfer` | Transferir la propiedad |
+| `POST /auth/totp`, `POST /auth/totp/confirmation` | Activar el 2FA de la cuenta (pide la contraseña) |
+| `POST /platform/organizations/{organization_id}/owner_invitation/resend`, `DELETE …/owner_invitation` | Back-office: reenviar o revocar la del dueño |
+
+El alta (`POST /platform/organizations`) acepta `owner: { full_name, email }` y el listado, `owner_invitation=unaccepted`.
+
+Códigos nuevos: `invitation.not_found` (404, igual para un token inventado y una organización inventada),
+`invitation.expired|revoked|accepted` (410), `invitation.account_exists|email_mismatch|owner_exists|already_pending|not_pending|busy`
+y `membership.exists` (409), `membership.owner_locked` (422), `auth.password_invalid|totp_invalid|totp_not_enrolled` (422) y
+`auth.totp_already_enabled` (409).
+
 ## Autenticación en la API (M0.07)
 
 - `Api::BaseController` incluye `Api::Authentication`: **deny by default**. Un controlador que hereda de él sin hacer nada exige sesión; para ser público declara `skip_authentication!` (con un comentario del porqué) **y** se añade a la allowlist de `spec/requests/api/authentication_spec.rb`. Ese spec recorre todas las rutas del router sin sesión y exige `401`.

@@ -1,5 +1,5 @@
-module Customers
-  # Enough to recognize a customer on the phone, not enough to contact them.
+module Api
+  # Enough to recognize a person on the phone, not enough to contact them.
   module PiiMask
     BULLETS = "•••".freeze
 

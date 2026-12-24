@@ -648,4 +648,30 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
       expect(response).to have_http_status(:too_many_requests)
     end
   end
+
+  describe "enlaces de invitación (30 / 15 min por IP)" do
+    def open_link(path = "/api/v1/invitations/sin-punto", from: ip) = get(path, headers: { "REMOTE_ADDR" => from })
+
+    it "el 31º responde 429, cuenten la variante de ruta que cuenten" do
+      29.times { open_link }
+      open_link("/api//v1/invitations/sin-punto")
+
+      open_link("/api/v1/invitations/otro")
+
+      expect_rate_limited(retry_after: 899, limit: 30)
+    end
+
+    it "no cuenta las invitaciones por id de una organización" do
+      31.times { post("/api/v1/organizations/#{SecureRandom.uuid}/invitations", headers: { "REMOTE_ADDR" => ip }, as: :json) }
+
+      expect(response).not_to have_http_status(:too_many_requests)
+    end
+
+    it "un token que no enruta como invitación no alimenta el bloqueo por rutas inexistentes" do
+      11.times { open_link("/api/v1/invitations/0190a1b2-1111-7222-8333-444455556666.secreto") }
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body["code"]).to eq("invitation.not_found")
+    end
+  end
 end

@@ -593,6 +593,390 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inicia la activación del 2FA
+         * @description Exige la contraseña actual. El secreto y los códigos de respaldo salen una sola vez.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description QR, clave y códigos de respaldo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                backup_codes: string[];
+                                qr_svg: string;
+                                secret_key: string;
+                            };
+                        };
+                    };
+                };
+                /** @description ya está activo */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description contraseña incorrecta */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma la activación del 2FA
+         * @description Un código de la app lo deja activo.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        totp_code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description activado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description sin iniciar o código incorrecto */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Consulta una invitación
+         * @description Pública: la autoriza el token del enlace. Una inexistente y una de una organización inexistente responden igual.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description lo que se muestra antes de aceptar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InvitationDetails"];
+                        };
+                    };
+                };
+                /** @description no existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description vencida, revocada o ya usada */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acepta una invitación
+         * @description Sin sesión crea la cuenta y exige aceptar el aviso de privacidad; con la sesión de esa dirección solo la une (y entonces exige `X-CSRF-Token`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "X-CSRF-Token"?: string;
+                };
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        full_name?: string;
+                        password?: string;
+                        privacy_accepted?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description aceptada, o falta el 2FA */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InvitationAcceptance"];
+                        };
+                    };
+                };
+                /** @description la dirección ya tiene cuenta */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description datos no válidos */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{token}/accept/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inicia el 2FA de quien va a ser dueño
+         * @description Exige la sesión de la dirección invitada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description QR, clave y códigos de respaldo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["TotpEnrollment"];
+                        };
+                    };
+                };
+                /** @description no es una invitación de dueño o no existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{token}/accept/totp/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma el 2FA y toma la organización
+         * @description Con el código correcto la cuenta queda como único dueño.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        totp_code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description aceptada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                organization_id: string;
+                                /** @enum {string} */
+                                status: "accepted";
+                            };
+                        };
+                    };
+                };
+                /** @description código incorrecto */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -6654,6 +7038,451 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invita a una persona a un rol
+         * @description Exige `platform.membership.invite` en el destino; solo da roles inferiores al propio. Vence a los 7 días.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        branch_id?: string;
+                        /** Format: uuid */
+                        company_id?: string;
+                        email: string;
+                        full_name: string;
+                        role_key: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description creada */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Invitation"];
+                        };
+                    };
+                };
+                /** @description sin el permiso en el destino */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description ya hay una pendiente o ya tiene el rol */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description datos no válidos */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/invitations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoca una invitación
+         * @description Deja inservible su enlace.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description revocada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description no existe en esta organización */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/invitations/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenvía una invitación
+         * @description Envía un enlace nuevo, invalida el anterior y renueva el plazo.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description reenviada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Invitation"];
+                        };
+                    };
+                };
+                /** @description ya no está pendiente */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Lista el equipo
+         * @description Exige `platform.membership.read`; trae solo lo que alcanza quien mira.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description personas, invitaciones pendientes y roles que puede dar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Team"];
+                        };
+                    };
+                };
+                /** @description sin el permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/memberships/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Quita un acceso
+         * @description Quita solo ese acceso; los demás de la persona siguen.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description quitado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description fuera del alcance de quien mira */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Cambia un acceso
+         * @description Exige `platform.membership.manage` y poder dar el rol que tiene y el que recibe. El del dueño no cambia.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        branch_id?: string;
+                        /** Format: uuid */
+                        company_id?: string;
+                        role_key: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description cambiado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["TeamMembership"];
+                        };
+                    };
+                };
+                /** @description fuera del alcance de quien mira */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description es el dueño */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/ownership_transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfiere la propiedad
+         * @description Solo el dueño, con el nombre de la organización y un código de su 2FA. El anterior queda como administrador.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        organization_name: string;
+                        totp_code: string;
+                        /** Format: uuid */
+                        user_id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description transferida */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description nombre, código o receptor no válidos */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/auth/login": {
         parameters: {
             query?: never;
@@ -7086,6 +7915,11 @@ export interface paths {
                      * @enum {unknown}
                      */
                     status?: string;
+                    /**
+                     * @description Solo las que aún no tienen dueño porque no aceptó la invitación
+                     * @enum {unknown}
+                     */
+                    owner_invitation?: string;
                     after?: string;
                 };
                 header?: never;
@@ -7148,6 +7982,11 @@ export interface paths {
                         organization: {
                             legal_name?: string;
                             name: string;
+                        };
+                        /** @description Se le envía una invitación de Dueño */
+                        owner?: {
+                            email: string;
+                            full_name: string;
                         };
                     };
                 };
@@ -7319,6 +8158,116 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{organization_id}/owner_invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoca la invitación al dueño */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description revocada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description no hay invitación sin aceptar */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{organization_id}/owner_invitation/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reenvía la invitación al dueño */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description reenviada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformOwnerInvitation"];
+                        };
+                    };
+                };
+                /** @description no hay invitación sin aceptar */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8513,6 +9462,50 @@ export interface components {
             /** @enum {string} */
             kind: "customers" | "services" | "professionals";
         };
+        /** @description Invitación a un rol de la organización. Nunca incluye el token */
+        Invitation: {
+            /** Format: uuid */
+            branch_id: string | null;
+            /** Format: uuid */
+            company_id: string | null;
+            email: string;
+            /** Format: date-time */
+            expires_at: string;
+            full_name: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
+            /** @enum {string} */
+            scope_level: "organization" | "company" | "branch";
+            /** @enum {string} */
+            status: "pending" | "expired" | "accepted" | "revoked";
+        };
+        InvitationAcceptance: {
+            /** @description El de la sesión con la que sigue */
+            csrf_token: string;
+            /** Format: uuid */
+            organization_id: string;
+            /**
+             * @description `totp_required`: el dueño debe activar el 2FA
+             * @enum {string}
+             */
+            status: "accepted" | "totp_required";
+        };
+        /** @description Lo que muestra la página de una invitación antes de aceptarla */
+        InvitationDetails: {
+            account_exists: boolean;
+            branch_name: string | null;
+            company_name: string | null;
+            email: string;
+            /** Format: date-time */
+            expires_at: string;
+            full_name: string;
+            invited_by: string | null;
+            organization_name: string;
+            /** @enum {string} */
+            role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
+        };
         /**
          * @description Variantes del logo: x1 (alto 64) y x2 (alto 128), WebP. Cada URL es versionada: una imagen nueva tiene URLs nuevas. Nunca apuntan al original. Es null si no hay imagen.
          * @example {
@@ -8711,6 +9704,7 @@ export interface components {
             legal_name: string | null;
             name: string;
             owner: components["schemas"]["PlatformOwner"] | null;
+            owner_invitation: components["schemas"]["PlatformOwnerInvitation"] | null;
             /** @description Operador que la dio de alta; null si fue por consola */
             provisioned_by: string | null;
             /** @enum {string} */
@@ -8745,6 +9739,7 @@ export interface components {
             id: string;
             name: string;
             owner: components["schemas"]["PlatformOwner"] | null;
+            owner_invitation: components["schemas"]["PlatformOwnerInvitation"] | null;
             /** @description Enlaces públicos de sus empresas */
             slugs: string[];
             /** @enum {string} */
@@ -8755,6 +9750,15 @@ export interface components {
             full_name: string;
             /** Format: uuid */
             id: string;
+        };
+        /** @description La invitación al dueño que sigue sin aceptar. */
+        PlatformOwnerInvitation: {
+            email: string;
+            /** Format: date-time */
+            expires_at: string;
+            full_name: string;
+            /** @enum {string} */
+            status: "pending" | "expired";
         };
         /** @description La contraseña fue aceptada y falta el segundo factor (10 minutos para completarlo) */
         PlatformPendingSession: {
@@ -9248,6 +10252,77 @@ export interface components {
             };
             reason: string;
         };
+        /** @description El equipo al alcance de quien mira. En soporte los correos salen enmascarados y no se ofrece nada */
+        Team: {
+            /** @description Dónde puede dar algún rol quien mira */
+            grantable: {
+                /** Format: uuid */
+                branch_id: string | null;
+                branch_name: string | null;
+                /** Format: uuid */
+                company_id: string | null;
+                company_name: string | null;
+                role_keys: ("org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional")[];
+            }[];
+            invitations: {
+                /** Format: uuid */
+                branch_id: string | null;
+                branch_name: string | null;
+                /** Format: uuid */
+                company_id: string | null;
+                company_name: string | null;
+                email: string;
+                /** Format: date-time */
+                expires_at: string;
+                full_name: string;
+                /** Format: uuid */
+                id: string;
+                manageable: boolean;
+                /** @enum {string} */
+                role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
+                /** @enum {string} */
+                scope_level: "organization" | "company" | "branch";
+                /**
+                 * @description `lapsed`: quien invitó ya no puede dar ese rol
+                 * @enum {string}
+                 */
+                status: "pending" | "expired" | "lapsed";
+            }[];
+            members: {
+                email: string;
+                full_name: string;
+                memberships: {
+                    /** Format: uuid */
+                    branch_id: string | null;
+                    branch_name: string | null;
+                    /** Format: uuid */
+                    company_id: string | null;
+                    company_name: string | null;
+                    /** Format: uuid */
+                    id: string;
+                    manageable: boolean;
+                    /** @enum {string} */
+                    role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
+                    /** @enum {string} */
+                    scope_level: "organization" | "company" | "branch";
+                }[];
+                two_factor_enabled: boolean;
+                /** Format: uuid */
+                user_id: string;
+            }[];
+        };
+        TeamMembership: {
+            /** Format: uuid */
+            branch_id: string | null;
+            /** Format: uuid */
+            company_id: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
+            /** @enum {string} */
+            scope_level: "organization" | "company" | "branch";
+        };
         /** @description Ausencia de un profesional o de un recurso (exactamente uno de `professional_id` y `resource_id`). */
         TimeOff: {
             /**
@@ -9282,6 +10357,13 @@ export interface components {
             reason?: string | null;
             /** Format: date-time */
             starts_at: string;
+        };
+        /** @description Con `enabled: true` la cuenta ya tiene 2FA y solo confirma un código; el resto llega una sola vez */
+        TotpEnrollment: {
+            backup_codes?: string[];
+            enabled: boolean;
+            qr_svg?: string;
+            secret_key?: string;
         };
         /** @description 422 `appointments.has_upcoming_appointments`: un profesional o recurso con citas por delante (agendadas o confirmadas que aún no terminan, también la que ya empezó sin check-in) no se archiva. `details` dice cuántas, cuándo y dónde es la próxima; nunca datos de los clientes. */
         UpcomingAppointmentsProblem: {

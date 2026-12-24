@@ -71,7 +71,9 @@ const loaders: { [N in LazyNamespace]: () => Promise<Catalog[N]> } = {
   branding: () => import("./locales/es-NI/branding").then((file) => file.branding),
   customers: () => import("./locales/es-NI/customers").then((file) => file.customers),
   imports: () => import("./locales/es-NI/imports").then((file) => file.imports),
+  invitation: () => import("./locales/es-NI/invitation").then((file) => file.invitation),
   support: () => import("./locales/es-NI/support").then((file) => file.support),
+  team: () => import("./locales/es-NI/team").then((file) => file.team),
 };
 
 const lazyNamespaces = Object.keys(loaders) as LazyNamespace[];

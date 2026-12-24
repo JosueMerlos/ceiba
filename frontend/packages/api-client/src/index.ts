@@ -43,6 +43,8 @@ export {
   platformOrganizationKeys,
   useCreateOrganizationMutation,
   usePlatformOrganizationQuery,
+  useResendOwnerInvitationMutation,
+  useRevokeOwnerInvitationMutation,
   usePlatformOrganizationsQuery,
   useReactivateMutation,
   useSetModuleMutation,

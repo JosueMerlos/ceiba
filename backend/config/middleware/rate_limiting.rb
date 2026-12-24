@@ -26,6 +26,8 @@ module RateLimiting
   PLATFORM_LOGIN_PATH = %r{\A/api/v1/platform/auth/login/?\z}i
   PLATFORM_MFA_PATH = %r{\A/api/v1/platform/auth/mfa(?:/enrollment/confirmation)?/?\z}i
   PLATFORM_API_PATH = %r{\A/api/v1/platform/}
+  # The anonymous side of an invitation, matched on the decoded, slash-squeezed path.
+  INVITATION_PATH = %r{\A/api/v1/invitations/}i
   PROBE_PATHS = %w[/api/health /api/ready].freeze
   # The WhatsApp webhook: Meta posts bursts from a few IPs, so it has its own limit instead of the catch-all, and the
   # nonexistent-route ban (driven by other traffic from a shared IP) must not cut it off. Exact path, as the router has it.
@@ -42,6 +44,9 @@ module RateLimiting
     platform_mfa_ip: { limit: 10, period: 15.minutes.to_i },
     # Per operator, counted by the controller (layer 2): the body carries no email, and each login issues a new token.
     platform_mfa_staff: { limit: 10, period: 15.minutes.to_i },
+    invitation_ip: { limit: 30, period: 15.minutes.to_i },
+    # Per user, counted by the controllers that check a code (layer 2).
+    user_totp: { limit: 10, period: 15.minutes.to_i },
     public_availability: { limit: 60, period: 1.minute.to_i },
     public_booking: { limit: 5, period: 10.minutes.to_i },
     public_manage: { limit: 10, period: 10.minutes.to_i },
@@ -50,7 +55,7 @@ module RateLimiting
     not_found: { limit: 10, period: 5.minutes.to_i, ban: 1.hour.to_i }
   }.freeze
   # Relaxed in development (a developer mistypes the password more than 5 times); test is not limited.
-  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, platform_login_ip: 1000, platform_login_email: 1000, platform_mfa_ip: 1000, platform_mfa_staff: 1000, public_availability: 100_000, public_booking: 100_000, public_manage: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
+  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, platform_login_ip: 1000, platform_login_email: 1000, platform_mfa_ip: 1000, platform_mfa_staff: 1000, invitation_ip: 1000, user_totp: 1000, public_availability: 100_000, public_booking: 100_000, public_manage: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
 
   module_function
 
@@ -133,6 +138,8 @@ module RateLimiting
   def platform_mfa?(request) = request.post? && back_office?(request) && path_matches?(request, PLATFORM_MFA_PATH)
 
   def back_office?(request) = Api::BackofficeHost.matches?(ActionDispatch::Request.new(request.env))
+
+  def invitation?(request) = path_matches?(request, INVITATION_PATH)
 
   def path_matches?(request, pattern) = pattern.match?(normalized_path(request).to_s)
 

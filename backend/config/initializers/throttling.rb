@@ -5,6 +5,7 @@
 #   login per normalized email              10 / 15 min  (the key is a SHA-256 digest, never the email)
 #   operator login per IP / per email        5 and 10 / 15 min (own counters)
 #   operator second factor per IP           10 / 15 min  (also 10 per operator, counted by the controller)
+#   invitation links per IP                30 / 15 min  (also 10 codes per user, counted by the controllers)
 #   public booking page and availability   60 / 1 min    per IP + slug (the slug is lowercased and the path decoded: variants share the counter)
 #   public booking (POST) per IP + slug     5 / 10 min   (every POST counts, 422s and replays too: the page validates before sending)
 #   signed-link changes per IP + slug     10 / 10 min   (cancel, reschedule, reminders and availability; viewing does not count)
@@ -67,6 +68,10 @@ end
 
 Rack::Attack.throttle("platform-mfa/ip", limit: ->(_request) { RateLimiting.limit(:platform_mfa_ip) }, period: RateLimiting.period(:platform_mfa_ip)) do |request|
   RateLimiting.client_key(request) if RateLimiting.platform_mfa?(request)
+end
+
+Rack::Attack.throttle("invitation/ip", limit: ->(_request) { RateLimiting.limit(:invitation_ip) }, period: RateLimiting.period(:invitation_ip)) do |request|
+  RateLimiting.client_key(request) if RateLimiting.invitation?(request)
 end
 
 Rack::Attack.throttle("public-availability/ip-slug", limit: ->(_request) { RateLimiting.limit(:public_availability) }, period: RateLimiting.period(:public_availability)) do |request|

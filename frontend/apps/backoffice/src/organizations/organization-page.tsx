@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { longDate } from "./format";
 import { GrantsTable } from "./grants-table";
+import { OwnerInvitation } from "./owner-invitation";
 import { StatusChip } from "./status-chip";
 import { SupportDialog } from "./support-dialog";
 import { SuspendDialog } from "./suspend-dialog";
@@ -96,7 +97,7 @@ function Organization({ organization }: { organization: PlatformOrganization }) 
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Companies organization={organization} />
-        <Owner owner={organization.owner} />
+        <Owner organization={organization} />
       </div>
 
       <section className="grid gap-3" aria-labelledby="history-title">
@@ -213,29 +214,38 @@ function Companies({ organization }: { organization: PlatformOrganization }) {
   );
 }
 
-function Owner({ owner }: { owner: PlatformOrganization["owner"] }) {
+function Owner({ organization }: { organization: PlatformOrganization }) {
   const { t } = useTranslation("backoffice");
+  const { owner, owner_invitation: invitation } = organization;
   return (
     <section className="grid content-start gap-3" aria-labelledby="owner-title">
       <h2 id="owner-title" className="font-display text-xl font-semibold">
         {t("organization.owner")}
       </h2>
       {owner ? (
-        <div className="flex items-center gap-3 rounded-xl border p-4">
-          <span
-            aria-hidden="true"
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-highlight text-sm font-bold text-highlight-foreground"
-          >
-            {initials(owner.full_name)}
-          </span>
-          <div className="grid min-w-0 text-sm">
-            <span className="truncate font-semibold">{owner.full_name}</span>
-            <span className="truncate text-muted-foreground">{owner.email}</span>
-          </div>
-        </div>
+        <Person name={owner.full_name} email={owner.email} />
+      ) : invitation ? (
+        <OwnerInvitation organizationId={organization.id} invitation={invitation} />
       ) : (
-        <p className="text-sm text-muted-foreground">{t("organizations.noOwner")}</p>
+        <p className="text-sm text-muted-foreground">{t("organization.noOwnerNoInvitation")}</p>
       )}
     </section>
+  );
+}
+
+function Person({ name, email }: { name: string; email: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border p-4">
+      <span
+        aria-hidden="true"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-highlight text-sm font-bold text-highlight-foreground"
+      >
+        {initials(name)}
+      </span>
+      <div className="grid min-w-0 text-sm">
+        <span className="truncate font-semibold">{name}</span>
+        <span className="truncate text-muted-foreground">{email}</span>
+      </div>
+    </div>
   );
 }

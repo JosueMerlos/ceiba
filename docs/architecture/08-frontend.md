@@ -350,6 +350,14 @@ suspendida; sin valor se muestra «Escriba a la persona de Ceiba que lleva su cu
 El `vite.config.ts` del panel agrupa las dependencias de arranque en un solo chunk: compartidas con la app de soporte, se
 partían en muchos chunks pequeños que comprimen peor.
 
+### Invitaciones y usuarios (M4.01b)
+
+`/invitacion/:token` es pública y se carga aparte; no redirige al login ante un 401. `/usuarios` aparece con
+`platform.membership.read` y solo ofrece lo que quien mira puede hacer. El token se sustituye por `[token]` en lo que va a
+Sentry y el panel usa `Referrer-Policy: strict-origin`. El texto del aviso de privacidad vive en un solo lugar
+(`packages/i18n/src/locales/es-NI/invitation.ts`) y es **provisional**. El back-office pide el dueño en el alta y permite
+reenviar o revocar su invitación.
+
 ## Booking (`apps/booking`)
 
 - Ruta: `/c/:slug` (mismo origen, servida por el proxy).

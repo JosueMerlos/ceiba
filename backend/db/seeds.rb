@@ -183,6 +183,7 @@ Tenancy::Directory.organizations_for(organization_ids).order(:name).each do |org
 end
 
 unless Rails.env.production?
+  owners.each { Identity::DevelopmentTwoFactor.ensure!(user_id: it.id) }
   Backoffice::DevelopmentStaff.ensure!
   puts "Operador de plataforma listo: #{Backoffice::DevelopmentStaff::EMAIL}"
 end

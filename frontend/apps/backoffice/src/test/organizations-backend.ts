@@ -20,6 +20,7 @@ export const summary = (name: string, over: object = {}) => ({
     full_name: "Marta López",
     email: "marta@sonrisas.test",
   },
+  owner_invitation: null,
   ...over,
 });
 
@@ -31,6 +32,7 @@ export const organizationDetail = (over: object = {}) => ({
   created_at: "2026-12-02T15:00:00Z",
   provisioned_by: "Ana Ruiz",
   owner: summary("x").owner,
+  owner_invitation: null,
   companies: [
     {
       id: COMPANY_ID,
@@ -43,6 +45,13 @@ export const organizationDetail = (over: object = {}) => ({
     },
   ],
   ...over,
+});
+
+export const ownerInvitation = (status: "pending" | "expired" = "pending") => ({
+  email: "duena@sonrisas.test",
+  full_name: "Dueña Nueva",
+  status,
+  expires_at: "2026-12-31T12:00:00Z",
 });
 
 export const grant = (over: object = {}) => ({
@@ -95,6 +104,14 @@ export function organizationsBackend(override: Record<string, Answer> = {}) {
     http.get(
       `${PLATFORM}/slug_availability`,
       route("slug", json({ available: true, reason: null, suggestions: [] })),
+    ),
+    http.post(
+      `${PLATFORM}/organizations/:id/owner_invitation/resend`,
+      route("resendOwner", json(ownerInvitation())),
+    ),
+    http.delete(
+      `${PLATFORM}/organizations/:id/owner_invitation`,
+      route("revokeOwner", () => new HttpResponse(null, { status: 204 })),
     ),
     http.put(
       `${PLATFORM}/organizations/:id/companies/:company/modules/:key`,

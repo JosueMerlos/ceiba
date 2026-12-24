@@ -3,6 +3,8 @@ export { initials } from "./lib/initials";
 export { Button, buttonVariants } from "./components/button";
 export type { ButtonProps } from "./components/button";
 export { CeibaMark } from "./components/ceiba-mark";
+export { BackupCodeList, TotpQr } from "./components/two-factor";
+export type { BackupCodeListProps, TotpQrProps } from "./components/two-factor";
 export { CodeInput } from "./components/code-input";
 export type { CodeInputHandle, CodeInputProps } from "./components/code-input";
 export { ActionDialog, ConfirmDialog } from "./components/alert-dialog";

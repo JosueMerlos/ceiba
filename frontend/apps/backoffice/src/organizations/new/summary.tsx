@@ -15,6 +15,7 @@ export function Summary({ draft, reached }: { draft: Draft; reached: number }) {
       at: 1,
     },
     { key: "branch", label: t("signUp.stepNames.branch"), value: draft.time_zone, at: 2 },
+    { key: "owner", label: t("signUp.stepNames.owner"), value: draft.ownerEmail, at: 3 },
     {
       key: "appointments",
       label: t("signUp.summaryAppointments"),

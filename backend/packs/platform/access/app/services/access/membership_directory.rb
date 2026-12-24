@@ -22,7 +22,18 @@ module Access
       ActsAsTenant.without_tenant { owner_memberships.where(user_id: user_ids).distinct.pluck(:organization_id) }
     end
 
+    # The unaccepted (possibly expired) owner invitations of the given organizations, for the operator's listing.
+    def owner_invitations_of(organization_ids)
+      ActsAsTenant.without_tenant { owner_invitations.where(organization_id: organization_ids).includes(:role).to_a }
+    end
+
+    def organization_ids_awaiting_their_owner
+      ActsAsTenant.without_tenant { owner_invitations.pluck(:organization_id) }
+    end
+
+    def owner_invitations = Invitation.pending_or_expired.joins(:role).where(roles: { key: OWNER_ROLE })
+
     def owner_memberships = Membership.joins(:role).where(roles: { key: OWNER_ROLE })
-    private_class_method :owner_memberships
+    private_class_method :owner_memberships, :owner_invitations
   end
 end

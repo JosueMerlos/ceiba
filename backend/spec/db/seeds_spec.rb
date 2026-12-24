@@ -224,6 +224,7 @@ RSpec.describe "db/seeds.rb" do
 
       expect(users_report.call).not_to eq("[]")
       expect(app.rails_runner('puts ActiveRecord::Base.connection.select_value("SELECT count(*) FROM platform_staff")')).to eq("0")
+      expect(app.rails_runner('puts ActiveRecord::Base.connection.select_value("SELECT count(*) FROM user_totp_credentials")')).to eq("0")
     end
 
     it "en desarrollo siembra un solo operador de plataforma aunque corra dos veces" do
@@ -231,6 +232,26 @@ RSpec.describe "db/seeds.rb" do
 
       expect(app.rails_runner('puts ActiveRecord::Base.connection.select_values("SELECT email FROM platform_staff").to_json'))
         .to eq('["operador@plataforma.ceiba.test"]')
+    end
+
+    it "en desarrollo los dueños de demo tienen el 2FA del secreto documentado y resembrar no lo cambia" do
+      report = lambda do
+        app.rails_runner(<<~RUBY)
+          rows = %w[rosa@barberia-guegu.ceiba.test luis@salud-estilo.ceiba.test ana@multi-org.ceiba.test].map do |email|
+            id = Identity::User.find_by!(email:).id
+            credential = Identity::UserTotpCredential.find_by(user_id: id)
+            [ Identity::UserTwoFactor.enabled?(id), credential&.secret, credential&.enabled_at&.to_i ]
+          end
+          puts rows.to_json
+        RUBY
+      end
+
+      app.run!("bin/rails", "db:seed")
+      first = JSON.parse(report.call)
+      app.run!("bin/rails", "db:seed")
+
+      expect(first.map { it.first(2) }).to eq([ [ true, "CEIBADEMOOWNERTOTP234567CEIBADEM" ] ] * 3)
+      expect(JSON.parse(report.call)).to eq(first)
     end
 
     it "en producción NO siembra usuarios con la contraseña de desarrollo (exige SEED_DEMO_PASSWORD)", :aggregate_failures do

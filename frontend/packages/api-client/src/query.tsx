@@ -138,7 +138,9 @@ export function useLogoutMutation() {
       const result = await client.DELETE("/api/v1/auth/logout", {
         params: { header: { "X-CSRF-Token": CSRF_PLACEHOLDER } },
       });
-      if (result.error !== undefined) await unwrap(Promise.resolve(result));
+      // A session that had already ended is just as logged out.
+      if (result.error !== undefined && result.response.status !== 401)
+        await unwrap(Promise.resolve(result));
     },
     onSuccess: () => queryClient.clear(),
   });

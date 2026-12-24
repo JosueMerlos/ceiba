@@ -4,10 +4,9 @@ import {
   type PlatformEnrollment,
 } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
-import { Button, Checkbox, Input, Label, toast } from "@ceiba/ui";
+import { BackupCodeList, Button, Checkbox, Input, Label, TotpQr, toast } from "@ceiba/ui";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { FormError, StepHeader } from "./auth-frame";
-import { BackupCodeList } from "./backup-code-list";
 import { restartsSignIn } from "./pending-errors";
 
 interface EnrollmentStepProps {
@@ -42,23 +41,15 @@ export function EnrollmentStep({ enrollment, onRestart }: EnrollmentStepProps) {
       <StepHeader title={t("backoffice:enroll.title")} description={t("backoffice:enroll.intro")} />
       <ol className="grid gap-4.5">
         <NumberedStep number={1}>
-          <div className="flex flex-wrap items-start gap-4.5">
-            {/* As an image, never as markup: the SVG comes from the server. */}
-            <img
-              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(enrollment.qr_svg)}`}
-              alt={t("backoffice:enroll.qrLabel")}
-              className="size-33 shrink-0 rounded-lg border p-2"
-            />
-            <div className="grid min-w-55 flex-1 gap-2">
-              <p className="font-semibold">{t("backoffice:enroll.scan")}</p>
-              <p className="text-[0.8125rem] text-muted-foreground">
-                {t("backoffice:enroll.manual")}
-              </p>
-              <p className="rounded-lg bg-muted px-2.5 py-2 text-sm font-bold tracking-widest break-words">
-                {enrollment.secret_key.replace(/(.{4})(?=.)/g, "$1 ")}
-              </p>
-            </div>
-          </div>
+          <TotpQr
+            svg={enrollment.qr_svg}
+            secretKey={enrollment.secret_key}
+            labels={{
+              qr: t("backoffice:enroll.qrLabel"),
+              scan: t("backoffice:enroll.scan"),
+              manual: t("backoffice:enroll.manual"),
+            }}
+          />
         </NumberedStep>
         <NumberedStep number={2}>
           <div className="grid gap-1.5">
@@ -80,6 +71,13 @@ export function EnrollmentStep({ enrollment, onRestart }: EnrollmentStepProps) {
         <NumberedStep number={3}>
           <BackupCodeList
             codes={enrollment.backup_codes}
+            labels={{
+              title: t("backoffice:enroll.codesTitle"),
+              help: t("backoffice:enroll.codesHelp"),
+              download: t("backoffice:enroll.download"),
+              copy: t("backoffice:enroll.copy"),
+              fileName: t("backoffice:enroll.fileName"),
+            }}
             onCopied={() => toast.success(t("backoffice:enroll.copied"))}
             onCopyFailed={() => toast.error(t("backoffice:enroll.copyFailed"))}
           />

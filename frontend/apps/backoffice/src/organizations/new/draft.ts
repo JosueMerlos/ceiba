@@ -1,6 +1,6 @@
 import type { NewOrganization } from "@ceiba/api-client";
 
-export const STEPS = ["organization", "company", "branch", "review"] as const;
+export const STEPS = ["organization", "company", "branch", "owner", "review"] as const;
 export type Step = (typeof STEPS)[number];
 
 export const BUSINESS_TYPES = [
@@ -26,6 +26,8 @@ export const EMPTY_DRAFT = {
   address: "",
   phone: "",
   time_zone: "America/Managua",
+  ownerName: "",
+  ownerEmail: "",
 };
 export type Draft = typeof EMPTY_DRAFT;
 export type Errors = Partial<Record<keyof Draft, string>>;
@@ -42,12 +44,15 @@ export const FIELD_OF: Record<string, { field: keyof Draft; step: Step }> = {
   address: { field: "address", step: "branch" },
   phone_e164: { field: "phone", step: "branch" },
   time_zone: { field: "time_zone", step: "branch" },
+  full_name: { field: "ownerName", step: "owner" },
+  email: { field: "ownerEmail", step: "owner" },
 };
 
 export const REQUIRED: Record<Step, (keyof Draft)[]> = {
   organization: ["name"],
   company: ["companyName", "slug"],
   branch: ["branchName"],
+  owner: ["ownerName", "ownerEmail"],
   review: [],
 };
 
@@ -69,5 +74,6 @@ export function toBody(draft: Draft): NewOrganization {
       ...(phone && { phone_e164: phone.startsWith("+") ? phone : `${PHONE_PREFIX}${phone}` }),
       time_zone: draft.time_zone,
     },
+    owner: { full_name: draft.ownerName.trim(), email: draft.ownerEmail.trim() },
   };
 }

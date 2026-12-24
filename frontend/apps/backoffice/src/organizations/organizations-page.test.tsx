@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 import { organizationsBackend, problem, summary } from "../test/organizations-backend";
@@ -105,5 +105,56 @@ describe("organizaciones", () => {
     await new Promise((resolve) => setTimeout(resolve, 400));
 
     expect(app.router.state.location.search).toBe("");
+  });
+
+  test.each([
+    ["enseguida", 0],
+    ["después de que venza la espera de la caja", 400],
+  ])("«Atrás» %s tras limpiar desde la barra lateral recupera la búsqueda", async (_, wait) => {
+    const backend = organizationsBackend();
+    const { user, app } = await renderApp({ route: "/organizaciones" });
+    const search = (await screen.findByRole("searchbox")) as HTMLInputElement;
+    await user.type(search, "sonrisa");
+    // The address changes before the screen does, and until it repaints the sidebar link still believes it points to
+    // the current page: it would replace the search in the history. The request is only made once it has repainted.
+    await waitFor(() => expect(backend.calls.at(-1)?.url.searchParams.get("q")).toBe("sonrisa"));
+    await user.click(screen.getByRole("link", { name: "Organizaciones" }));
+    await waitFor(() => expect(search.value).toBe(""));
+    expect(app.router.state.historyAction).toBe("PUSH");
+
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    await app.router.navigate(-1);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(app.router.state.location.search).toBe("?q=sonrisa");
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("sonrisa");
+  });
+
+  test("seguir escribiendo mientras la búsqueda llega a la dirección no pierde letras", async () => {
+    organizationsBackend();
+    const { user, app } = await renderApp({ route: "/organizaciones" });
+    const search = (await screen.findByRole("searchbox")) as HTMLInputElement;
+    // The next letter arrives exactly as the box's own search reaches the address.
+    const stop = app.router.subscribe((state) => {
+      if (state.location.search !== "?q=son") return;
+      stop();
+      fireEvent.change(search, { target: { value: "sonr" } });
+    });
+    await user.type(search, "son");
+
+    await waitFor(() => expect(app.router.state.location.search).toBe("?q=sonr"));
+    expect(search.value).toBe("sonr");
+  });
+
+  test("filtra las que no aceptaron la invitación al dueño", async () => {
+    const backend = organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones" });
+    await screen.findByRole("searchbox");
+
+    await user.click(screen.getByRole("button", { name: "Sin aceptar" }));
+
+    await waitFor(() =>
+      expect(backend.calls.at(-1)?.url.searchParams.get("owner_invitation")).toBe("unaccepted"),
+    );
   });
 });

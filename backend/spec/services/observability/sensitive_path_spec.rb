@@ -10,6 +10,20 @@ RSpec.describe Observability::SensitivePath do
     expect(described_class.redact("https://app.ceiba.test/c/rosa/manage/#{token}#x")).to eq("https://app.ceiba.test/c/rosa/manage/[FILTERED]#x")
   end
 
+  it "oculta el token de una invitación en la API, en la página y codificado en una consulta", :aggregate_failures do
+    invitation = "0190a1b2-1111-7222-8333-444455556666.#{token}"
+
+    expect(described_class.redact("/api/v1/invitations/#{invitation}/accept")).to eq("/api/v1/invitations/[FILTERED]/accept")
+    expect(described_class.redact("https://app.ceiba.test/invitacion/#{invitation}")).to eq("https://app.ceiba.test/invitacion/[FILTERED]")
+    expect(described_class.redact("/login?next=%2Finvitacion%2F#{invitation.sub('.', '%2E')}")).to eq("/login?next=%2Finvitacion%2F[FILTERED]")
+  end
+
+  it "no toca las rutas de invitaciones por id" do
+    path = "/api/v1/organizations/0190a1b2-1111-7222-8333-444455556666/invitations/0190a1b2-9999-7222-8333-444455556666/resend"
+
+    expect(described_class.redact(path)).to eq(path)
+  end
+
   it "deja intacto lo demás", :aggregate_failures do
     expect(described_class.redact("/api/public/v1/c/rosa/appointments")).to eq("/api/public/v1/c/rosa/appointments")
     expect(described_class.redact(nil)).to be_nil

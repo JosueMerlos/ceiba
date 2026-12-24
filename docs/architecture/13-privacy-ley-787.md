@@ -107,6 +107,12 @@ consents  (tabla tenant; FK compuesta (organization_id, company_id, customer_id)
 - Visible en la página pública de reserva antes de confirmar y enlazado en cada mensaje.
 - Plantilla base de la plataforma, personalizable con los datos del responsable (la empresa).
 
+**Equipo en soporte (M4.01b, provisional):** el operador ve la lista de miembros e invitaciones con los correos
+enmascarados y sin forma de revelarlos.
+
+**Cuentas del panel (M4.01b):** al crear su cuenta desde una invitación, la persona acepta un aviso breve y
+**provisional** (pendiente de revisión); la invitación guarda `privacy_notice_version` y `privacy_accepted_at`.
+
 ### Derechos del titular (M4.05)
 
 | Derecho | Implementación |

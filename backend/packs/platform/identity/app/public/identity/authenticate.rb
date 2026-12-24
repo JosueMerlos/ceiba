@@ -28,18 +28,10 @@ module Identity
       user = User.authenticate_by(email: @email, password: @password)
       reject_credentials! unless user
 
-      session = Session.transaction do
-        Session.find_active_by_token(@previous_token, now: @now)&.revoke!(now: @now)
-        Session.issue!(user:, ip: @ip, user_agent: @user_agent, now: @now).tap { |issued| audit_success(user, issued) }
-      end
-      Result.new(token: session.token, current_session: CurrentSession.new(session))
+      OpenSession.call(user:, ip: @ip, user_agent: @user_agent, previous_token: @previous_token, now: @now)
     end
 
     private
-
-    def audit_success(user, session)
-      Audit.record_auth(action: "auth.login_succeeded", user_id: user.id, ip: @ip, user_agent: @user_agent, metadata: { session_id: session.id })
-    end
 
     # Audits the attempt and rejects it. The account is ALWAYS looked up (whether it exists or not) so both failures do
     # the same work. An HMAC pseudonym of the email is stored (Audit.pseudonymize; never the email or password): it

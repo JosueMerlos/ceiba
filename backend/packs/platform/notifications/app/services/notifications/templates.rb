@@ -27,7 +27,7 @@ module Notifications
 
     # `data` uses string keys; "company_name" is always the company's visible name.
     def render(company:, key:, channel:, data:)
-      variables = data.merge("company_name" => Branding.visible_name(company))
+      variables = data.merge("company_name" => Tenancy::MessageBranding.visible_name(company))
       content = content_for(company, key, channel)
       texts = TEXT_FIELDS.to_h { |field| [ field.to_sym, interpolate(content.fetch(field, ""), variables) ] }
       Message.new(**texts, details: details(data["details"]), action: action(data["action"]), note: data["note"].presence,

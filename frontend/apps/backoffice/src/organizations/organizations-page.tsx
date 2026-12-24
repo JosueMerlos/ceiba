@@ -16,7 +16,7 @@ import {
   ToggleGroupItem,
 } from "@ceiba/ui";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { shortDate } from "./format";
 import { StatusChip } from "./status-chip";
 
@@ -31,20 +31,27 @@ export function OrganizationsPage() {
   const { t } = useTranslation(["backoffice", "common", "errors"]);
   // Search and filter live in the URL: going back from an organization keeps them.
   const [params, setParams] = useSearchParams();
-  const { state } = useLocation();
   const q = params.get("q") ?? "";
   const estado = params.get("estado") ?? "";
   const [text, setText] = useState(q);
   const [seen, setSeen] = useState(q);
+  // The search the box itself last wrote to the URL. Kept here and not in the history, which would replay it on "Back".
+  const [written, setWritten] = useState<string | null>(null);
   // The URL can change from outside, as with the sidebar link: the box follows it.
   if (seen !== q) {
     setSeen(q);
     // Its own write can land after more typing: only a change from elsewhere replaces the text.
-    if (!(state as { typed?: boolean } | null)?.typed) setText(q);
+    if (q !== written) setText(q);
+    setWritten(null);
   }
-  const list = usePlatformOrganizationsQuery({ q, status: FILTERS[estado] });
+  const list = usePlatformOrganizationsQuery({
+    q,
+    status: FILTERS[estado],
+    unacceptedOwner: estado === "sin-aceptar",
+  });
 
-  const update = (name: string, value: string) =>
+  const update = (name: string, value: string) => {
+    if (name === "q") setWritten(value);
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -52,8 +59,9 @@ export function OrganizationsPage() {
         else next.delete(name);
         return next;
       },
-      { replace: true, state: { typed: name === "q" } },
+      { replace: true },
     );
+  };
 
   useEffect(() => {
     if (text.trim() === q) return;
@@ -94,6 +102,9 @@ export function OrganizationsPage() {
           </ToggleGroupItem>
           <ToggleGroupItem value="suspendidas">
             {t("backoffice:organizations.suspendedFilter")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="sin-aceptar">
+            {t("backoffice:organizations.unacceptedFilter")}
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
@@ -139,7 +150,12 @@ export function OrganizationsPage() {
                   <TableCell>{organization.companies_count}</TableCell>
                   <TableCell>{organization.branches_count}</TableCell>
                   <TableCell>
-                    {organization.owner?.full_name ?? t("backoffice:organizations.noOwner")}
+                    {organization.owner?.full_name ??
+                      (organization.owner_invitation
+                        ? t(
+                            `backoffice:organizations.invitation.${organization.owner_invitation.status}`,
+                          )
+                        : t("backoffice:organizations.noOwner"))}
                   </TableCell>
                   <TableCell>
                     <StatusChip status={organization.status} />

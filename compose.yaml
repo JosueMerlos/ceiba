@@ -167,6 +167,7 @@ services:
       PLAYWRIGHT_BASE_URL: http://localhost:${PROXY_PORT:-8080}
       PLAYWRIGHT_BACKOFFICE_URL: http://admin.localhost:${PROXY_PORT:-8080}
       E2E_PASSWORD: ${E2E_PASSWORD:-ceiba-demo-2026}
+      E2E_MAILPIT_URL: http://mailpit:8025
       E2E_RETRIES: ${E2E_RETRIES:-0}
       # Evidence root inside the container; the host folder is mounted below.
       E2E_SCREENSHOT_DIR: /evidence

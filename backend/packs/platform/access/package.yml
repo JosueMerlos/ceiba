@@ -16,3 +16,5 @@ dependencies:
   - "packs/platform/audit"
   # Branch creation accepts an Idempotency-Key (Idempotency::Idempotent).
   - "packs/platform/idempotency"
+  # The invitation mail goes out through the outbox.
+  - "packs/platform/events"
