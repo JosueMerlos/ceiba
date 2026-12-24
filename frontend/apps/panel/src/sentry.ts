@@ -16,6 +16,8 @@ export interface SentryEnv {
 const INVITATION = /\/(invitacion|invitations)\/(?!\[token\])[^/?#\s"']+/g;
 // So is the one of a password reset link, which travels in the fragment.
 const RESET = /\/restablecer#[^\s"']+/g;
+// An API key, whole: the panel shows it once. The short mask of a list is not one.
+const API_KEY = /cb_(?:live|test)_[A-Za-z0-9]{32}/g;
 const EMAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 // No PII: no user, cookies, headers or query string (it may carry tokens); emails in messages are masked.
@@ -24,7 +26,8 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
     text
       ?.replace(EMAIL, "[email]")
       .replace(INVITATION, "/$1/[token]")
-      .replace(RESET, "/restablecer");
+      .replace(RESET, "/restablecer")
+      .replace(API_KEY, "[api-key]");
 
   if (event.message) event.message = scrub(event.message);
   event.exception?.values?.forEach((exception) => {

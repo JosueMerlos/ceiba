@@ -125,6 +125,12 @@ RSpec.configure do |config|
             description: "Cookie de sesión (HttpOnly) que entrega POST /auth/login. En producción se llama `__Host-ceiba_session`. " \
                          "Las mutaciones exigen además `X-CSRF-Token` (el de `csrf_token`) y, si el navegador envía `Origin`, que sea el propio."
           },
+          bearerAuth: {
+            type: :http, scheme: :bearer,
+            description: "Clave de API de la organización (`Authorization: Bearer cb_live_…`). Solo la admiten las operaciones que la " \
+                         "declaran; con ella no se lee la cookie y no hace falta `X-CSRF-Token`. Las respuestas no traen datos de clientes: " \
+                         "las citas llegan sin `customer_id`, `customer_name` ni `notes`, aunque el esquema de la operación los declare."
+          },
           platformCookieAuth: {
             type: :apiKey, in: :cookie, name: "ceiba_platform_session",
             description: "Cookie de operador, solo en el host del back-office. En producción se llama `__Host-ceiba_platform_session`."

@@ -2,7 +2,25 @@
 nullable_uuid = { type: :string, format: :uuid, nullable: true }
 role_keys = %w[org_owner org_admin company_manager branch_manager receptionist professional]
 
+api_key_properties = {
+  id: { type: :string, format: :uuid }, name: { type: :string },
+  prefix: { type: :string, description: "Lo que se ve de la clave: `cb_live_` y sus primeros 8 caracteres" },
+  scopes: { type: :array, items: { type: :string, enum: %w[read:appointments write:appointments] } },
+  created_at: { type: :string, format: "date-time" }, created_by_name: { type: :string },
+  last_used_at: { type: :string, format: "date-time", nullable: true },
+  expires_at: { type: :string, format: "date-time", nullable: true, description: "Solo la tiene una clave rotada: cuándo deja de funcionar" },
+  rotatable: { type: :boolean }
+}
+
 OpenapiComponents.register(
+  ApiKey: {
+    type: :object, additionalProperties: false, description: "Clave de API activa. Nunca incluye el token ni su huella",
+    properties: api_key_properties, required: api_key_properties.keys
+  },
+  ApiKeyCreated: {
+    type: :object, additionalProperties: false, description: "La clave recién emitida. El token se muestra solo esta vez",
+    properties: api_key_properties.merge(token: { type: :string }), required: api_key_properties.keys + %i[token]
+  },
   Invitation: {
     type: :object, additionalProperties: false,
     description: "Invitación a un rol de la organización. Nunca incluye el token",

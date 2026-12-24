@@ -142,6 +142,27 @@ CREATE TABLE public.active_storage_variant_records (
 
 
 --
+-- Name: api_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.api_keys (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    name character varying NOT NULL,
+    token_digest character varying NOT NULL,
+    prefix character varying NOT NULL,
+    scopes text[] NOT NULL,
+    last_used_at timestamp(6) without time zone,
+    expires_at timestamp(6) without time zone,
+    revoked_at timestamp(6) without time zone,
+    created_by_user_id uuid NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT chk_api_keys_scopes CHECK ((cardinality(scopes) > 0))
+);
+
+
+--
 -- Name: appointment_services; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1187,6 +1208,14 @@ ALTER TABLE ONLY public.active_storage_variant_records
 
 
 --
+-- Name: api_keys api_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT api_keys_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: appointment_services appointment_services_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1600,6 +1629,14 @@ ALTER TABLE ONLY public.sign_in_lockouts
 
 ALTER TABLE ONLY public.time_offs
     ADD CONSTRAINT time_offs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: api_keys uq_api_keys_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT uq_api_keys_organization_id_id UNIQUE (organization_id, id);
 
 
 --
@@ -2327,6 +2364,13 @@ CREATE UNIQUE INDEX index_active_storage_variant_records_uniqueness ON public.ac
 
 
 --
+-- Name: index_api_keys_on_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_api_keys_on_token_digest ON public.api_keys USING btree (token_digest);
+
+
+--
 -- Name: index_branch_module_settings_on_organization_id_and_company_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2723,6 +2767,22 @@ CREATE CONSTRAINT TRIGGER enforce_single_org_owner AFTER INSERT OR UPDATE OF rol
 --
 
 CREATE TRIGGER platform_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.platform_audit_events FOR EACH STATEMENT EXECUTE FUNCTION public.reject_audit_mutation();
+
+
+--
+-- Name: api_keys fk_api_keys_created_by_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT fk_api_keys_created_by_user FOREIGN KEY (created_by_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: api_keys fk_api_keys_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_keys
+    ADD CONSTRAINT fk_api_keys_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
 
 
 --
@@ -3550,6 +3610,13 @@ ALTER TABLE ONLY public.weekly_schedules
 
 
 --
+-- Name: api_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.api_keys USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: appointment_services tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3759,6 +3826,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224204205'),
 ('20261224142536'),
 ('20261224131208'),
 ('20261224121743'),

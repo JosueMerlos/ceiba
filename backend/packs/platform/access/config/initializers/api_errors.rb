@@ -25,6 +25,8 @@ Rails.application.config.to_prepare do
     errors::MembershipExists => [ :conflict, "membership.exists" ],
     Access::Team::Errors::OwnerLocked => [ :unprocessable_content, "membership.owner_locked" ],
     Access::Team::Errors::NameMismatch => [ :unprocessable_content, "ownership.name_mismatch" ],
-    Access::Team::Errors::RecipientInvalid => [ :unprocessable_content, "ownership.recipient_invalid" ]
+    Access::Team::Errors::RecipientInvalid => [ :unprocessable_content, "ownership.recipient_invalid" ],
+    Access::ApiKeys::Errors::LimitReached => [ :conflict, "api_key.limit_reached" ],
+    Access::ApiKeys::Errors::NotRotatable => [ :conflict, "api_key.not_rotatable" ]
   }.each { |error, (status, code)| Api::ErrorRegistry.register(error, status:, code:) }
 end

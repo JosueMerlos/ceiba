@@ -330,3 +330,12 @@ test("en «Usuarios» se ve el equipo con correos enmascarados y sin ninguna acc
     expect(screen.queryByRole("button", { name })).toBeNull();
   }
 });
+
+test("las claves de API no existen en soporte: ni menú, ni pantalla, ni petición", async () => {
+  const { calls } = backend();
+  await open({ path: `/soporte/${GRANT}/claves-de-api` });
+
+  await screen.findByText("No tiene permiso para ver esto");
+  expect(screen.queryByRole("link", { name: "Claves de API" })).toBeNull();
+  expect(calls.filter((call) => call.path.includes("api_keys"))).toEqual([]);
+});

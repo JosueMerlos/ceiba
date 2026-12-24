@@ -24,9 +24,26 @@ RSpec.describe Observability::SensitivePath do
     expect(described_class.redact(path)).to eq(path)
   end
 
+  it "oculta las claves de API tal como se generan", :aggregate_failures do
+    Access::ApiKeys::Token::ENVIRONMENTS.each do |environment|
+      key = Access::ApiKeys::Token.generate(environment:).token
+
+      expect(described_class.redact("clave #{key} usada")).to eq("clave [FILTERED] usada")
+    end
+  end
+
   it "deja intacto lo demás", :aggregate_failures do
     expect(described_class.redact("/api/public/v1/c/rosa/appointments")).to eq("/api/public/v1/c/rosa/appointments")
     expect(described_class.redact(nil)).to be_nil
     expect(described_class.redact(200)).to eq(200)
+  end
+
+  it "oculta una clave de API en una frase, una URL o una cabecera, y deja su máscara", :aggregate_failures do
+    key = "cb_live_#{'7Kq2M9xDaB' * 3}Z1"
+
+    expect(described_class.redact("no sirve #{key}, avisa")).to eq("no sirve [FILTERED], avisa")
+    expect(described_class.redact("/api/v1/x?token=#{key.sub('live', 'test')}&a=1")).to eq("/api/v1/x?token=[FILTERED]&a=1")
+    expect(described_class.redact("Bearer #{key}")).to eq("Bearer [FILTERED]")
+    expect(described_class.redact("cb_live_7Kq2M9xD")).to eq("cb_live_7Kq2M9xD")
   end
 end

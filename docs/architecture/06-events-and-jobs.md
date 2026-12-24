@@ -139,6 +139,12 @@ Appointments::ReminderScanJob                      (sistema, sin tenant)
 
 Otros escáneres: limpieza de sesiones expiradas.
 
+### Tareas del pack `identity`
+
+| Job | Cron | Cola | Qué hace |
+| --- | --- | --- | --- |
+| `Identity::PurgeExpiredJob` | 03:47 UTC | low | Borra por lotes de 1000 los registros de `sign_in_lockouts`, `pending_sign_ins` y `password_resets` vencidos hace más de 7 días ([11-security](11-security.md#segundo-paso-bloqueo-y-restablecimiento-m402)) |
+
 ### Tareas del pack `events` (M0.10)
 
 Se registran en `Events::Schedule` al arrancar Sidekiq (`config/initializers/sidekiq_cron.rb`); todas son jobs del sistema (`tenant: false`).

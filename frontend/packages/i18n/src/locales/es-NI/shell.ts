@@ -26,6 +26,7 @@ export const shell = {
     resources: "Recursos",
     branches: "Sucursales",
     branding: "Marca",
+    apiKeys: "Claves de API",
   },
   noContext: {
     title: "Todavía no tiene acceso a ninguna empresa",

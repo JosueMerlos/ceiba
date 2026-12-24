@@ -157,6 +157,101 @@ components:
       - cancellation_reason
       - customer_name
       type: object
+    ApiKey:
+      additionalProperties: false
+      description: Clave de API activa. Nunca incluye el token ni su huella
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        created_by_name:
+          type: string
+        expires_at:
+          description: 'Solo la tiene una clave rotada: cuándo deja de funcionar'
+          format: date-time
+          nullable: true
+          type: string
+        id:
+          format: uuid
+          type: string
+        last_used_at:
+          format: date-time
+          nullable: true
+          type: string
+        name:
+          type: string
+        prefix:
+          description: 'Lo que se ve de la clave: `cb_live_` y sus primeros 8 caracteres'
+          type: string
+        rotatable:
+          type: boolean
+        scopes:
+          items:
+            enum:
+            - read:appointments
+            - write:appointments
+            type: string
+          type: array
+      required:
+      - id
+      - name
+      - prefix
+      - scopes
+      - created_at
+      - created_by_name
+      - last_used_at
+      - expires_at
+      - rotatable
+      type: object
+    ApiKeyCreated:
+      additionalProperties: false
+      description: La clave recién emitida. El token se muestra solo esta vez
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        created_by_name:
+          type: string
+        expires_at:
+          description: 'Solo la tiene una clave rotada: cuándo deja de funcionar'
+          format: date-time
+          nullable: true
+          type: string
+        id:
+          format: uuid
+          type: string
+        last_used_at:
+          format: date-time
+          nullable: true
+          type: string
+        name:
+          type: string
+        prefix:
+          description: 'Lo que se ve de la clave: `cb_live_` y sus primeros 8 caracteres'
+          type: string
+        rotatable:
+          type: boolean
+        scopes:
+          items:
+            enum:
+            - read:appointments
+            - write:appointments
+            type: string
+          type: array
+        token:
+          type: string
+      required:
+      - id
+      - name
+      - prefix
+      - scopes
+      - created_at
+      - created_by_name
+      - last_used_at
+      - expires_at
+      - rotatable
+      - token
+      type: object
     Appointment:
       additionalProperties: false
       description: 'Una cita reservada. Del cliente solo va su `id`: nunca nombre, teléfono ni correo. `total_price_minor` es la suma de los servicios congelados.'
@@ -3802,6 +3897,10 @@ components:
       - ends_at_local
       type: object
   securitySchemes:
+    bearerAuth:
+      description: 'Clave de API de la organización (`Authorization: Bearer cb_live_…`). Solo la admiten las operaciones que la declaran; con ella no se lee la cookie y no hace falta `X-CSRF-Token`. Las respuestas no traen datos de clientes: las citas llegan sin `customer_id`, `customer_name` ni `notes`, aunque el esquema de la operación los declare.'
+      scheme: bearer
+      type: http
     cookieAuth:
       description: Cookie de sesión (HttpOnly) que entrega POST /auth/login. En producción se llama `__Host-ceiba_session`. Las mutaciones exigen además `X-CSRF-Token` (el de `csrf_token`) y, si el navegador envía `Origin`, que sea el propio.
       in: cookie
@@ -5267,6 +5366,188 @@ paths:
       schema:
         format: uuid
         type: string
+  "/api/v1/organizations/{organization_id}/api_keys":
+    get:
+      description: Exige `platform.api_key.manage`. No disponible en modo soporte.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      "$ref": "#/components/schemas/ApiKey"
+                    type: array
+                required:
+                - data
+                type: object
+          description: claves activas
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin el permiso
+      security:
+      - cookieAuth: []
+      summary: Lista las claves de API activas
+      tags:
+      - Claves de API
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    post:
+      description: Exige `platform.api_key.manage` y 2FA activo. El token sale solo en esta respuesta. Como mucho 2 activas. No admite `Idempotency-Key`.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                name:
+                  maxLength: 60
+                  type: string
+                scopes:
+                  items:
+                    enum:
+                    - read:appointments
+                    - write:appointments
+                    type: string
+                  type: array
+              required:
+              - name
+              - scopes
+              type: object
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/ApiKeyCreated"
+                required:
+                - data
+                type: object
+          description: creada
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: ya hay 2 activas
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/ValidationProblem"
+          description: datos no válidos o 2FA sin activar
+      security:
+      - cookieAuth: []
+      summary: Crea una clave de API
+      tags:
+      - Claves de API
+  "/api/v1/organizations/{organization_id}/api_keys/{id}":
+    delete:
+      description: Deja de funcionar en la siguiente petición.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: revocada
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: no existe o ya no está activa
+      security:
+      - cookieAuth: []
+      summary: Revoca una clave de API
+      tags:
+      - Claves de API
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    - format: uuid
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+  "/api/v1/organizations/{organization_id}/api_keys/{id}/rotation":
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    - format: uuid
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+    post:
+      description: Emite otra con el mismo nombre y permisos; la anterior sigue 7 días. Solo la única clave activa. Exige 2FA activo.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/ApiKeyCreated"
+                required:
+                - data
+                type: object
+          description: rotada
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: no existe en esta organización
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: ya no se puede rotar
+      security:
+      - cookieAuth: []
+      summary: Rota una clave de API
+      tags:
+      - Claves de API
   "/api/v1/organizations/{organization_id}/companies":
     get:
       description: Solo las empresas donde el usuario tiene `platform.company.read` (org_owner y org_admin, todas; company_manager, la suya).
@@ -5333,7 +5614,7 @@ paths:
         type: string
   "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/appointments":
     get:
-      description: 'Exige `appointments.appointment.read` en la sucursal, o `appointments.appointment.read_own` (el profesional), que solo ve sus propias citas. `from` y `to` son fechas locales de la sucursal (incluidas), hasta 31 días. Todas las citas en cualquier estado, ordenadas por `starts_at`. Sin paginar: por encima de 1000 citas responde 422 (`appointments.agenda_invalid`, `too_many_appointments`) en vez de truncar. Sin notas. Del cliente solo sale `customer_name`, para quien tiene `platform.customer.read` o, en sus propias citas, para el profesional; para el resto es null.'
+      description: 'Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.read` en la sucursal, o `appointments.appointment.read_own` (el profesional), que solo ve sus propias citas. `from` y `to` son fechas locales de la sucursal (incluidas), hasta 31 días. Todas las citas en cualquier estado, ordenadas por `starts_at`. Sin paginar: por encima de 1000 citas responde 422 (`appointments.agenda_invalid`, `too_many_appointments`) en vez de truncar. Sin notas. Del cliente solo sale `customer_name`, para quien tiene `platform.customer.read` o, en sus propias citas, para el profesional; para el resto es null.'
       parameters:
       - description: Primer día (local), `YYYY-MM-DD`
         in: query
@@ -5391,6 +5672,7 @@ paths:
           description: un rango de más de 31 días (`appointments.agenda_invalid`)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: 'Agenda: las citas de la sucursal entre dos fechas locales'
       tags:
       - Citas
@@ -5414,7 +5696,7 @@ paths:
         format: uuid
         type: string
     post:
-      description: 'Exige `appointments.appointment.create` en la sucursal (company_manager, branch_manager y receptionist); se comprueba ANTES de la clave y de validar. `Idempotency-Key` es obligatoria. Solo un profesional concreto: `professional_id` es el del hueco que mostró la disponibilidad, y `any` responde 422 (`appointments.booking_invalid`, `professional_id: any_not_allowed`). `starts_at` es ISO 8601 con zona horaria y debe ser un inicio que el motor ofrezca (rejilla, horarios y ausencias); el panel no aplica la anticipación mínima ni la máxima. El recurso lo asigna el motor. Un hueco ya ocupado, aunque sea por la carrera de otra petición, responde 409 `appointments.slot_unavailable`; la misma persona (usuario) ocupada en otra empresa del grupo, 409 `appointments.person_unavailable`. Un 409 de agenda no consume la clave: se puede reintentar con la misma. El precio de cada servicio queda congelado en la cita. `notes` (hasta 500 caracteres) se guarda cifrada y no se devuelve en la respuesta.'
+      description: 'Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.create` en la sucursal (company_manager, branch_manager y receptionist); se comprueba ANTES de la clave y de validar. `Idempotency-Key` es obligatoria. Solo un profesional concreto: `professional_id` es el del hueco que mostró la disponibilidad, y `any` responde 422 (`appointments.booking_invalid`, `professional_id: any_not_allowed`). `starts_at` es ISO 8601 con zona horaria y debe ser un inicio que el motor ofrezca (rejilla, horarios y ausencias); el panel no aplica la anticipación mínima ni la máxima. El recurso lo asigna el motor. Un hueco ya ocupado, aunque sea por la carrera de otra petición, responde 409 `appointments.slot_unavailable`; la misma persona (usuario) ocupada en otra empresa del grupo, 409 `appointments.person_unavailable`. Un 409 de agenda no consume la clave: se puede reintentar con la misma. El precio de cada servicio queda congelado en la cita. `notes` (hasta 500 caracteres) se guarda cifrada y no se devuelve en la respuesta.'
       parameters:
       - "$ref": "#/components/parameters/IdempotencyKeyRequired"
       - description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -5480,6 +5762,7 @@ paths:
           description: 'el pedido no es atendible: un profesional que no ofrece el servicio (`appointments.availability_invalid`)'
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Reserva una cita en la sucursal desde el panel
       tags:
       - Citas
@@ -5607,7 +5890,7 @@ paths:
         format: uuid
         type: string
     post:
-      description: 'Exige `appointments.appointment.update` en la sucursal (el profesional no cancela, ni siquiera las propias). Desde `scheduled` o `confirmed`; libera el hueco. `reason` es un código de la lista cerrada; queda `cancelled_by: staff`. `Idempotency-Key` es opcional.'
+      description: 'Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal (el profesional no cancela, ni siquiera las propias). Desde `scheduled` o `confirmed`; libera el hueco. `reason` es un código de la lista cerrada; queda `cancelled_by: staff`. `Idempotency-Key` es opcional.'
       parameters:
       - "$ref": "#/components/parameters/IdempotencyKey"
       - description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -5649,6 +5932,7 @@ paths:
           description: un motivo fuera de la lista (`appointments.cancellation_invalid`)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Cancela una cita
       tags:
       - Citas
@@ -5679,7 +5963,7 @@ paths:
         format: uuid
         type: string
     post:
-      description: 'Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `confirmed` o `scheduled` pasa a `checked_in`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.'
+      description: 'Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `confirmed` o `scheduled` pasa a `checked_in`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.'
       parameters:
       - "$ref": "#/components/parameters/IdempotencyKey"
       - description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -5715,6 +5999,7 @@ paths:
           description: desde `cancelled` (`appointments.invalid_transition`)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Registra la llegada del cliente (check-in)
       tags:
       - Citas
@@ -5745,7 +6030,7 @@ paths:
         format: uuid
         type: string
     post:
-      description: 'Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `checked_in` pasa a `completed`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.'
+      description: 'Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `checked_in` pasa a `completed`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.'
       parameters:
       - "$ref": "#/components/parameters/IdempotencyKey"
       - description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -5781,6 +6066,7 @@ paths:
           description: desde `scheduled` (`appointments.invalid_transition`)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Completa una cita con check-in
       tags:
       - Citas
@@ -5811,7 +6097,7 @@ paths:
         format: uuid
         type: string
     post:
-      description: 'Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `scheduled` pasa a `confirmed`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.'
+      description: 'Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `scheduled` pasa a `confirmed`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`). Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.'
       parameters:
       - "$ref": "#/components/parameters/IdempotencyKey"
       - description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -5847,6 +6133,7 @@ paths:
           description: desde `completed` (`appointments.invalid_transition`)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Confirma una cita
       tags:
       - Citas
@@ -5877,7 +6164,7 @@ paths:
         format: uuid
         type: string
     post:
-      description: 'Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `scheduled` o `confirmed` pasa a `no_show`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`); antes de la hora de inicio, `status: too_early`. Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.'
+      description: 'Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal, o `appointments.appointment.update_own` si la cita es propia. Desde `scheduled` o `confirmed` pasa a `no_show`; desde cualquier otro estado, 409 `appointments.invalid_transition` (`status: not_allowed`); antes de la hora de inicio, `status: too_early`. Sube `lock_version` y publica el evento del cambio. `Idempotency-Key` es opcional.'
       parameters:
       - "$ref": "#/components/parameters/IdempotencyKey"
       - description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -5913,6 +6200,7 @@ paths:
           description: desde `completed` (`appointments.invalid_transition`)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Marca que el cliente no se presentó (solo después del inicio)
       tags:
       - Citas
@@ -5943,7 +6231,7 @@ paths:
         format: uuid
         type: string
     post:
-      description: 'Exige `appointments.appointment.update` en la sucursal y `Idempotency-Key`. La cita (`scheduled` o `confirmed`) pasa a `rescheduled` y se reserva una nueva enlazada (`rescheduled_from_id`) en la misma transacción, con el mismo cliente, servicios, notas y precio por servicio de la original y la duración actual del catálogo. El nuevo hueco se valida como una reserva del panel: ocupado, 409 `appointments.slot_unavailable` y la original no cambia; si otra petición ya la reprogramó, 409 `appointments.invalid_transition`. Un 409 no consume la clave. Sin `professional_id` se usa el de la cita; si ya no está asignado a la sucursal, 422 `appointments.availability_invalid` (`professional_id: not_assigned`). Como la reserva nueva se valida igual que un `POST` de reserva, un servicio archivado o un cliente inactivo desde la reserva original responden 422 `appointments.availability_invalid` (`service_ids`) o `appointments.booking_invalid` (`customer_id`).'
+      description: 'Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.update` en la sucursal y `Idempotency-Key`. La cita (`scheduled` o `confirmed`) pasa a `rescheduled` y se reserva una nueva enlazada (`rescheduled_from_id`) en la misma transacción, con el mismo cliente, servicios, notas y precio por servicio de la original y la duración actual del catálogo. El nuevo hueco se valida como una reserva del panel: ocupado, 409 `appointments.slot_unavailable` y la original no cambia; si otra petición ya la reprogramó, 409 `appointments.invalid_transition`. Un 409 no consume la clave. Sin `professional_id` se usa el de la cita; si ya no está asignado a la sucursal, 422 `appointments.availability_invalid` (`professional_id: not_assigned`). Como la reserva nueva se valida igual que un `POST` de reserva, un servicio archivado o un cliente inactivo desde la reserva original responden 422 `appointments.availability_invalid` (`service_ids`) o `appointments.booking_invalid` (`customer_id`).'
       parameters:
       - "$ref": "#/components/parameters/IdempotencyKeyRequired"
       - description: "`csrf_token` de la sesión (login o GET /auth/session)"
@@ -5979,6 +6267,7 @@ paths:
           description: ya estaba reprogramada (`appointments.invalid_transition`)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Reprograma una cita
       tags:
       - Citas
@@ -8533,6 +8822,7 @@ paths:
           description: con el módulo de citas desactivado en la empresa (el gate)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Lista los servicios no archivados de la empresa
       tags:
       - Servicios
@@ -8678,6 +8968,7 @@ paths:
           description: con el módulo de citas desactivado en la empresa (el gate)
       security:
       - cookieAuth: []
+      - bearerAuth: []
       summary: Obtiene un servicio
       tags:
       - Servicios

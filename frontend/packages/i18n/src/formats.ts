@@ -117,6 +117,29 @@ export function formatZoneLabel(timeZone: string, at: Instant): string {
   return `${formatZoneName(timeZone)} (${utc})`;
 }
 
+/** "31 de diciembre", with the year only when it is not the current one in that zone. */
+export function formatLongDay(value: Instant, timeZone: string, now: Instant = new Date()): string {
+  const { day, long, year } = partsOf(value, timeZone);
+  const sameYear = year === partsOf(now, timeZone).year;
+  return sameYear ? `${day} de ${long}` : `${day} de ${long} de ${year}`;
+}
+
+const calendarDay = formatterByZone({ year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** "hoy, 9:42 a. m.", "ayer, 6:10 p. m.", or the long day: when something was last used. */
+export function formatRecentUse(
+  value: Instant,
+  timeZone: string,
+  now: Instant = new Date(),
+): string {
+  const dayOf = (instant: Instant) => calendarDay(timeZone).format(toDate(instant));
+  const day = dayOf(value);
+  if (day === dayOf(now)) return `hoy, ${formatTime(value, timeZone)}`;
+  const yesterday = new Date(toDate(now).getTime() - 24 * 3_600_000);
+  if (day === dayOf(yesterday)) return `ayer, ${formatTime(value, timeZone)}`;
+  return formatLongDay(value, timeZone, now);
+}
+
 /** "lun 14 dic 2026": the date of an instant in the branch's zone. */
 export function formatDate(value: Instant, timeZone: string): string {
   // Built from parts: ICU puts a comma after the weekday ("lun, 14 dic 2026").

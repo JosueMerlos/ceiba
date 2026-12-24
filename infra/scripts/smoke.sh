@@ -17,6 +17,9 @@ body_has() { curl -fsS "$2" | grep -q "$1"; }
 check "GET /api/health -> 200"                    status_is 200 "$proxy/api/health"
 check "GET /api/health -> {\"status\":\"ok\"}"    body_has '"status":"ok"' "$proxy/api/health"
 check "GET /api/ready -> 200"                     status_is 200 "$proxy/api/ready"
+# The key lookup runs against the database: a made-up key is refused, never an error.
+bearer_is_refused() { [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer cb_live_$(printf 'x%.0s' {1..32})" "$proxy/api/v1/auth/session")" = "401" ]; }
+check "una clave de API inventada -> 401"          bearer_is_refused
 check "GET / sirve el panel"                      body_has "Ceiba · Panel" "$proxy/"
 check "GET /c/demo sirve booking"                 body_has "Ceiba · Reserva pública" "$proxy/c/demo"
 header_has() { curl -fsSI "$2" | grep -qi "^$1"; }

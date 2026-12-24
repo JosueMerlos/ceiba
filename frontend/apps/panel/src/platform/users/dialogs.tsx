@@ -11,7 +11,7 @@ import {
   toast,
 } from "@ceiba/ui";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { problemText } from "../forms/problem-text";
+import { Failure } from "../ui/failure";
 import { DialogActions } from "./dialog-actions";
 import { useTeamMutations, type Access, type Grantable } from "./api";
 import { placeKey } from "./place";
@@ -50,16 +50,6 @@ export function TeamDialog({
         {children}
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function Failure({ error }: { error: unknown }) {
-  const { t } = useTranslation("errors");
-  if (!error) return null;
-  return (
-    <p role="alert" className="text-sm font-medium text-destructive">
-      {problemText(error, t)}
-    </p>
   );
 }
 

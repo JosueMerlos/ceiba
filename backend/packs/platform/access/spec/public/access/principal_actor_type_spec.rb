@@ -4,16 +4,18 @@ require "rails_helper"
 RSpec.describe "Access::Principal: actor_type e id" do
   let(:identity) { Identity::Principal::User.new(id: SecureRandom.uuid, email: "ana@ceiba.test", full_name: "Ana") }
 
+  let(:api_key) { Access::Principal::ApiKey.new(id: "key-1", organization_id: SecureRandom.uuid, scopes: []) }
+
   it "User es `user` y su id es el del usuario" do
     principal = Access::Principal::User.new(identity)
 
     expect([ principal.actor_type, principal.id ]).to eq([ "user", identity.id ])
   end
 
-  it "System y ApiKey declaran su tipo y no tienen id todavía" do
-    principals = [ Access::Principal::System.new, Access::Principal::ApiKey.new ]
+  it "System declara su tipo y no tiene id; ApiKey es `api_key` y su id es el de la clave" do
+    principals = [ Access::Principal::System.new, api_key ]
 
-    expect(principals.map { |principal| [ principal.actor_type, principal.id ] }).to eq([ [ "system", nil ], [ "api_key", nil ] ])
+    expect(principals.map { |principal| [ principal.actor_type, principal.id ] }).to eq([ [ "system", nil ], [ "api_key", "key-1" ] ])
   end
 
   it "PublicToken es `public_token`, su id es el del enlace y conoce la única cita que alcanza" do
@@ -23,7 +25,7 @@ RSpec.describe "Access::Principal: actor_type e id" do
   end
 
   it "el tipo coincide con `kind` (una sola fuente de verdad)" do
-    principals = [ Access::Principal::User.new(identity), Access::Principal::System.new, Access::Principal::ApiKey.new,
+    principals = [ Access::Principal::User.new(identity), Access::Principal::System.new, api_key,
                    Access::Principal::PublicToken.new(id: "t", appointment_id: "a") ]
 
     expect(principals.map(&:actor_type)).to eq(principals.map { |principal| principal.kind.to_s })

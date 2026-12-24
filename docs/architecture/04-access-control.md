@@ -19,7 +19,7 @@ La autorización nunca pregunta "¿puede el **usuario**…?" sino "¿puede el **
 ```
 Access::Principal
   ├── User(user, memberships)            panel (cookie de sesión)
-  ├── ApiKey(api_key, scopes)            integraciones (Bearer)
+  ├── ApiKey(id, organization_id, scopes) integraciones (Bearer)
   ├── PublicToken(token, appointment)    cliente final con enlace firmado (alcance mínimo)
   ├── System                             jobs internos
   ├── PlatformStaff(staff)               operador de plataforma: acciones sin grant del back-office (M4.01a1)
@@ -178,7 +178,7 @@ cambia el ADR.
 
 ## API keys
 
-Ver [11-security §API keys](11-security.md#api-keys). Pertenecen a la organización, tienen scopes `read:<modulo>` / `write:<modulo>`, y su principal se evalúa con el mismo Pundit: un scope se traduce a un conjunto de permisos del módulo.
+Ver [11-security §API keys](11-security.md#api-keys). Pertenecen a la organización, tienen scopes `read:<modulo>` / `write:<modulo>`, y su principal se evalúa con el mismo Pundit: un scope se traduce a un conjunto de permisos del módulo. Además, un controlador tiene que declarar con `accepts_api_key!` cada acción que admite claves ([ADR-0051](../adr/0051-claves-de-api-por-declaracion-expresa-y-sin-datos-de-clientes.md)): tener el permiso no basta.
 
 ## Implementación (M0.08)
 
@@ -207,7 +207,7 @@ Pack `platform/access` (depende de `tenancy` e `identity`). Lo que existe y cóm
 
 ### Principal y permisos efectivos
 
-- `Access::Principal` es la interfaz (`can?(key, scope)` y `kind`): `User` (memberships), `System` (todo permiso registrado), y `ApiKey` **solo como interfaz que niega todo** hasta M4.02b. `PublicToken(id, appointment_id)` (M3.04) también niega todo
+- `Access::Principal` es la interfaz (`can?(key, scope)` y `kind`): `User` (memberships), `System` (todo permiso registrado), y `ApiKey(id, organization_id, scopes)` (M4.02b), con los permisos de sus scopes en el alcance de su organización y con los datos de contacto enmascarados. `PublicToken(id, appointment_id)` (M3.04) también niega todo
   permiso: las rutas de Mi cita no consultan la matriz, el enlace firmado es la capacidad y su alcance es una sola cita
   (ver [11 §Enlaces firmados](11-security.md#enlaces-firmados-cliente-final)).
 - `Access::Scope` (organización | empresa | sucursal, con sus ids) es lo que las policies pasan a `can?`; los modelos de otros packs son privados, así que se pasan ids.

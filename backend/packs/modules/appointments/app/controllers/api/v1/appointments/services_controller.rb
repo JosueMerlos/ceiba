@@ -10,6 +10,7 @@ module Api
         include CatalogFilters
 
         requires_module :appointments
+        accepts_api_key! only: %i[index show]
 
         # Authorization runs OUTSIDE the idempotency filter: a replayed response never runs the action, so authorizing in it
         # would fail verify_authorized and would skip the permission check for a principal whose access was revoked.

@@ -4,7 +4,7 @@ module Access
   #
   #   User         panel (session cookie): permissions from memberships
   #   System       internal jobs
-  #   ApiKey       integrations (Bearer): interface only for now
+  #   ApiKey       integrations (Bearer): what its scopes grant, in its organization
   #   PublicToken  end customer with a signed link: one appointment, no permission of the matrix
   #   PlatformStaff  operator on the back-office: no permission of the matrix
   #   StaffSupport   operator looking at one organization with a support grant: read permissions only

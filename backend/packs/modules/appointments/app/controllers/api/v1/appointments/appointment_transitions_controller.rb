@@ -16,6 +16,7 @@ module Api
         PLAIN_ACTIONS = ::Appointments::Transitions.actions - %i[cancel reschedule]
 
         requires_module :appointments
+        accepts_api_key! only: ::Appointments::Transitions.actions
 
         # Authorization runs OUTSIDE the idempotency filter: a replayed response never runs the action, so it would skip the check
         # for a principal whose access was revoked. A denied request never reaches the key either.
