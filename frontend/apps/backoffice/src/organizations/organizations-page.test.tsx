@@ -107,15 +107,22 @@ describe("organizaciones", () => {
     expect(app.router.state.location.search).toBe("");
   });
 
-  test("«Atrás» tras limpiar desde la barra lateral recupera la búsqueda", async () => {
-    organizationsBackend();
+  test.each([
+    ["enseguida", 0],
+    ["después de que venza la espera de la caja", 400],
+  ])("«Atrás» %s tras limpiar desde la barra lateral recupera la búsqueda", async (_, wait) => {
+    const backend = organizationsBackend();
     const { user, app } = await renderApp({ route: "/organizaciones" });
     const search = (await screen.findByRole("searchbox")) as HTMLInputElement;
     await user.type(search, "sonrisa");
-    await waitFor(() => expect(app.router.state.location.search).toBe("?q=sonrisa"));
+    // The address changes before the screen does, and until it repaints the sidebar link still believes it points to
+    // the current page: it would replace the search in the history. The request is only made once it has repainted.
+    await waitFor(() => expect(backend.calls.at(-1)?.url.searchParams.get("q")).toBe("sonrisa"));
     await user.click(screen.getByRole("link", { name: "Organizaciones" }));
     await waitFor(() => expect(search.value).toBe(""));
+    expect(app.router.state.historyAction).toBe("PUSH");
 
+    await new Promise((resolve) => setTimeout(resolve, wait));
     await app.router.navigate(-1);
     await new Promise((resolve) => setTimeout(resolve, 400));
 
