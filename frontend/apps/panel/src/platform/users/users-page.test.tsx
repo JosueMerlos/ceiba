@@ -156,4 +156,78 @@ describe("usuarios y roles", () => {
 
     expect(within(within(row).getAllByRole("cell")[1]!).getByText("Vencida")).toBeTruthy();
   });
+
+  const pending = {
+    id: "i-1",
+    full_name: "Nueva Persona",
+    email: "nueva@ceiba.test",
+    role_key: "receptionist",
+    scope_level: "branch",
+    company_id: null,
+    branch_id: null,
+    company_name: null,
+    branch_name: "Sucursal Centro",
+    status: "pending",
+    expires_at: "2026-12-30T12:00:00Z",
+    manageable: true,
+  };
+
+  const refused = () =>
+    HttpResponse.json(problem(409, "invitation.busy", "Se está enviando"), { status: 409 });
+
+  it.each([
+    ["Quitar acceso", /Rafa Recepción/, `${ORGANIZATION}/memberships/m-u2`, "Acceso quitado"],
+    ["Revocar", /Nueva Persona/, `${ORGANIZATION}/invitations/i-1`, "Invitación revocada"],
+  ])("«%s» confirma que se hizo", async (action, person, url, done) => {
+    backend(PERMISSIONS, { data: { ...team.data, invitations: [pending] } });
+    server.use(http.delete(url, () => new HttpResponse(null, { status: 204 })));
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    const row = await screen.findByRole("row", { name: person });
+    await user.click(within(row).getByRole("button", { name: action }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: action }));
+
+    expect(await screen.findByText(done)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it.each([
+    ["Quitar acceso", /Rafa Recepción/, `${ORGANIZATION}/memberships/m-u2`],
+    ["Revocar", /Nueva Persona/, `${ORGANIZATION}/invitations/i-1`],
+  ])("si «%s» falla, lo dice sin cerrar el diálogo", async (action, person, url) => {
+    backend(PERMISSIONS, { data: { ...team.data, invitations: [pending] } });
+    server.use(http.delete(url, refused));
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    const row = await screen.findByRole("row", { name: person });
+    await user.click(within(row).getByRole("button", { name: action }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: action }));
+
+    expect(await within(dialog).findByRole("alert")).toBeTruthy();
+  });
+
+  it("al transferir la propiedad avisa que se hizo", async () => {
+    const protectedOwner = { ...team.data.members[0]!, two_factor_enabled: true };
+    backend([...PERMISSIONS, "platform.organization.transfer"], {
+      data: { ...team.data, members: [protectedOwner, team.data.members[1]!] },
+    });
+    server.use(
+      http.post(`${ORGANIZATION}/ownership_transfer`, () =>
+        HttpResponse.json({ data: { owner_user_id: "u2" } }),
+      ),
+    );
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    await user.click(await screen.findByRole("button", { name: "Transferir la propiedad" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "Rafa Recepción" }));
+    await user.type(within(dialog).getByLabelText(/nombre de la organización/i), "Barbería");
+    await user.type(within(dialog).getByLabelText(/aplicación de autenticación/), "123456");
+    await user.click(within(dialog).getByRole("button", { name: "Transferir" }));
+
+    expect(await screen.findByText("La propiedad se transfirió")).toBeTruthy();
+  });
 });
