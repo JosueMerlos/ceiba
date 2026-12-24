@@ -16,6 +16,7 @@ const namespaces = ["appointments"] as const;
 
 export const appointments: ModuleManifest = {
   key: "appointments",
+  home: ["agenda/summary", "agenda"],
   routes: [
     {
       path: "agenda",

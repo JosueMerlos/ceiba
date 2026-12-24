@@ -34,3 +34,13 @@ export function navigationFor(me: Me): (ModuleNavigation & { module: string })[]
       .map((item) => ({ ...item, module: module.key })),
   );
 }
+
+/** The route shown at "/"; null leaves the grid of accesses. */
+export function homeFor(me: Me): ModuleRoute | null {
+  const available = routesFor(me);
+  for (const path of activeModules(me).flatMap((module) => module.home ?? [])) {
+    const route = available.find((candidate) => candidate.path === path);
+    if (route) return route;
+  }
+  return null;
+}

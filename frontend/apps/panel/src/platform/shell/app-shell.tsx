@@ -2,8 +2,8 @@ import { useTranslation } from "@ceiba/i18n";
 import { AppLayout, CeibaMark, NavItem } from "@ceiba/ui";
 import { Contact, Palette, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router";
-import { navigationFor } from "../../modules/registry";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { homeFor, navigationFor } from "../../modules/registry";
 import type { ModuleNavigation } from "../../modules/types";
 import { ContextSelector } from "../context/context-selector";
 import { useMe } from "../me/me-provider";
@@ -60,6 +60,9 @@ export function AppShell() {
     ...withCustomers(me, navigationFor(me)),
     ...platformNavigation(can),
   ];
+  const home = homeFor(me);
+  const { pathname } = useLocation();
+  const homePath = pathname === "/" && home ? `/${home.path}` : null;
   const [collapsed, setCollapsed] = useSidebarCollapsed(me.principal.id);
   const [asideSlot, setAsideSlot] = useState<HTMLElement | null>(null);
 
@@ -98,7 +101,12 @@ export function AppShell() {
                   icon={<Icon aria-hidden="true" />}
                   label={t(labelKey, { ns: "shell" })}
                 >
-                  <NavLink to={path} end />
+                  {path === homePath ? (
+                    // At "/" the page of this item is on screen, though its own address is not.
+                    <Link to={path} aria-current="page" />
+                  ) : (
+                    <NavLink to={path} end />
+                  )}
                 </NavItem>
               ))
             : null
