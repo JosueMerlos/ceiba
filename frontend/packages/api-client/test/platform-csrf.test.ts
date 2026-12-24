@@ -77,14 +77,17 @@ describe("token CSRF del operador", () => {
   test.each([
     ["GET session", () => client.GET("/api/v1/platform/auth/session"), "get", "session"],
     ["logout", logout, "delete", "logout"],
-  ] as const)("un 404 de %s borra el token: la sesión ya no existe", async (_name, call, method, path) => {
-    csrf.set("viejo");
-    record(method, `${AUTH}/${path}`, 404);
+  ] as const)(
+    "un 404 de %s borra el token: la sesión ya no existe",
+    async (_name, call, method, path) => {
+      csrf.set("viejo");
+      record(method, `${AUTH}/${path}`, 404);
 
-    await call();
+      await call();
 
-    expect(csrf.get()).toBeUndefined();
-  });
+      expect(csrf.get()).toBeUndefined();
+    },
+  );
 
   test("un 404 de otra ruta no lo borra", async () => {
     csrf.set("vigente");

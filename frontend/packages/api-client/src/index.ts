@@ -15,6 +15,15 @@ export type { CsrfStore } from "./csrf";
 export { describeError } from "./describe-error";
 export { createQueryClient } from "./query-client";
 export {
+  platformSessionKey,
+  useConfirmEnrollmentMutation,
+  usePlatformLoginMutation,
+  usePlatformLogoutMutation,
+  usePlatformSessionQuery,
+  useStartEnrollmentMutation,
+  useVerifyMfaMutation,
+} from "./platform";
+export {
   ApiClientProvider,
   queryKeys,
   useApiClient,
