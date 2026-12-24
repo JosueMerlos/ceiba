@@ -16,7 +16,13 @@ RSpec.describe Idempotency::Processor do # rubocop:disable RSpec/SpecFilePathFor
       .to eq("public_token:0198f0a0-0000-7000-8000-00000000beef")
   end
 
+  it "cada clave de API tiene su alcance: api_key:<id>, no el de los anónimos" do
+    scopes = %w[k-1 k-2].map { |id| scope_for(Access::Principal::ApiKey.new(id:, organization_id: "o", scopes: [])) }
+
+    expect(scopes).to eq([ "api_key:k-1", "api_key:k-2" ])
+  end
+
   it "sin principal, o con uno sin id: anonymous" do
-    expect([ scope_for(nil), scope_for(Access::Principal::ApiKey.new), scope_for(Access::Principal::System.new) ]).to all(eq("anonymous"))
+    expect([ scope_for(nil), scope_for(Access::Principal::System.new) ]).to all(eq("anonymous"))
   end
 end
