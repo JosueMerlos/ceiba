@@ -21,7 +21,7 @@ module Notifications
     # `data` uses string keys; "company_name" is always the company's visible name.
     def render(company:, key:, data:, settings:)
       spec = ALL.fetch(key) { raise UnknownTemplate, key }
-      variables = data.merge("company_name" => Branding.visible_name(company))
+      variables = data.merge("company_name" => Tenancy::MessageBranding.visible_name(company))
       return text_message(spec, variables, settings) if spec[:text]
 
       confirm = spec[:confirm_name] && settings.confirm_button?

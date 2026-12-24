@@ -22,6 +22,18 @@ module Access
     validates :full_name, presence: true
     validates :invited_by_type, inclusion: { in: INVITER_TYPES }
 
+    scope :pending_or_expired, -> { where(accepted_at: nil, revoked_at: nil) }
+
+    def self.digest(secret) = OpenSSL::Digest::SHA256.hexdigest(secret.to_s)
+
+    # A digest whose secret nobody knows: the link stays dead until a delivery writes a real one.
+    def self.unknown_digest = SecureRandom.hex(32)
+
+    def role_key = role&.key
+
+    # What the audit keeps of an invitation: never the address or the digest.
+    def audit_summary = { role: role_key, scope_level:, company_id:, branch_id: }
+
     def status
       return "accepted" if accepted_at
       return "revoked" if revoked_at

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "platform.invitation_requested.v1",
+  "description": "Hay que enviar (o reenviar) el correo de una invitación. No lleva el token: lo genera quien envía. La organización viaja en el sobre del evento.",
+  "type": "object",
+  "required": ["invitation_id", "placeholder_digest"],
+  "properties": {
+    "invitation_id": { "type": "string", "format": "uuid" },
+    "placeholder_digest": { "type": "string" }
+  },
+  "additionalProperties": false
+}

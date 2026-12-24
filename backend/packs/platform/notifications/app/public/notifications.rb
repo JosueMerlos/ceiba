@@ -26,5 +26,5 @@ module Notifications
   end
 
   # The public origin ("https://host") that links inside messages point to; KeyError naming the setting if unset.
-  def self.public_base_url = Branding.base_url
+  def self.public_base_url = Tenancy::MessageBranding.base_url
 end

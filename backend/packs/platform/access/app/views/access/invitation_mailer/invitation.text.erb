@@ -1,0 +1,8 @@
+Hola, <%= @invitation.full_name %>:
+
+<%= @inviter_name %> le invita a <%= @organization_name %> en Ceiba con el rol de <%= @role_label %>.
+
+Para aceptar, abra este enlace (vence el <%= l(@invitation.expires_at.to_date, format: :long) %>):
+<%= @link %>
+
+Si no esperaba esta invitación, puede ignorar este correo.
