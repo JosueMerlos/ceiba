@@ -8,14 +8,14 @@ RSpec.describe Tenancy::ChangeOrganizationStatus do
 
   def events
     with_tenant(organization) do
-      ApplicationRecord.connection.select_all("SELECT action, actor_type, actor_id, metadata, changeset FROM audit_events WHERE action LIKE 'organization.%' ORDER BY created_at, id").to_a
+      ApplicationRecord.connection.select_all("SELECT action, actor_type, actor_id, metadata FROM audit_events WHERE action LIKE 'organization.%' ORDER BY created_at, id").to_a
     end
   end
 
   def status = Tenancy::Directory.organization!(organization.id).status
 
   describe ".suspend" do
-    it "suspende y audita con el operador y el motivo" do
+    it "suspende y audita con el operador y el motivo", :aggregate_failures do
       result = described_class.suspend(organization_id: organization.id, reason: "  Terminó el piloto  ")
 
       expect(result.changed).to be(true)

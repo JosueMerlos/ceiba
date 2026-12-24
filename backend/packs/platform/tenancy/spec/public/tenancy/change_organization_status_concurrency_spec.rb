@@ -1,14 +1,14 @@
 require "rails_helper"
 
 # Real race: two suspensions in their own threads and committed transactions must leave a single event.
-RSpec.describe Tenancy::ChangeOrganizationStatus, "con dos suspensiones simultáneas" do
+RSpec.describe Tenancy::ChangeOrganizationStatus do # rubocop:disable RSpec/SpecFilePathFormat
   self.use_transactional_tests = false
 
   let!(:organization) { create(:organization) }
 
   after { purge_organizations(organization) }
 
-  it "cambia el estado una vez y deja un solo evento" do
+  it "con dos suspensiones simultáneas cambia el estado una vez y deja un solo evento" do
     barrier = Concurrent::CyclicBarrier.new(2)
 
     results = Array.new(2) do
