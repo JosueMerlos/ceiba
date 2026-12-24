@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { SupportModeContext } from "../../../platform/support-mode";
 import { timeOff } from "../../../test/fixtures";
 import { renderWithI18n } from "../../../test/render-with-i18n";
 import { TimeOffsList } from "./time-offs-list";
@@ -34,6 +35,21 @@ describe("TimeOffsList", () => {
     expect(within(items[0]!).getByText("Vacaciones")).toBeTruthy();
     expect(within(items[0]!).getByText(/9:00/)).toBeTruthy();
     expect(within(items[1]!).queryByText("Vacaciones")).toBeNull();
+  });
+
+  it("en soporte cada ausencia dice que el motivo no se muestra", async () => {
+    await renderWithI18n(
+      <SupportModeContext value={{ grantId: "g1" }}>
+        <TimeOffsList
+          timeOffs={[noReason]}
+          timeZone="America/Managua"
+          canManage={false}
+          onDelete={vi.fn()}
+        />
+      </SupportModeContext>,
+    );
+
+    expect(screen.getByText("El motivo no se muestra en modo soporte.")).toBeTruthy();
   });
 
   it("sin ausencias dice que no hay ninguna registrada", async () => {

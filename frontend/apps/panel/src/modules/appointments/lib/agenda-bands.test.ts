@@ -30,6 +30,12 @@ describe("bandLabel", () => {
     expect(label(absence(), "professional", t)).toBe("Ausente desde las 2:00 p. m. · Cita médica");
   });
 
+  it("en soporte dice que el motivo está oculto, para no parecer una ausencia sin motivo", () => {
+    expect(label(absence({ reason: null }), "professional", t, true)).toBe(
+      "Ausente desde las 2:00 p. m. · motivo oculto en soporte",
+    );
+  });
+
   it("sin motivo no agrega el separador", () => {
     expect(label(absence({ reason: null }), "professional", t)).toBe(
       "Ausente desde las 2:00 p. m.",

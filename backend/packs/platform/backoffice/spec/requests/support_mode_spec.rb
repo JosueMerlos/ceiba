@@ -30,6 +30,20 @@ RSpec.describe "Panel en modo soporte" do
     expect(event["metadata"]["route"]).to eq("/api/v1/organizations/:organization_id/companies/:company_id/branches/:branch_id/customers")
   end
 
+  it "no devuelve el motivo de una ausencia, por sucursal ni por empresa", :aggregate_failures do
+    professional = create_in(organization, :professional, company:)
+    create_in(organization, :professional_branch_assignment, professional:, branch: setup[:branch])
+    create_in(organization, :time_off, professional:, reason: "Cirugía")
+    root = "/api/v1/organizations/#{organization.id}/companies/#{company.id}/appointments"
+
+    [ "#{root}/branches/#{setup[:branch].id}/professionals/#{professional.id}/time_offs", "#{root}/professionals/#{professional.id}/time_offs" ].each do |path|
+      support_get(path)
+
+      expect(support.browser.response).to have_http_status(:ok)
+      expect(support.browser.response.parsed_body["data"].pluck("reason")).to eq([ nil ])
+    end
+  end
+
   it "sin grant, la sesión del back-office no abre el panel" do
     host!("www.example.com")
     get customers_path
