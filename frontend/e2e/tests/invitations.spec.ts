@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { activateOwnerFactor, createAccount } from "./invitation-helpers";
 import { invitationPath } from "./mailpit-helpers";
 import { signUpOrganization } from "./organization-helpers";

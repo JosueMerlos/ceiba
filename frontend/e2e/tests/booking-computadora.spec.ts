@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures";
 import { uniquePhone } from "./agenda-helpers";
 import { footerAction, OPEN_DAYS, patchPage, SLUG } from "./booking-helpers";
 import { shot } from "./helpers";

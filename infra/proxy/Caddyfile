@@ -51,13 +51,12 @@
 		reverse_proxy booking:5174
 	}
 
-	# Panel CSP in REPORT-ONLY mode: blocks nothing, the browser console lists violations. Vite in development injects
-	# inline scripts (react-refresh preamble) and uses websockets, so those are expected here. Tighten it (no
-	# 'unsafe-inline', use nonces or hashes) and switch to Content-Security-Policy once a production build exists.
-	# `img-src` allows blob: for the branding screen's local preview of a chosen file (URL.createObjectURL).
-	# `connect-src` includes the Sentry ingest: adjust it to your DSN host.
+	# The panel's CSP, ENFORCED. Production serves the same policy without the two things only Vite's development server
+	# needs: the hash of its inline react-refresh preamble and `ws:` for hot reload.
+	# `style-src` keeps 'unsafe-inline': the dialog, menu and toast libraries write <style> tags at runtime.
+	# `img-src blob:` is the branding screen's local preview of a chosen file. `connect-src` lists Sentry's ingest hosts.
 	handle {
-		header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss: https://*.ingest.sentry.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss: https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		reverse_proxy panel:5173
 	}
 }

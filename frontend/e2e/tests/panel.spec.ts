@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { horizontalOverflow, shot, signIn } from "./helpers";
 
 // login -> context -> navigation, against the real environment (API + panel + proxy).

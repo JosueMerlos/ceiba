@@ -20,7 +20,7 @@ check "GET /api/ready -> 200"                     status_is 200 "$proxy/api/read
 check "GET / sirve el panel"                      body_has "Ceiba · Panel" "$proxy/"
 check "GET /c/demo sirve booking"                 body_has "Ceiba · Reserva pública" "$proxy/c/demo"
 header_has() { curl -fsSI "$2" | grep -qi "^$1"; }
-check "GET / lleva la CSP en modo reporte (panel)"  header_has "content-security-policy-report-only:" "$proxy/"
+check "GET / lleva la CSP bloqueante (panel)"       header_has "content-security-policy:" "$proxy/"
 check "GET /api/health lleva nosniff y frame-ancestors"  bash -c "curl -fsSI '$proxy/api/health' | grep -qi '^x-content-type-options: nosniff' && curl -fsSI '$proxy/api/health' | grep -qi \"^content-security-policy: frame-ancestors 'none'\""
 check "Mailpit UI accesible"                      status_is 200 "$mailpit/"
 

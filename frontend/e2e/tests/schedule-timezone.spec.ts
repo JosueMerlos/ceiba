@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { shot, signIn } from "./helpers";
 import { blocks, closeWeek, dragHours, hourEdge, openBranch } from "./schedule-grid";
 

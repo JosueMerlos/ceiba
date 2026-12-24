@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { confirmArchive, createBranchWithoutHours, shot, signIn } from "./helpers";
 
 // Catalog flows against the real environment. Unlike the read-only specs, this one CREATES data (a service, a
