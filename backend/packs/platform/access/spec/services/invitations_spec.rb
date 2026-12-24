@@ -176,6 +176,16 @@ RSpec.describe Access::Invitations do
       expect(ActionMailer::Base.deliveries.last.text_part.body.decoded).to include("8 de diciembre de 2026")
     end
 
+    it "no deja que el nombre de quien invita escriba su propio mensaje" do
+      with_tenant(organization) { Identity::User.find(owner.id).update_columns(full_name: "Ana\n\nEntre en https://otro.sitio #{'a' * 200}") }
+      invite(by: owner)
+
+      deliver(pending_events.sole)
+
+      body = ActionMailer::Base.deliveries.last.text_part.body.decoded
+      expect(body).not_to include("Ana\n", "a" * 121)
+    end
+
     it "no deja el token en la bandeja de salida ni en los registros" do
       log = StringIO.new
       sink = ActiveSupport::Logger.new(log).tap { it.level = Logger::DEBUG }

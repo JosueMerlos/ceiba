@@ -106,7 +106,11 @@ describe("scrubEvent con enlaces de invitación", () => {
         breadcrumbs: [
           { category: "fetch", data: { url: "/api/v1/invitations/0190.secreto/accept" } },
           { category: "navigation", data: { from: "/", to: "/invitacion/0190.secreto" } },
-          { category: "console", message: "GET /invitacion/0190.secreto de ana@ceiba.test" },
+          {
+            category: "console",
+            message: "GET /invitacion/0190.secreto de ana@ceiba.test",
+            data: { arguments: ["/invitacion/0190.secreto", "ana@ceiba.test"] },
+          },
         ],
       }),
     );

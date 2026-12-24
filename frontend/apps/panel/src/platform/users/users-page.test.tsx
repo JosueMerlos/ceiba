@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { API, ids, meFixture, problem } from "../../test/fixtures";
 import { renderApp } from "../../test/render-app";
@@ -140,6 +140,65 @@ describe("usuarios y roles", () => {
     const row = await screen.findByRole("row", { name: /Nueva Persona/ });
 
     expect(within(row).getAllByText("Sin efecto").length).toBeGreaterThan(0);
+  });
+
+  it("«Reenviar» espera la respuesta antes de dejar pulsarlo otra vez", async () => {
+    backend(PERMISSIONS, { data: { ...team.data, invitations: [pending] } });
+    let calls = 0;
+    server.use(
+      http.post(`${ORGANIZATION}/invitations/i-1/resend`, async () => {
+        calls += 1;
+        await delay("infinite");
+        return new HttpResponse(null);
+      }),
+    );
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+    await user.click(within(row).getByRole("button", { name: "Reenviar" }));
+    await user.click(within(row).getByRole("button", { name: /Reenviar/ }));
+
+    expect(calls).toBe(1);
+  });
+
+  it("tras un rechazo vuelve a pedir el equipo", async () => {
+    let reads = 0;
+    backend(PERMISSIONS, { data: { ...team.data, invitations: [pending] } });
+    server.use(
+      http.get(`${ORGANIZATION}/members`, () => {
+        reads += 1;
+        return HttpResponse.json({ data: { ...team.data, invitations: [pending] } });
+      }),
+      http.delete(`${ORGANIZATION}/invitations/i-1`, refused),
+    );
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+    await user.click(within(row).getByRole("button", { name: "Revocar" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Revocar" }));
+
+    await waitFor(() => expect(reads).toBe(2));
+  });
+
+  it("invitar no se cierra mientras se envía", async () => {
+    backend();
+    server.use(
+      http.post(`${ORGANIZATION}/invitations`, async () => {
+        await delay("infinite");
+        return new HttpResponse(null);
+      }),
+    );
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    await user.click(await screen.findByRole("button", { name: "Invitar a alguien" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Nombre"), "Jessica");
+    await user.type(within(dialog).getByLabelText("Correo electrónico"), "jessica@ceiba.test");
+    await user.click(within(dialog).getByRole("button", { name: "Enviar invitación" }));
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("un campo que el servidor rechaza muestra su mensaje", async () => {
