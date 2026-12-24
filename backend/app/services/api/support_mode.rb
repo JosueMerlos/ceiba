@@ -5,7 +5,7 @@ module Api
     HEADER = "X-Ceiba-Support-Grant".freeze
 
     class << self
-      # Responds to authenticate!(request:, token_cookies:) and returns the principal, or raises.
+      # Responds to authenticate!(request:, cookies:) and returns the principal, or raises.
       attr_accessor :authenticator
     end
   end

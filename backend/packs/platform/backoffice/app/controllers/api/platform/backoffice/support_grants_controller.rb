@@ -25,10 +25,7 @@ module Api
 
         def handoff
           grant = ::Backoffice::AccessGrant.current.find_by!(id: params[:id], staff_id:)
-          code = SecureRandom.urlsafe_base64(32)
-          expires_at = ::Backoffice::SupportSession::CODE_LIFETIME.from_now
-          ::Backoffice::SupportSession.create!(grant:, platform_session_id: Current.session.record.id,
-                                               code_digest: ::Backoffice::SupportSession.digest(code), code_expires_at: expires_at)
+          code, expires_at = ::Backoffice::IssueSupportCode.call(grant:, platform_session_id: Current.session.record.id)
           # In the fragment: it never reaches a server log.
           url = "#{Rails.configuration.x.auth.allowed_origins.first}/soporte##{code}"
           render json: { data: { handoff_token: code, expires_at: expires_at.iso8601, url: } }, status: :created
