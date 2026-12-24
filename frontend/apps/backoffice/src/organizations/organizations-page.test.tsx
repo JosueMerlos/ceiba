@@ -1,12 +1,47 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
-import { describe, expect, test } from "vitest";
-import { organizationsBackend, problem, summary } from "../test/organizations-backend";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { organizationsBackend, ownerInvitation, problem, summary } from "../test/organizations-backend";
 import { renderApp } from "../test/render-app";
 
 const row = (name: string) => screen.findByRole("row", { name: new RegExp(name) });
 
+const pageOf = (data: object[]) => () =>
+  HttpResponse.json({ data, page: { next_cursor: null, has_more: false } });
+
+const waiting = (name: string, status: "pending" | "expired", expires_at: string) =>
+  summary(name, {
+    id: `0198f0a0-0000-7000-8000-${name.length.toString().padStart(12, "0")}`,
+    owner: null,
+    owner_invitation: { ...ownerInvitation(status), full_name: `Dueño de ${name}`, expires_at },
+  });
+
 describe("organizaciones", () => {
+  afterEach(() => vi.useRealTimers());
+
+  test("la columna «Dueño» da el nombre y el estado de la invitación", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-20T15:00:00Z"));
+    organizationsBackend({
+      list: pageOf([
+        summary("Aceptada"),
+        waiting("Pendiente", "pending", "2026-12-25T15:00:00Z"),
+        waiting("Vence hoy mismo", "pending", "2026-12-20T23:00:00Z"),
+        waiting("Vencida ya", "expired", "2026-12-01T15:00:00Z"),
+      ]),
+    });
+
+    await renderApp({ route: "/organizaciones" });
+
+    const owner = async (name: string) => (await row(name)).textContent;
+    expect(await owner("Aceptada")).toContain("Marta LópezInvitación aceptada");
+    expect(await owner("Pendiente")).toContain(
+      "Dueño de PendienteInvitación pendiente, vence en 5 días",
+    );
+    expect(await owner("Vence hoy mismo")).toContain("Invitación pendiente, vence hoy");
+    expect(await owner("Vencida ya")).toContain("Dueño de Vencida yaInvitación vencida");
+  });
+
   test("la portada es la lista, con sus datos", async () => {
     organizationsBackend();
 
