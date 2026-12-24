@@ -1,3 +1,4 @@
+import { isApiError } from "@ceiba/api-client";
 import { formatZoneName, useTranslation } from "@ceiba/i18n";
 import { LoadingState } from "@ceiba/ui";
 import { CalendarDays } from "lucide-react";
@@ -11,10 +12,9 @@ import { SummaryFigures } from "../components/summary/summary-figures";
 import { SummaryFilters } from "../components/summary/summary-filters";
 import { SummarySeries } from "../components/summary/summary-series";
 import { TodayCard } from "../components/summary/today-card";
+import { AGENDA_PERMISSIONS } from "../lib/permissions";
 import { greetingKey, type Summary } from "../lib/summary-format";
 import { useSummaryPeriod } from "../lib/use-summary-period";
-
-const AGENDA_PERMISSIONS = ["appointments.appointment.read", "appointments.appointment.read_own"];
 
 function Header({ summary }: { summary: Summary | undefined }) {
   const { t } = useTranslation("appointments");
@@ -70,7 +70,7 @@ function Sections({ summary }: { summary: Summary }) {
 
 export function SummaryPage() {
   const { t } = useTranslation("appointments");
-  const { unit, date, setUnit, setDate } = useSummaryPeriod();
+  const { unit, date, setUnit, setDate, clearDate } = useSummaryPeriod();
   const query = useSummary(unit, date);
   const summary = query.data?.data;
 
@@ -79,9 +79,16 @@ export function SummaryPage() {
   return (
     <div data-module="appointments-summary" className="flex flex-col gap-[18px] text-sm">
       <Header summary={summary} />
-      <SummaryFilters unit={unit} date={date} summary={summary} onUnit={setUnit} onDate={setDate} />
+      <SummaryFilters unit={unit} summary={summary} onUnit={setUnit} onDate={setDate} />
       {query.isError ? (
-        <QueryError error={query.error} onRetry={() => void query.refetch()} />
+        <QueryError
+          error={query.error}
+          onRetry={() => {
+            // A period the server refuses would be refused again.
+            if (date && isApiError(query.error) && query.error.status === 400) clearDate();
+            else void query.refetch();
+          }}
+        />
       ) : summary ? (
         <div
           aria-busy={query.isPlaceholderData}

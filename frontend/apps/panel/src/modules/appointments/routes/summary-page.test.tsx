@@ -206,9 +206,7 @@ describe("periodo", () => {
       });
     const asked = backend((query) => {
       const date = query.get("date");
-      return date === "2026-12-01"
-        ? gate.then(() => month(date))
-        : month(date ?? "2026-12-01");
+      return date === "2026-12-01" ? gate.then(() => month(date)) : month(date ?? "2026-12-01");
     });
     const { user } = await open();
     await figures();

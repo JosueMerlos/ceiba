@@ -19,10 +19,17 @@ module Appointments
       branch_ids = branches.map(&:id)
       completed = Scope.appointments(company:, branch_ids:, range: period.range).where(status: "completed")
 
-      Result.new(period:, figures: Figures.call(branch_ids:, company:, range: period.range),
-                 comparison: comparison(company, branch_ids, period), series: Series.call(completed:, period:),
-                 top_services: Rankings.services(completed:, company:), top_professionals: Rankings.professionals(completed:, company:),
-                 branch_ranking: branches.size > 1 ? Rankings.branches(completed:, branches:) : nil, today: branches.size == 1 ? Today.call(company:, branch: branches.first, now:) : nil)
+      # One branch gets its day; several are compared with each other.
+      only = branches.first if branches.one?
+
+      Result.new(period:,
+                 figures: Figures.call(branch_ids:, company:, range: period.range),
+                 comparison: comparison(company, branch_ids, period),
+                 series: Series.call(completed:, period:),
+                 top_services: Rankings.services(completed:, company:),
+                 top_professionals: Rankings.professionals(completed:, company:),
+                 branch_ranking: (Rankings.branches(completed:, branches:) if branches.many?),
+                 today: (Today.call(company:, branch: only, now:) if only))
     end
 
     # A company has no time zone of its own: its oldest branch gives it, whatever the scope, so branches add up to the total.
@@ -32,8 +39,7 @@ module Appointments
 
     def comparison(company, branch_ids, period)
       figures = Figures.call(branch_ids:, company:, range: period.previous_range)
-      history = Scope.appointments(company:, branch_ids:).where.not(status: Appointment::RELEASING_STATUSES)
-                     .where(starts_at: ...period.range.begin)
+      history = Scope.appointments(company:, branch_ids:).blocking.where(starts_at: ...period.range.begin)
       Comparison.new(from: period.previous_from, through: period.previous_through, first_period: !history.exists?,
                      figures: figures.bookings.zero? ? nil : figures)
     end

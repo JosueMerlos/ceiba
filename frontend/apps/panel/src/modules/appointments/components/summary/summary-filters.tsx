@@ -4,9 +4,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useContextSelection } from "../../../../platform/context/context-provider";
 import { useMe } from "../../../../platform/me/me-provider";
 import { periodLabel, type Summary, type SummaryUnit } from "../../lib/summary-format";
-import { shiftPeriod } from "../../lib/use-summary-period";
+import { shiftPeriod, UNITS } from "../../lib/use-summary-period";
 
-const UNITS: readonly SummaryUnit[] = ["month", "quarter", "year"];
 const STEP =
   "grid size-10 place-items-center rounded-[10px] border bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/30 aria-disabled:cursor-not-allowed aria-disabled:text-[var(--palette-kapok-400)]";
 
@@ -60,13 +59,11 @@ function BranchPills({
 
 export function SummaryFilters({
   unit,
-  date,
   summary,
   onUnit,
   onDate,
 }: {
   unit: SummaryUnit;
-  date: string | null;
   /** Missing while there is nothing to show (an error): only the period kind can be chosen. */
   summary: Summary | undefined;
   onUnit: (unit: SummaryUnit) => void;
@@ -75,7 +72,8 @@ export function SummaryFilters({
   const { t } = useTranslation("appointments");
   const branchId = useMe().context.branch?.id ?? "";
   const step = (steps: number) => {
-    if (summary) onDate(shiftPeriod(date ?? summary.period.from, unit, steps));
+    // From the period on screen, never from the address: clicking again while it loads asks for the same one.
+    if (summary) onDate(shiftPeriod(summary.period.from, summary.period.unit, steps));
   };
   const atCurrent = summary?.period.in_progress ?? false;
 

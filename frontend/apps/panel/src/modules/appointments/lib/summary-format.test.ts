@@ -18,8 +18,10 @@ beforeAll(async () => {
 
 // es-NI separates with non-breaking spaces; what the screen says is what matters.
 const plain = (text: string) => text.replace(/\s+/g, " ");
-const deltas = (overrides: Parameters<typeof summaryFixture>[0] = {}) =>
-  figureDeltas(summaryFixture(overrides), t).map(plain);
+const deltas = (overrides: Parameters<typeof summaryFixture>[0] = {}) => {
+  const { attended, noShows, online, revenue } = figureDeltas(summaryFixture(overrides), t);
+  return [attended, noShows, online, revenue].map((text) => plain(text ?? ""));
+};
 
 const comparison = (overrides: object) => ({
   ...summaryFixture().comparison,

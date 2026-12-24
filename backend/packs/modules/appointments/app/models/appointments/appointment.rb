@@ -29,34 +29,26 @@ module Appointments
     scope :blocking, -> { where.not(status: RELEASING_STATUSES) }
     # Half-open: a blocking interval that ends exactly at `from`, or starts exactly at `to`, does not overlap.
     scope :overlapping, ->(from, to) { where("blocks_from < ? AND blocks_to > ?", to, from) }
-    # When the booking an appointment comes from was made: a reschedule is a new row, so walk `rescheduled_from` back to the
-    # first one. Every move is created after the one it replaces, so the earliest creation is the origin's. UNION (not ALL)
+    # A reschedule is a new row: CHAIN walks `rescheduled_from` from an appointment back to the first booking. UNION (not ALL)
     # stops the walk if a bad data fix ever closes a loop.
-    BOOKED_AT = <<~SQL.squish.freeze
-      (WITH RECURSIVE chain(id, rescheduled_from_id, created_at) AS (
-        SELECT appointments.id, appointments.rescheduled_from_id, appointments.created_at
+    CHAIN = <<~SQL.squish.freeze
+      WITH RECURSIVE chain(id, rescheduled_from_id, created_at, source) AS (
+        SELECT appointments.id, appointments.rescheduled_from_id, appointments.created_at, appointments.source
         UNION
-        SELECT earlier.id, earlier.rescheduled_from_id, earlier.created_at
+        SELECT earlier.id, earlier.rescheduled_from_id, earlier.created_at, earlier.source
         FROM appointments earlier JOIN chain ON earlier.id = chain.rescheduled_from_id
-      ) SELECT MIN(chain.created_at) FROM chain)
+      )
     SQL
-    private_constant :BOOKED_AT
-
-    # Channel of the original booking: a move is a new row with the channel of whoever moved it. The chain is walked only for
-    # moved rows.
-    ORIGIN_SOURCE = <<~SQL.squish.freeze
-      CASE WHEN appointments.rescheduled_from_id IS NULL THEN appointments.source ELSE (
-        WITH RECURSIVE chain(id, rescheduled_from_id, source) AS (
-          SELECT appointments.id, appointments.rescheduled_from_id, appointments.source
-          UNION
-          SELECT earlier.id, earlier.rescheduled_from_id, earlier.source
-          FROM appointments earlier JOIN chain ON earlier.id = chain.rescheduled_from_id
-        ) SELECT chain.source FROM chain WHERE chain.rescheduled_from_id IS NULL
-      ) END
-    SQL
-    private_constant :ORIGIN_SOURCE
+    # When the original booking was made: every move is created after the one it replaces, so the earliest creation.
+    BOOKED_AT = "(#{CHAIN} SELECT MIN(chain.created_at) FROM chain)".freeze
+    # Channel of the original booking: a move has the channel of whoever moved it. The chain is walked only for moved rows.
+    ORIGIN_SOURCE = "CASE WHEN appointments.rescheduled_from_id IS NULL THEN appointments.source " \
+                    "ELSE (#{CHAIN} SELECT chain.source FROM chain WHERE chain.rescheduled_from_id IS NULL) END".freeze
+    private_constant :CHAIN, :BOOKED_AT, :ORIGIN_SOURCE
 
     def self.booked_online_condition = sanitize_sql([ "(#{ORIGIN_SOURCE}) = ?", "public_booking" ])
+    # A booking still holds or held its time: neither cancelled nor moved away.
+    def self.booking_condition = sanitize_sql([ "status NOT IN (?)", RELEASING_STATUSES ])
 
     # A customer's appointments at ONE branch: what the profile's history and figures read. `since` hides what was booked
     # before the customer was restored, also once moved: the phone number may have belonged to someone else.

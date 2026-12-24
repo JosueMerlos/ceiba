@@ -1,6 +1,6 @@
 module Appointments
   module Summary
-    # What is left of today at one branch, on its own wall clock: the appointments and the free gaps of the afternoon.
+    # Today at one branch, on its own wall clock: the day's appointments and the free gaps left in the afternoon.
     class Today
       Result = Data.define(:appointments, :to_confirm, :free_gaps)
       AFTERNOON_STARTS_AT = 12
@@ -17,7 +17,7 @@ module Appointments
 
       def call
         appointments, to_confirm = Scope.appointments(company: @company, branch_ids: [ @branch.id ], range: @day).pick(
-          Arel.sql(Appointment.sanitize_sql([ "COUNT(*) FILTER (WHERE status NOT IN (?))", Appointment::RELEASING_STATUSES ])),
+          Arel.sql("COUNT(*) FILTER (WHERE #{Appointment.booking_condition})"),
           Arel.sql(Appointment.sanitize_sql([ "COUNT(*) FILTER (WHERE status = ?)", "scheduled" ]))
         )
         Result.new(appointments:, to_confirm:, free_gaps:)

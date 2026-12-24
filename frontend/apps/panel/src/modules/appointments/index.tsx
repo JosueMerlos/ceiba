@@ -1,3 +1,4 @@
+import { AGENDA_PERMISSIONS } from "./lib/permissions";
 import {
   Armchair,
   Building2,
@@ -21,7 +22,7 @@ export const appointments: ModuleManifest = {
     {
       path: "agenda",
       // The professional reads only their own appointments.
-      permissions: ["appointments.appointment.read", "appointments.appointment.read_own"],
+      permissions: AGENDA_PERMISSIONS,
       element: lazyPage(load, "AgendaPage", namespaces),
     },
     {
@@ -60,7 +61,7 @@ export const appointments: ModuleManifest = {
       key: "agenda",
       path: "/agenda",
       labelKey: "nav.agenda",
-      permissions: ["appointments.appointment.read", "appointments.appointment.read_own"],
+      permissions: AGENDA_PERMISSIONS,
       icon: CalendarDays,
     },
     {

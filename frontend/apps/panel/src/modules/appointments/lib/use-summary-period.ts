@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router";
 import { isPlainDate } from "./agenda-time";
 import type { SummaryUnit } from "./summary-format";
 
-const UNITS: readonly SummaryUnit[] = ["month", "quarter", "year"];
+export const UNITS: readonly SummaryUnit[] = ["month", "quarter", "year"];
 const MONTHS: Record<SummaryUnit, number> = { month: 1, quarter: 3, year: 12 };
 
 /** The first day of the month `steps` periods away from `date`: any day of a period names it. */
@@ -33,5 +33,12 @@ export function useSummaryPeriod() {
     date,
     setUnit: (value: SummaryUnit) => write("period", value),
     setDate: (value: string) => write("period_date", value),
+    /** Back to the current period. */
+    clearDate: () =>
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete("period_date");
+        return next;
+      }),
   };
 }

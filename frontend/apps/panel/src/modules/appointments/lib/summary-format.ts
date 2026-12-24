@@ -71,16 +71,17 @@ function previousName({ period, comparison }: Summary): string {
   return threeMonths(comparison.from);
 }
 
-/** The four variations, in the order of the figures: attended, no shows, online and revenue. */
-export function figureDeltas(summary: Summary, t: Translate): [string, string, string, string] {
+export type FigureDeltas = Partial<Record<"attended" | "noShows" | "online" | "revenue", string>>;
+
+/** The variation of each figure; a figure with nothing to compare has none. */
+export function figureDeltas(summary: Summary, t: Translate): FigureDeltas {
   const { period, figures, comparison } = summary;
-  const nothing: [string, string, string, string] = ["", "", "", ""];
-  if (figures.bookings === 0) return nothing;
-  const only = (text: string): [string, string, string, string] => [text, "", "", ""];
-  if (comparison.first_period) return only(t(`summary.delta.first.${period.unit}`));
+  if (figures.bookings === 0) return {};
+  if (comparison.first_period) return { attended: t(`summary.delta.first.${period.unit}`) };
   const before = comparison.figures;
   if (!before) {
-    return only(t(`summary.delta.${period.in_progress ? "emptyStretch" : "emptyPeriod"}`));
+    const stretch = period.in_progress ? "emptyStretch" : "emptyPeriod";
+    return { attended: t(`summary.delta.${stretch}`) };
   }
 
   const previousPeriod = t("summary.delta.previousPeriod");
@@ -104,12 +105,12 @@ export function figureDeltas(summary: Summary, t: Translate): [string, string, s
   const name = previousName(summary);
   const attendedAgainst = period.in_progress ? t("summary.delta.toDate", { previous: name }) : name;
 
-  return [
-    change(figures.attended, before.attended, attendedAgainst),
-    points(figures.no_show_rate, before.no_show_rate),
-    points(figures.online_rate, before.online_rate),
-    change(figures.revenue.amount_minor, before.revenue.amount_minor, previousPeriod),
-  ];
+  return {
+    attended: change(figures.attended, before.attended, attendedAgainst),
+    noShows: points(figures.no_show_rate, before.no_show_rate),
+    online: points(figures.online_rate, before.online_rate),
+    revenue: change(figures.revenue.amount_minor, before.revenue.amount_minor, previousPeriod),
+  };
 }
 
 export function greetingKey(timeZone: string, now: Date): "morning" | "afternoon" | "evening" {

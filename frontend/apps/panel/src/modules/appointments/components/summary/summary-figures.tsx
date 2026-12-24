@@ -13,10 +13,18 @@ export function SummaryFigures({ summary }: { summary: Summary }) {
   const deltas = figureDeltas(summary, translator(t));
   const rate = (value: number | null) => (value === null ? null : percent(value));
   const rows = [
-    { label: t("summary.figures.attended"), value: formatNumber(figures.attended) },
-    { label: t("summary.figures.noShows"), value: rate(figures.no_show_rate) },
-    { label: t("summary.figures.online"), value: rate(figures.online_rate) },
-    { label: t("summary.figures.revenue"), value: money(figures.revenue) },
+    {
+      label: t("summary.figures.attended"),
+      value: formatNumber(figures.attended),
+      delta: deltas.attended,
+    },
+    {
+      label: t("summary.figures.noShows"),
+      value: rate(figures.no_show_rate),
+      delta: deltas.noShows,
+    },
+    { label: t("summary.figures.online"), value: rate(figures.online_rate), delta: deltas.online },
+    { label: t("summary.figures.revenue"), value: money(figures.revenue), delta: deltas.revenue },
   ];
 
   return (
@@ -24,7 +32,7 @@ export function SummaryFigures({ summary }: { summary: Summary }) {
       aria-label={t("summary.figures.label")}
       className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2.5"
     >
-      {rows.map(({ label, value }, index) => (
+      {rows.map(({ label, value, delta }) => (
         <li
           key={label}
           className="@container flex flex-col gap-1 rounded-xl border border-muted px-4 py-3.5"
@@ -41,7 +49,7 @@ export function SummaryFigures({ summary }: { summary: Summary }) {
               </>
             )}
           </span>
-          <span className="min-h-4 text-xs text-muted-foreground">{deltas[index]}</span>
+          <span className="min-h-4 text-xs text-muted-foreground">{delta}</span>
         </li>
       ))}
     </ul>

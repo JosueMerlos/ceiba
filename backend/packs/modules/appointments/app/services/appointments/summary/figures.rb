@@ -15,7 +15,7 @@ module Appointments
 
       def call
         completed_condition = status_condition("completed")
-        bookings_condition = Appointment.sanitize_sql([ "status NOT IN (?)", Appointment::RELEASING_STATUSES ])
+        bookings_condition = Appointment.booking_condition
         attended, no_shows, bookings, online = @appointments.pick(
           Arel.sql("COUNT(*) FILTER (WHERE #{completed_condition})"),
           Arel.sql("COUNT(*) FILTER (WHERE #{status_condition('no_show')})"),
