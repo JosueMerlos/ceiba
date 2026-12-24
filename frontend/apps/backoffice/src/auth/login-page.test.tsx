@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { platformBackend, problem } from "../test/platform-backend";
 import { renderApp } from "../test/render-app";
@@ -23,6 +23,27 @@ describe("ingreso del operador", () => {
 
     expect(await signedIn()).toBeTruthy();
     expect(backend.bodies("mfa")).toEqual([{ totp_code: "123456" }]);
+  });
+
+  test("comprobar otra vez la sesión a mitad del ingreso (al volver la red) no pierde el token", async () => {
+    let token: string | null = null;
+    const { user, app } = await reachCodeStep(
+      platformBackend({
+        override: {
+          mfa: ({ request }) => {
+            token = request.headers.get("X-CSRF-Token");
+            return problem(422, "platform.mfa_code_invalid");
+          },
+        },
+      }),
+    );
+
+    await act(() => app.queryClient.invalidateQueries());
+    await user.keyboard("123456");
+    await user.click(screen.getByRole("button", { name: "Verificar y entrar" }));
+
+    await screen.findByRole("alert");
+    expect(token).toBe("pendiente");
   });
 
   test("con menos de 6 dígitos avisa y no llama a la API", async () => {

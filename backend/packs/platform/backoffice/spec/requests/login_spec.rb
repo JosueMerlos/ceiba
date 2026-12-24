@@ -15,6 +15,15 @@ RSpec.describe "POST /api/v1/platform/auth/login" do
     expect(response.headers["Cache-Control"]).to include("no-store")
   end
 
+  it "un byte nulo en el correo o la contraseña responde 400, no 500" do
+    statuses = [ { email: "a\u0000@ceiba.test", password: StaffAuthenticationHelpers::PASSWORD }, { email: staff.email, password: "x\u0000" } ].map do |params|
+      staff_post("login", params)
+      response.status
+    end
+
+    expect(statuses).to eq([ 400, 400 ])
+  end
+
   it "la cookie es HttpOnly" do
     staff_post("login", { email: staff.email, password: StaffAuthenticationHelpers::PASSWORD })
 

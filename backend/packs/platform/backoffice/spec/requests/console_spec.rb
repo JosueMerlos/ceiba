@@ -37,6 +37,16 @@ RSpec.describe "Sidekiq Web y Flipper UI del back-office" do
     expect(response.body).to include("Flipper")
   end
 
+  %w[/sidekiq /flipper].each do |path|
+    it "#{path} no existe con una cookie que no es texto válido" do
+      expected = nonexistent
+
+      admin_get path, headers: { "Cookie" => "#{StaffAuthenticationHelpers::COOKIE}=%ff" }
+
+      expect(shape).to eq(expected)
+    end
+  end
+
   %w[/sidekiq /sidekiq/stats /flipper /flipper/features].each do |path|
     it "#{path} no existe sin sesión, con sesión del panel ni con una pendiente", :aggregate_failures do
       expected = nonexistent

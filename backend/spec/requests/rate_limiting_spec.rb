@@ -613,6 +613,17 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
       expect(response).to have_http_status(:too_many_requests)
     end
 
+    it "en el host del panel el ingreso de operador no existe: ni 413 ni 429 propios, ni gasta su contador" do
+      post "/api/v1/platform/auth/login", params: { email: staff.email, password: "x" * 5000 }, as: :json, headers: { "REMOTE_ADDR" => ip }
+      expect(response).to have_http_status(:not_found)
+
+      6.times { post "/api/v1/platform/auth/login", params: { email: staff.email, password: "x" }, as: :json, headers: { "REMOTE_ADDR" => ip } }
+      expect(response).to have_http_status(:not_found)
+
+      platform_login(from: "198.51.100.7")
+      expect(response).to have_http_status(:unauthorized)
+    end
+
     it "en el host del panel, /sidekiq sí cuenta" do
       11.times { get "/sidekiq", headers: { "REMOTE_ADDR" => ip } }
 
