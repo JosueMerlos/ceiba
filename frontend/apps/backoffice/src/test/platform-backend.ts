@@ -32,10 +32,15 @@ interface Options {
 type Route = "session" | "login" | "mfa" | "enrollment" | "confirmation" | "logout";
 
 /** An in-memory operator API. `calls` records what each POST/DELETE received, in order. */
-export function platformBackend({ step = "verify", signedIn = false, override = {} }: Options = {}) {
+export function platformBackend({
+  step = "verify",
+  signedIn = false,
+  override = {},
+}: Options = {}) {
   const state = { signedIn, calls: [] as { route: Route; body: unknown }[] };
 
-  const handle = (route: Route, answer: () => Response): HttpResponseResolver =>
+  const handle =
+    (route: Route, answer: () => Response): HttpResponseResolver =>
     async (info) => {
       if (info.request.method !== "GET") {
         const body: unknown = await info.request

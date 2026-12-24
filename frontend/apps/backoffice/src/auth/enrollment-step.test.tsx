@@ -10,7 +10,10 @@ const activate = () => screen.getByRole("button", { name: "Activar y entrar" });
 const saved = () =>
   screen.getByRole("checkbox", { name: "Guardé mis códigos de respaldo en un lugar seguro" });
 
-async function reachEnrollment(options: Parameters<typeof platformBackend>[0] = {}, strict = false) {
+async function reachEnrollment(
+  options: Parameters<typeof platformBackend>[0] = {},
+  strict = false,
+) {
   const backend = platformBackend({ step: "enroll", ...options });
   const view = await renderApp({ route: "/login", strict });
   await submitCredentials(view.user);
@@ -93,8 +96,14 @@ describe("activación del segundo factor", () => {
 
     await waitFor(() => {
       const cached = JSON.stringify([
-        app.queryClient.getMutationCache().getAll().map((mutation) => mutation.state.data),
-        app.queryClient.getQueryCache().getAll().map((query) => query.state.data),
+        app.queryClient
+          .getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state.data),
+        app.queryClient
+          .getQueryCache()
+          .getAll()
+          .map((query) => query.state.data),
       ]);
       expect(cached).not.toContain(BACKUP_CODES[0]);
       expect(cached).not.toContain("JBSWY3DPEHPK3PXP");
