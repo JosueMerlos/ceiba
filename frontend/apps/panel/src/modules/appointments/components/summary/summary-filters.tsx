@@ -71,9 +71,11 @@ export function SummaryFilters({
 }) {
   const { t } = useTranslation("appointments");
   const branchId = useMe().context.branch?.id ?? "";
+  // While another kind of period loads, the one on screen is no base to step from.
+  const switching = summary?.period.unit !== unit;
   const step = (steps: number) => {
     // From the period on screen, never from the address: clicking again while it loads asks for the same one.
-    if (summary) onDate(shiftPeriod(summary.period.from, summary.period.unit, steps));
+    if (summary && !switching) onDate(shiftPeriod(summary.period.from, unit, steps));
   };
   const atCurrent = summary?.period.in_progress ?? false;
 
@@ -102,6 +104,7 @@ export function SummaryFilters({
           <button
             type="button"
             aria-label={t("summary.filters.previous")}
+            aria-disabled={switching}
             onClick={() => step(-1)}
             className={STEP}
           >
@@ -113,7 +116,7 @@ export function SummaryFilters({
           <button
             type="button"
             aria-label={t("summary.filters.next")}
-            aria-disabled={atCurrent}
+            aria-disabled={atCurrent || switching}
             onClick={() => {
               if (!atCurrent) step(1);
             }}

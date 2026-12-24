@@ -82,7 +82,9 @@ export function SummaryPage() {
       <SummaryFilters
         unit={unit}
         summary={summary}
-        onUnit={(value) => setUnit(value, { fromCurrent: !!summary?.period.in_progress })}
+        onUnit={(value) =>
+          setUnit(value, { fromCurrent: !query.isPlaceholderData && !!summary?.period.in_progress })
+        }
         onDate={setDate}
       />
       {query.isError ? (
