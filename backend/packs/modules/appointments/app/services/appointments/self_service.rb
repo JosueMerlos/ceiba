@@ -14,6 +14,11 @@ module Appointments
       def initialize(msg = "Fuera de la ventana para cambiar o cancelar la cita") = super
     end
 
+    # Cancelling stays possible in a suspended organization; moving would be booking again, which is closed.
+    class OrganizationSuspended < StandardError
+      def initialize(msg = "La organización está suspendida") = super
+    end
+
     Rescheduled = Data.define(:appointment, :token)
 
     module_function
@@ -26,7 +31,7 @@ module Appointments
 
     # Moving is booking again through the public channel: the company and the appointment's branch must take bookings.
     def reschedulable?(company, branch)
-      PublicAvailability::Gate.open_company?(company) && PublicAvailability::Gate.branch_open?(company, branch)
+      !suspended?(company) && PublicAvailability::Gate.open_company?(company) && PublicAvailability::Gate.branch_open?(company, branch)
     end
 
     def cancel(token:, now: Time.current)
@@ -42,6 +47,7 @@ module Appointments
       act(token, now) do |appointment, actor|
         company = Tenancy::Directory.company!(appointment.company_id)
         branch = Tenancy::Directory.branch!(appointment.branch_id, company_id: company.id)
+        raise OrganizationSuspended if suspended?(company)
         raise PublicAvailability::Closed unless reschedulable?(company, branch)
 
         professional = Professional.assigned_to(branch).find_by(id: professional_id) || raise(ManageLink::Invalid)
@@ -83,9 +89,11 @@ module Appointments
       raise ManageLink::Invalid
     end
 
+    def suspended?(company) = Tenancy::Directory.organization!(company.organization_id).suspended?
+
     def confirmation_email_given?(appointment)
       ReminderDispatch.find_by(appointment_id: appointment.id, kind: ReminderDispatch::CONFIRMATION)&.email_given || false
     end
-    private_class_method :act, :confirmation_email_given?
+    private_class_method :act, :suspended?, :confirmation_email_given?
   end
 end

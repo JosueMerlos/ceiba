@@ -10,6 +10,9 @@ module Appointments
   # `public_visible_errors` lists the only use case errors an endpoint tells apart (they describe the request, never the
   # company's data); any other error of those classes is the same 404 as a closed door.
   #
+  # `allow_suspended` keeps the company of a suspended organization reachable, for what a customer may still do with an
+  # appointment already booked.
+  #
   # An unknown slug, like any closed door, is PublicAvailability::Closed.
   module PublicCompany
     extend ActiveSupport::Concern
@@ -20,10 +23,10 @@ module Appointments
     }.freeze
 
     class_methods do
-      def public_company(doors:, writable: false)
+      def public_company(doors:, writable: false, allow_suspended: false)
         check = DOORS.fetch(doors)
         before_action { check.call(Current.context.company) }
-        prepend_around_action { |controller, action| controller.send(:open_public_company, read_only: !writable, &action) }
+        prepend_around_action { |controller, action| controller.send(:open_public_company, read_only: !writable, allow_suspended:, &action) }
       end
 
       def public_visible_errors(*errors, on:)
@@ -37,8 +40,8 @@ module Appointments
 
     private
 
-    def open_public_company(read_only:, &)
-      found = ::Tenancy::PublicDirectory.company_by_slug(request.path_parameters[:slug])
+    def open_public_company(read_only:, allow_suspended:, &)
+      found = ::Tenancy::PublicDirectory.company_by_slug(request.path_parameters[:slug], allow_suspended:)
       raise PublicAvailability::Closed unless found
 
       ::Tenancy.with_context(organization: found[:organization], company: found[:company], read_only:, &)

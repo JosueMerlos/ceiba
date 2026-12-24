@@ -16,7 +16,7 @@ module Api
           skip_authentication!
           skip_authorization!(reason: "enlace firmado de una sola cita: el principal es el enlace y solo mueve esa cita a un hueco libre", only: :create)
           requires_module :appointments
-          public_company doors: :booking, writable: true
+          public_company doors: :booking, writable: true, allow_suspended: true
           manage_link
           idempotent :create, required: true
           public_visible_errors %i[starts_at in_the_past], %i[starts_at not_on_minute], on: [ ::Appointments::Availability::InvalidRequest, ::Appointments::InvalidBooking ]

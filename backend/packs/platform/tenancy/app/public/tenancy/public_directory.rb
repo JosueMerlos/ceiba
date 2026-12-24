@@ -8,9 +8,10 @@ module Tenancy
   module PublicDirectory
     module_function
 
-    # { organization:, company: } or nil (also nil when the organization is suspended). The slug is normalized as Company does; one that cannot be a slug (wrong format,
+    # { organization:, company: } or nil (also nil when the organization is suspended, unless `allow_suspended`: only the
+    # signed link of an appointment already booked asks for it). The slug is normalized as Company does; one that cannot be a slug (wrong format,
     # reserved, not a String) is nil without touching the database.
-    def company_by_slug(slug)
+    def company_by_slug(slug, allow_suspended: false)
       slug = Company.normalize_value_for(:slug, slug) if slug.is_a?(String)
       return unless possible_slug?(slug)
 
@@ -19,7 +20,7 @@ module Tenancy
 
       organization = Organization.readonly.find(company.organization_id)
       # A suspended organization cannot operate, so for an anonymous caller its company is a closed door, as for the panel.
-      return unless organization.active?
+      return unless organization.active? || allow_suspended
 
       { organization:, company: }
     end
