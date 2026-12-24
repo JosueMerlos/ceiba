@@ -4,4 +4,6 @@ scope path: "auth" do
   get "session", to: "identity/sessions#show"
   delete "logout", to: "identity/sessions#destroy"
   delete "sessions", to: "identity/sessions#destroy_all"
+  post "totp", to: "identity/two_factor#create"
+  post "totp/confirmation", to: "identity/two_factor#confirm"
 end

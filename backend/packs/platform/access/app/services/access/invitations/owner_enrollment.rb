@@ -16,7 +16,7 @@ module Access
         with_owner_invitation(token, session) do |invitation, organization, user|
           two_factor = ::Identity::UserTwoFactor
           accepted = two_factor.enabled?(user.id) ? two_factor.verify(user_id: user.id, code:) : two_factor.confirm(user_id: user.id, code:)
-          raise Errors::TotpInvalid, "El código no es válido" unless accepted
+          raise ::Identity::TotpInvalid, "El código no es válido" unless accepted
 
           Completion.call(invitation:, organization:, user:)
           { status: "accepted", organization_id: organization.id }

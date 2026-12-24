@@ -3056,6 +3056,224 @@ components:
       - csrf_token
       - backoffice_url
       type: object
+    Team:
+      additionalProperties: false
+      description: El equipo al alcance de quien mira. En soporte los correos salen enmascarados y no se ofrece nada
+      properties:
+        grantable:
+          description: Dónde puede dar algún rol quien mira
+          items:
+            additionalProperties: false
+            properties:
+              branch_id:
+                format: uuid
+                nullable: true
+                type: string
+              branch_name:
+                nullable: true
+                type: string
+              company_id:
+                format: uuid
+                nullable: true
+                type: string
+              company_name:
+                nullable: true
+                type: string
+              role_keys:
+                items:
+                  enum:
+                  - org_owner
+                  - org_admin
+                  - company_manager
+                  - branch_manager
+                  - receptionist
+                  - professional
+                  type: string
+                type: array
+            required:
+            - company_id
+            - company_name
+            - branch_id
+            - branch_name
+            - role_keys
+            type: object
+          type: array
+        invitations:
+          items:
+            additionalProperties: false
+            properties:
+              branch_id:
+                format: uuid
+                nullable: true
+                type: string
+              branch_name:
+                nullable: true
+                type: string
+              company_id:
+                format: uuid
+                nullable: true
+                type: string
+              company_name:
+                nullable: true
+                type: string
+              email:
+                type: string
+              expires_at:
+                format: date-time
+                type: string
+              full_name:
+                type: string
+              id:
+                format: uuid
+                type: string
+              manageable:
+                type: boolean
+              role_key:
+                enum:
+                - org_owner
+                - org_admin
+                - company_manager
+                - branch_manager
+                - receptionist
+                - professional
+                type: string
+              scope_level:
+                enum:
+                - organization
+                - company
+                - branch
+                type: string
+              status:
+                enum:
+                - pending
+                - expired
+                type: string
+            required:
+            - id
+            - email
+            - full_name
+            - role_key
+            - scope_level
+            - company_id
+            - branch_id
+            - status
+            - expires_at
+            - company_name
+            - branch_name
+            - manageable
+            type: object
+          type: array
+        members:
+          items:
+            additionalProperties: false
+            properties:
+              email:
+                type: string
+              full_name:
+                type: string
+              memberships:
+                items:
+                  additionalProperties: false
+                  properties:
+                    branch_id:
+                      format: uuid
+                      nullable: true
+                      type: string
+                    branch_name:
+                      nullable: true
+                      type: string
+                    company_id:
+                      format: uuid
+                      nullable: true
+                      type: string
+                    company_name:
+                      nullable: true
+                      type: string
+                    id:
+                      format: uuid
+                      type: string
+                    manageable:
+                      type: boolean
+                    role_key:
+                      enum:
+                      - org_owner
+                      - org_admin
+                      - company_manager
+                      - branch_manager
+                      - receptionist
+                      - professional
+                      type: string
+                    scope_level:
+                      enum:
+                      - organization
+                      - company
+                      - branch
+                      type: string
+                  required:
+                  - id
+                  - role_key
+                  - scope_level
+                  - company_id
+                  - branch_id
+                  - company_name
+                  - branch_name
+                  - manageable
+                  type: object
+                type: array
+              two_factor_enabled:
+                type: boolean
+              user_id:
+                format: uuid
+                type: string
+            required:
+            - user_id
+            - full_name
+            - email
+            - two_factor_enabled
+            - memberships
+            type: object
+          type: array
+      required:
+      - members
+      - invitations
+      - grantable
+      type: object
+    TeamMembership:
+      additionalProperties: false
+      properties:
+        branch_id:
+          format: uuid
+          nullable: true
+          type: string
+        company_id:
+          format: uuid
+          nullable: true
+          type: string
+        id:
+          format: uuid
+          type: string
+        role_key:
+          enum:
+          - org_owner
+          - org_admin
+          - company_manager
+          - branch_manager
+          - receptionist
+          - professional
+          type: string
+        scope_level:
+          enum:
+          - organization
+          - company
+          - branch
+          type: string
+      required:
+      - id
+      - role_key
+      - scope_level
+      - company_id
+      - branch_id
+      type: object
     TimeOff:
       additionalProperties: false
       description: Ausencia de un profesional o de un recurso (exactamente uno de `professional_id` y `resource_id`).
@@ -4077,6 +4295,104 @@ paths:
       summary: Cierra todas las sesiones
       tags:
       - Autenticación
+  "/api/v1/auth/totp":
+    post:
+      description: Exige la contraseña actual. El secreto y los códigos de respaldo salen una sola vez.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                password:
+                  type: string
+              required:
+              - password
+              type: object
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    additionalProperties: false
+                    properties:
+                      backup_codes:
+                        items:
+                          type: string
+                        type: array
+                      qr_svg:
+                        type: string
+                      secret_key:
+                        type: string
+                    required:
+                    - qr_svg
+                    - secret_key
+                    - backup_codes
+                    type: object
+                required:
+                - data
+                type: object
+          description: QR, clave y códigos de respaldo
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: ya está activo
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: contraseña incorrecta
+      security:
+      - cookieAuth: []
+      summary: Inicia la activación del 2FA
+      tags:
+      - Sesión
+  "/api/v1/auth/totp/confirmation":
+    post:
+      description: Un código de la app lo deja activo.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                totp_code:
+                  type: string
+              required:
+              - totp_code
+              type: object
+        required: true
+      responses:
+        '204':
+          description: activado
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin iniciar o código incorrecto
+      security:
+      - cookieAuth: []
+      summary: Confirma la activación del 2FA
+      tags:
+      - Sesión
   "/api/v1/invitations/{token}":
     get:
       description: 'Pública: la autoriza el token del enlace. Una inexistente y una de una organización inexistente responden igual.'
@@ -9546,6 +9862,179 @@ paths:
       summary: Reenvía una invitación
       tags:
       - Invitaciones
+  "/api/v1/organizations/{organization_id}/members":
+    get:
+      description: Exige `platform.membership.read`; trae solo lo que alcanza quien mira.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Team"
+                required:
+                - data
+                type: object
+          description: personas, invitaciones pendientes y roles que puede dar
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin el permiso
+      security:
+      - cookieAuth: []
+      summary: Lista el equipo
+      tags:
+      - Equipo
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+  "/api/v1/organizations/{organization_id}/memberships/{id}":
+    delete:
+      description: Quita solo ese acceso; los demás de la persona siguen.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: quitado
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: fuera del alcance de quien mira
+      security:
+      - cookieAuth: []
+      summary: Quita un acceso
+      tags:
+      - Equipo
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    - format: uuid
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+    patch:
+      description: Exige `platform.membership.manage` y poder dar el rol que tiene y el que recibe. El del dueño no cambia.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                branch_id:
+                  format: uuid
+                  type: string
+                company_id:
+                  format: uuid
+                  type: string
+                role_key:
+                  type: string
+              required:
+              - role_key
+              type: object
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/TeamMembership"
+                required:
+                - data
+                type: object
+          description: cambiado
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: fuera del alcance de quien mira
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: es el dueño
+      security:
+      - cookieAuth: []
+      summary: Cambia un acceso
+      tags:
+      - Equipo
+  "/api/v1/organizations/{organization_id}/ownership_transfer":
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    post:
+      description: Solo el dueño, con el nombre de la organización y un código de su 2FA. El anterior queda como administrador.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                organization_name:
+                  type: string
+                totp_code:
+                  type: string
+                user_id:
+                  format: uuid
+                  type: string
+              required:
+              - user_id
+              - organization_name
+              - totp_code
+              type: object
+        required: true
+      responses:
+        '200':
+          description: transferida
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: nombre, código o receptor no válidos
+      security:
+      - cookieAuth: []
+      summary: Transfiere la propiedad
+      tags:
+      - Equipo
   "/api/v1/platform/auth/login":
     post:
       parameters:

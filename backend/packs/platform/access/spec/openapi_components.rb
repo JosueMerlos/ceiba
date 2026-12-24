@@ -34,6 +34,56 @@ OpenapiComponents.register(
     },
     required: %i[status organization_id csrf_token]
   },
+  TeamMembership: {
+    type: :object, additionalProperties: false,
+    properties: {
+      id: { type: :string, format: :uuid }, role_key: { type: :string, enum: role_keys },
+      scope_level: { type: :string, enum: %w[organization company branch] }, company_id: nullable_uuid, branch_id: nullable_uuid
+    },
+    required: %i[id role_key scope_level company_id branch_id]
+  },
+  Team: {
+    type: :object, additionalProperties: false,
+    description: "El equipo al alcance de quien mira. En soporte los correos salen enmascarados y no se ofrece nada",
+    properties: {
+      members: { type: :array, items: {
+        type: :object, additionalProperties: false, required: %i[user_id full_name email two_factor_enabled memberships],
+        properties: {
+          user_id: { type: :string, format: :uuid }, full_name: { type: :string }, email: { type: :string },
+          two_factor_enabled: { type: :boolean },
+          memberships: { type: :array, items: {
+            type: :object, additionalProperties: false,
+            required: %i[id role_key scope_level company_id branch_id company_name branch_name manageable],
+            properties: {
+              id: { type: :string, format: :uuid }, role_key: { type: :string, enum: role_keys },
+              scope_level: { type: :string, enum: %w[organization company branch] }, company_id: nullable_uuid, branch_id: nullable_uuid,
+              company_name: { type: :string, nullable: true }, branch_name: { type: :string, nullable: true },
+              manageable: { type: :boolean }
+            }
+          } }
+        }
+      } },
+      invitations: { type: :array, items: {
+        type: :object, additionalProperties: false,
+        required: %i[id email full_name role_key scope_level company_id branch_id status expires_at company_name branch_name manageable],
+        properties: {
+          id: { type: :string, format: :uuid }, email: { type: :string }, full_name: { type: :string },
+          role_key: { type: :string, enum: role_keys }, scope_level: { type: :string, enum: %w[organization company branch] },
+          company_id: nullable_uuid, branch_id: nullable_uuid, status: { type: :string, enum: %w[pending expired] },
+          expires_at: { type: :string, format: "date-time" }, company_name: { type: :string, nullable: true },
+          branch_name: { type: :string, nullable: true }, manageable: { type: :boolean }
+        }
+      } },
+      grantable: { type: :array, description: "Dónde puede dar algún rol quien mira", items: {
+        type: :object, additionalProperties: false, required: %i[company_id company_name branch_id branch_name role_keys],
+        properties: {
+          company_id: nullable_uuid, company_name: { type: :string, nullable: true }, branch_id: nullable_uuid,
+          branch_name: { type: :string, nullable: true }, role_keys: { type: :array, items: { type: :string, enum: role_keys } }
+        }
+      } }
+    },
+    required: %i[members invitations grantable]
+  },
   TotpEnrollment: {
     type: :object, additionalProperties: false,
     description: "Con `enabled: true` la cuenta ya tiene 2FA y solo confirma un código; el resto llega una sola vez",

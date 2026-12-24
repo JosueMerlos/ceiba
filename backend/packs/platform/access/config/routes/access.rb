@@ -2,6 +2,10 @@
 # They live in access, not tenancy, because each one resolves against the principal's memberships (Access::Authorization).
 # Read-only, except creating and editing a branch under a company and a company's branding (GET and PATCH, multipart).
 resources :organizations, only: %i[index show], controller: "access/organizations" do
+  get "members", to: "access/members#index"
+  patch "memberships/:id", to: "access/memberships#update"
+  delete "memberships/:id", to: "access/memberships#destroy"
+  post "ownership_transfer", to: "access/ownership_transfers#create"
   resources :invitations, only: %i[create destroy], controller: "access/invitations" do
     post "resend", on: :member
   end

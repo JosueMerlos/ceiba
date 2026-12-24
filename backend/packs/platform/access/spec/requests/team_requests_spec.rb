@@ -159,7 +159,7 @@ RSpec.describe "Equipo y sus accesos" do
 
       staff.browser.delete path, headers: staff.headers.merge("X-CSRF-Token" => "x")
 
-      expect(staff.browser.response).to have_http_status(:forbidden)
+      expect(staff.browser.response).to have_http_status(:unauthorized)
     end
   end
 

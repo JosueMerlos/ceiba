@@ -44,6 +44,11 @@ module Identity
       end
     end
 
+    # A secret was generated and no code has confirmed it yet.
+    def pending?(user_id) = UserTotpCredential.exists?(user_id:, enabled_at: nil)
+
+    def password?(user_id:, password:) = !!User.find(user_id).authenticate(password.to_s)
+
     def verify(user_id:, code:)
       with_credential(user_id) { |credential| credential.enabled_at ? consume(credential, code) : false }
     end

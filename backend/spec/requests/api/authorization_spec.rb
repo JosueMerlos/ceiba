@@ -31,6 +31,8 @@ RSpec.describe "Autorización obligatoria por defecto (allowlist de skip_authori
       "Api::Public::V1::Tenancy::BrandingsController#show" => "endpoint anónimo: no hay principal; solo expone colores, textos y URLs de imágenes de la marca de una empresa activa",
       "Notifications::Webhooks::WhatsappController#show" => "webhook de Meta: no hay principal; el POST exige la firma HMAC del cuerpo con el app secret y el GET el verify token",
       "Notifications::Webhooks::WhatsappController#create" => "webhook de Meta: no hay principal; el POST exige la firma HMAC del cuerpo con el app secret y el GET el verify token",
+      "Api::V1::Identity::TwoFactorController#create" => "el 2FA es de la propia cuenta: exige sesión y la contraseña actual",
+      "Api::V1::Identity::TwoFactorController#confirm" => "el 2FA es de la propia cuenta: exige sesión y un código de la app",
       "Api::V1::Modules::MeController#show" => "devuelve el contexto y los permisos del propio principal; el contexto se resuelve con Access.with_context (membership validado)"
     }
   end

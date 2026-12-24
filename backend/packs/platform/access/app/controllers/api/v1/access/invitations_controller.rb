@@ -6,6 +6,8 @@ module Api
       class InvitationsController < ::Api::BaseController
         FIELDS = { email: String, full_name: String, role_key: String, company_id: String, branch_id: String }.freeze
 
+        include DestinationScope
+
         reject_support_mode!
 
         def create
@@ -38,21 +40,9 @@ module Api
 
         # What the member listing would not show does not exist, rather than being forbidden.
         def ensure_visible!(invitation)
-          reach = Current.principal.reach("platform.membership.read")
-          return if reach.organization? || reach.branch_ids.include?(invitation.branch_id) || reach.company_ids.include?(invitation.company_id)
+          return if Current.principal.reach("platform.membership.read").covers?(company_id: invitation.company_id, branch_id: invitation.branch_id)
 
           raise ActiveRecord::RecordNotFound, "No se encontró la invitación"
-        end
-
-        # An unknown branch or company is left to the service, which names the field; for someone without the permission
-        # on the whole organization it is a 403 like any other place.
-        def destination_scope(company_id, branch_id)
-          organization_id = Current.context.organization.id
-          branch_company_id = ::Tenancy::Directory.branch_company_id(branch_id) if branch_id
-          return ::Access::Scope.branch(organization_id:, company_id: branch_company_id, branch_id:) if branch_company_id
-          return ::Access::Scope.company(organization_id:, company_id:) if company_id
-
-          ::Access::Scope.organization(organization_id)
         end
 
         def render_invitation(invitation, status: :ok)

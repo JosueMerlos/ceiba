@@ -15,7 +15,6 @@ module Access
       AccountExists = Class.new(Error)
       EmailMismatch = Class.new(Error)
       OwnerExists = Class.new(Error)
-      TotpInvalid = Class.new(Error)
     end
   end
 end

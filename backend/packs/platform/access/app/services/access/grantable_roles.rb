@@ -15,9 +15,14 @@ module Access
 
     module_function
 
-    def for_user(user_id, company_id: nil, branch_id: nil)
+    def for_user(user_id, company_id: nil, branch_id: nil) = from(memberships_of(user_id), company_id:, branch_id:)
+
+    def memberships_of(user_id) = Membership.where(user_id:).includes(:role).to_a
+
+    # For a caller that asks about many places and already holds the memberships.
+    def from(memberships, company_id: nil, branch_id: nil)
       level = branch_id ? "branch" : (company_id ? "company" : "organization")
-      given = Membership.where(user_id:).includes(:role)
+      given = memberships
         .select { covers?(it, company_id:, branch_id:) }
         .flat_map { BELOW.fetch(it.role.key, []) }
 

@@ -593,6 +593,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inicia la activación del 2FA
+         * @description Exige la contraseña actual. El secreto y los códigos de respaldo salen una sola vez.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description QR, clave y códigos de respaldo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                backup_codes: string[];
+                                qr_svg: string;
+                                secret_key: string;
+                            };
+                        };
+                    };
+                };
+                /** @description ya está activo */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description contraseña incorrecta */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma la activación del 2FA
+         * @description Un código de la app lo deja activo.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        totp_code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description activado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description sin iniciar o código incorrecto */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations/{token}": {
         parameters: {
             query?: never;
@@ -7121,6 +7246,243 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Lista el equipo
+         * @description Exige `platform.membership.read`; trae solo lo que alcanza quien mira.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description personas, invitaciones pendientes y roles que puede dar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Team"];
+                        };
+                    };
+                };
+                /** @description sin el permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/memberships/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Quita un acceso
+         * @description Quita solo ese acceso; los demás de la persona siguen.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description quitado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description fuera del alcance de quien mira */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Cambia un acceso
+         * @description Exige `platform.membership.manage` y poder dar el rol que tiene y el que recibe. El del dueño no cambia.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        branch_id?: string;
+                        /** Format: uuid */
+                        company_id?: string;
+                        role_key: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description cambiado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["TeamMembership"];
+                        };
+                    };
+                };
+                /** @description fuera del alcance de quien mira */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description es el dueño */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/ownership_transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfiere la propiedad
+         * @description Solo el dueño, con el nombre de la organización y un código de su 2FA. El anterior queda como administrador.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        organization_name: string;
+                        totp_code: string;
+                        /** Format: uuid */
+                        user_id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description transferida */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description nombre, código o receptor no válidos */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/auth/login": {
         parameters: {
             query?: never;
@@ -9889,6 +10251,74 @@ export interface components {
                 name: string;
             };
             reason: string;
+        };
+        /** @description El equipo al alcance de quien mira. En soporte los correos salen enmascarados y no se ofrece nada */
+        Team: {
+            /** @description Dónde puede dar algún rol quien mira */
+            grantable: {
+                /** Format: uuid */
+                branch_id: string | null;
+                branch_name: string | null;
+                /** Format: uuid */
+                company_id: string | null;
+                company_name: string | null;
+                role_keys: ("org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional")[];
+            }[];
+            invitations: {
+                /** Format: uuid */
+                branch_id: string | null;
+                branch_name: string | null;
+                /** Format: uuid */
+                company_id: string | null;
+                company_name: string | null;
+                email: string;
+                /** Format: date-time */
+                expires_at: string;
+                full_name: string;
+                /** Format: uuid */
+                id: string;
+                manageable: boolean;
+                /** @enum {string} */
+                role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
+                /** @enum {string} */
+                scope_level: "organization" | "company" | "branch";
+                /** @enum {string} */
+                status: "pending" | "expired";
+            }[];
+            members: {
+                email: string;
+                full_name: string;
+                memberships: {
+                    /** Format: uuid */
+                    branch_id: string | null;
+                    branch_name: string | null;
+                    /** Format: uuid */
+                    company_id: string | null;
+                    company_name: string | null;
+                    /** Format: uuid */
+                    id: string;
+                    manageable: boolean;
+                    /** @enum {string} */
+                    role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
+                    /** @enum {string} */
+                    scope_level: "organization" | "company" | "branch";
+                }[];
+                two_factor_enabled: boolean;
+                /** Format: uuid */
+                user_id: string;
+            }[];
+        };
+        TeamMembership: {
+            /** Format: uuid */
+            branch_id: string | null;
+            /** Format: uuid */
+            company_id: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role_key: "org_owner" | "org_admin" | "company_manager" | "branch_manager" | "receptionist" | "professional";
+            /** @enum {string} */
+            scope_level: "organization" | "company" | "branch";
         };
         /** @description Ausencia de un profesional o de un recurso (exactamente uno de `professional_id` y `resource_id`). */
         TimeOff: {

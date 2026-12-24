@@ -23,6 +23,8 @@ Rails.application.config.to_prepare do
     errors::NotPending => [ :conflict, "invitation.not_pending" ],
     errors::Busy => [ :conflict, "invitation.busy" ],
     errors::MembershipExists => [ :conflict, "membership.exists" ],
-    errors::TotpInvalid => [ :unprocessable_content, "auth.totp_invalid" ]
+    Access::Team::Errors::OwnerLocked => [ :unprocessable_content, "membership.owner_locked" ],
+    Access::Team::Errors::NameMismatch => [ :unprocessable_content, "ownership.name_mismatch" ],
+    Access::Team::Errors::RecipientInvalid => [ :unprocessable_content, "ownership.recipient_invalid" ]
   }.each { |error, (status, code)| Api::ErrorRegistry.register(error, status:, code:) }
 end
