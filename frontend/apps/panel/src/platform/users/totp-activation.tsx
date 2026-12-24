@@ -21,6 +21,8 @@ interface TotpActivationProps {
   codeLabel?: string;
   note?: string;
   inlineKey?: boolean;
+  /** Whoever already has the factor on may only have a backup code at hand. */
+  acceptsBackupCode?: boolean;
   onSubmit(code: string): void;
 }
 
@@ -33,6 +35,7 @@ export function TotpActivation({
   codeLabel,
   note,
   inlineKey,
+  acceptsBackupCode,
   onSubmit,
 }: TotpActivationProps) {
   const { t } = useTranslation(["invitation", "team", "errors"]);
@@ -41,12 +44,14 @@ export function TotpActivation({
   const [attempted, setAttempted] = useState(false);
   const id = useId();
   const digits = code.replace(/\s/g, "");
-  const incomplete = attempted && !/^\d{6}$/.test(digits);
+  const backup = !!acceptsBackupCode && /^[a-z0-9]{5}-?[a-z0-9]{5}$/i.test(digits);
+  const complete = backup || /^\d{6}$/.test(digits);
+  const incomplete = attempted && !complete;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (/^\d{6}$/.test(digits)) onSubmit(digits);
+    if (complete) onSubmit(digits);
   };
 
   return (
@@ -80,7 +85,7 @@ export function TotpActivation({
         <Input
           id={id}
           value={code}
-          inputMode="numeric"
+          inputMode={acceptsBackupCode ? "text" : "numeric"}
           autoComplete="one-time-code"
           aria-invalid={incomplete || !!error}
           placeholder={translator(t)(`${namespace}.codePlaceholder`)}

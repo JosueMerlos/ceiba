@@ -6,7 +6,7 @@ import { TotpActivation } from "../users/totp-activation";
 import { useOwnerEnrollment } from "./api";
 import { BackupCodesStep } from "./backup-codes-step";
 
-/** The second factor an owner turns on to take the organization. */
+/** The second factor asked of whoever takes a role that needs it. */
 export function OwnerStep({
   token,
   admin,
@@ -60,7 +60,8 @@ export function OwnerStep({
             : { qr_svg: enrollment.qr_svg, secret_key: enrollment.secret_key }
         }
         inlineKey
-        codeLabel={enrollment.enabled ? undefined : t("invitation:totp.codeStep")}
+        codeLabel={t(enrollment.enabled ? "invitation:totp.anyCode" : "invitation:totp.codeStep")}
+        acceptsBackupCode={enrollment.enabled}
         note={codes.length ? t("invitation:totp.codesAfter", { count: codes.length }) : undefined}
         submitLabel={t("invitation:totp.submit")}
         pending={confirm.isPending}

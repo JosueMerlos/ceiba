@@ -175,10 +175,12 @@ RSpec.describe "Restablecer la contraseña" do
   it "envía el correo fuera de toda transacción, y si falla el enlace no queda", :aggregate_failures do
     outside = Identity::PasswordReset.connection.open_transactions
     during = nil
-    allow_any_instance_of(Mail::Message).to receive(:deliver) do
+    mail = instance_double(ActionMailer::MessageDelivery)
+    allow(mail).to receive(:deliver_now) do
       during = Identity::PasswordReset.connection.open_transactions
       raise Net::OpenTimeout
     end
+    allow(Identity::PasswordResetMailer).to receive(:reset).and_return(mail)
     request_link
 
     expect { deliver_queued }.to raise_error(Net::OpenTimeout)

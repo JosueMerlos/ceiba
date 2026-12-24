@@ -47,6 +47,7 @@ export const invitation = {
     scan: "1. Escanee el código con Google Authenticator, Microsoft Authenticator u otra aplicación similar.",
     manual: "O escriba la clave:",
     code: "Código de 6 dígitos",
+    anyCode: "Código de la aplicación o uno de respaldo",
     codeStep: "2. Escriba el código de 6 dígitos",
     codePlaceholder: "000 000",
     codeIncomplete: "Escriba los 6 dígitos",
