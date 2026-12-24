@@ -21,7 +21,7 @@
 | Integraciones | API key opaca (`Bearer`) | N/A | `api_key_id` (Rails `rate_limit`) |
 | Webhook de WhatsApp | HMAC `X-Hub-Signature-256` | N/A | fuente |
 | Back-office (`admin.<dominio>`, M4.01a1) | Cookie `ceiba_platform_session` de `PlatformStaff` (tabla `platform_sessions`) + 2FA TOTP obligatorio; `404` a quien no es staff | Token CSRF propio (HMAC de la sesión de staff) + `Origin` exclusivo (`BACKOFFICE_ORIGIN`). `SameSite=Lax` no separa `app.` de `admin.`: son el mismo *site* | IP + correo de staff (login y MFA) |
-| Soporte en el panel (M4.01a2) | Cookie `ceiba_support_session` de un solo grant, obtenida con un código de un solo uso, más el header `X-Ceiba-Support-Grant`; solo lectura ([ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) | Token CSRF propio + `Origin` del panel | IP (canje del código) |
+| Soporte en el panel (M4.01a2) | Cookie `ceiba_support_session` de un solo grant, obtenida con un código de un solo uso, más el header `X-Ceiba-Support-Grant`; solo lectura ([ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) | Token CSRF propio + `Origin` del panel | IP: el canje del código cae bajo el límite general (el código tiene 256 bits y dura 60 s) |
 | Jobs | `Principal::System` | — | — |
 | App móvil (futuro) | JWT corto + refresh rotativo | N/A | `user_id` |
 
@@ -128,8 +128,8 @@ Decisiones tomadas en M0.07:
 ### Modo soporte (M4.01a2)
 
 - **Acceso:** cookie `ceiba_support_session` (solo en el host del panel) **y** cabecera `X-Ceiba-Support-Grant` del mismo
-  grant. Se corta al vencer el grant, al revocarlo, al desactivar al operador, al suspender la organización y al cerrar la
-  sesión del back-office. El traspaso es un código de un solo uso y de vida corta; solo se guardan digests.
+  grant. Se corta al vencer el grant, al revocarlo, al desactivar al operador y al suspender la organización. Cerrar la
+  sesión del back-office corta **todos** los accesos de soporte del operador, también los de otras pestañas. El traspaso es un código de un solo uso y de vida corta; solo se guardan digests.
 - **Límite por IP:** el 404 de una sesión de back-office vencida no cuenta para el bloqueo por rutas inexistentes.
 - **Retención (12 meses), manual, la ejecuta el dueño de las tablas (`app_owner`), no se automatiza:** en este orden,
   `platform_support_sessions` de los grants vencidos hace más de 12 meses, esos `platform_access_grants` y los eventos
