@@ -242,12 +242,13 @@ for (const [width, viewport] of Object.entries(SIZES)) {
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
       await still(page, testInfo, `${width}-mes-centro`);
 
-      for (const [name, unit] of [
-        ["Trimestre", "trimestre"],
-        ["Año", "anio"],
+      for (const [name, unit, onlyThere] of [
+        ["Trimestre", "trimestre", "que jul – sep"],
+        ["Año", "anio", "primer año con datos"],
       ] as const) {
         await page.getByRole("radio", { name, exact: true }).click();
-        await expect(page.getByRole("region", { name: "Hoy en Sucursal Centro" })).toBeVisible();
+        // Only the new period says this: the previous one stays on screen while it loads.
+        await expect(figureList(page)).toContainText(onlyThere);
         expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
         await still(page, testInfo, `${width}-${unit}-centro`);
       }
