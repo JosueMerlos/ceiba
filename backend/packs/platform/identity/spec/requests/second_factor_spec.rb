@@ -186,6 +186,33 @@ RSpec.describe "Segundo paso del login del panel" do
     expect(stale.response).to have_http_status(:unauthorized)
   end
 
+  it "los intentos se cuentan por cuenta: agotarlos no bloquea a otra detrás de la misma IP", :aggregate_failures do
+    neighbour = create(:user, password:)
+    required << neighbour.id
+    protected_account
+    Rack::Attack.enabled = true
+    Rack::Attack.reset!
+    login
+    headers = pending_headers
+    statuses = Array.new(11) { second_factor({ totp_code: "000000" }, headers:).status }
+    expect(statuses.last).to eq(429)
+
+    other = open_session
+    sign_in(neighbour, password:, browser: other)
+    expect(other.response).to have_http_status(:ok)
+  ensure
+    Rack::Attack.reset!
+    Rack::Attack.enabled = false
+  end
+
+  it "quien ya entró sigue entrando con el helper de los specs, con un código de respaldo" do
+    protected_account
+
+    sign_in(user, password:)
+
+    expect(response).to have_http_status(:ok)
+  end
+
   context "cuando nadie exige el segundo paso y la cuenta no lo activó" do
     let(:required) { [] }
 
