@@ -269,6 +269,19 @@ describe("claves de API: diálogos", () => {
     expect(within(await dialog("Copie su clave ahora")).getByText(TOKEN)).toBeTruthy();
   });
 
+  it("al revocar dice cuál de las dos es", async () => {
+    backend([current, previous]);
+    const { user } = await open();
+
+    await user.click(
+      await button("Revocar la clave Sitio web de la clínica (anterior)"),
+    );
+
+    expect(
+      await dialog("¿Revocar «Sitio web de la clínica (anterior)»?", "alertdialog"),
+    ).toBeTruthy();
+  });
+
   it("revocar pregunta antes, quita la clave y lo dice", async () => {
     const state = backend([apiKey({ last_used_at: null })]);
     server.use(

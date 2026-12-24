@@ -10,6 +10,7 @@ RSpec.describe "Último uso de una clave en una lectura" do
   let!(:key) { issue_api_key(world.organization, created_by_user_id: creator.id) }
 
   before { with_tenant(world.organization) { Modules::Enable.call(company: world.company_a, key: "appointments") } }
+
   after do
     purge_organizations([ world.organization ], user_ids: [ creator.id ])
     Identity::User.where(id: creator.id).delete_all
