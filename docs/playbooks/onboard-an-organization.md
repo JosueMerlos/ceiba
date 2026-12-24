@@ -92,7 +92,7 @@ Esto, en una transacción y mediante hooks:
 ## 5. Seguimiento del piloto
 
 - [ ] Llamada semanal de feedback (registrada en `docs/pilots/<org>.md`).
-- [ ] Métricas (M4.06): % de no-show, % de reservas públicas, citas por día.
+- [ ] Métricas (M4.06 y M4.06b): % de no-show, % de reservas públicas, citas por día.
 
 ## Suspender y reactivar
 
