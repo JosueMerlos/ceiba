@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
@@ -30,6 +30,18 @@ async function fillUntilReview(user: UserEvent) {
   await next(user);
   await title("Revise antes de crear");
 }
+
+const rejected = (field: string, message: string) =>
+  HttpResponse.json(
+    {
+      type: "urn:ceiba:error:tenancy.validation_failed",
+      title: "x",
+      status: 422,
+      code: "tenancy.validation_failed",
+      errors: [{ field, code: "invalid", message }],
+    },
+    { status: 422, headers: { "Content-Type": "application/problem+json" } },
+  );
 
 describe("alta de una organización", () => {
   test("recorre los pasos, envía el cuerpo exacto y muestra «Listo»", async () => {
@@ -123,5 +135,36 @@ describe("alta de una organización", () => {
         "Clínica Sonrisas",
       ),
     );
+  });
+
+  test.each([
+    ["organization.name", "La organización"],
+    ["company.name", "Su primera empresa"],
+    ["company.currency", "Su primera empresa"],
+    ["name", "Su primera sucursal"],
+  ])("un 422 en %s vuelve al paso que tiene ese campo", async (field, step) => {
+    organizationsBackend({ create: () => rejected(field, "No se acepta") });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+
+    expect(await title(step)).toBeTruthy();
+    expect(screen.getByText("No se acepta")).toBeTruthy();
+  });
+
+  test("no envía si al volver atrás quedó vacío un campo obligatorio", async () => {
+    const backend = organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+    await user.click(screen.getByRole("button", { name: "Cambiar Organización" }));
+    await user.clear(screen.getByLabelText("Nombre de la organización"));
+    const pills = screen.getByRole("navigation", { name: "Pasos" });
+    await user.click(within(pills).getAllByRole("button").at(-1)!);
+
+    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+
+    expect(await title("La organización")).toBeTruthy();
+    expect(backend.of("POST", "/organizations")).toEqual([]);
   });
 });

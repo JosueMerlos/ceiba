@@ -93,4 +93,17 @@ describe("organizaciones", () => {
     await waitFor(() => expect(app.router.state.location.pathname).toBe("/login"));
     expect(backend.of("GET", "/organizations")).toHaveLength(1);
   });
+
+  test("«Organizaciones» en la barra lateral limpia la búsqueda", async () => {
+    organizationsBackend();
+    const { user, app } = await renderApp({ route: "/organizaciones?q=sonrisa" });
+    const search = (await screen.findByRole("searchbox")) as HTMLInputElement;
+    expect(search.value).toBe("sonrisa");
+
+    await user.click(screen.getByRole("link", { name: "Organizaciones" }));
+    await waitFor(() => expect(search.value).toBe(""));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(app.router.state.location.search).toBe("");
+  });
 });
