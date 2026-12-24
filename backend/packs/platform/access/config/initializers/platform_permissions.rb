@@ -26,6 +26,13 @@ Rails.application.config.to_prepare do
     "platform.branding.update" => { description: "Editar el branding de una empresa", roles: %w[org_admin company_manager] },
     # Which roles each inviter may grant (e.g. org_admin cannot invite org_admin) is decided by the invitation, not the permission.
     "platform.user.invite" => { description: "Invitar usuarios", roles: %w[org_owner org_admin company_manager branch_manager] },
+    # The team screen. These and `platform.organization.transfer` supersede `platform.user.invite` and
+    # `platform.organization.transfer_ownership`, which stay registered until a deployment can prune them: removing a
+    # synced key stops the catalog sync.
+    "platform.membership.read" => { description: "Ver el equipo y sus accesos", roles: %w[org_owner org_admin company_manager branch_manager] },
+    "platform.membership.invite" => { description: "Invitar al equipo", roles: %w[org_owner org_admin company_manager branch_manager] },
+    "platform.membership.manage" => { description: "Cambiar y quitar accesos del equipo", roles: %w[org_owner org_admin company_manager branch_manager] },
+    "platform.organization.transfer" => { description: "Transferir la propiedad", roles: %w[org_owner] },
     "platform.api_key.manage" => { description: "Gestionar API keys", roles: %w[org_owner org_admin] },
     "platform.reports.consolidated" => { description: "Ver reportes consolidados (solo conteos)", roles: %w[org_owner org_admin] },
     # Customers belong to a company but are managed from a branch (the customer routes carry the branch the staff acts

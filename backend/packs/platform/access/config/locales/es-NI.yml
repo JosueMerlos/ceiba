@@ -6,9 +6,9 @@ es-NI:
         organization_suspended: "La organización está suspendida"
   access:
     roles:
-      org_owner: Dueño de la organización
+      org_owner: Dueño
       org_admin: Administrador de la organización
-      company_manager: Responsable de empresa
-      branch_manager: Responsable de sucursal
-      receptionist: Recepcionista
+      company_manager: Gerente de empresa
+      branch_manager: Gerente de sucursal
+      receptionist: Recepción
       professional: Profesional
