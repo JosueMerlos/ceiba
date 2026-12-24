@@ -39,6 +39,37 @@ COMMENT ON EXTENSION citext IS 'data type for case-insensitive character strings
 
 
 --
+-- Name: enforce_single_org_owner(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enforce_single_org_owner() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  previous_setting text;
+  owners integer;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM roles WHERE id = NEW.role_id AND key = 'org_owner') THEN
+    RETURN NULL;
+  END IF;
+
+  previous_setting := current_setting('app.organization_id', true);
+  PERFORM set_config('app.organization_id', NEW.organization_id::text, true);
+  PERFORM 1 FROM organizations WHERE id = NEW.organization_id FOR NO KEY UPDATE;
+  SELECT count(*) INTO owners FROM memberships m JOIN roles r ON r.id = m.role_id
+    WHERE m.organization_id = NEW.organization_id AND r.key = 'org_owner';
+  PERFORM set_config('app.organization_id', coalesce(previous_setting, ''), true);
+
+  IF owners > 1 THEN
+    RAISE EXCEPTION 'la organización % ya tiene dueño', NEW.organization_id
+      USING ERRCODE = '23505', CONSTRAINT = 'single_org_owner';
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+
+--
 -- Name: reject_audit_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2531,6 +2562,13 @@ CREATE TRIGGER auth_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE
 
 
 --
+-- Name: memberships enforce_single_org_owner; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER enforce_single_org_owner AFTER INSERT OR UPDATE OF role_id, organization_id ON public.memberships DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.enforce_single_org_owner();
+
+
+--
 -- Name: platform_audit_events platform_audit_events_append_only; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3539,6 +3577,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224075900'),
 ('20261224075319'),
 ('20261224000200'),
 ('20261224000100'),
