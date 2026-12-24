@@ -90,8 +90,8 @@ RSpec.describe Access::ApiKeys::Create do
     key = issue.key
     Identity::UserTotpCredential.where(user_id: owner.id).delete_all
 
-    expect { issue }.to raise_error(Access::ApiKeys::Errors::TwoFactorRequired)
-    expect { rotate(key.id) }.to raise_error(Access::ApiKeys::Errors::TwoFactorRequired)
+    expect { issue }.to raise_error(Identity::TotpNotEnrolled)
+    expect { rotate(key.id) }.to raise_error(Identity::TotpNotEnrolled)
     expect { revoke(key.id) }.not_to raise_error
   end
 end

@@ -7,7 +7,8 @@ module Access
       module_function
 
       def locked(actor:)
-        raise Errors::TwoFactorRequired, "Active primero la verificación en dos pasos" unless ::Identity::UserTwoFactor.enabled?(actor.id)
+        # Whoever leaves behind a credential that never expires has to have the second factor on.
+        raise ::Identity::TotpNotEnrolled, "Active primero la verificación en dos pasos" unless ::Identity::UserTwoFactor.enabled?(actor.id)
 
         ApplicationRecord.transaction do
           Tenancy::LockOrganization.call(ActsAsTenant.current_tenant.id)

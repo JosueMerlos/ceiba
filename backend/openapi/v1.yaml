@@ -157,6 +157,101 @@ components:
       - cancellation_reason
       - customer_name
       type: object
+    ApiKey:
+      additionalProperties: false
+      description: Clave de API activa. Nunca incluye el token ni su huella
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        created_by_name:
+          type: string
+        expires_at:
+          description: 'Solo la tiene una clave rotada: cuándo deja de funcionar'
+          format: date-time
+          nullable: true
+          type: string
+        id:
+          format: uuid
+          type: string
+        last_used_at:
+          format: date-time
+          nullable: true
+          type: string
+        name:
+          type: string
+        prefix:
+          description: 'Lo que se ve de la clave: `cb_live_` y sus primeros 8 caracteres'
+          type: string
+        rotatable:
+          type: boolean
+        scopes:
+          items:
+            enum:
+            - read:appointments
+            - write:appointments
+            type: string
+          type: array
+      required:
+      - id
+      - name
+      - prefix
+      - scopes
+      - created_at
+      - created_by_name
+      - last_used_at
+      - expires_at
+      - rotatable
+      type: object
+    ApiKeyCreated:
+      additionalProperties: false
+      description: La clave recién emitida. El token se muestra solo esta vez
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        created_by_name:
+          type: string
+        expires_at:
+          description: 'Solo la tiene una clave rotada: cuándo deja de funcionar'
+          format: date-time
+          nullable: true
+          type: string
+        id:
+          format: uuid
+          type: string
+        last_used_at:
+          format: date-time
+          nullable: true
+          type: string
+        name:
+          type: string
+        prefix:
+          description: 'Lo que se ve de la clave: `cb_live_` y sus primeros 8 caracteres'
+          type: string
+        rotatable:
+          type: boolean
+        scopes:
+          items:
+            enum:
+            - read:appointments
+            - write:appointments
+            type: string
+          type: array
+        token:
+          type: string
+      required:
+      - id
+      - name
+      - prefix
+      - scopes
+      - created_at
+      - created_by_name
+      - last_used_at
+      - expires_at
+      - rotatable
+      - token
+      type: object
     Appointment:
       additionalProperties: false
       description: 'Una cita reservada. Del cliente solo va su `id`: nunca nombre, teléfono ni correo. `total_price_minor` es la suma de los servicios congelados.'
@@ -5046,6 +5141,188 @@ paths:
       schema:
         format: uuid
         type: string
+  "/api/v1/organizations/{organization_id}/api_keys":
+    get:
+      description: Exige `platform.api_key.manage`. No disponible en modo soporte.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      "$ref": "#/components/schemas/ApiKey"
+                    type: array
+                required:
+                - data
+                type: object
+          description: claves activas
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: sin el permiso
+      security:
+      - cookieAuth: []
+      summary: Lista las claves de API activas
+      tags:
+      - Claves de API
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    post:
+      description: Exige `platform.api_key.manage` y 2FA activo. El token sale solo en esta respuesta. Como mucho 2 activas. No admite `Idempotency-Key`.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                name:
+                  maxLength: 60
+                  type: string
+                scopes:
+                  items:
+                    enum:
+                    - read:appointments
+                    - write:appointments
+                    type: string
+                  type: array
+              required:
+              - name
+              - scopes
+              type: object
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/ApiKeyCreated"
+                required:
+                - data
+                type: object
+          description: creada
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: ya hay 2 activas
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/ValidationProblem"
+          description: datos no válidos o 2FA sin activar
+      security:
+      - cookieAuth: []
+      summary: Crea una clave de API
+      tags:
+      - Claves de API
+  "/api/v1/organizations/{organization_id}/api_keys/{id}":
+    delete:
+      description: Deja de funcionar en la siguiente petición.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: revocada
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: no existe o ya no está activa
+      security:
+      - cookieAuth: []
+      summary: Revoca una clave de API
+      tags:
+      - Claves de API
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    - format: uuid
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+  "/api/v1/organizations/{organization_id}/api_keys/{id}/rotation":
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    - format: uuid
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+    post:
+      description: Emite otra con el mismo nombre y permisos; la anterior sigue 7 días. Solo la única clave activa. Exige 2FA activo.
+      parameters:
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/ApiKeyCreated"
+                required:
+                - data
+                type: object
+          description: rotada
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: no existe en esta organización
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: ya no se puede rotar
+      security:
+      - cookieAuth: []
+      summary: Rota una clave de API
+      tags:
+      - Claves de API
   "/api/v1/organizations/{organization_id}/companies":
     get:
       description: Solo las empresas donde el usuario tiene `platform.company.read` (org_owner y org_admin, todas; company_manager, la suya).
