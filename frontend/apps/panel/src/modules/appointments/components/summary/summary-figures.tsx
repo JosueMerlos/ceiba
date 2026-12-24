@@ -39,7 +39,7 @@ export function SummaryFigures({ summary }: { summary: Summary }) {
         >
           <span className="text-[13px] text-muted-foreground">{label}</span>
           <span
-            className="font-display leading-[42px] font-bold tabular-nums"
+            className="font-display leading-[34px] font-bold tabular-nums"
             style={{ fontSize: fitted(value) }}
           >
             {value ?? (
@@ -49,7 +49,7 @@ export function SummaryFigures({ summary }: { summary: Summary }) {
               </>
             )}
           </span>
-          <span className="min-h-4 text-xs text-muted-foreground">{delta}</span>
+          <span className="min-h-4 text-[12px] text-muted-foreground">{delta}</span>
         </li>
       ))}
     </ul>

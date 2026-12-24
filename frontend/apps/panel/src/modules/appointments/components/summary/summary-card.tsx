@@ -19,7 +19,7 @@ export function SummaryCard({
       className={`flex flex-col gap-2.5 rounded-xl border border-muted px-4 py-3.5 ${className}`}
     >
       <div className="flex flex-wrap items-baseline gap-2">
-        <h2 id={id} className="font-sans text-base font-bold">
+        <h2 id={id} className="font-sans text-base font-bold tracking-normal">
           {title}
         </h2>
         {note ? <span className="text-[13px] text-[var(--palette-kapok-600)]">{note}</span> : null}

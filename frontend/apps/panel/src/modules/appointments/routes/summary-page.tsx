@@ -26,7 +26,7 @@ function Header({ summary }: { summary: Summary | undefined }) {
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
       <div className="flex-[1_1_260px]">
-        <h1 className="font-display text-[26px] font-semibold">
+        <h1 className="font-display text-[26px] font-semibold tracking-normal">
           {summary
             ? t(`summary.greeting.${greetingKey(summary.period.time_zone, new Date())}`, { name })
             : t("summary.hello", { name })}
@@ -77,7 +77,10 @@ export function SummaryPage() {
   if (query.isPending) return <LoadingState label={t("summary.loading")} />;
 
   return (
-    <div data-module="appointments-summary" className="flex flex-col gap-[18px] text-sm">
+    <div
+      data-module="appointments-summary"
+      className="flex flex-col gap-[18px] text-sm leading-[normal]"
+    >
       <Header summary={summary} />
       <SummaryFilters
         unit={unit}
@@ -103,7 +106,7 @@ export function SummaryPage() {
         >
           <SummaryFigures summary={summary} />
           <Sections summary={summary} />
-          <p className="text-xs text-[var(--palette-kapok-600)]">
+          <p className="text-[12px] text-[var(--palette-kapok-600)]">
             {t("summary.footer", { city: formatZoneName(summary.period.time_zone) })}
           </p>
         </div>

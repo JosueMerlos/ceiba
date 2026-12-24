@@ -28,8 +28,13 @@ export function useSummary(period: SummaryUnit, date: string | null) {
       );
     },
     // Another period of the SAME scope may stay on screen while loading; another scope's figures never.
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[4] === scopeKey ? previous : undefined,
+    placeholderData: (previous, previousQuery) => {
+      // Organization, company and branch: the tab may change company without leaving the page.
+      const [, , organization, company, scope] = previousQuery?.queryKey ?? [];
+      const sameScope =
+        organization === organizationId && company === companyId && scope === scopeKey;
+      return sameScope ? previous : undefined;
+    },
     staleTime: 60_000,
   });
 }

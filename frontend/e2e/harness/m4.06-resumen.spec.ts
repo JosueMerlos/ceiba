@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
 
 // UI QA smoke for the business overview, the start page of who may count appointments:
@@ -188,6 +188,13 @@ async function answerWithExamples(page: Page, branches: Branch[]) {
   });
 }
 
+/** A capture once colors have finished changing and the shell has nothing loading. */
+async function still(page: Page, testInfo: TestInfo, name: string) {
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(300);
+  await shot(page, testInfo, name);
+}
+
 const figureList = (page: Page) => page.getByRole("list", { name: "Cifras del periodo" });
 const pill = (page: Page, name: string) =>
   page.getByRole("group", { name: "Sucursal" }).getByRole("button", { name });
@@ -208,35 +215,49 @@ for (const [width, viewport] of Object.entries(SIZES)) {
       await page.reload();
 
       await expect(page.getByRole("heading", { level: 1, name: /^Buenos días, / })).toBeVisible();
+      // The sheet scrolls on its own inside the shell: a tall viewport is what shows all of it.
+      await page.setViewportSize({ width: viewport.width, height: 2000 });
       await expect(figureList(page)).toContainText("366");
       await expect(page.getByRole("link", { name: "Ir a la agenda" })).toBeVisible();
       await expect(page.getByRole("region", { name: "Citas por sucursal" })).toBeVisible();
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-      await shot(page, testInfo, `${width}-mes-todas`);
+      await still(page, testInfo, `${width}-mes-todas`);
 
       await page.getByRole("radio", { name: "Trimestre" }).click();
       await expect(page.getByText("Oct – dic 2026")).toBeVisible();
       await expect(figureList(page)).toContainText("que jul – sep a la fecha");
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-      await shot(page, testInfo, `${width}-trimestre-todas`);
+      await still(page, testInfo, `${width}-trimestre-todas`);
 
       await page.getByRole("radio", { name: "Año", exact: true }).click();
       await expect(figureList(page)).toContainText("primer año con datos");
       await expect(figureList(page)).toContainText("5,952");
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-      await shot(page, testInfo, `${width}-anio-todas`);
+      await still(page, testInfo, `${width}-anio-todas`);
 
       await page.getByRole("radio", { name: "Mes", exact: true }).click();
       await pill(page, "Sucursal Centro").click();
       await expect(page.getByRole("region", { name: "Hoy en Sucursal Centro" })).toBeVisible();
       await expect(page.getByRole("region", { name: "Citas por sucursal" })).toHaveCount(0);
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-      await shot(page, testInfo, `${width}-mes-centro`);
+      await still(page, testInfo, `${width}-mes-centro`);
+
+      for (const [name, unit] of [
+        ["Trimestre", "trimestre"],
+        ["Año", "anio"],
+      ] as const) {
+        await page.getByRole("radio", { name, exact: true }).click();
+        await expect(page.getByRole("region", { name: "Hoy en Sucursal Centro" })).toBeVisible();
+        expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+        await still(page, testInfo, `${width}-${unit}-centro`);
+      }
+      await page.getByRole("radio", { name: "Mes", exact: true }).click();
+      await expect(figureList(page)).toContainText("que noviembre");
 
       const bar = page.getByRole("img", { name: /^Citas atendidas por día/ });
       await bar.locator("> div").nth(11).hover();
       await expect(bar.getByText("12: 18 citas")).toBeVisible();
-      await shot(page, testInfo, `${width}-mes-centro-detalle`);
+      await still(page, testInfo, `${width}-mes-centro-detalle`);
       expect(problems).toEqual([]);
     });
 

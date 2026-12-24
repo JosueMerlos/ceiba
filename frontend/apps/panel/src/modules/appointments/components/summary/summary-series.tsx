@@ -25,7 +25,7 @@ export function SummarySeries({ summary }: { summary: Summary }) {
           <div
             role="img"
             aria-label={t("summary.series.description", { title, note, max: formatNumber(max) })}
-            className="flex h-[180px] items-end gap-0.5 border-b pb-[22px]"
+            className="flex h-[203px] items-end gap-0.5 border-b pb-[22px]"
           >
             {buckets.map((bucket, index) => (
               <div
