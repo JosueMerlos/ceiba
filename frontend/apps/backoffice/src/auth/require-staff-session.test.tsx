@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { platformBackend, problem } from "../test/platform-backend";
 import { renderApp } from "../test/render-app";
@@ -8,6 +8,27 @@ describe("pantallas con sesión", () => {
     platformBackend();
 
     const { app } = await renderApp({ route });
+
+    expect(await screen.findByLabelText("Correo de trabajo")).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/login");
+  });
+
+  test("si la sesión vence con el back-office abierto, vuelve al ingreso", async () => {
+    let expired = false;
+    platformBackend({
+      signedIn: true,
+      override: {
+        session: () =>
+          expired
+            ? problem(404, "route.not_found")
+            : Response.json({ data: { staff: { full_name: "Ana Ruiz" }, csrf_token: "x" } }),
+      },
+    });
+    const { app } = await renderApp();
+    await screen.findByRole("heading", { name: "Hola, Ana Ruiz" });
+
+    expired = true;
+    await act(() => app.queryClient.invalidateQueries());
 
     expect(await screen.findByLabelText("Correo de trabajo")).toBeTruthy();
     expect(app.router.state.location.pathname).toBe("/login");

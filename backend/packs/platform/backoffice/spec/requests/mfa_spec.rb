@@ -84,6 +84,15 @@ RSpec.describe "POST /api/v1/platform/auth/mfa" do
     expect(Backoffice::Session.find_pending(cookies[session_cookie])).to be_present
   end
 
+  it "si otra petición gasta la pendiente a mitad de camino responde el 404 uniforme" do
+    csrf = start_staff_sign_in(staff)
+    allow(Backoffice::VerifyMfa).to receive(:call).and_raise(Backoffice::PendingSessionSpent)
+
+    staff_post("mfa", { totp_code: totp_code(staff) }, csrf:)
+
+    expect([ response.status, response.parsed_body["code"] ]).to eq([ 404, "route.not_found" ])
+  end
+
   it "con la pendiente vencida responde 404" do
     csrf = start_staff_sign_in(staff)
     travel 11.minutes

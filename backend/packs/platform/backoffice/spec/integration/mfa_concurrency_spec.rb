@@ -66,7 +66,7 @@ RSpec.describe Backoffice::VerifyMfa do # rubocop:disable RSpec/SpecFilePathForm
 
       results = race([ [ shared, { totp_code: } ], [ shared, { backup_code: } ] ])
 
-      expect(results).to contain_exactly(:opened, ActionController::RoutingError)
+      expect(results).to contain_exactly(:opened, Backoffice::PendingSessionSpent)
       expect(full_sessions).to eq(1)
     end
   end
