@@ -10,3 +10,12 @@ resources :organizations, only: %i[index show], controller: "access/organization
     patch "branches/:id", to: "access/branches#update"
   end
 end
+
+# The link of an invitation is anonymous. Its token is "<organization>.<secret>": the default segment would not admit the
+# dot, and the routing 404 of a real link would count toward the IP ban.
+scope "invitations/:token", constraints: { token: %r{[^/]+} } do
+  get "/", to: "access/invitation_acceptances#show"
+  post "accept", to: "access/invitation_acceptances#create"
+  post "accept/totp", to: "access/invitation_acceptances#totp"
+  post "accept/totp/confirmation", to: "access/invitation_acceptances#confirm_totp"
+end

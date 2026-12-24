@@ -169,7 +169,7 @@ RSpec.describe "Aceptar una invitación" do
 
       accept(token, {})
 
-      expect([ response.status, error_code ]).to eq([ 403, "auth.invalid_csrf_token" ])
+      expect([ response.status, error_code ]).to eq([ 403, "auth.csrf_invalid" ])
       expect(memberships_of(account.id)).to be_empty
     end
 
@@ -203,8 +203,6 @@ RSpec.describe "Aceptar una invitación" do
 
       totp_step(token, headers)
       secret = response.parsed_body.dig("data", "secret_key")
-      expect(response.parsed_body.dig("data", "backup_codes").size).to eq(8)
-      expect(response.headers["Cache-Control"]).to include("no-store")
 
       confirm(token, "000000", headers)
       expect([ response.status, error_code ]).to eq([ 422, "auth.totp_invalid" ])
@@ -215,6 +213,16 @@ RSpec.describe "Aceptar una invitación" do
       expect(memberships_of(user.id)).to eq([ "org_owner" ])
       expect(Identity::UserTwoFactor.enabled?(user.id)).to be(true)
       expect(invitation_record(organization, invitation.id).status).to eq("accepted")
+    end
+
+    it "entrega el secreto y los ocho códigos de respaldo sin guardarse en caché" do
+      _invitation, token = owner_invitation
+      headers = start_as_owner(token)
+
+      totp_step(token, headers)
+
+      expect(response.parsed_body.dig("data", "backup_codes").size).to eq(8)
+      expect(response.headers["Cache-Control"]).to include("no-store")
     end
 
     it "con un 2FA ya activo solo confirma un código" do

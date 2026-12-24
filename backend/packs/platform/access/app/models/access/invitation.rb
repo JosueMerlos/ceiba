@@ -24,6 +24,9 @@ module Access
 
     scope :pending_or_expired, -> { where(accepted_at: nil, revoked_at: nil) }
 
+    # Not stored: only the field a missing acceptance of the notice is reported on.
+    attr_reader :privacy_accepted
+
     def self.digest(secret) = OpenSSL::Digest::SHA256.hexdigest(secret.to_s)
 
     # A digest whose secret nobody knows: the link stays dead until a delivery writes a real one.
