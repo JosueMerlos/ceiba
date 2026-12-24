@@ -36,6 +36,35 @@ RSpec.describe "Cambios simultáneos en el equipo" do
     end.map(&:value)
   end
 
+  it "volver a invitar un correo cuyo envío está en curso responde sin esperar" do
+    invite!(organization: world.organization, by: owner, branch_id: world.branch_a1.id)
+    headers = sign_in(owner).csrf_headers
+    held = Concurrent::Event.new
+    answered = Concurrent::Event.new
+    # Stands for the mail delivery, which keeps the row locked while it talks to the server.
+    delivery = Thread.new do
+      with_tenant(world.organization) do
+        Access::Invitation.transaction do
+          Access::Invitation.lock.sole
+          held.set
+          answered.wait(5)
+        end
+      end
+    end
+    held.wait(5)
+
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    post "/api/v1/organizations/#{world.organization.id}/invitations",
+      params: { email: "nueva@ceiba.test", full_name: "Persona Nueva", role_key: "receptionist", company_id: world.company_a.id, branch_id: world.branch_a1.id },
+      headers:, as: :json
+    waited = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+    answered.set
+    delivery.join
+
+    expect(response.parsed_body["code"]).to eq("invitation.already_pending")
+    expect(waited).to be < 3
+  end
+
   it "de dos transferencias a la vez gana una y queda exactamente un dueño", :aggregate_failures do
     secret = enable_two_factor(owner)
     # Two different steps, so neither is refused as a repeated code and only the ownership decides.

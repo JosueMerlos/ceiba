@@ -74,6 +74,16 @@ RSpec.describe "Equipo y sus accesos" do
       expect(count.call).to eq(few)
     end
 
+    it "una invitación cuyo remitente ya no puede darla sale sin efecto" do
+      sender = user_with_role("org_admin", world)
+      invite!(organization:, by: sender, branch_id: world.branch_a1.id)
+      with_tenant(organization) { Access::Membership.where(user_id: sender.id).destroy_all }
+
+      list(owner)
+
+      expect(data["invitations"].sole["status"]).to eq("lapsed")
+    end
+
     it "en soporte los correos salen enmascarados y no se ofrece nada" do
       operator = create(:platform_staff, :enrolled)
       staff = enter_support(self, sign_in_staff(operator), organization.id)
@@ -180,6 +190,16 @@ RSpec.describe "Equipo y sus accesos" do
       expect(roles_of(admin)).to eq(%w[org_owner receptionist])
       expect(roles_of(owner)).to eq(%w[org_admin])
       expect(with_tenant(organization) { ApplicationRecord.connection.select_values("SELECT action FROM audit_events") }).to include("ownership.transferred")
+    end
+
+    it "audita cada acceso que da y que quita" do
+      user_with_role("receptionist", world, branch: world.branch_a1, user: admin)
+      user_with_role("org_admin", world, user: admin)
+
+      transfer(as(owner))
+
+      actions = with_tenant(organization) { ApplicationRecord.connection.select_values("SELECT action FROM audit_events") }
+      expect(actions).to include("membership.granted", "membership.changed", "membership.revoked")
     end
 
     it "no duplica el acceso de quien ya era administrador y entrega" do

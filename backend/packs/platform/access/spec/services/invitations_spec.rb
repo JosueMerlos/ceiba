@@ -166,6 +166,16 @@ RSpec.describe Access::Invitations do
       expect(ActionMailer::Base.deliveries.last.subject).to eq("Invitación a #{organization.name} en Ceiba")
     end
 
+    it "dice el vencimiento en la hora de la sucursal, no en UTC" do
+      # 19:00 in Managua is already the next day in UTC.
+      travel_to(Time.utc(2026, 12, 2, 1, 0)) do
+        invite(by: owner)
+        deliver(pending_events.sole)
+      end
+
+      expect(ActionMailer::Base.deliveries.last.text_part.body.decoded).to include("8 de diciembre de 2026")
+    end
+
     it "no deja el token en la bandeja de salida ni en los registros" do
       log = StringIO.new
       sink = ActiveSupport::Logger.new(log).tap { it.level = Logger::DEBUG }
