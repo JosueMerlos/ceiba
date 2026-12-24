@@ -142,7 +142,7 @@ export function InvitationPage() {
 function Frame({ children }: { children: ReactNode }) {
   const { t } = useTranslation(["common", "invitation"]);
   return (
-    <div className="flex min-h-svh flex-col items-center gap-6 px-4 pt-8 pb-12">
+    <div className="flex min-h-svh flex-col items-center gap-6 bg-sidebar px-4 pt-8 pb-12">
       <div className="flex items-center gap-2.5">
         <CeibaMark className="size-7" />
         <span className="font-display text-xl font-bold">{t("common:appName")}</span>

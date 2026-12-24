@@ -34,7 +34,7 @@ export const team = {
   removed: "Acceso quitado",
   changed: "Rol cambiado",
   invitations: "Invitaciones pendientes",
-  invitationsHelp: "Duran 7 días. Reenviar crea un enlace nuevo y anula el anterior.",
+  invitationsHelp: "Las invitaciones duran 7 días. Reenviar crea un enlace nuevo y anula el anterior.",
   status: {
     expiresIn_one: "Vence en {{count}} día",
     expiresIn_other: "Vence en {{count}} días",

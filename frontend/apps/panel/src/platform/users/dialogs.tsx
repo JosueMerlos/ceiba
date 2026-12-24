@@ -40,9 +40,10 @@ export function TeamDialog({
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
         closeLabel={t("close")}
+        closeClassName={wide ? "grid size-9 place-items-center rounded-[10px] border" : undefined}
         className={cn("max-h-[90svh] overflow-y-auto", wide && "sm:max-w-150")}
       >
-        <DialogHeader>
+        <DialogHeader className={wide ? "border-b pb-3.5" : undefined}>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>

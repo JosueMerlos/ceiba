@@ -89,9 +89,7 @@ function Members({ members, onAction }: { members: Member[]; onAction(open: Open
                     <Avatar name={member.full_name} />
                     <span className="grid min-w-0">
                       <span className="font-semibold">{member.full_name}</span>
-                      <span className="text-[0.8125rem] break-all text-muted-foreground">
-                        {member.email}
-                      </span>
+                      <span className="text-[0.8125rem] text-muted-foreground">{member.email}</span>
                     </span>
                   </span>
                 </TableCell>
