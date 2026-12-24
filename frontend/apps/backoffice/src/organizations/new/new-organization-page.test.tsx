@@ -167,4 +167,17 @@ describe("alta de una organización", () => {
     expect(await title("La organización")).toBeTruthy();
     expect(backend.of("POST", "/organizations")).toEqual([]);
   });
+
+  test("el error de un campo se anuncia y queda asociado a su control", async () => {
+    organizationsBackend({ create: () => rejected("company.currency", "No se acepta") });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+
+    const error = await screen.findByRole("alert");
+    const currency = screen.getByLabelText("Moneda de sus precios");
+    expect(currency.getAttribute("aria-invalid")).toBe("true");
+    expect(currency.getAttribute("aria-describedby")).toContain(error.id);
+  });
 });

@@ -107,4 +107,11 @@ describe("una organización", () => {
 
     await waitFor(() => expect(backend.calls.filter((c) => c.method === "DELETE")).toHaveLength(1));
   });
+
+  test("si el historial no carga lo dice, en vez de parecer vacío", async () => {
+    organizationsBackend({ grants: () => problem(500, "server.error") });
+    await renderApp({ route: `/organizaciones/${organizationDetail().id}` });
+
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
 });
