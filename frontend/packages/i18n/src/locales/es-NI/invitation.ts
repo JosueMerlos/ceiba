@@ -46,6 +46,7 @@ export const invitation = {
     manual: "O escriba la clave:",
     code: "Código de 6 dígitos",
     codeStep: "2. Escriba el código de 6 dígitos",
+    codePlaceholder: "000 000",
     codeIncomplete: "Escriba los 6 dígitos",
     codesAfter_one:
       "Después le mostraremos {{count}} código de respaldo para guardar, por si pierde el teléfono.",

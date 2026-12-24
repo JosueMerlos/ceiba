@@ -42,9 +42,9 @@ export function CustomersPage() {
   const can = useCan();
   const working = useContextBranch();
   const [creating, setCreating] = useState(false);
+  const support = useSupportMode();
   if (!can("platform.customer.read")) return <ForbiddenPage />;
 
-  const support = useSupportMode();
   return (
     <>
       <CustomersHeader onNew={working.branch ? () => setCreating(true) : undefined} />

@@ -83,7 +83,7 @@ export function TotpActivation({
           inputMode="numeric"
           autoComplete="one-time-code"
           aria-invalid={incomplete || !!error}
-          placeholder="000 000"
+          placeholder={translator(t)(`${namespace}.codePlaceholder`)}
           className="h-12 max-w-50 text-lg font-bold tracking-widest"
           onChange={(event) => setCode(event.target.value)}
         />

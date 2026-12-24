@@ -1,12 +1,25 @@
 import { translator, useTranslation } from "@ceiba/i18n";
-import { Badge, BottomSheet, Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@ceiba/ui";
+import {
+  Badge,
+  BottomSheet,
+  Button,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+} from "@ceiba/ui";
 import { ChevronRight, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { useMe } from "../me/me-provider";
 import type { Member, PendingInvitation, Team } from "./api";
 import type { Open } from "./open";
+import { Avatar, InvitationStatus } from "./person";
 import { placeName } from "./place";
 import { ResendButton } from "./resend-button";
+
+const SEGMENT =
+  "mb-0 h-10 justify-center rounded-[9px] border-0 font-bold data-[state=active]:bg-card data-[state=active]:shadow-sm";
 
 type Selected = { kind: "member" | "invitation"; id: string } | null;
 
@@ -34,11 +47,14 @@ export function PhoneTeam({ team, onAction }: { team: Team; onAction(open: Open)
     // Room under the list for the floating button.
     <div className={team.grantable.length ? "pb-24" : undefined}>
       <Tabs defaultValue="members">
-        <TabsList>
-          <TabsTrigger value="members">
+        <TabsList
+          aria-label={t("tabs.label")}
+          className="grid grid-cols-2 gap-1 rounded-xl border-0 bg-muted p-1"
+        >
+          <TabsTrigger value="members" className={SEGMENT}>
             {t("tabs.members", { total: team.members.length })}
           </TabsTrigger>
-          <TabsTrigger value="invitations">
+          <TabsTrigger value="invitations" className={SEGMENT}>
             {t("tabs.invitations", { total: team.invitations.length })}
           </TabsTrigger>
         </TabsList>
@@ -49,7 +65,13 @@ export function PhoneTeam({ team, onAction }: { team: Team; onAction(open: Open)
                 key={person.user_id}
                 name={person.full_name}
                 meta={person.memberships.map(where).join(" · ")}
-                badge={person.user_id === me.principal.id ? t("you") : null}
+                badge={
+                  person.user_id === me.principal.id ? (
+                    <Badge>{t("you")}</Badge>
+                  ) : person.two_factor_required && !person.two_factor_enabled ? (
+                    <Badge variant="warning">{t("twoFactorShort")}</Badge>
+                  ) : null
+                }
                 onOpen={() => setSelected({ kind: "member", id: person.user_id })}
               />
             ))}
@@ -62,9 +84,9 @@ export function PhoneTeam({ team, onAction }: { team: Team; onAction(open: Open)
                 {team.invitations.map((pending) => (
                   <Row
                     key={pending.id}
-                    name={pending.full_name}
+                    name={pending.email}
                     meta={where(pending)}
-                    badge={t(`status.${pending.status}`)}
+                    badge={<InvitationStatus invitation={pending} />}
                     onOpen={() => setSelected({ kind: "invitation", id: pending.id })}
                   />
                 ))}
@@ -104,14 +126,9 @@ function Row({
 }: {
   name: string;
   meta: string;
-  badge: string | null;
+  badge: ReactNode;
   onOpen(): void;
 }) {
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
   return (
     <li className="border-b">
       <button
@@ -119,17 +136,12 @@ function Row({
         onClick={onOpen}
         className="flex min-h-[68px] w-full items-center gap-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <span
-          aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-sidebar text-[13px] font-bold"
-        >
-          {initials}
-        </span>
+        <Avatar name={name} className="size-10 text-[13px]" />
         <span className="grid min-w-0 flex-1">
           <span className="truncate font-semibold">{name}</span>
           <span className="truncate text-[13px] text-muted-foreground">{meta}</span>
         </span>
-        {badge ? <Badge variant="muted">{badge}</Badge> : null}
+        {badge}
         <ChevronRight
           className="size-[18px] shrink-0 text-muted-foreground/70"
           aria-hidden="true"
@@ -142,11 +154,13 @@ function Row({
 function Sheet({
   title,
   description,
+  avatar,
   onClose,
   children,
 }: {
   title: string;
   description: string;
+  avatar: string;
   onClose(): void;
   children: ReactNode;
 }) {
@@ -155,8 +169,13 @@ function Sheet({
     <BottomSheet
       open
       onOpenChange={(open) => !open && onClose()}
-      title={title}
-      description={<span className="block break-all">{description}</span>}
+      title={
+        <span className="flex items-center gap-3">
+          <Avatar name={avatar} className="size-11 text-sm" />
+          <span className="min-w-0 break-all">{title}</span>
+        </span>
+      }
+      description={<span className="block text-[13px] break-all">{description}</span>}
     >
       {children}
       <Button type="button" variant="outline" size="lg" onClick={onClose}>
@@ -166,7 +185,20 @@ function Sheet({
   );
 }
 
-function Facts({ rows }: { rows: [string, string][] }) {
+function SheetAction({ className, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "min-h-13 bg-card px-3.5 text-left font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {rows.map(([term, value]) => (
@@ -190,12 +222,12 @@ function MemberSheet({
 }) {
   const { t } = useTranslation("team");
   return (
-    <Sheet title={member.full_name} description={member.email} onClose={onClose}>
-      <Facts
-        rows={[
-          [t("columns.twoFactor"), t(member.two_factor_enabled ? "twoFactorOn" : "twoFactorOff")],
-        ]}
-      />
+    <Sheet
+      title={member.full_name}
+      description={member.email}
+      avatar={member.full_name}
+      onClose={onClose}
+    >
       {member.memberships.map((access) => (
         <section key={access.id} className="grid gap-2">
           <Facts
@@ -205,24 +237,16 @@ function MemberSheet({
             ]}
           />
           {access.manageable ? (
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                onClick={() => onAction({ kind: "change", member, access })}
-              >
+            <div className="grid divide-y overflow-hidden rounded-[14px] border">
+              <SheetAction onClick={() => onAction({ kind: "change", member, access })}>
                 {t("changeRole")}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="lg"
+              </SheetAction>
+              <SheetAction
                 className="text-destructive"
                 onClick={() => onAction({ kind: "remove", member, access })}
               >
                 {t("remove")}
-              </Button>
+              </SheetAction>
             </div>
           ) : null}
         </section>
@@ -242,12 +266,17 @@ function InvitationSheet({
 }) {
   const { t } = useTranslation("team");
   return (
-    <Sheet title={invitation.full_name} description={invitation.email} onClose={onClose}>
+    <Sheet
+      title={invitation.email}
+      description={invitation.full_name}
+      avatar={invitation.email}
+      onClose={onClose}
+    >
       <Facts
         rows={[
           [t("columns.role"), translator(t)(`roles.${invitation.role_key}`)],
           [t("columns.place"), placeName(invitation, t("wholeOrganization"))],
-          [t("columns.status"), t(`status.${invitation.status}`)],
+          [t("columns.status"), <InvitationStatus key="status" invitation={invitation} />],
         ]}
       />
       {invitation.manageable ? (
