@@ -12,11 +12,14 @@ export interface SentryEnv {
   VITE_APP_RELEASE?: string;
 }
 
+// The token of an invitation link is a credential, wherever its path appears.
+const INVITATION = /\/(invitacion|invitations)\/(?!\[token\])[^/?#\s"']+/g;
 const EMAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 // No PII: no user, cookies, headers or query string (it may carry tokens); emails in messages are masked.
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
-  const scrub = (text?: string) => text?.replace(EMAIL, "[email]");
+  const scrub = (text?: string) =>
+    text?.replace(EMAIL, "[email]").replace(INVITATION, "/$1/[token]");
 
   if (event.message) event.message = scrub(event.message);
   event.exception?.values?.forEach((exception) => {
@@ -24,7 +27,7 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
   });
   delete event.user;
   if (event.request)
-    event.request = event.request.url ? { url: event.request.url.split("?")[0] } : {};
+    event.request = event.request.url ? { url: scrub(event.request.url.split("?")[0]) } : {};
   return event;
 }
 

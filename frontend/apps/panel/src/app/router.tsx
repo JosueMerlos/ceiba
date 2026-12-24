@@ -34,12 +34,24 @@ export const pages: RouteObject[] = [
       "customers",
     ]),
   },
+  {
+    path: "usuarios",
+    element: lazyPage(() => import("../platform/users/users-page"), "UsersPage", ["team"]),
+  },
   { path: "*", element: <ModuleRoutes /> },
 ];
 
 function buildRoutes(children: RouteObject[]): RouteObject[] {
   return [
     { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
+    // Public: the invitee may have no account yet.
+    {
+      path: "/invitacion/:token",
+      element: lazyPage(() => import("../platform/invitation/invitation-page"), "InvitationPage", [
+        "invitation",
+      ]),
+      errorElement: <RouteError />,
+    },
     {
       path: "/",
       element: <RequireSession />,

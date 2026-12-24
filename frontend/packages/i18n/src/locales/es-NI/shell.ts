@@ -20,6 +20,7 @@ export const shell = {
     agenda: "Agenda",
     summary: "Resumen de citas",
     customers: "Clientes",
+    users: "Usuarios",
     services: "Servicios",
     professionals: "Profesionales",
     resources: "Recursos",
