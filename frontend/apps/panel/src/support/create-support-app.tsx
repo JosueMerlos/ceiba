@@ -127,6 +127,10 @@ export async function createSupportApp({
     },
   });
 
+  // Every screen asks again: the server is the one that knows whether the access is still open, and audits what is seen.
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, staleTime: 0 } });
+
   return {
     status: "active" as const,
     i18n,

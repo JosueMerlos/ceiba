@@ -250,3 +250,19 @@ test("una organización suspendida termina el soporte, sin ofrecer cerrar sesió
   await screen.findByRole("alertdialog", { name: "Su acceso de soporte venció" });
   expect(screen.queryByRole("button", { name: "Cerrar sesión" })).toBeNull();
 });
+
+test("cada pantalla vuelve a preguntar: una revocación se nota al navegar, sin esperar la caché", async () => {
+  backend();
+  const { user } = await open({ path: `/soporte/${GRANT}/customers` });
+  await user.click((await screen.findAllByRole("link", { name: "Fernanda Ruiz" }))[0]!);
+  await screen.findByRole("heading", { name: "Fernanda Ruiz" });
+  server.use(
+    http.get(customersUrl(), () =>
+      HttpResponse.json(problem(403, "platform.support_grant_expired"), { status: 403 }),
+    ),
+  );
+
+  await user.click(screen.getAllByRole("link", { name: "Clientes" })[0]!);
+
+  await screen.findByRole("alertdialog", { name: "Su acceso de soporte venció" });
+});
