@@ -7,7 +7,15 @@ import { useOwnerEnrollment } from "./api";
 import { BackupCodesStep } from "./backup-codes-step";
 
 /** The second factor an owner turns on to take the organization. */
-export function OwnerStep({ token, onDone }: { token: string; onDone(): void }) {
+export function OwnerStep({
+  token,
+  admin,
+  onDone,
+}: {
+  token: string;
+  admin: boolean;
+  onDone(): void;
+}) {
   const { t } = useTranslation(["invitation", "common", "errors"]);
   const { start, confirm } = useOwnerEnrollment(token);
   const [confirmed, setConfirmed] = useState(false);
@@ -35,7 +43,13 @@ export function OwnerStep({ token, onDone }: { token: string; onDone(): void }) 
           {t("invitation:totp.title")}
         </h1>
         <p className="text-muted-foreground">
-          {t(enrollment.enabled ? "invitation:totp.enabledIntro" : "invitation:totp.intro")}
+          {t(
+            enrollment.enabled
+              ? "invitation:totp.enabledIntro"
+              : admin
+                ? "invitation:totp.adminIntro"
+                : "invitation:totp.intro",
+          )}
         </p>
       </header>
       <TotpActivation

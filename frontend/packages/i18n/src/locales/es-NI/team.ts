@@ -108,8 +108,7 @@ export const team = {
     codePlaceholder: "000 000",
     codeIncomplete: "Escriba los 6 dígitos",
     codesTitle: "Códigos de respaldo",
-    codesHelp:
-      "Guárdelos en un lugar seguro: no se volverán a mostrar. Todavía no se pueden usar aquí.",
+    codesHelp: "Guárdelos en un lugar seguro: no se volverán a mostrar.",
     download: "Descargar",
     copy: "Copiar",
     fileName: "codigos-de-respaldo-ceiba.txt",

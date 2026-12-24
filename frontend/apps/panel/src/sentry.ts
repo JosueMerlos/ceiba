@@ -14,12 +14,17 @@ export interface SentryEnv {
 
 // The token of an invitation link is a credential, wherever its path appears.
 const INVITATION = /\/(invitacion|invitations)\/(?!\[token\])[^/?#\s"']+/g;
+// So is the one of a password reset link, which travels in the fragment.
+const RESET = /\/restablecer#[^\s"']+/g;
 const EMAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 // No PII: no user, cookies, headers or query string (it may carry tokens); emails in messages are masked.
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
   const scrub = (text?: string) =>
-    text?.replace(EMAIL, "[email]").replace(INVITATION, "/$1/[token]");
+    text
+      ?.replace(EMAIL, "[email]")
+      .replace(INVITATION, "/$1/[token]")
+      .replace(RESET, "/restablecer");
 
   if (event.message) event.message = scrub(event.message);
   event.exception?.values?.forEach((exception) => {

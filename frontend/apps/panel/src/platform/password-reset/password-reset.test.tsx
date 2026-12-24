@@ -10,6 +10,9 @@ const NEW_PASSWORD = "sombra-de-ceiba";
 
 const open = async (route: string) => {
   signedOutBackend();
+  server.use(
+    http.post(`${RESETS}/lookup`, () => HttpResponse.json({ data: { email: "ana@ceiba.test" } })),
+  );
   return renderApp({ route });
 };
 
@@ -46,6 +49,7 @@ describe("crear la contraseña nueva", () => {
 
     const password = await screen.findByLabelText("Contraseña nueva");
     await waitFor(() => expect(app.router.state.location.hash).toBe(""));
+    expect(screen.getByText(/ana@ceiba.test/)).toBeTruthy();
     await user.type(password, NEW_PASSWORD);
     await user.click(screen.getByRole("button", { name: "Guardar la contraseña" }));
 
@@ -89,6 +93,19 @@ describe("crear la contraseña nueva", () => {
       "pathname",
       "/restablecer/solicitar",
     );
+  });
+
+  it("si el enlace ya no sirve lo dice antes de pedir la contraseña", async () => {
+    signedOutBackend();
+    server.use(
+      http.post(`${RESETS}/lookup`, () =>
+        HttpResponse.json(problem(422, "auth.reset_link_invalid"), { status: 422 }),
+      ),
+    );
+    await renderApp({ route: "/restablecer#gastado" });
+
+    expect(await screen.findByRole("heading", { name: "Este enlace ya no sirve" })).toBeTruthy();
+    expect(screen.queryByLabelText("Contraseña nueva")).toBeNull();
   });
 
   it("sin token no muestra el formulario, sino que el enlace no sirve", async () => {

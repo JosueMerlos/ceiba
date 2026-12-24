@@ -329,7 +329,7 @@ describe("página de una invitación", () => {
       ),
       http.post(`${API}/api/v1/auth/second-factor`, () => {
         signedInBackend({ session: sessionOf("nueva@ceiba.test") });
-        return HttpResponse.json(authSession("Persona Nueva"));
+        return HttpResponse.json(sessionOf("nueva@ceiba.test"));
       }),
     );
 

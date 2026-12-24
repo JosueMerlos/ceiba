@@ -2,9 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   describeError,
   isApiError,
+  pendingSignIn,
   useLoginMutation,
   useLogoutMutation,
   queryKeys,
+  type PendingSignIn,
 } from "@ceiba/api-client";
 import { formatDate, translator, useTranslation } from "@ceiba/i18n";
 import {
@@ -20,6 +22,7 @@ import {
 import { Ban, Clock } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { SecondStep } from "../auth/lazy-second-step";
 import { problemText } from "../forms/problem-text";
 import { useAcceptInvitation, useEnterPanel, useInvitationQuery, useViewer } from "./api";
 import { OwnerStep } from "./owner-step";
@@ -40,6 +43,8 @@ const problemOf = (error: unknown) =>
 
 const isAccountExists = (error: unknown) =>
   isApiError(error) && error.code === "invitation.account_exists";
+
+const isBreached = (error: unknown) => isApiError(error) && error.code === "auth.password_breached";
 
 /** /invitacion/:token: what the link offers, and the way in (new account, or the one of that address). */
 export function InvitationPage() {
@@ -79,7 +84,11 @@ export function InvitationPage() {
   if (owner)
     return (
       <Frame>
-        <OwnerStep token={token} onDone={() => void intoPanel()} />
+        <OwnerStep
+          token={token}
+          admin={query.data?.data.role_key === "org_admin"}
+          onDone={() => void intoPanel()}
+        />
       </Frame>
     );
 
@@ -128,11 +137,17 @@ export function InvitationPage() {
       ) : details.account_exists ? (
         <SignIn email={details.email} />
       ) : (
-        <NewAccount details={details} pending={accept.isPending} onSubmit={join} />
+        <NewAccount
+          details={details}
+          pending={accept.isPending}
+          rejection={isBreached(accept.error) ? problemText(accept.error, t) : undefined}
+          onEdit={() => accept.reset()}
+          onSubmit={join}
+        />
       )}
 
       {/* "Sign in to accept" no longer applies once they have. */}
-      {accept.isError && !(mine && isAccountExists(accept.error)) ? (
+      {accept.isError && !isBreached(accept.error) && !(mine && isAccountExists(accept.error)) ? (
         <Failure>{problemText(accept.error, t)}</Failure>
       ) : null}
     </Frame>
@@ -211,18 +226,39 @@ function OtherSession({ email, pending, onLogout }: OtherSessionProps) {
 }
 
 function SignIn({ email }: { email: string }) {
-  const { t } = useTranslation(["invitation", "errors"]);
+  const { t } = useTranslation(["invitation", "auth", "errors"]);
   const login = useLoginMutation();
+  const queryClient = useQueryClient();
   const [password, setPassword] = useState("");
+  const [pending, setPending] = useState<PendingSignIn>();
+  const [expired, setExpired] = useState(false);
   const id = useId();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    login.mutate({ email, password });
+    setExpired(false);
+    login.mutate({ email, password }, { onSuccess: (answer) => setPending(pendingSignIn(answer)) });
   };
+
+  const backToPassword = (timedOut: boolean) => {
+    setPassword("");
+    setPending(undefined);
+    setExpired(timedOut);
+  };
+
+  if (pending)
+    return (
+      <SecondStep
+        pending={pending}
+        onDone={(session) => queryClient.setQueryData(queryKeys.session, session)}
+        onExpired={() => backToPassword(true)}
+        onLeave={() => backToPassword(false)}
+      />
+    );
 
   return (
     <form onSubmit={submit} className="grid gap-4">
+      {expired ? <p role="status">{t("auth:login.expiredStep")}</p> : null}
       <ReadonlyEmail email={email} />
       <div className="grid gap-1.5">
         <Label htmlFor={id}>{t("invitation:password")}</Label>
@@ -263,10 +299,12 @@ function ReadonlyEmail({ email }: { email: string }) {
 interface NewAccountProps {
   details: Details;
   pending: boolean;
+  rejection?: string;
+  onEdit(): void;
   onSubmit(body: { full_name: string; password: string; privacy_accepted: boolean }): void;
 }
 
-function NewAccount({ details, pending, onSubmit }: NewAccountProps) {
+function NewAccount({ details, pending, rejection, onEdit, onSubmit }: NewAccountProps) {
   const { t } = useTranslation("invitation");
   const [name, setName] = useState(details.full_name);
   const [password, setPassword] = useState("");
@@ -300,7 +338,15 @@ function NewAccount({ details, pending, onSubmit }: NewAccountProps) {
         />
         {nameMissing ? <Failure>{t("fullNameRequired")}</Failure> : null}
       </div>
-      <PasswordField value={password} invalid={short} onChange={setPassword} />
+      <PasswordField
+        value={password}
+        invalid={short}
+        rejection={rejection}
+        onChange={(value) => {
+          if (rejection) onEdit();
+          setPassword(value);
+        }}
+      />
       <div className="grid gap-1.5">
         <div className="flex items-start gap-2.5">
           <Checkbox

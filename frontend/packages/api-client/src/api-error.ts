@@ -31,6 +31,8 @@ export class ApiError extends Error {
     readonly type?: string,
     readonly instance?: string,
     readonly details?: ProblemDetails,
+    /** Seconds the server asked to wait (`Retry-After`). */
+    readonly retryAfter?: number,
   ) {
     super(title);
   }
@@ -47,6 +49,7 @@ export class ApiError extends Error {
         body.type,
         body.instance,
         isDetails(body.details) ? body.details : undefined,
+        Number(response.headers.get("Retry-After")) || undefined,
       );
     }
     return new ApiError(

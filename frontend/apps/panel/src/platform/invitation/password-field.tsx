@@ -14,29 +14,33 @@ interface PasswordFieldProps {
   value: string;
   /** The person already tried to submit with it too short. */
   invalid: boolean;
+  label?: string;
+  /** The server turned this password down: says why, in place of the length help. */
+  rejection?: string;
   onChange(value: string): void;
 }
 
-export function PasswordField({ value, invalid, onChange }: PasswordFieldProps) {
+export function PasswordField({ value, invalid, label, rejection, onChange }: PasswordFieldProps) {
   const { t } = useTranslation("invitation");
   const [shown, setShown] = useState(false);
   const id = useId();
   const help = useId();
-  const score = level(value.length);
-  const enough = value.length >= MINIMUM_PASSWORD;
+  const score = rejection ? 1 : level(value.length);
+  const enough = !rejection && value.length >= MINIMUM_PASSWORD;
+  const wrong = invalid || !!rejection;
 
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>{t("password")}</Label>
+      <Label htmlFor={id}>{label ?? t("password")}</Label>
       <div className="relative">
         <Input
           id={id}
           type={shown ? "text" : "password"}
           autoComplete="new-password"
           value={value}
-          aria-invalid={invalid}
+          aria-invalid={wrong}
           aria-describedby={help}
-          className="pr-11"
+          className={cn("pr-11", rejection && "border-2")}
           onChange={(event) => onChange(event.target.value)}
         />
         <button
@@ -62,16 +66,17 @@ export function PasswordField({ value, invalid, onChange }: PasswordFieldProps) 
       </div>
       <p
         id={help}
-        role={invalid ? "alert" : undefined}
+        role={wrong ? "alert" : undefined}
         className={cn(
           "text-[0.8125rem] text-muted-foreground",
           enough && "font-semibold text-primary",
-          invalid && "font-medium text-destructive",
+          wrong && "font-medium text-destructive",
         )}
       >
-        {enough
-          ? t("passwordOk", { length: value.length })
-          : t("passwordMissing", { count: MINIMUM_PASSWORD - value.length })}
+        {rejection ??
+          (enough
+            ? t("passwordOk", { length: value.length })
+            : t("passwordMissing", { count: MINIMUM_PASSWORD - value.length }))}
       </p>
     </div>
   );

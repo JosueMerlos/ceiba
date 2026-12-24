@@ -44,6 +44,25 @@ export const pages: RouteObject[] = [
 function buildRoutes(children: RouteObject[]): RouteObject[] {
   return [
     { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
+    // Public: whoever forgot the password cannot sign in.
+    {
+      path: "/restablecer",
+      element: lazyPage(
+        () => import("../platform/password-reset/new-password-page"),
+        "NewPasswordPage",
+        ["signIn", "invitation"],
+      ),
+      errorElement: <RouteError />,
+    },
+    {
+      path: "/restablecer/solicitar",
+      element: lazyPage(
+        () => import("../platform/password-reset/request-page"),
+        "RequestResetPage",
+        ["signIn"],
+      ),
+      errorElement: <RouteError />,
+    },
     // Public: the invitee may have no account yet.
     {
       path: "/invitacion/:token",

@@ -40,6 +40,8 @@ export const invitation = {
     title: "Proteja su cuenta con un segundo paso",
     intro:
       "Como dueño ve los datos de todos sus clientes, así que además de la contraseña le pediremos un código de su teléfono al entrar.",
+    adminIntro:
+      "Como administrador ve los datos de todos los clientes, así que además de la contraseña le pediremos un código de su teléfono al entrar.",
     enabledIntro: "Escriba un código de su aplicación para tomar la organización.",
     qr: "Código QR para su aplicación de autenticación",
     scan: "1. Escanee el código con Google Authenticator, Microsoft Authenticator u otra aplicación similar.",
