@@ -1,6 +1,5 @@
-import { isApiError } from "@ceiba/api-client";
-import { translator, type AnyTranslate } from "@ceiba/i18n";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { isApiError } from "./api-error";
 
 interface GlobalErrorHandlers {
   /** Expired session: the router goes to login keeping the path. */
@@ -10,10 +9,15 @@ interface GlobalErrorHandlers {
   notify(error: unknown): void;
   /** `false` in tests: no retries. */
   retry?: false;
+  /** Which query errors go to the error boundary. By default, the permission and not-found screens. */
+  toErrorBoundary?: (error: Error) => boolean;
 }
 
 const isSessionExpired = (error: unknown) =>
   isApiError(error) && error.status === 401 && error.code !== "auth.invalid_credentials";
+
+const isForbiddenOrNotFound = (error: Error) =>
+  isApiError(error) && (error.status === 403 || error.status === 404);
 
 // A failed mutation notifies the user except for cases the form already shows: 400/422 (validation), 404 and 401
 // (which goes to login). 403, 409, 429, 5xx and network failures do notify.
@@ -21,11 +25,16 @@ const shouldNotify = (error: unknown) =>
   !isApiError(error) || [403, 409, 429].includes(error.status) || error.status >= 500;
 
 /**
- * Panel QueryClient with the GLOBAL API error policy:
+ * QueryClient with the GLOBAL API error policy of an app:
  *  - 401 -> login (with return path); 403 and 404 on a query -> permission / not-found screen;
  *  - 409, 403, 429, 5xx and network on a mutation -> toast; 422 -> shown by the form.
  */
-export function createQueryClient({ onUnauthorized, notify, retry }: GlobalErrorHandlers) {
+export function createQueryClient({
+  onUnauthorized,
+  notify,
+  retry,
+  toErrorBoundary = isForbiddenOrNotFound,
+}: GlobalErrorHandlers) {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
@@ -44,23 +53,8 @@ export function createQueryClient({ onUnauthorized, notify, retry }: GlobalError
         staleTime: 30_000,
         refetchOnWindowFocus: false,
         retry: retry ?? ((count, error) => !(isApiError(error) && error.status < 500) && count < 2),
-        throwOnError: (error) =>
-          isApiError(error) && (error.status === 403 || error.status === 404),
+        throwOnError: toErrorBoundary,
       },
     },
   });
-}
-
-/** User-facing message. Decided by `code` (stable and translatable), never by the server's `message`. */
-export function describeError(error: unknown, translate: AnyTranslate): string {
-  const t = translator(translate);
-  if (!isApiError(error)) return t("errors:network");
-
-  // Dynamic key (API code); `defaultValue` avoids the missing-key warning: absence is normal here.
-  const byCode = t(`errors:code.${error.code}`, { defaultValue: "" });
-  if (byCode) return byCode;
-  if (error.status === 403) return t("errors:forbidden.description");
-  if (error.status === 404) return t("errors:notFound.description");
-  if (error.status === 409) return t("errors:conflict");
-  return t("errors:generic");
 }

@@ -12,6 +12,8 @@ export {
 export type { Branding, BrandingChanges, BrandingFile } from "./branding";
 export { createCsrfStore, csrfStore } from "./csrf";
 export type { CsrfStore } from "./csrf";
+export { describeError } from "./describe-error";
+export { createQueryClient } from "./query-client";
 export {
   ApiClientProvider,
   queryKeys,

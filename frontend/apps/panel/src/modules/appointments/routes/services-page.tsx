@@ -1,3 +1,4 @@
+import { initials } from "@ceiba/ui";
 import {
   formatMinor,
   formatDuration,
@@ -27,7 +28,6 @@ import { ServiceVariationDialog } from "../components/service-variation-dialog";
 import { ServicesTable } from "../components/services-table";
 import { CatalogRowList } from "../components/catalog-row-list";
 import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
-import { initials } from "../../../platform/shell/initials";
 import { CatalogListLayout } from "../components/catalog-list-layout";
 import { ArchiveConfirm } from "../components/archive-confirm";
 import { isUnlisted, useCatalogStatusList } from "../lib/use-catalog-status-list";

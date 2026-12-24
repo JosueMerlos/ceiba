@@ -1,7 +1,6 @@
 import { useTranslation } from "@ceiba/i18n";
-import { cn, RadioGroup, RadioGroupItem } from "@ceiba/ui";
+import { cn, RadioGroup, RadioGroupItem, initials } from "@ceiba/ui";
 import { useId } from "react";
-import { initials } from "../../../../../platform/shell/initials";
 import type { AgendaProfessional } from "../../../api/agenda";
 import type { Service } from "../../../api/catalog";
 import {

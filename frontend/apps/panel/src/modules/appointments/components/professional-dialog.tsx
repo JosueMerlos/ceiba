@@ -1,10 +1,9 @@
 import { useTranslation } from "@ceiba/i18n";
-import { toast } from "@ceiba/ui";
+import { toast, initials } from "@ceiba/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useCan } from "../../../platform/permissions/can";
-import { initials } from "../../../platform/shell/initials";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { ResponsiveFormDialog } from "../../../platform/ui/responsive-form-dialog";
 import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";

@@ -1,6 +1,6 @@
+import { describeError } from "@ceiba/api-client";
 import type { AnyTranslate } from "@ceiba/i18n";
 import type { FieldValues, UseFormSetError } from "react-hook-form";
-import { describeError } from "../errors/global-errors";
 import { applyApiErrors } from "./apply-api-errors";
 import { SERVER_ERROR, setServerError } from "./set-server-error";
 

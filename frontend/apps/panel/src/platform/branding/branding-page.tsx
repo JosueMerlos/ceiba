@@ -4,6 +4,7 @@ import {
   useUpdateBrandingMutation,
   type Branding,
   type BrandingFile,
+  describeError,
 } from "@ceiba/api-client";
 import { analyzeBranding, readSurfaces } from "@ceiba/branding";
 import { translator, useTranslation } from "@ceiba/i18n";
@@ -12,7 +13,6 @@ import { Paintbrush } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useForm, useWatch } from "react-hook-form";
-import { describeError } from "../errors/global-errors";
 import { ForbiddenPage, NotFoundPage } from "../errors/status-pages";
 import { useCan } from "../permissions/can";
 import { LeaveConfirm } from "../ui/leave-confirm";

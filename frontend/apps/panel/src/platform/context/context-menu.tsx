@@ -7,10 +7,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   RailTooltip,
+  initials,
 } from "@ceiba/ui";
 import { ChevronsUpDown } from "lucide-react";
 import { Fragment } from "react";
-import { initials } from "../shell/initials";
 
 export interface ContextOption {
   value: string;

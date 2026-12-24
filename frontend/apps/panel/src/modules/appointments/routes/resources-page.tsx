@@ -1,6 +1,5 @@
 import { useTranslation } from "@ceiba/i18n";
-import { PageHeader } from "@ceiba/ui";
-import { initials } from "../../../platform/shell/initials";
+import { PageHeader, initials } from "@ceiba/ui";
 import { ContextBranchGate } from "../../../platform/context/context-branch-gate";
 import { useCan } from "../../../platform/permissions/can";
 import type { Branch } from "../api/catalog";

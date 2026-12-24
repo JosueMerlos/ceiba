@@ -1,4 +1,5 @@
 export { cn } from "./lib/cn";
+export { initials } from "./lib/initials";
 export { Button, buttonVariants } from "./components/button";
 export type { ButtonProps } from "./components/button";
 export { CeibaMark } from "./components/ceiba-mark";

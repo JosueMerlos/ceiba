@@ -1,6 +1,6 @@
+import { describeError } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import { Button } from "@ceiba/ui";
-import { describeError } from "../errors/global-errors";
 
 /** A query failed with something the global policy does not turn into a page (network, 5xx): say so and offer a retry. */
 export function QueryError({ error, onRetry }: { error: unknown; onRetry(): void }) {

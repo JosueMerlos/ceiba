@@ -1,10 +1,9 @@
-import { isApiError } from "@ceiba/api-client";
+import { isApiError, describeError } from "@ceiba/api-client";
 import { formatDateTime, translator, useTranslation } from "@ceiba/i18n";
 import { Button, Checkbox, Label, PageHeader, buttonVariants, cn } from "@ceiba/ui";
 import { ChevronLeft, Download, FileUp, TriangleAlert } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { describeError } from "../errors/global-errors";
 import { ForbiddenPage } from "../errors/status-pages";
 import { useMe } from "../me/me-provider";
 import { ContextBranchGate } from "../context/context-branch-gate";

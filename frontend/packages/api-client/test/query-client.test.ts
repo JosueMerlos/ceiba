@@ -1,8 +1,7 @@
-import { ApiError } from "@ceiba/api-client";
-import { createI18n } from "@ceiba/i18n";
 import { MutationObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { createQueryClient, describeError } from "./global-errors";
+import { ApiError } from "../src/api-error";
+import { createQueryClient } from "../src/query-client";
 
 const problem = (status: number, code: string) => new ApiError(status, code, "Título del servidor");
 
@@ -113,31 +112,15 @@ describe("manejo global de errores de la API", () => {
     expect(retry(0, problem(503, "http.503"))).toBe(true);
     expect(retry(2, problem(503, "http.503"))).toBe(false);
   });
-});
 
-describe("describeError", () => {
-  it("traduce por code (nunca por el message del servidor)", async () => {
-    const { t } = await createI18n();
+  it("cada app decide qué errores de consulta van al límite de error", () => {
+    const toErrorBoundary = vi.fn(() => false);
+    const queryClient = createQueryClient({
+      onUnauthorized: vi.fn(),
+      notify: vi.fn(),
+      toErrorBoundary,
+    });
 
-    expect(describeError(problem(401, "auth.invalid_credentials"), t)).toBe(
-      "El correo o la contraseña no son correctos.",
-    );
-    expect(describeError(problem(409, "slot.unavailable"), t)).toBe(
-      "El horario ya no está disponible. Elija otro.",
-    );
-  });
-
-  it("sin traducción para el code, cae al mensaje del estado HTTP", async () => {
-    const { t } = await createI18n();
-
-    expect(describeError(problem(409, "otra.cosa"), t)).toMatch(/cambió mientras trabajaba/);
-    expect(describeError(problem(500, "http.500"), t)).toMatch(/Ocurrió un problema/);
-    expect(describeError(problem(403, "x"), t)).toMatch(/permiso|rol/i);
-  });
-
-  it("un fallo de red habla de la conexión", async () => {
-    const { t } = await createI18n();
-
-    expect(describeError(new TypeError("Failed to fetch"), t)).toMatch(/conexión/);
+    expect(queryClient.getDefaultOptions().queries?.throwOnError).toBe(toErrorBoundary);
   });
 });

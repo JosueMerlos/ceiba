@@ -1,4 +1,4 @@
-import { useLoginMutation, useSessionQuery } from "@ceiba/api-client";
+import { useLoginMutation, useSessionQuery, describeError } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import {
   Button,
@@ -16,7 +16,6 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useSearchParams } from "react-router";
-import { describeError } from "../errors/global-errors";
 import { safeReturnPath } from "./return-path";
 
 // Native react-hook-form validation (no zod or resolver: they weigh on panel startup and two fields do not need them).

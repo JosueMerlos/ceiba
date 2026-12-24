@@ -1,8 +1,8 @@
+import { initials } from "@ceiba/ui";
 import { formatShortClock } from "@ceiba/i18n";
 import { Interaction, ResourceTimeGrid, TimeGrid, type Calendar } from "@event-calendar/core";
 import "@event-calendar/core/index.css";
 import { useEffect, useMemo, useRef } from "react";
-import { initials } from "../../../../../platform/shell/initials";
 import type { MinuteRange } from "../../../lib/agenda-model";
 import {
   clockOfMinutes,

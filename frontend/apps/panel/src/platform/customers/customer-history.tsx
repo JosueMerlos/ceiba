@@ -7,11 +7,11 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  initials,
 } from "@ceiba/ui";
 import { CalendarPlus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { initials } from "../shell/initials";
 import { QueryError } from "../ui/query-error";
 import {
   flattenPages,
