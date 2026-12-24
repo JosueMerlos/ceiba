@@ -22,7 +22,11 @@ export function OwnerInvitation({
   const revoke = useRevokeOwnerInvitationMutation(organizationId);
   const [confirming, setConfirming] = useState(false);
   const expired = invitation.status === "expired";
-  const error = resend.error ?? revoke.error;
+
+  const close = (open: boolean) => {
+    if (!open) revoke.reset();
+    setConfirming(open);
+  };
 
   return (
     <div className="grid gap-3 rounded-xl border p-4 text-sm">
@@ -57,25 +61,34 @@ export function OwnerInvitation({
           {t("backoffice:organization.ownerInvitation.revoke")}
         </Button>
       </div>
-      {error ? (
+      {resend.error ? (
         <p role="alert" className="text-destructive">
-          {describeError(error, t)}
+          {describeError(resend.error, t)}
         </p>
       ) : null}
       <ActionDialog
         open={confirming}
-        onOpenChange={setConfirming}
+        onOpenChange={close}
         busy={revoke.isPending}
         title={t("backoffice:organization.ownerInvitation.revokeTitle", {
           email: invitation.email,
         })}
         cancelLabel={t("backoffice:organization.ownerInvitation.cancel")}
-        description={<p>{t("backoffice:organization.ownerInvitation.revokeBody")}</p>}
+        description={
+          <div className="grid gap-2">
+            <p>{t("backoffice:organization.ownerInvitation.revokeBody")}</p>
+            {revoke.error ? (
+              <p role="alert" className="text-destructive">
+                {describeError(revoke.error, t)}
+              </p>
+            ) : null}
+          </div>
+        }
         actions={
           <Button
             variant="destructive"
             loading={revoke.isPending}
-            onClick={() => revoke.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+            onClick={() => revoke.mutate(undefined, { onSuccess: () => close(false) })}
           >
             {t("backoffice:organization.ownerInvitation.revoke")}
           </Button>
