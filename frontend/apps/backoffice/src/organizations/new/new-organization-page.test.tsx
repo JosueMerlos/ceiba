@@ -180,4 +180,23 @@ describe("alta de una organización", () => {
     expect(currency.getAttribute("aria-invalid")).toBe("true");
     expect(currency.getAttribute("aria-describedby")).toContain(error.id);
   });
+
+  test("si no se puede comprobar el enlace, deja continuar: decide el servidor al crear", async () => {
+    organizationsBackend({ slug: () => problem(500, "server.error") });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilCompany(user);
+    expect(await screen.findByText(/No se pudo comprobar el enlace/)).toBeTruthy();
+
+    await next(user);
+
+    expect(await title("Su primera sucursal")).toBeTruthy();
+  });
+
+  test("mientras comprueba el enlace lo dice", async () => {
+    organizationsBackend({ slug: () => new Promise<never>(() => {}) });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilCompany(user);
+
+    expect(await screen.findByText("Comprobando el enlace…")).toBeTruthy();
+  });
 });
