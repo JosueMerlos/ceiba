@@ -15,6 +15,7 @@ import {
   useProfessionalProfiles,
   type AgendaAppointment,
 } from "../api/agenda";
+import { useSupportMode } from "../../../platform/support-mode";
 import type { Branch } from "../api/catalog";
 import { appointmentActions } from "./agenda-actions";
 import { bandLabel } from "./agenda-bands";
@@ -67,6 +68,7 @@ export function useAgendaScreen({
   offersFreeGaps,
 }: AgendaScreenOptions) {
   const { t } = useTranslation("appointments");
+  const reasonsHidden = useSupportMode() !== null;
   const permissions = useAgendaPermissions();
   const now = useNow();
   const stepMinutes = useStepMinutes();
@@ -211,14 +213,14 @@ export function useAgendaScreen({
   const blocks = useMemo(
     () =>
       availability.blocks.map((block) => {
-        const label = bandLabel(block, lens.ownerKind, t);
+        const label = bandLabel(block, lens.ownerKind, t, reasonsHidden);
         return {
           ...block,
           label,
           ariaLabel: label ? t("agenda.band.notBookable", { text: label }) : undefined,
         };
       }),
-    [availability.blocks, lens.ownerKind, t],
+    [availability.blocks, lens.ownerKind, t, reasonsHidden],
   );
 
   // Always the current time at the branch, whatever day is on screen: yesterday is as past as an hour ago.

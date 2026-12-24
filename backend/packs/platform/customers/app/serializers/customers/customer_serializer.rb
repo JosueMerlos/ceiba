@@ -2,9 +2,6 @@ module Customers
   # Fields match components.schemas.Customer EXACTLY. phone_e164, email and notes are personal data: they only leave through
   # the customer endpoints, which require platform.customer.read.
   class CustomerSerializer < Api::Serializer
-    # Masked unless the principal says otherwise, so a caller that forgets who is asking leaks nothing.
-    def self.masks_pii? = !(Current.principal.respond_to?(:masks_pii?) && !Current.principal.masks_pii?)
-
     attributes :id, :full_name, created_at: :iso8601, updated_at: :iso8601
 
     # Free text about the person, so it goes with their contact data.

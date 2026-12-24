@@ -1,6 +1,7 @@
 import { formatDateTime, useTranslation } from "@ceiba/i18n";
 import { Button } from "@ceiba/ui";
 import { Trash2 } from "lucide-react";
+import { useSupportMode } from "../../../platform/support-mode";
 import type { TimeOff } from "../api/shared";
 
 interface TimeOffsListProps {
@@ -14,6 +15,7 @@ interface TimeOffsListProps {
 
 export function TimeOffsList({ timeOffs, timeZone, canManage, onDelete }: TimeOffsListProps) {
   const { t } = useTranslation("appointments");
+  const support = useSupportMode();
   if (timeOffs.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("catalog.timeOffs.empty")}</p>;
   }
@@ -33,7 +35,11 @@ export function TimeOffsList({ timeOffs, timeZone, canManage, onDelete }: TimeOf
                   end: formatDateTime(timeOff.ends_at, timeZone),
                 })}
               </p>
-              {timeOff.reason ? <p className="text-muted-foreground">{timeOff.reason}</p> : null}
+              {support ? (
+                <p className="text-muted-foreground">{t("catalog.timeOffs.reasonHidden")}</p>
+              ) : timeOff.reason ? (
+                <p className="text-muted-foreground">{timeOff.reason}</p>
+              ) : null}
             </div>
             {canManage ? (
               <Button

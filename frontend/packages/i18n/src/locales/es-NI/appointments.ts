@@ -39,6 +39,7 @@ export const appointments = {
       outOfServiceFrom: "Fuera de servicio desde las {{start}}",
       outOfServiceBetween: "Fuera de servicio de {{start}} a {{end}}",
       withReason: "{{text}} · {{reason}}",
+      reasonHidden: "motivo oculto en soporte",
       branchClosed: "Sucursal cerrada",
       ownerOff: "No atiende",
       resourceOff: "No disponible",
@@ -833,6 +834,7 @@ export const appointments = {
     },
     timeOffs: {
       title: "Ausencias",
+      reasonHidden: "El motivo no se muestra en modo soporte.",
       pendingTitle: "Ausencias pendientes",
       pendingDescription:
         "Este profesional no tiene sucursal, pero conserva ausencias registradas. Revíselas o quítelas antes de asignarlo.",

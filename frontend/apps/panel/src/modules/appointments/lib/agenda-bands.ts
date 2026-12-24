@@ -22,6 +22,8 @@ export function bandLabel(
   block: AgendaBlock,
   ownerKind: OwnerKind,
   t: TFunction<"appointments">,
+  /** In support the server keeps every reason: say so, or it reads as an absence without one. */
+  reasonHidden = false,
 ): string | undefined {
   switch (block.kind) {
     case "busy":
@@ -35,7 +37,7 @@ export function bandLabel(
         start: clockOfWall(block.start),
         end: clockOfWall(block.end),
       });
-      const reason = block.reason?.trim();
+      const reason = reasonHidden ? t("agenda.band.reasonHidden") : block.reason?.trim();
       return reason ? t("agenda.band.withReason", { text, reason }) : text;
     }
   }
