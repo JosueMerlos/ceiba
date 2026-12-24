@@ -4,6 +4,12 @@ module Identity
   class ResetPassword
     def self.call(...) = new(...).call
 
+    # Whose link it is, without spending it.
+    def self.account_of(token)
+      link = PasswordReset.find_active_by_token(token)
+      link ? link.user.email : raise(ResetLinkInvalid, "El enlace no sirve")
+    end
+
     def initialize(token:, password:)
       @token = token
       @password = password

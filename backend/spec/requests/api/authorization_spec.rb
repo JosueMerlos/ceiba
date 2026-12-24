@@ -20,6 +20,7 @@ RSpec.describe "Autorización obligatoria por defecto (allowlist de skip_authori
       "Api::V1::Identity::SecondFactorEnrollmentsController#create" => "segundo paso del propio ingreso: todavía no hay sesión ni recurso de una organización",
       "Api::V1::Identity::SecondFactorEnrollmentsController#confirm" => "segundo paso del propio ingreso: todavía no hay sesión ni recurso de una organización",
       "Api::V1::Identity::PasswordResetsController#create" => "restablecer la contraseña: la autoriza el token del enlace, no una sesión",
+      "Api::V1::Identity::PasswordResetsController#lookup" => "restablecer la contraseña: la autoriza el token del enlace, no una sesión",
       "Api::V1::Identity::PasswordResetsController#confirm" => "restablecer la contraseña: la autoriza el token del enlace, no una sesión",
       "Api::V1::Identity::SessionsController#create" => "login: aún no hay principal ni recurso de una organización",
       "Api::V1::Identity::SessionsController#show" => "devuelve la propia sesión del principal autenticado",

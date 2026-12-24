@@ -6,6 +6,7 @@ scope path: "auth" do
   delete "sessions", to: "identity/sessions#destroy_all"
   post "password-resets", to: "identity/password_resets#create"
   post "password-resets/confirmation", to: "identity/password_resets#confirm"
+  post "password-resets/lookup", to: "identity/password_resets#lookup"
   post "second-factor", to: "identity/second_factors#create"
   delete "second-factor", to: "identity/second_factors#destroy"
   post "second-factor/enrollment", to: "identity/second_factor_enrollments#create"

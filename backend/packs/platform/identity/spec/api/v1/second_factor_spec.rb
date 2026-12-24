@@ -132,6 +132,30 @@ RSpec.describe "API v1: segundo paso del login y contraseña olvidada" do
     end
   end
 
+  path "/api/v1/auth/password-resets/lookup" do
+    post "Dice para qué cuenta es un enlace" do
+      tags "Autenticación"
+      description "No gasta el enlace."
+      consumes "application/json"
+      produces "application/json", "application/problem+json"
+      parameter name: :body, in: :body, required: true, schema: { type: :object, properties: { token: { type: :string } }, required: %w[token] }
+
+      response "200", "cuenta del enlace" do
+        schema type: :object, properties: { data: { type: :object, properties: { email: { type: :string } }, required: %w[email] } }, required: %w[data]
+        let(:body) { { token: Identity::PasswordReset.issue!(user:).token } }
+
+        run_test!
+      end
+
+      response "422", "enlace inservible (`auth.reset_link_invalid`)" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:body) { { token: "no-existe" } }
+
+        run_test!
+      end
+    end
+  end
+
   path "/api/v1/auth/password-resets/confirmation" do
     post "Fija la contraseña nueva" do
       tags "Autenticación"
