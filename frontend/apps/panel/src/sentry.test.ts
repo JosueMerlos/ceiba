@@ -129,4 +129,20 @@ test("el enlace de restablecer no llega a Sentry: el token va en el fragmento", 
   });
 
   expect(JSON.stringify(event)).not.toMatch(/secreto-123|otro-456/);
+
+  test("oculta una clave de API en el mensaje, la excepción y las migas, y deja su máscara", () => {
+    const key = `cb_live_${"7Kq2M9xDaB".repeat(3)}Z1`;
+    const event = scrubEvent(
+      errorEvent({
+        message: `falló ${key}`,
+        exception: { values: [{ type: "Error", value: `Bearer ${key.replace("live", "test")}` }] },
+        breadcrumbs: [{ category: "console", message: `copiado ${key}` }],
+      }),
+    );
+
+    expect(JSON.stringify(event)).not.toContain("7Kq2M9xDaB");
+    expect(scrubEvent(errorEvent({ message: "cb_live_7Kq2M9xD…" })).message).toBe(
+      "cb_live_7Kq2M9xD…",
+    );
+  });
 });
