@@ -58,9 +58,13 @@ RSpec.describe "Rutas que aceptan una clave de API" do
 
   it "el contrato ofrece la clave en esas mismas operaciones y en ninguna otra" do
     document = YAML.safe_load_file(Rails.root.join("openapi/v1.yaml"))
-    offered = document.fetch("paths").sum { |_path, item| item.values.grep(Hash).count { it["security"]&.include?("bearerAuth" => []) } }
+    offered = document.fetch("paths").flat_map do |path, item|
+      item.select { |_verb, operation| operation.is_a?(Hash) && operation["security"]&.include?("bearerAuth" => []) }
+          .map { |verb, _operation| "#{verb.upcase} #{path.gsub(/\{[^}]+\}/, '{}')}" }
+    end
+    opened = api_routes.select { open_to_keys.include?(it[:id]) }.map { "#{it[:verb]} #{it[:path].gsub(/:\w+/, '{}')}" }
 
-    expect(offered).to eq(open_to_keys.size)
+    expect(offered).to match_array(opened.uniq)
     expect(document.dig("components", "securitySchemes", "bearerAuth")).to include("type" => "http", "scheme" => "bearer")
   end
 

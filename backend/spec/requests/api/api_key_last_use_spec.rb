@@ -1,0 +1,20 @@
+require "rails_helper"
+
+# A GET runs in a READ-ONLY transaction, and the last use of a key is written on it. No transactional fixtures: the real
+# BEGIN is what is observed.
+RSpec.describe "Último uso de una clave en una lectura" do
+  self.use_transactional_tests = false
+
+  let!(:world) { build_access_world }
+  let!(:key) { issue_api_key(world.organization) }
+
+  before { with_tenant(world.organization) { Modules::Enable.call(company: world.company_a, key: "appointments") } }
+  after { purge_organizations([ world.organization ]) }
+
+  it "queda anotado aunque el GET sea de solo lectura" do
+    get "/api/v1/organizations/#{world.organization.id}/companies/#{world.company_a.id}/appointments/services", headers: key.headers
+
+    expect(response).to have_http_status(:ok)
+    expect(with_tenant(world.organization) { Access::ApiKey.find(key.id).last_used_at }).to be_present
+  end
+end
