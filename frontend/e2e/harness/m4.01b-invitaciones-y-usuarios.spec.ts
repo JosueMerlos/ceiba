@@ -63,8 +63,9 @@ for (const [size, viewport] of [
     await activateOwnerFactor(owner);
     await expect(owner).not.toHaveURL(/invitacion/);
 
+    const phone = size === "390";
     await owner.goto("/usuarios");
-    await owner.getByRole("button", { name: "Invitar a alguien" }).click();
+    await owner.getByRole("button", { name: phone ? "Invitar" : "Invitar a alguien" }).click();
     const dialog = owner.getByRole("dialog");
     const email = `admin-${stamp}@e2e.test`;
     await dialog.getByLabel("Nombre").fill("Administradora E2E");
@@ -74,8 +75,18 @@ for (const [size, viewport] of [
     await capture(owner, testInfo, `${size}-8-invitar`);
     await dialog.getByRole("button", { name: "Enviar invitación" }).click();
     await expect(dialog).toBeHidden();
-    await expect(owner.getByRole("row", { name: new RegExp(email) })).toBeVisible();
+    // A phone lists people by name; the address is read in the sheet.
+    if (phone) await owner.getByRole("tab", { name: "Invitaciones (1)" }).click();
+    const pending = phone
+      ? owner.getByRole("button", { name: /Administradora E2E/ })
+      : owner.getByRole("row", { name: new RegExp(email) });
+    await expect(pending).toBeVisible();
     await capture(owner, testInfo, `${size}-9-equipo-con-pendiente`);
+    if (phone) {
+      await pending.click();
+      await capture(owner, testInfo, `${size}-9b-hoja-invitacion`);
+      await owner.keyboard.press("Escape");
+    }
 
     const admin = await open();
     await admin.goto(await invitationPath(page, email));
@@ -83,9 +94,15 @@ for (const [size, viewport] of [
     await expect(admin).not.toHaveURL(/invitacion/);
 
     await owner.reload();
+    const openSheet = async () => {
+      if (phone) await owner.getByRole("button", { name: /Administradora E2E/ }).click();
+    };
+    await openSheet();
+    if (phone) await capture(owner, testInfo, `${size}-9c-hoja-persona`);
     await owner.getByRole("button", { name: "Cambiar rol" }).click();
     await capture(owner, testInfo, `${size}-10-cambiar-rol`);
     await owner.keyboard.press("Escape");
+    await openSheet();
     await owner.getByRole("button", { name: "Quitar acceso" }).click();
     await capture(owner, testInfo, `${size}-11-quitar-acceso`);
     await owner.getByRole("alertdialog").getByRole("button", { name: "Cancelar" }).click();
