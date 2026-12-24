@@ -237,3 +237,16 @@ test("el panel normal nunca envía la cabecera de soporte", async () => {
   expect(calls.length).toBeGreaterThan(0);
   expect(calls.filter((call) => call.grant !== null)).toEqual([]);
 });
+
+test("una organización suspendida termina el soporte, sin ofrecer cerrar sesión", async () => {
+  backend();
+  server.use(
+    http.get(`${API}/api/v1/me`, () =>
+      HttpResponse.json(problem(403, "access.organization_suspended"), { status: 403 }),
+    ),
+  );
+  await open();
+
+  await screen.findByRole("alertdialog", { name: "Su acceso de soporte venció" });
+  expect(screen.queryByRole("button", { name: "Cerrar sesión" })).toBeNull();
+});

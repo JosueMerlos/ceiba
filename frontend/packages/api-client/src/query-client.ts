@@ -12,7 +12,7 @@ interface GlobalErrorHandlers {
   /** Which query errors go to the error boundary. By default, the permission and not-found screens. */
   toErrorBoundary?: (error: Error) => boolean;
   /** Sees every failed query and mutation, whatever else happens to it. */
-  onError?(error: unknown): void;
+  onError?(error: unknown, queryKey?: readonly unknown[]): void;
 }
 
 const isSessionExpired = (error: unknown) =>
@@ -41,7 +41,7 @@ export function createQueryClient({
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
-        onError?.(error);
+        onError?.(error, query.queryKey);
         if (isSessionExpired(error)) onUnauthorized(query.queryKey[0] === "session");
       },
     }),
