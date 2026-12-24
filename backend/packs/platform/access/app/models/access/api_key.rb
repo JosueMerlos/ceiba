@@ -16,6 +16,9 @@ module Access
     # SHA-256 and not bcrypt: the token has ample entropy and the key is found by this value.
     def self.digest(token) = OpenSSL::Digest::SHA256.hexdigest(token.to_s)
 
+    # What the audit keeps of a key: never its digest.
+    def audit_summary = { name:, scopes:, prefix: }
+
     private
 
     def scopes_must_be_grantable
