@@ -5,6 +5,9 @@ RSpec.describe Access::ApiKey do
 
   around { |example| with_tenant(organization) { example.run } }
 
+  # A rejected statement aborts its transaction: the savepoint keeps the tenancy one usable.
+  def in_savepoint(&) = ApplicationRecord.transaction(requires_new: true, &)
+
   it "es inválida sin nombre, con más de 60 caracteres o con caracteres de control" do
     names = [ "", "a" * 61, "web\nsite" ]
 
@@ -19,11 +22,11 @@ RSpec.describe Access::ApiKey do
   it "la base rechaza dos claves con la misma huella" do
     create(:api_key, token_digest: "a" * 64)
 
-    expect { create(:api_key, token_digest: "a" * 64) }.to raise_error(ActiveRecord::RecordNotUnique)
+    expect { in_savepoint { create(:api_key, token_digest: "a" * 64) } }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 
   it "la base rechaza una lista de scopes vacía aunque se salte la validación" do
-    expect { build(:api_key, scopes: []).save!(validate: false) }.to raise_error(ActiveRecord::StatementInvalid, /chk_api_keys_scopes/)
+    expect { in_savepoint { build(:api_key, scopes: []).save!(validate: false) } }.to raise_error(ActiveRecord::StatementInvalid, /chk_api_keys_scopes/)
   end
 
   it "active excluye las apagadas y las revocadas, no las que están por apagarse" do
