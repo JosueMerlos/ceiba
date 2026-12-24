@@ -21,16 +21,19 @@ export function TeamDialog({
   title,
   description,
   onClose,
+  busy = false,
   children,
 }: {
   title: string;
   description?: string;
+  /** While a request is in flight: closing would lose its answer. */
+  busy?: boolean;
   onClose(): void;
   children: ReactNode;
 }) {
   const { t } = useTranslation("common");
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent closeLabel={t("close")} className="max-h-[90svh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -77,7 +80,7 @@ export function InviteDialog({ grantable, onClose }: { grantable: Grantable[]; o
   };
 
   return (
-    <TeamDialog title={t("invite")} onClose={onClose}>
+    <TeamDialog title={t("invite")} busy={invite.isPending} onClose={onClose}>
       <form onSubmit={submit} noValidate className="grid gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor={ids.name}>{t("form.name")}</Label>
@@ -146,7 +149,7 @@ export function ChangeRoleDialog({
   };
 
   return (
-    <TeamDialog title={t("changeTitle", { name })} onClose={onClose}>
+    <TeamDialog title={t("changeTitle", { name })} busy={change.isPending} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-4">
         <RoleFields choice={choice} />
         <Failure error={change.error} />

@@ -31,13 +31,15 @@ export function TransferDialog({
   onClose,
 }: TransferDialogProps) {
   const { t } = useTranslation("team");
+  const { transfer } = useTeamMutations();
   return protectedAccount ? (
     <TeamDialog
       title={t("transfer")}
       description={t("transferDialog.description")}
+      busy={transfer.isPending}
       onClose={onClose}
     >
-      <TransferForm members={members} onDone={onClose} />
+      <TransferForm members={members} transfer={transfer} onDone={onClose} />
     </TeamDialog>
   ) : (
     <TeamDialog title={t("twoFactor.title")} description={t("twoFactor.intro")} onClose={onClose}>
@@ -96,10 +98,15 @@ function Activation({ onDone }: { onDone(): void }) {
   );
 }
 
-function TransferForm({ members, onDone }: { members: Member[]; onDone(): void }) {
+interface TransferFormProps {
+  members: Member[];
+  transfer: ReturnType<typeof useTeamMutations>["transfer"];
+  onDone(): void;
+}
+
+function TransferForm({ members, transfer, onDone }: TransferFormProps) {
   const { t } = useTranslation("team");
   const me = useMe();
-  const { transfer } = useTeamMutations();
   const [recipient, setRecipient] = useState("");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");

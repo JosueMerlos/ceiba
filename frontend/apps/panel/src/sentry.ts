@@ -27,6 +27,8 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
   });
   event.breadcrumbs?.forEach((crumb) => {
     crumb.message = scrub(crumb.message);
+    // The raw console arguments travel beside the message.
+    if (crumb.category === "console") delete crumb.data?.arguments;
     for (const key of ["url", "from", "to"]) {
       const value: unknown = crumb.data?.[key];
       if (typeof value === "string") crumb.data![key] = scrub(value);

@@ -293,6 +293,28 @@ function AccessItem({
   );
 }
 
+/** One per row, so that each waits for its own answer and reports it. */
+function ResendButton({ id }: { id: string }) {
+  const { t } = useTranslation(["team", "errors"]);
+  const { resend } = useTeamMutations();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      loading={resend.isPending}
+      onClick={() =>
+        resend.mutate(id, {
+          onSuccess: () => toast.success(t("team:resent")),
+          onError: (error) => toast.error(describeError(error, t)),
+        })
+      }
+    >
+      {t("team:resend")}
+    </Button>
+  );
+}
+
 function Invitations({
   invitations,
   onAction,
@@ -301,7 +323,6 @@ function Invitations({
   onAction(open: Open): void;
 }) {
   const { t } = useTranslation(["team", "errors"]);
-  const { resend } = useTeamMutations();
   return (
     <Table className="min-w-0">
       <TableHeader>
@@ -336,19 +357,7 @@ function Invitations({
               </Badge>
               {invitation.manageable ? (
                 <span className="mt-1 flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      resend.mutate(invitation.id, {
-                        onSuccess: () => toast.success(t("team:resent")),
-                        onError: (error) => toast.error(describeError(error, t)),
-                      })
-                    }
-                  >
-                    {t("team:resend")}
-                  </Button>
+                  <ResendButton id={invitation.id} />
                   <Button
                     type="button"
                     variant="ghost"

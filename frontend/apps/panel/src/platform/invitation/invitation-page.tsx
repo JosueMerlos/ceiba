@@ -1,4 +1,11 @@
-import { describeError, isApiError, useLoginMutation, useLogoutMutation } from "@ceiba/api-client";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  describeError,
+  isApiError,
+  useLoginMutation,
+  useLogoutMutation,
+  queryKeys,
+} from "@ceiba/api-client";
 import { formatDate, translator, useTranslation } from "@ceiba/i18n";
 import { Button, CeibaMark, Checkbox, Input, Label, LoadingState, buttonVariants } from "@ceiba/ui";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
@@ -31,6 +38,7 @@ export function InvitationPage() {
   const enter = useEnterPanel();
   const navigate = useNavigate();
   const accept = useAcceptInvitation(token);
+  const queryClient = useQueryClient();
   // Held here: clearing the cache notifies nobody, so the page itself has to render again to ask anew.
   const logout = useLogoutMutation();
   const [owner, setOwner] = useState(false);
@@ -44,7 +52,10 @@ export function InvitationPage() {
     accept.mutate(body, {
       // The account appeared after the page loaded: ask again, so that it offers to sign in.
       onError: (error) => {
-        if (isApiError(error) && error.code === "invitation.account_exists") void query.refetch();
+        if (!isApiError(error) || error.code !== "invitation.account_exists") return;
+        // The session may be the one that ended: forget it rather than keep offering to join with it.
+        void queryClient.resetQueries({ queryKey: queryKeys.session });
+        void query.refetch();
       },
       onSuccess: (answer) => {
         if (answer.data.status === "totp_required") setOwner(true);

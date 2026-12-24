@@ -41,7 +41,8 @@ export function useTeamMutations() {
   const queryClient = useQueryClient();
   const options = {
     meta: { silent: true },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["team", organization] }),
+    // Also after a refusal: it usually means that what is on screen is no longer so.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["team", organization] }),
   };
   const path = { organization_id: organization };
 
