@@ -1,9 +1,7 @@
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from "react-router";
 import { LoginPage } from "../auth/login-page";
 import { RequireStaffSession } from "../auth/require-staff-session";
-import { OrganizationPage } from "../organizations/organization-page";
 import { OrganizationsPage } from "../organizations/organizations-page";
-import { SupportHistoryPage } from "../organizations/support-history-page";
 import { StaffShell } from "../shell/staff-shell";
 import { NotFoundPage } from "../shell/status-pages";
 
@@ -27,8 +25,19 @@ const routes: RouteObject[] = [
                 .NewOrganizationPage,
             }),
           },
-          { path: "/organizaciones/:id", element: <OrganizationPage /> },
-          { path: "/organizaciones/:id/soporte", element: <SupportHistoryPage /> },
+          {
+            path: "/organizaciones/:id",
+            // With its dialogs, the detail is the heaviest screen: only those who open one download it.
+            lazy: async () => ({
+              Component: (await import("../organizations/organization-page")).OrganizationPage,
+            }),
+          },
+          {
+            path: "/organizaciones/:id/soporte",
+            lazy: async () => ({
+              Component: (await import("../organizations/support-history-page")).SupportHistoryPage,
+            }),
+          },
           { path: "*", element: <NotFoundPage /> },
         ],
       },
