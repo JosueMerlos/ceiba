@@ -5,6 +5,7 @@
 # config/initializers/throttling.rb. Not autoloaded (initializers cannot see app/); Api::Problem is resolved when responding.
 require "digest"
 require "json"
+require_relative "operator_tools"
 
 module RateLimiting
   LOGIN_PATH = %r{\A/api/v1/auth/login(\.\w+)?\z} # with or without a format extension: Rails would accept it too
@@ -24,8 +25,6 @@ module RateLimiting
   # The operator's sign-in, matched on the decoded, slash-squeezed path (see public_slug).
   PLATFORM_LOGIN_PATH = %r{\A/api/v1/platform/auth/login/?\z}i
   PLATFORM_MFA_PATH = %r{\A/api/v1/platform/auth/mfa(?:/enrollment/confirmation)?/?\z}i
-  # Served to operators outside /api: a dashboard left open with an expired session polls them.
-  OPERATOR_TOOL_PATH = %r{\A/(sidekiq|flipper)(/|\z)}
   PROBE_PATHS = %w[/api/health /api/ready].freeze
   # The WhatsApp webhook: Meta posts bursts from a few IPs, so it has its own limit instead of the catch-all, and the
   # nonexistent-route ban (driven by other traffic from a shared IP) must not cut it off. Exact path, as the router has it.
@@ -109,20 +108,20 @@ module RateLimiting
   end
 
   def public_slug(request, pattern)
+    pattern.match(normalized_path(request).to_s)&.captures&.first&.strip&.downcase
+  end
+
+  # The path as the router will resolve it (decoded, slashes squeezed), or nil if it cannot be decoded.
+  def normalized_path(request)
     path = Rack::Utils.unescape_path(request.path).squeeze("/")
-    pattern.match(path)&.captures&.first&.strip&.downcase if path.valid_encoding?
+    path if path.valid_encoding?
   rescue ArgumentError
     nil
   end
 
   # Same normalization as the availability route: `/api//storage/…` reaches the proxy too, so it must be counted with it.
   def storage?(request)
-    return false unless request.get? || request.head?
-
-    path = Rack::Utils.unescape_path(request.path).squeeze("/")
-    path.valid_encoding? && STORAGE_PATH.match?(path)
-  rescue ArgumentError
-    false
+    (request.get? || request.head?) && path_matches?(request, STORAGE_PATH)
   end
 
   def login?(request) = request.post? && LOGIN_PATH.match?(request.path)
@@ -131,12 +130,7 @@ module RateLimiting
 
   def platform_mfa?(request) = request.post? && path_matches?(request, PLATFORM_MFA_PATH)
 
-  def path_matches?(request, pattern)
-    path = Rack::Utils.unescape_path(request.path).squeeze("/")
-    path.valid_encoding? && pattern.match?(path)
-  rescue ArgumentError
-    false
-  end
+  def path_matches?(request, pattern) = pattern.match?(normalized_path(request).to_s)
 
   # Digest of the normalized email (as Identity::User does): the email is never stored in Redis. Only reads small JSON bodies.
   def login_email_digest(request)
@@ -218,9 +212,10 @@ module RateLimiting
 
     ROUTING_ERRORS = [ ActionController::RoutingError, ActionController::UnknownHttpMethod ].freeze
 
+    # A dashboard left open with an expired session keeps polling: those 404s are not probing.
     def operator_tool?(env)
       request = ActionDispatch::Request.new(env)
-      Api::BackofficeHost.matches?(request) && OPERATOR_TOOL_PATH.match?(env["PATH_INFO"])
+      Api::BackofficeHost.matches?(request) && OperatorTools.path?(env["PATH_INFO"])
     end
 
     def routing_failure?(env) = ROUTING_ERRORS.any? { |error| env["action_dispatch.exception"].is_a?(error) }

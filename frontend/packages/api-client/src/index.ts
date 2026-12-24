@@ -22,6 +22,7 @@ export {
   usePlatformSessionQuery,
   useStartEnrollmentMutation,
   useVerifyMfaMutation,
+  type PlatformEnrollment,
 } from "./platform";
 export {
   ApiClientProvider,

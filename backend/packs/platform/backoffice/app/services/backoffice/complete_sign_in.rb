@@ -10,8 +10,7 @@ module Backoffice
       staff = pending.staff
       session = Session.transaction do
         staff.lock!
-        # Another request already spent this pending session.
-        raise ActionController::RoutingError, "No route matches" unless pending.revoke!
+        raise PendingSessionSpent unless pending.revoke!
 
         audit = yield(staff) || raise(MfaCodeInvalid, "Código no válido")
         Audit.record_platform(staff_id: staff.id, **audit)

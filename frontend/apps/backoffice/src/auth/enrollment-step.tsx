@@ -1,4 +1,8 @@
-import { describeError, useConfirmEnrollmentMutation } from "@ceiba/api-client";
+import {
+  describeError,
+  useConfirmEnrollmentMutation,
+  type PlatformEnrollment,
+} from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import { Button, Checkbox, Input, Label, toast } from "@ceiba/ui";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
@@ -6,14 +10,8 @@ import { FormError, StepHeader } from "./auth-frame";
 import { BackupCodeList } from "./backup-code-list";
 import { restartsSignIn } from "./pending-errors";
 
-export interface Enrollment {
-  qr_svg: string;
-  secret_key: string;
-  backup_codes: string[];
-}
-
 interface EnrollmentStepProps {
-  enrollment: Enrollment;
+  enrollment: PlatformEnrollment;
   onRestart(error: unknown): void;
 }
 

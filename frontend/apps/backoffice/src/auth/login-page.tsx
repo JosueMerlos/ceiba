@@ -4,6 +4,7 @@ import {
   usePlatformLoginMutation,
   usePlatformSessionQuery,
   useStartEnrollmentMutation,
+  type PlatformEnrollment,
 } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import { LoadingState } from "@ceiba/ui";
@@ -13,7 +14,7 @@ import { AuthFrame } from "./auth-frame";
 import { BackupCodeStep } from "./backup-code-step";
 import { CodeStep } from "./code-step";
 import { CredentialsStep, type Credentials } from "./credentials-step";
-import { EnrollmentStep, type Enrollment } from "./enrollment-step";
+import { EnrollmentStep } from "./enrollment-step";
 import { restartsSignIn } from "./pending-errors";
 
 // The step lives only here: not in the URL nor in the browser. Reloading starts over, as the pending session is not
@@ -21,7 +22,7 @@ import { restartsSignIn } from "./pending-errors";
 type Step =
   | { name: "credentials"; notice?: string }
   | { name: "verify"; backup: boolean }
-  | { name: "enroll"; enrollment: Enrollment };
+  | { name: "enroll"; enrollment: PlatformEnrollment };
 
 export function LoginPage() {
   const { t } = useTranslation(["backoffice", "errors"]);

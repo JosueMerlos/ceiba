@@ -2,6 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "./api-error";
 import { unwrap } from "./client";
 import { useApiClient } from "./query";
+import type { components } from "./schema";
+
+/** What activating the second factor shows, once. */
+export type PlatformEnrollment = components["schemas"]["PlatformEnrollment"];
 
 // Operator sign-in of the back-office. Separate from the panel's: its own cookie, routes and cache key.
 
@@ -10,12 +14,22 @@ export const platformSessionKey = ["platform-session"] as const;
 // The contract declares X-CSRF-Token as a required parameter; the client middleware replaces it with the real token.
 const CSRF = { header: { "X-CSRF-Token": "" } };
 
-/** Without a session the API answers 404: the caller tells that apart from a failure. */
+/**
+ * `null` = no session (the API answers 404). It is data and not an error, so that a later check that finds the session
+ * gone replaces what was cached.
+ */
 export function usePlatformSessionQuery() {
   const client = useApiClient();
   return useQuery({
     queryKey: platformSessionKey,
-    queryFn: () => unwrap(client.GET("/api/v1/platform/auth/session")),
+    queryFn: async () => {
+      try {
+        return await unwrap(client.GET("/api/v1/platform/auth/session"));
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
     throwOnError: false,
     retryOnMount: false,
   });

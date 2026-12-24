@@ -11,7 +11,7 @@ module Backoffice
         # Profiles are never uploaded to a third party.
         ::Sidekiq::Web.configure { |config| config[:profile_store_url] = nil }
 
-        with_session("/sidekiq", ::Sidekiq::Web)
+        with_session(OperatorTools::SIDEKIQ, ::Sidekiq::Web)
       end
 
       def flipper
@@ -23,7 +23,7 @@ module Backoffice
           config.version_check_enabled = false
         end
 
-        with_session("/flipper", without_cloud_upload(::Flipper::UI.app(::Flipper)))
+        with_session(OperatorTools::FLIPPER, without_cloud_upload(::Flipper::UI.app(::Flipper)))
       end
 
       private

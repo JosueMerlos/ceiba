@@ -1,3 +1,5 @@
+require_relative "operator_tools"
+
 # Security headers on EVERY API response.
 #
 # A middleware rather than `config.action_dispatch.default_headers` because that only covers controller responses: those
@@ -25,7 +27,6 @@ class SecurityHeaders
     "Content-Security-Policy" => "frame-ancestors 'none'",
     "Permissions-Policy" => "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
   }.freeze
-  TOOL_PATHS = %r{\A/(sidekiq|flipper)(/|\z)}
   HSTS = "max-age=63072000; includeSubDomains; preload".freeze
 
   def initialize(app, hsts: false)
@@ -35,7 +36,7 @@ class SecurityHeaders
 
   def call(env)
     # Read before the call: a mounted app rewrites PATH_INFO.
-    tool = TOOL_PATHS.match?(env["PATH_INFO"])
+    tool = OperatorTools.path?(env["PATH_INFO"])
     status, headers, body = @app.call(env)
     own_policy = tool && take_policy(headers)
     @headers.each { |name, value| headers[name] = value }

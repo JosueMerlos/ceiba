@@ -2,7 +2,8 @@ module Backoffice
   # Authentication of the operator's controllers. Deny by default: every action requires a FULL session (password and
   # second factor) and answers the uniform 404 to anything else, so the surface is invisible to non-staff.
   #
-  # The auth/* endpoints declare what they require, and only they answer 403 to a foreign origin or a bad CSRF token:
+  # The auth/* endpoints declare what they require (:none, :pending or :full), and only they answer 403 instead of 404 to
+  # a foreign origin or a bad CSRF token:
   #
   #   platform_auth_endpoint!(only: :create, session: :none)     # login
   #   platform_auth_endpoint!(only: :create, session: :pending)  # second factor
@@ -23,10 +24,13 @@ module Backoffice
       before_action :verify_platform_origin
       before_action :authenticate_staff
       before_action :verify_platform_csrf
+
+      # To the client, a spent pending session is the same as none.
+      rescue_from PendingSessionSpent, with: :render_spent_session
     end
 
     class_methods do
-      # The only opt-out, and the route spec keeps the exact list of actions that declare :none or :pending.
+      # The only way to relax the session, and the route spec keeps the exact list of actions that declare :none or :pending.
       def platform_auth_endpoint!(only:, session:)
         raise ArgumentError, "session: debe ser uno de #{SESSION_KINDS.join(', ')}" unless SESSION_KINDS.include?(session)
 
@@ -71,6 +75,10 @@ module Backoffice
       not_found!
     end
 
-    def not_found! = raise(ActionController::RoutingError, "No route matches")
+    def not_found! = raise(uniform_not_found)
+
+    def render_spent_session(_error) = render_problem(uniform_not_found)
+
+    def uniform_not_found = ActionController::RoutingError.new("No route matches")
   end
 end

@@ -3,8 +3,8 @@ Rails.application.routes.draw do
   # or the route does not exist.
   constraints(Api::BackofficeHost) do
     constraints(Backoffice::StaffConstraint) do
-      mount Backoffice::Console.sidekiq => "/sidekiq", as: :backoffice_sidekiq
-      mount Backoffice::Console.flipper => "/flipper", as: :backoffice_flipper
+      mount Backoffice::Console.sidekiq => OperatorTools::SIDEKIQ, as: :backoffice_sidekiq
+      mount Backoffice::Console.flipper => OperatorTools::FLIPPER, as: :backoffice_flipper
     end
   end
 

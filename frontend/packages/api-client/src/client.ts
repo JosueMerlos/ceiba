@@ -13,26 +13,31 @@ export interface ApiClientOptions {
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const SESSION_PATHS = new Set([
-  "/api/v1/auth/login",
-  "/api/v1/auth/session",
-  "/api/v1/platform/auth/login",
-  "/api/v1/platform/auth/mfa",
-  "/api/v1/platform/auth/mfa/enrollment/confirmation",
-  "/api/v1/platform/auth/session",
-]);
-const SESSION_END_PATHS = new Set([
-  "/api/v1/auth/logout",
-  "/api/v1/auth/sessions",
-  "/api/v1/platform/auth/logout",
-]);
-// A rejected password is not an expired session.
-const LOGIN_PATHS = new Set(["/api/v1/auth/login", "/api/v1/platform/auth/login"]);
-// The operator API answers 404, not 401, when there is no session: these two can only mean that.
-const PLATFORM_SESSION_PATHS = new Set([
-  "/api/v1/platform/auth/session",
-  "/api/v1/platform/auth/logout",
-]);
+// Each surface has its own sign-in routes; a new step is added to its list.
+const PANEL = {
+  issuesToken: ["/api/v1/auth/login", "/api/v1/auth/session"],
+  endsSession: ["/api/v1/auth/logout", "/api/v1/auth/sessions"],
+  // A rejected password is not an expired session.
+  login: "/api/v1/auth/login",
+  goneOn404: [] as string[],
+};
+const PLATFORM = {
+  issuesToken: [
+    "/api/v1/platform/auth/login",
+    "/api/v1/platform/auth/mfa",
+    "/api/v1/platform/auth/mfa/enrollment/confirmation",
+    "/api/v1/platform/auth/session",
+  ],
+  endsSession: ["/api/v1/platform/auth/logout"],
+  login: "/api/v1/platform/auth/login",
+  // The operator API answers 404, not 401, when there is no session: these two can only mean that.
+  goneOn404: ["/api/v1/platform/auth/session", "/api/v1/platform/auth/logout"],
+};
+const SURFACES = [PANEL, PLATFORM];
+const SESSION_PATHS = new Set(SURFACES.flatMap((surface) => surface.issuesToken));
+const SESSION_END_PATHS = new Set(SURFACES.flatMap((surface) => surface.endsSession));
+const LOGIN_PATHS = new Set(SURFACES.map((surface) => surface.login));
+const SESSION_GONE_PATHS = new Set(SURFACES.flatMap((surface) => surface.goneOn404));
 
 /**
  * CSRF middleware: adds `X-CSRF-Token` to every mutation, captures the token that each sign-in step and
@@ -57,7 +62,7 @@ function csrfMiddleware(csrf: CsrfStore): Middleware {
       } else if (
         (response.ok && isSessionEnd) ||
         (response.status === 401 && !LOGIN_PATHS.has(schemaPath)) ||
-        (response.status === 404 && PLATFORM_SESSION_PATHS.has(schemaPath))
+        (response.status === 404 && SESSION_GONE_PATHS.has(schemaPath))
       ) {
         csrf.clear();
       }

@@ -3,6 +3,7 @@ import {
   createCsrfStore,
   createQueryClient,
   describeError,
+  platformSessionKey,
 } from "@ceiba/api-client";
 import { createI18n, type CreateI18nOptions } from "@ceiba/i18n";
 import { backoffice } from "@ceiba/i18n/locales/backoffice";
@@ -30,10 +31,13 @@ export async function createApp({
   const i18n = await createI18n({ onMissingKey, bundled: { backoffice } });
   const apiClient = createApiClient({ baseUrl: apiBaseUrl, csrf: createCsrfStore() });
   const router = createAppRouter(history);
-  const queryClient = createQueryClient({
+  const queryClient: ReturnType<typeof createQueryClient> = createQueryClient({
     retry,
     // Operator routes answer 404, not 401, without a session: this only covers a proxy or future route that does.
-    onUnauthorized: () => void router.navigate("/login", { replace: true }),
+    onUnauthorized: () => {
+      queryClient.setQueryData(platformSessionKey, null);
+      void router.navigate("/login", { replace: true });
+    },
     notify: (error) => toast.error(describeError(error, i18n.t)),
   });
   return { i18n, apiClient, queryClient, router };

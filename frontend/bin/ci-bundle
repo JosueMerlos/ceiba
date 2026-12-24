@@ -4,7 +4,7 @@
 # repeat them). Runs from frontend/.
 #   booking 150 KiB (mobile on 3G; raising it is a deliberate decision)
 #   panel   220 KiB (measured 198.5 KiB + ~10 % margin; the panel is not mobile-first)
-#   backoffice 220 KiB (provisional, until measured with its screens)
+#   backoffice 210 KiB (measured 189 KiB + ~10 % margin; desktop first)
 # Measures JS only (CSS and fonts do not count here).
 set -euo pipefail
 cd "$(dirname "$0")/.."
