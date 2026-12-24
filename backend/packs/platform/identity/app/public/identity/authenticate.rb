@@ -28,10 +28,27 @@ module Identity
       user = User.authenticate_by(email: @email, password: @password)
       reject_credentials! unless user
 
-      OpenSession.call(user:, ip: @ip, user_agent: @user_agent, previous_token: @previous_token, now: @now)
+      User.transaction do
+        verified_digest = user.password_digest
+        # The password may have been changed while bcrypt was running: a session must never outlive that change.
+        reject_credentials! unless user.lock!.password_digest == verified_digest
+
+        open(user)
+      end
     end
 
     private
+
+    def open(user)
+      attributes = { user:, ip: @ip, user_agent: @user_agent, previous_token: @previous_token, now: @now }
+      second_factor_due?(user) ? StartSecondStep.call(**attributes) : OpenSession.call(**attributes)
+    end
+
+    def second_factor_due?(user)
+      return false unless Rails.configuration.x.auth.second_factor_at_login
+
+      UserTwoFactor.enabled?(user.id) || SecondFactorRequirement.required?(user.id)
+    end
 
     # Audits the attempt and rejects it. The account is ALWAYS looked up (whether it exists or not) so both failures do
     # the same work. An HMAC pseudonym of the email is stored (Audit.pseudonymize; never the email or password): it

@@ -11,6 +11,10 @@ Rails.application.config.middleware.use ApiRequestGuard
 # HTTPS only: production and staging (RAILS_ENV=production); development and test are served over HTTP.
 Rails.application.config.x.auth.secure_cookies = Rails.env.production?
 
+# Whether a panel sign-in stops at the second factor for whoever has or must have one. Off until the panel can ask for
+# the code.
+Rails.application.config.x.auth.second_factor_at_login = false
+
 # Active Storage mounts its own routes (direct uploads) that bypass Api::BaseController, so they would be open without a
 # session. Nothing uses files yet: draw the routes, with authentication, once something needs them.
 Rails.application.config.active_storage.draw_routes = false

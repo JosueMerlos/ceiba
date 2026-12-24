@@ -17,6 +17,8 @@ module Api
           result = ::Identity::Authenticate.call(
             email:, password:, ip: request.remote_ip, user_agent: request.user_agent, previous_token: cookies[::Api::SessionCookie.name]
           )
+          return render_pending(result) if result.is_a?(::Identity::StartSecondStep::Result)
+
           ::Api::SessionCookie.write(cookies, result.token, expires_at: result.current_session.expires_at)
           render_session(result.current_session)
         end
@@ -36,6 +38,14 @@ module Api
         end
 
         private
+
+        # 202: the password is right, but there is no session until the second factor is done.
+        def render_pending(result)
+          pending = result.pending_session
+          ::Api::SessionCookie.write(cookies, result.token, expires_at: pending.expires_at)
+          response.set_header("Cache-Control", "no-store")
+          render status: :accepted, json: { data: { step: pending.step, csrf_token: pending.csrf_token, expires_at: pending.expires_at.utc.iso8601 } }
+        end
 
         def render_session(current_session)
           render json: { data: ::Identity::AuthSessionSerializer.new(current_session).serializable_hash }

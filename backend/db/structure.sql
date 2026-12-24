@@ -649,6 +649,23 @@ CREATE TABLE public.outbox_events (
 
 
 --
+-- Name: pending_sign_ins; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pending_sign_ins (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    user_id uuid NOT NULL,
+    token_digest character varying NOT NULL,
+    ip inet,
+    user_agent character varying,
+    expires_at timestamp(6) without time zone NOT NULL,
+    consumed_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: permissions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1361,6 +1378,14 @@ ALTER TABLE ONLY public.organizations
 
 ALTER TABLE ONLY public.outbox_events
     ADD CONSTRAINT outbox_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: pending_sign_ins pending_sign_ins_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pending_sign_ins
+    ADD CONSTRAINT pending_sign_ins_pkey PRIMARY KEY (id);
 
 
 --
@@ -2326,6 +2351,20 @@ CREATE INDEX index_memberships_on_user_id ON public.memberships USING btree (use
 
 
 --
+-- Name: index_pending_sign_ins_on_token_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_pending_sign_ins_on_token_digest ON public.pending_sign_ins USING btree (token_digest);
+
+
+--
+-- Name: index_pending_sign_ins_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pending_sign_ins_on_user_id ON public.pending_sign_ins USING btree (user_id);
+
+
+--
 -- Name: index_permissions_on_module_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3059,6 +3098,14 @@ ALTER TABLE ONLY public.professional_branch_assignments
 
 
 --
+-- Name: pending_sign_ins fk_pending_sign_ins_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pending_sign_ins
+    ADD CONSTRAINT fk_pending_sign_ins_user FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: processed_events fk_processed_events_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3644,6 +3691,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224120000'),
 ('20261224080600'),
 ('20261224075900'),
 ('20261224075319'),

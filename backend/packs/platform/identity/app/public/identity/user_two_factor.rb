@@ -53,6 +53,13 @@ module Identity
       with_credential(user_id) { |credential| credential.enabled_at ? consume(credential, code) : false }
     end
 
+    # A backup code, spent as it is accepted. Only for an enrollment that is on.
+    def redeem_backup_code(user_id:, code:)
+      return false unless enabled?(user_id)
+
+      UserBackupCode.where(user_id:, code_digest: BackupCodes.digest(code), used_at: nil).update_all(used_at: Time.current) == 1
+    end
+
     def with_credential(user_id)
       UserTotpCredential.transaction do
         credential = UserTotpCredential.lock.find_by(user_id:)
