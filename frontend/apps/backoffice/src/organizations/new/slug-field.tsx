@@ -6,7 +6,7 @@ import { Field } from "./field";
 
 const DELAY = 300;
 
-/** The availability of the slug as typed: `null` until the server has answered about exactly that one. */
+/** The server's answer about exactly the slug as typed, or why there is none yet. */
 export function useSlugCheck(slug: string) {
   const [settled, setSettled] = useState(slug);
   useEffect(() => {
@@ -14,7 +14,10 @@ export function useSlugCheck(slug: string) {
     return () => clearTimeout(timer);
   }, [slug]);
   const query = useSlugAvailabilityQuery(settled);
-  return settled === slug && slug ? (query.data?.data ?? null) : null;
+  const current = settled === slug;
+  const answer = current && slug ? (query.data?.data ?? null) : null;
+  const failed = current && query.isError;
+  return { answer, failed, checking: !!slug && !answer && !failed };
 }
 
 export function SlugField({
@@ -29,12 +32,13 @@ export function SlugField({
   check: ReturnType<typeof useSlugCheck>;
 }) {
   const { t } = useTranslation("backoffice");
+  const { answer } = check;
   const problem =
-    check && !check.available
+    answer && !answer.available
       ? t(
-          check.reason === "taken"
+          answer.reason === "taken"
             ? "signUp.slugTaken"
-            : check.reason === "reserved"
+            : answer.reason === "reserved"
               ? "signUp.slugReserved"
               : "signUp.slugInvalid",
         )
@@ -52,15 +56,25 @@ export function SlugField({
       error={problem ?? error}
       onChange={(event) => onChange(event.target.value.toLowerCase().replace(/\s+/g, "-"))}
     >
-      {check?.available ? (
+      {check.checking ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("signUp.slugChecking")}
+        </p>
+      ) : null}
+      {check.failed ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("signUp.slugUnchecked")}
+        </p>
+      ) : null}
+      {answer?.available ? (
         <p role="status" className="text-sm text-primary">
           {t("signUp.slugAvailable")}
         </p>
       ) : null}
-      {check?.suggestions.length ? (
+      {answer?.suggestions.length ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">
           {t("signUp.free")}
-          {check.suggestions.map((suggestion) => (
+          {answer.suggestions.map((suggestion) => (
             <Button
               key={suggestion}
               type="button"

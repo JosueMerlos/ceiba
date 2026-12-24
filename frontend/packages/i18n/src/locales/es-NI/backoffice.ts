@@ -198,6 +198,8 @@ export const backoffice = {
     slugHelp:
       "Es el enlace que el negocio comparte en Instagram y WhatsApp. Cambiarlo después rompe los enlaces ya compartidos.",
     slugAvailable: "Disponible",
+    slugChecking: "Comprobando el enlace…",
+    slugUnchecked: "No se pudo comprobar el enlace. Puede continuar: se revisa al crear.",
     slugTaken: "Ese enlace ya lo usa otra empresa. Elija otro.",
     slugInvalid: "Use letras minúsculas, números y guiones, entre 3 y 40.",
     slugReserved: "Ese enlace está reservado. Elija otro.",
