@@ -60,10 +60,13 @@ function SignUp({ onAnother }: { onAnother(): void }) {
   const branchNameProps = typed("branchName");
   const addressProps = typed("address");
   const phoneProps = typed("phone");
+  const ownerNameProps = typed("ownerName");
+  const ownerEmailProps = typed("ownerEmail");
   const review = [
     ["organization", draft.name],
     ["company", `${draft.companyName}, ceiba.app/c/${draft.slug}`],
     ["branch", `${draft.branchName}, ${draft.time_zone}`],
+    ["owner", `${draft.ownerName}, ${draft.ownerEmail}`],
   ] as const;
 
   const goTo = (target: Step) => {
@@ -257,6 +260,18 @@ function SignUp({ onAnother }: { onAnother(): void }) {
                 options={TIME_ZONES.map((value) => ({ value, label: value }))}
               />
               <p className="text-sm text-muted-foreground">{t("backoffice:signUp.branchNote")}</p>
+            </>
+          ) : null}
+
+          {step === "owner" ? (
+            <>
+              <Field label={t("backoffice:signUp.ownerName")} {...ownerNameProps} />
+              <Field
+                label={t("backoffice:signUp.ownerEmail")}
+                help={t("backoffice:signUp.ownerEmailHelp")}
+                type="email"
+                {...ownerEmailProps}
+              />
             </>
           ) : null}
 

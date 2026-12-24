@@ -44,7 +44,11 @@ export function OrganizationsPage() {
     if (q !== written) setText(q);
     setWritten(null);
   }
-  const list = usePlatformOrganizationsQuery({ q, status: FILTERS[estado] });
+  const list = usePlatformOrganizationsQuery({
+    q,
+    status: FILTERS[estado],
+    unacceptedOwner: estado === "sin-aceptar",
+  });
 
   const update = (name: string, value: string) => {
     if (name === "q") setWritten(value);
@@ -99,6 +103,9 @@ export function OrganizationsPage() {
           <ToggleGroupItem value="suspendidas">
             {t("backoffice:organizations.suspendedFilter")}
           </ToggleGroupItem>
+          <ToggleGroupItem value="sin-aceptar">
+            {t("backoffice:organizations.unacceptedFilter")}
+          </ToggleGroupItem>
         </ToggleGroup>
       </div>
 
@@ -143,7 +150,12 @@ export function OrganizationsPage() {
                   <TableCell>{organization.companies_count}</TableCell>
                   <TableCell>{organization.branches_count}</TableCell>
                   <TableCell>
-                    {organization.owner?.full_name ?? t("backoffice:organizations.noOwner")}
+                    {organization.owner?.full_name ??
+                      (organization.owner_invitation
+                        ? t(
+                            `backoffice:organizations.invitation.${organization.owner_invitation.status}`,
+                          )
+                        : t("backoffice:organizations.noOwner"))}
                   </TableCell>
                   <TableCell>
                     <StatusChip status={organization.status} />

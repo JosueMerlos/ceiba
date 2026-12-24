@@ -149,9 +149,7 @@ describe("el dueño invitado", () => {
     expect(screen.getByText("Invitación vencida")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Reenviar invitación" }));
 
-    await waitFor(() =>
-      expect(backend.of("POST", "/owner_invitation/resend")).toHaveLength(1),
-    );
+    await waitFor(() => expect(backend.of("POST", "/owner_invitation/resend")).toHaveLength(1));
   });
 
   test("revocar avisa que la siguiente solo sale por consola antes de hacerlo", async () => {

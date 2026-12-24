@@ -19,28 +19,37 @@ export type OrganizationStatus = "active" | "suspended";
 const organizations = ["platform", "organizations"] as const;
 export const platformOrganizationKeys = {
   all: organizations,
-  list: (q: string, status: OrganizationStatus | undefined) =>
-    [...organizations, "list", q, status ?? "all"] as const,
+  list: (q: string, status: OrganizationStatus | undefined, unacceptedOwner: boolean) =>
+    [...organizations, "list", q, status ?? "all", unacceptedOwner] as const,
   detail: (id: string) => [...organizations, "detail", id] as const,
 };
 
 export function usePlatformOrganizationsQuery({
   q,
   status,
+  unacceptedOwner = false,
 }: {
   q: string;
   status?: OrganizationStatus;
+  unacceptedOwner?: boolean;
 }) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   return useInfiniteQuery({
-    queryKey: platformOrganizationKeys.list(q, status),
+    queryKey: platformOrganizationKeys.list(q, status, unacceptedOwner),
     queryFn: ({ pageParam }) =>
       platformCall(
         queryClient,
         unwrap(
           client.GET("/api/v1/platform/organizations", {
-            params: { query: { q: q || undefined, status, after: pageParam || undefined } },
+            params: {
+              query: {
+                q: q || undefined,
+                status,
+                owner_invitation: unacceptedOwner ? "unaccepted" : undefined,
+                after: pageParam || undefined,
+              },
+            },
           }),
         ),
       ),
@@ -166,5 +175,41 @@ export function useReactivateMutation(organizationId: string) {
         ),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: organizations }),
+  });
+}
+
+export function useResendOwnerInvitationMutation(organizationId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      platformCall(
+        queryClient,
+        unwrap(
+          client.POST("/api/v1/platform/organizations/{organization_id}/owner_invitation/resend", {
+            params: { header: CSRF, path: { organization_id: organizationId } },
+          }),
+        ),
+      ),
+    meta: { silent: true },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: organizations }),
+  });
+}
+
+export function useRevokeOwnerInvitationMutation(organizationId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      platformCall(
+        queryClient,
+        unwrap(
+          client.DELETE("/api/v1/platform/organizations/{organization_id}/owner_invitation", {
+            params: { header: CSRF, path: { organization_id: organizationId } },
+          }),
+        ),
+      ),
+    meta: { silent: true },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: organizations }),
   });
 }
