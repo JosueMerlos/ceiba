@@ -36,6 +36,8 @@ El panel y la reserva se sirven desde **un solo origen**, `http://localhost:8080
 
 El operador de desarrollo entra con `operador@plataforma.ceiba.test` / `ceiba-demo-2026` y el código de este secreto TOTP (agrégalo a tu app de autenticación): `CEIBADEMOSTAFFTOTP234567CEIBADEM`. Lo crea `db:seed`, nunca en producción. Si ya tenías el entorno, reconstruye la imagen del frontend (`make up`).
 
+Los dueños de demo (`rosa@barberia-guegu.ceiba.test`, `luis@salud-estilo.ceiba.test`, `ana@multi-org.ceiba.test`) tienen el segundo factor activo con el secreto `CEIBADEMOOWNERTOTP234567CEIBADEM`: agrégalo a tu app de autenticación para probar acciones que piden un código, como transferir la propiedad. Tampoco se crea en producción.
+
 | Qué | URL |
 | --- | --- |
 | Panel (staff) | <http://localhost:8080/> |
