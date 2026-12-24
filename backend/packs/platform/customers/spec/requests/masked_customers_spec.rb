@@ -80,6 +80,8 @@ RSpec.describe "Clientes enmascarados en soporte" do
       "403 /api/v1/organizations/:organization_id/companies/:company_id/branding" => "la marca exige permiso de edición",
       "403 #{appointments}/branches/:branch_id/appointments/:appointment_id" => "el detalle lleva las notas: exige editar la cita",
       "403 #{appointments}/branches/:branch_id/availability" => "consultar huecos exige crear citas",
+      "403 #{appointments}/summary" => "el resumen lleva ingresos: exige contar citas, que soporte no puede",
+      "403 #{appointments}/branches/:branch_id/summary" => "el resumen lleva ingresos: exige contar citas, que soporte no puede",
       "404 #{appointments}/branches/:branch_id/professionals/:professional_id/schedule" => "profesional sin asignar a la sucursal",
       "404 #{appointments}/branches/:branch_id/professionals/:professional_id/time_offs" => "profesional sin asignar a la sucursal",
       "404 #{appointments}/branches/:branch_id/resources/:resource_id" => "sin recurso sembrado",
