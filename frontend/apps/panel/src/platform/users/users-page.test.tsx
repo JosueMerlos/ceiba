@@ -1,3 +1,4 @@
+import { phoneScreen } from "../../test/screen-size";
 import { screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -236,36 +237,6 @@ describe("usuarios y roles", () => {
     expect(within(dialog).queryByLabelText(/nombre de la organización/i)).toBeNull();
   });
 
-  // jsdom applies no stylesheet: what a phone shows is the badge in the cell that is never folded away.
-  it("el estado de una invitación también está en la celda visible del teléfono", async () => {
-    backend(PERMISSIONS, {
-      data: {
-        ...team.data,
-        invitations: [
-          {
-            id: "i-1",
-            full_name: "Nueva Persona",
-            email: "nueva@ceiba.test",
-            role_key: "receptionist",
-            scope_level: "branch",
-            company_id: null,
-            branch_id: null,
-            company_name: null,
-            branch_name: "Sucursal Centro",
-            status: "expired",
-            expires_at: "2026-12-20T12:00:00Z",
-            manageable: true,
-          },
-        ],
-      },
-    });
-    await renderApp({ route: "/usuarios" });
-
-    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
-
-    expect(within(within(row).getAllByRole("cell")[1]!).getByText("Vencida")).toBeTruthy();
-  });
-
   const refused = () =>
     HttpResponse.json(problem(409, "invitation.busy", "Se está enviando"), { status: 409 });
 
@@ -323,5 +294,67 @@ describe("usuarios y roles", () => {
     await user.click(within(dialog).getByRole("button", { name: "Transferir" }));
 
     expect(await screen.findByText("La propiedad se transfirió")).toBeTruthy();
+  });
+});
+
+describe("«Usuarios y roles» en el teléfono", () => {
+  const invitation = {
+    id: "i-1",
+    full_name: "Nueva Persona",
+    email: "nueva@ceiba.test",
+    role_key: "receptionist",
+    scope_level: "branch",
+    company_id: null,
+    branch_id: null,
+    company_name: null,
+    branch_name: "Sucursal Centro",
+    status: "expired",
+    expires_at: "2026-12-20T12:00:00Z",
+    manageable: true,
+  };
+
+  const open = async () => {
+    phoneScreen();
+    backend(PERMISSIONS, { data: { ...team.data, invitations: [invitation] } });
+    return renderApp({ route: "/usuarios" });
+  };
+
+  it("lista a las personas sin tabla y abre en una hoja lo que se puede hacer con cada una", async () => {
+    const { user } = await open();
+
+    const person = await screen.findByRole("button", { name: /Rafa Recepción/ });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Quitar acceso" })).toBeNull();
+    await user.click(person);
+
+    const sheet = await screen.findByRole("dialog", { name: "Rafa Recepción" });
+    expect(within(sheet).getByText("Segundo paso")).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: "Cambiar rol" })).toBeTruthy();
+    await user.click(within(sheet).getByRole("button", { name: "Quitar acceso" }));
+
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Rafa Recepción" })).toBeNull();
+  });
+
+  it("invitar es el botón flotante", async () => {
+    const { user } = await open();
+
+    await user.click(await screen.findByRole("button", { name: "Invitar" }));
+
+    expect(await screen.findByRole("dialog", { name: "Invitar a alguien" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Invitar a alguien" })).toBeNull();
+  });
+
+  it("las invitaciones van en su pestaña, con su estado y su hoja", async () => {
+    const { user } = await open();
+
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones (1)" }));
+    const row = await screen.findByRole("button", { name: /Nueva Persona/ });
+    expect(within(row).getByText("Vencida")).toBeTruthy();
+    await user.click(row);
+
+    const sheet = await screen.findByRole("dialog", { name: "Nueva Persona" });
+    expect(within(sheet).getByRole("button", { name: "Reenviar" })).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: "Revocar" })).toBeTruthy();
   });
 });
