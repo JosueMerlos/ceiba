@@ -19,7 +19,8 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     Rack::Attack.enabled = false
   end
 
-  def login(email: "ana@ceiba.test", from: ip)
+  # A new address each time, so only the limit per origin can answer.
+  def login(email: "persona#{@logins = @logins.to_i + 1}@ceiba.test", from: ip)
     post "/api/v1/auth/login", params: { email:, password: "incorrecta" }, headers: { "REMOTE_ADDR" => from }, as: :json
   end
 
@@ -30,24 +31,24 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     expect(response.parsed_body).to include("status" => 429, "code" => code, "request_id" => response.headers["X-Request-Id"])
   end
 
-  describe "regla 2: login por IP (5 / 15 min)" do
-    it "criterio 2: el 6º intento desde una IP responde 429 con Retry-After y RateLimit-*" do
-      5.times do
+  describe "regla 2: login por IP (30 / 15 min)" do
+    it "criterio 2: el 31º intento desde una IP responde 429 con Retry-After y RateLimit-*" do
+      30.times do
         login
         expect(response).to have_http_status(:unauthorized)
       end
 
       login
 
-      expect_rate_limited(retry_after: 899, limit: 5)
+      expect_rate_limited(retry_after: 899, limit: 30)
     end
 
     it "la ruta con extensión de formato (/login.json) no esquiva la regla: cuenta igual" do
-      5.times { login }
+      30.times { login }
 
       post "/api/v1/auth/login.json", params: { email: "ana@ceiba.test", password: "x" }, headers: { "REMOTE_ADDR" => ip }, as: :json
 
-      expect_rate_limited(retry_after: 899, limit: 5)
+      expect_rate_limited(retry_after: 899, limit: 30)
     end
 
     it "las rutas de la API no admiten extensión de formato (/login.json no existe)" do
@@ -59,31 +60,31 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     end
 
     it "IPv6: las direcciones de un mismo /64 comparten límite (un cliente controla todo su /64)" do
-      5.times { |n| login(from: "2001:db8:1:2::#{n + 1}") }
+      30.times { |n| login(from: "2001:db8:1:2::#{n + 1}") }
 
       login(from: "2001:db8:1:2:aaaa:bbbb:cccc:dddd")
 
-      expect_rate_limited(retry_after: 899, limit: 5)
+      expect_rate_limited(retry_after: 899, limit: 30)
     end
 
     it "IPv6: otro /64 no se ve afectado" do
-      6.times { |n| login(from: "2001:db8:1:2::#{n + 1}") }
+      31.times { |n| login(from: "2001:db8:1:2::#{n + 1}") }
 
-      login(email: "otra@ceiba.test", from: "2001:db8:1:3::1")
+      login(from: "2001:db8:1:3::1")
 
       expect(response).to have_http_status(:unauthorized)
     end
 
     it "otra IP no se ve afectada" do
-      6.times { login }
+      31.times { login }
 
-      login(email: "otra@ceiba.test", from: "203.0.113.11")
+      login(from: "203.0.113.11")
 
       expect(response).to have_http_status(:unauthorized)
     end
 
     it "la ventana siguiente vuelve a permitir intentos" do
-      6.times { login }
+      31.times { login }
       travel_to(now + 15.minutes)
       login
 
@@ -91,7 +92,7 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     end
 
     it "el 429 también lleva las cabeceras de seguridad" do
-      6.times { login }
+      31.times { login }
 
       expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
     end
@@ -538,6 +539,63 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     expect(response).to have_http_status(:unauthorized)
   end
 
+  describe "regla 4: pedir restablecer la contraseña por IP (10 / 1 h)" do
+    def ask(from: ip, path: "/api/v1/auth/password-resets")
+      post path, params: { email: "ana@ceiba.test" }, headers: { "REMOTE_ADDR" => from }, as: :json
+    end
+
+    it "la undécima petición desde una IP responde 429, también en la confirmación", :aggregate_failures do
+      10.times { ask }
+      expect(response).to have_http_status(:accepted)
+
+      post "/api/v1/auth/password-resets/confirmation", params: { token: "x", password: "y" }, headers: { "REMOTE_ADDR" => ip }, as: :json
+
+      expect_rate_limited(retry_after: 3599, limit: 10)
+    end
+
+    it "una variante de la ruta no abre otro contador" do
+      10.times { ask }
+
+      ask(path: "/api/v1//auth/password-resets")
+
+      expect_rate_limited(retry_after: 3599, limit: 10)
+    end
+
+    it "un cuerpo relleno de más de 4 KB responde 413 sin leerse" do
+      post "/api/v1/auth/password-resets", params: { email: "ana@ceiba.test", pad: "x" * 5000 }, headers: { "REMOTE_ADDR" => ip }, as: :json
+
+      expect(response).to have_http_status(:content_too_large)
+    end
+  end
+
+  describe "regla 9: agentes vacíos o de escáneres" do
+    def visit_with(agent, path = "/api/v1/auth/session")
+      get path, headers: { "REMOTE_ADDR" => ip, "User-Agent" => agent }
+    end
+
+    [ "", "sqlmap/1.8#stable", "Mozilla/5.00 (Nikto/2.5.0)" ].each do |agent|
+      it "bloquea #{agent.inspect}" do
+        visit_with(agent)
+
+        expect([ response.status, response.parsed_body["code"] ]).to eq([ 403, "request.blocked" ])
+      end
+    end
+
+    it "deja pasar las sondas y el webhook de WhatsApp aunque no lleven agente", :aggregate_failures do
+      visit_with("", "/api/health")
+      expect(response).to have_http_status(:ok)
+
+      visit_with("", "/api/webhooks/whatsapp")
+      expect(response.parsed_body.to_h["code"]).not_to eq("request.blocked")
+    end
+
+    it "curl no está en la lista: es una herramienta legítima" do
+      visit_with("curl/8.5.0")
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
   describe "superficie del operador" do
     let(:staff) { create(:platform_staff, :enrolled) }
 
@@ -653,17 +711,17 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
   describe "enlaces de invitación (30 / 15 min por IP)" do
     def open_link(path = "/api/v1/invitations/sin-punto", from: ip) = get(path, headers: { "REMOTE_ADDR" => from })
 
-    it "el 31º responde 429, cuenten la variante de ruta que cuenten" do
-      29.times { open_link }
+    it "el 121º responde 429, cuenten la variante de ruta que cuenten" do
+      119.times { open_link }
       open_link("/api//v1/invitations/sin-punto")
 
       open_link("/api/v1/invitations/otro")
 
-      expect_rate_limited(retry_after: 899, limit: 30)
+      expect_rate_limited(retry_after: 899, limit: 120)
     end
 
     it "no cuenta las invitaciones por id de una organización" do
-      31.times { post("/api/v1/organizations/#{SecureRandom.uuid}/invitations", headers: { "REMOTE_ADDR" => ip }, as: :json) }
+      121.times { post("/api/v1/organizations/#{SecureRandom.uuid}/invitations", headers: { "REMOTE_ADDR" => ip }, as: :json) }
 
       expect(response).not_to have_http_status(:too_many_requests)
     end
