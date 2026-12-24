@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import {
   organizationDetail,
   organizationsBackend,
+  ownerInvitation,
   problem,
 } from "../../test/organizations-backend";
 import { renderApp } from "../../test/render-app";
@@ -53,7 +54,7 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.dblClick(screen.getByRole("button", { name: "Crear organización" }));
+    await user.dblClick(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
 
     expect(
       await screen.findByRole("heading", { name: "Clínica Sonrisas ya está en Ceiba" }),
@@ -97,7 +98,7 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
 
     expect(await title("Su primera empresa")).toBeTruthy();
     expect(screen.getByText("Ese enlace ya lo usa otra empresa. Elija otro.")).toBeTruthy();
@@ -123,7 +124,7 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
 
     expect(await title("Su primera sucursal")).toBeTruthy();
     expect(screen.getByText("No es una zona válida")).toBeTruthy();
@@ -155,7 +156,7 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
 
     expect(await title(step)).toBeTruthy();
     expect(screen.getByText("No se acepta")).toBeTruthy();
@@ -170,7 +171,7 @@ describe("alta de una organización", () => {
     const pills = screen.getByRole("navigation", { name: "Pasos" });
     await user.click(within(pills).getAllByRole("button").at(-1)!);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
 
     expect(await title("La organización")).toBeTruthy();
     expect(backend.of("POST", "/organizations")).toEqual([]);
@@ -181,7 +182,7 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
 
     const error = await screen.findByRole("alert");
     const currency = screen.getByLabelText("Moneda de sus precios");
@@ -206,5 +207,51 @@ describe("alta de una organización", () => {
     await fillUntilCompany(user);
 
     expect(await screen.findByText("Comprobando el enlace…")).toBeTruthy();
+  });
+
+  test("sin los datos del dueño no avanza", async () => {
+    organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilCompany(user);
+    await screen.findByText("Disponible");
+    await next(user);
+    await user.type(screen.getByLabelText("Nombre de la sucursal"), "Centro");
+    await next(user);
+    await title("Su dueño");
+
+    await next(user);
+
+    expect(screen.getAllByText("Este campo es obligatorio.")).toHaveLength(2);
+  });
+
+  test("un correo que el servidor rechaza vuelve al paso del dueño", async () => {
+    organizationsBackend({ create: () => rejected("email", "Correo no válido") });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+
+    await title("Su dueño");
+    expect(screen.getByText("Correo no válido")).toBeTruthy();
+  });
+
+  test("al terminar dice a quién se envió la invitación", async () => {
+    organizationsBackend({
+      create: () =>
+        HttpResponse.json(
+          { data: organizationDetail({ owner: null, owner_invitation: ownerInvitation() }) },
+          { status: 201 },
+        ),
+    });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+
+    expect(
+      await screen.findByText(
+        "Enviamos la invitación a duena@sonrisas.test. Vence el 31 de diciembre de 2026.",
+      ),
+    ).toBeTruthy();
   });
 });
