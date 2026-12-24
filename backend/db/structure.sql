@@ -1011,6 +1011,21 @@ CREATE TABLE public.sessions (
 
 
 --
+-- Name: sign_in_lockouts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sign_in_lockouts (
+    email_digest character varying NOT NULL,
+    failures integer DEFAULT 0 NOT NULL,
+    locked_until timestamp(6) without time zone,
+    last_failure_at timestamp(6) without time zone,
+    grace_until timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: time_offs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1546,6 +1561,14 @@ ALTER TABLE ONLY public.services
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: sign_in_lockouts sign_in_lockouts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sign_in_lockouts
+    ADD CONSTRAINT sign_in_lockouts_pkey PRIMARY KEY (email_digest);
 
 
 --
@@ -3691,6 +3714,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224130000'),
 ('20261224120000'),
 ('20261224080600'),
 ('20261224075900'),

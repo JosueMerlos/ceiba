@@ -12,6 +12,8 @@ module Api
         skip_authorization! reason: "login, sesión y logout operan sobre la propia sesión, no sobre recursos de una organización",
           only: %i[create show destroy destroy_all]
 
+        rescue_from ::Identity::AccountLocked, with: :render_locked
+
         def create
           email, password = params.expect(:email, :password)
           result = ::Identity::Authenticate.call(
@@ -38,6 +40,11 @@ module Api
         end
 
         private
+
+        def render_locked(error)
+          response.set_header("Retry-After", error.retry_after.to_s)
+          render_problem(error)
+        end
 
         # 202: the password is right, but there is no session until the second factor is done.
         def render_pending(result)

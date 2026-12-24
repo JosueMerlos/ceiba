@@ -25,8 +25,15 @@ module Identity
     end
 
     def call
+      # The password is always checked first, so a locked address costs the same work whether it has an account or not.
       user = User.authenticate_by(email: @email, password: @password)
-      reject_credentials! unless user
+      lockout = Lockout.new(@email, now: @now)
+      reject_locked!(lockout) if lockout.remaining
+      unless user
+        lockout.record_failure
+        reject_credentials!
+      end
+      lockout.clear
 
       User.transaction do
         verified_digest = user.password_digest
@@ -38,6 +45,11 @@ module Identity
     end
 
     private
+
+    def reject_locked!(lockout)
+      Audit.record_auth(action: "auth.locked", ip: @ip, user_agent: @user_agent, metadata: { "email_digest" => lockout.digest })
+      raise AccountLocked, lockout.remaining
+    end
 
     def open(user)
       attributes = { user:, ip: @ip, user_agent: @user_agent, previous_token: @previous_token, now: @now }

@@ -69,7 +69,7 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     it "IPv6: otro /64 no se ve afectado" do
       6.times { |n| login(from: "2001:db8:1:2::#{n + 1}") }
 
-      login(from: "2001:db8:1:3::1")
+      login(email: "otra@ceiba.test", from: "2001:db8:1:3::1")
 
       expect(response).to have_http_status(:unauthorized)
     end
@@ -77,7 +77,7 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     it "otra IP no se ve afectada" do
       6.times { login }
 
-      login(from: "203.0.113.11")
+      login(email: "otra@ceiba.test", from: "203.0.113.11")
 
       expect(response).to have_http_status(:unauthorized)
     end
@@ -101,7 +101,8 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     it "el 11º intento sobre el mismo correo responde 429 aunque cambie la IP, sin distinguir mayúsculas ni espacios" do
       emails = [ "ana@ceiba.test", " ANA@ceiba.test", "Ana@Ceiba.test " ]
       10.times { |n| login(email: emails[n % 3], from: "198.51.100.#{n + 1}") }
-      expect(response).to have_http_status(:unauthorized)
+      # The account's own lock answers from the sixth on: these requests still reach the app.
+      expect(response.parsed_body["code"]).to eq("auth.locked")
 
       login(email: "ana@ceiba.test", from: "198.51.100.99")
 
@@ -532,7 +533,7 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
   it "con Rack::Attack desactivado (valor por defecto en test) no limita" do
     Rack::Attack.enabled = false
 
-    10.times { login }
+    10.times { |n| login(email: "persona#{n}@ceiba.test") }
 
     expect(response).to have_http_status(:unauthorized)
   end
