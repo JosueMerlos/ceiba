@@ -29,7 +29,7 @@ async function fillUntilReview(user: UserEvent) {
   await title("Su primera sucursal");
   await user.type(screen.getByLabelText("Nombre de la sucursal"), "Centro");
   await next(user);
-  await title("Su dueño");
+  await title("Quién es el dueño");
   await user.type(screen.getByLabelText("Nombre del dueño"), "Dueña Nueva");
   await user.type(screen.getByLabelText("Correo del dueño"), "duena@sonrisas.test");
   await next(user);
@@ -229,7 +229,7 @@ describe("alta de una organización", () => {
     await next(user);
     await user.type(screen.getByLabelText("Nombre de la sucursal"), "Centro");
     await next(user);
-    await title("Su dueño");
+    await title("Quién es el dueño");
 
     await next(user);
 
@@ -245,8 +245,77 @@ describe("alta de una organización", () => {
       screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
     );
 
-    await title("Su dueño");
+    await title("Quién es el dueño");
     expect(screen.getByText("Correo no válido")).toBeTruthy();
+  });
+
+  test("los pasos marcan el actual y los completados, y no dejan abrir uno sin alcanzar", async () => {
+    organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilCompany(user);
+
+    const steps = within(screen.getByRole("navigation", { name: "Pasos" }));
+    expect(steps.getByRole("button", { name: "Empresa" }).getAttribute("aria-current")).toBe("step");
+    expect(steps.getByRole("button", { name: "Organización" }).querySelector("svg")).toBeTruthy();
+    const unreached = steps.getByRole("button", { name: "Dueño" }) as HTMLButtonElement;
+    expect(unreached.disabled).toBe(true);
+    expect(screen.getByText("Paso 2 de 5: Empresa")).toBeTruthy();
+  });
+
+  test("el estado del enlace va entre el campo y la ayuda, con el prefijo dentro del campo", async () => {
+    organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilCompany(user);
+
+    const status = await screen.findByText("Disponible");
+    const help = screen.getByText(/Es el enlace que el negocio comparte/);
+    expect(status.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const input = screen.getByLabelText("Enlace de reserva");
+    expect(input.parentElement?.textContent).toContain("ceiba.app/c/");
+    expect(screen.getByRole("combobox", { name: "Moneda de sus precios" })).toBeTruthy();
+  });
+
+  test("«Lo que se va a crear» es un árbol en el orden de la organización", async () => {
+    organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    const tree = within(screen.getByRole("complementary", { name: "Lo que se va a crear" }));
+    const names = tree.getAllByRole("listitem").map((item) => item.dataset.node);
+    expect(names).toEqual([
+      "organization",
+      "company",
+      "branch",
+      "appointments",
+      "reminders",
+      "invitation",
+    ]);
+    expect(tree.getByText("Invitación a Dueña Nueva")).toBeTruthy();
+    expect(tree.getByText("ceiba.app/c/sonrisas, córdobas")).toBeTruthy();
+  });
+
+  test("la revisión da cada valor con su detalle", async () => {
+    organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    const list = within(screen.getByRole("form", { name: "Revise antes de crear" }));
+    expect(list.getByText("ceiba.app/c/sonrisas, clínica dental, córdobas")).toBeTruthy();
+    expect(list.getByText("duena@sonrisas.test")).toBeTruthy();
+  });
+
+  test("la pantalla final numera los cuatro pasos siguientes", async () => {
+    organizationsBackend({
+      create: () => HttpResponse.json({ data: organizationDetail() }, { status: 201 }),
+    });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+    await user.click(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
+
+    const card = await screen.findByRole("region", { name: "Siguientes pasos con el dueño" });
+    expect(within(card).getAllByRole("listitem")).toHaveLength(4);
   });
 
   test("al terminar dice a quién se envió la invitación", async () => {
