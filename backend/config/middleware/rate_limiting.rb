@@ -33,18 +33,27 @@ module RateLimiting
   # nonexistent-route ban (driven by other traffic from a shared IP) must not cut it off. Exact path, as the router has it.
   WHATSAPP_WEBHOOK_PATH = %r{\A/api/webhooks/whatsapp/?\z}i
   MAX_LOGIN_BODY_BYTES = 4096
+  # Asking for a password reset link and using it, matched on the decoded, slash-squeezed path. One counter for both.
+  PASSWORD_RESET_PATH = %r{\A/api/v1/auth/password-resets(?:/confirmation)?/?\z}i
+  # Vulnerability scanners that announce themselves. Plain HTTP clients are not here: they are legitimate tools.
+  BLOCKED_AGENTS = /sqlmap|nikto|nmap|masscan|zgrab|nuclei|wpscan|dirbuster|gobuster/i
 
   # limit: requests per window; period: window seconds; ban: block seconds (only the nonexistent-route rule).
   RULES = {
     catch_all: { limit: 600, period: 5.minutes.to_i },
-    login_ip: { limit: 5, period: 15.minutes.to_i },
+    login_ip: { limit: 30, period: 15.minutes.to_i },
     login_email: { limit: 10, period: 15.minutes.to_i },
     platform_login_ip: { limit: 5, period: 15.minutes.to_i },
     platform_login_email: { limit: 10, period: 15.minutes.to_i },
     platform_mfa_ip: { limit: 10, period: 15.minutes.to_i },
     # Per operator, counted by the controller (layer 2): the body carries no email, and each login issues a new token.
     platform_mfa_staff: { limit: 10, period: 15.minutes.to_i },
-    invitation_ip: { limit: 30, period: 15.minutes.to_i },
+    invitation_ip: { limit: 120, period: 15.minutes.to_i },
+    # Per address it is loose: a whole clinic shares it. Per account, three mails an hour are sent and the rest are silent.
+    password_reset_ip: { limit: 10, period: 1.hour.to_i },
+    # Per signed-in person, counted by the controllers (layer 2).
+    principal: { limit: 2000, period: 5.minutes.to_i },
+    invite_user: { limit: 20, period: 1.hour.to_i },
     # Per user, counted by the controllers that check a code (layer 2).
     user_totp: { limit: 10, period: 15.minutes.to_i },
     public_availability: { limit: 60, period: 1.minute.to_i },
@@ -55,7 +64,7 @@ module RateLimiting
     not_found: { limit: 10, period: 5.minutes.to_i, ban: 1.hour.to_i }
   }.freeze
   # Relaxed in development (a developer mistypes the password more than 5 times); test is not limited.
-  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, platform_login_ip: 1000, platform_login_email: 1000, platform_mfa_ip: 1000, platform_mfa_staff: 1000, invitation_ip: 1000, user_totp: 1000, public_availability: 100_000, public_booking: 100_000, public_manage: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
+  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, platform_login_ip: 1000, platform_login_email: 1000, platform_mfa_ip: 1000, platform_mfa_staff: 1000, invitation_ip: 1000, password_reset_ip: 1000, principal: 100_000, invite_user: 1000, user_totp: 1000, public_availability: 100_000, public_booking: 100_000, public_manage: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
 
   module_function
 
@@ -87,7 +96,16 @@ module RateLimiting
   end
 
   def oversized_login?(request)
-    (login?(request) || platform_login?(request)) && (request.content_length.to_i > MAX_LOGIN_BODY_BYTES || request.get_header("HTTP_TRANSFER_ENCODING").present?)
+    (login?(request) || platform_login?(request) || password_reset?(request)) && (request.content_length.to_i > MAX_LOGIN_BODY_BYTES || request.get_header("HTTP_TRANSFER_ENCODING").present?)
+  end
+
+  def password_reset?(request) = request.post? && path_matches?(request, PASSWORD_RESET_PATH)
+
+  def blocked_agent?(request)
+    return false if probe?(request) || whatsapp_webhook?(request)
+
+    agent = request.user_agent.to_s.scrub
+    agent.strip.empty? || BLOCKED_AGENTS.match?(agent)
   end
 
   def probe?(request) = PROBE_PATHS.include?(request.path)
@@ -178,16 +196,21 @@ module RateLimiting
 
   def blocklisted_response(request)
     return request_too_large(request) if request.env["rack.attack.matched"] == "login/oversized"
+    return agent_blocked(request) if request.env["rack.attack.matched"] == "agent/blocked"
 
     blocked_response(request)
   end
 
   # A real login is a few dozen bytes. A larger body (padding to push the email out of what is read and dodge the per-email
   # limit) is rejected unparsed, and so is Transfer-Encoding (unknown length).
-  def request_too_large(request)
-    problem = Api::Problem.new(status: 413, code: "request.too_large", request: ActionDispatch::Request.new(request.env))
+  def request_too_large(request) = refusal(request, status: 413, code: "request.too_large")
+
+  def agent_blocked(request) = refusal(request, status: 403, code: "request.blocked")
+
+  def refusal(request, status:, code:)
+    problem = Api::Problem.new(status:, code:, request: ActionDispatch::Request.new(request.env))
     body = problem.to_h.to_json
-    [ 413, { "Content-Type" => "#{Api::Problem::MEDIA_TYPE}; charset=utf-8", "Content-Length" => body.bytesize.to_s }, [ body ] ]
+    [ status, { "Content-Type" => "#{Api::Problem::MEDIA_TYPE}; charset=utf-8", "Content-Length" => body.bytesize.to_s }, [ body ] ]
   end
 
   def blocked_response(request)

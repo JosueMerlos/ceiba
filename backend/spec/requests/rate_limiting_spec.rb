@@ -20,7 +20,7 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
   end
 
   # A new address each time, so only the limit per origin can answer.
-  def login(email: "persona#{@logins = @logins.to_i + 1}@ceiba.test", from: ip)
+  def login(email: "persona-#{SecureRandom.hex(4)}@ceiba.test", from: ip)
     post "/api/v1/auth/login", params: { email:, password: "incorrecta" }, headers: { "REMOTE_ADDR" => from }, as: :json
   end
 

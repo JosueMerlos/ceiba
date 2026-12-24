@@ -190,12 +190,12 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 | # | Regla | Clave | Límite / ventana |
 | --- | --- | --- | --- |
 | 1 | Catch-all | IP | 600 / 5 min |
-| 2 | `POST /api/v1/auth/login` | IP | 5 / 15 min |
+| 2 | `POST /api/v1/auth/login` | IP | 30 / 15 min (un equipo entero comparte IP; la fuerza bruta la frenan la regla 3 y el bloqueo por cuenta) |
 | 3 | `POST /api/v1/auth/login` | email normalizado (del body) | 10 / 15 min |
-| 4 | Reset de contraseña | IP y email | 3 / 1 h |
+| 4 | Reset de contraseña (pedir y confirmar) | IP; por cuenta, al enviar | 10 / 1 h por IP. Por cuenta, 3 correos por hora: las demás peticiones reciben la misma respuesta y no envían |
 | 5 | Disponibilidad pública | IP + slug | 60 / 1 min |
 | 6 | Crear reserva pública | IP + slug | 5 / 10 min |
-| 12 | Invitaciones anónimas (`/api/v1/invitations/…`) | IP | 30 / 15 min (`RATE_LIMIT_INVITATION_IP`) |
+| 12 | Invitaciones anónimas (`/api/v1/invitations/…`) | IP | 120 / 15 min (`RATE_LIMIT_INVITATION_IP`) |
 | 11 | Cambios y disponibilidad desde un enlace firmado (cancelar, reprogramar, recordatorios, horas libres) | IP + slug | 10 / 10 min |
 | 7 | Webhook de WhatsApp | IP de origen | 600 / 1 min (HMAC verificado en el controlador). Fuera del catch-all y del bloqueo por 404 (Meta envía ráfagas desde pocas IPs); `RATE_LIMIT_WHATSAPP_WEBHOOK` (M3.03) |
 | 8 | 404/405 repetidos | IP | 10 / 5 min → bloqueo de 1 h |
@@ -206,9 +206,10 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 
 | Familia | Clave | Límite / ventana |
 | --- | --- | --- |
-| API del panel | `user_id` | 2000 / 5 min |
+| API del panel | `user_id` (el operador, en soporte) | 2000 / 5 min (`RATE_LIMIT_PRINCIPAL`) |
 | Códigos TOTP y contraseña para activar el 2FA | `user_id` (IP sin sesión) | 10 / 15 min (`RATE_LIMIT_USER_TOTP`) |
-| Reportes | `user_id` | 30 / 1 min |
+| Invitar y reenviar, un solo contador | `user_id` | 20 / 1 h (`RATE_LIMIT_INVITE_USER`) |
+| Reportes (cuando existan) | `user_id` | 30 / 1 min |
 | API de integradores | `api_key_id` | 120 / 1 min |
 | Reportes vía API | `api_key_id` | 10 / 1 min |
 
@@ -222,11 +223,13 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 | Regla implementada | Variable de entorno (límite) | `code` del 429 |
 | --- | --- | --- |
 | 1 catch-all por IP, 600 / 5 min (las sondas `/api/health` y `/api/ready` no cuentan) | `RATE_LIMIT_CATCH_ALL` | `rate_limit.exceeded` |
-| 2 login por IP, 5 / 15 min | `RATE_LIMIT_LOGIN_IP` | `rate_limit.exceeded` |
+| 2 login por IP, 30 / 15 min | `RATE_LIMIT_LOGIN_IP` | `rate_limit.exceeded` |
 | 3 login por correo normalizado, 10 / 15 min | `RATE_LIMIT_LOGIN_EMAIL` | `rate_limit.exceeded` |
+| 4 pedir y confirmar el restablecimiento, por IP, 10 / 1 h, con el tope de 4 KB del login | `RATE_LIMIT_PASSWORD_RESET_IP` | `rate_limit.exceeded` |
+| 9 agente de usuario vacío o de un escáner conocido (las sondas y el webhook de WhatsApp quedan exentos; `curl` no está en la lista) | — | `request.blocked` (403) |
 | Operador: login por IP 5 y por correo 10; segundo factor por IP 10; cada 15 min (M4.01a1, contadores propios) | `RATE_LIMIT_PLATFORM_LOGIN_IP`, `RATE_LIMIT_PLATFORM_LOGIN_EMAIL`, `RATE_LIMIT_PLATFORM_MFA_IP` | `rate_limit.exceeded` |
 | Operador: segundo factor por **id de staff**, 10 / 15 min (capa 2, `rate_limit` de Rails en el controlador, porque el cuerpo no lleva el correo; `mfa` y la confirmación comparten contador; falla abierto como la capa 1) | `RATE_LIMIT_PLATFORM_MFA_STAFF` | `rate_limit.exceeded` |
-| 12 invitaciones anónimas por IP, 30 / 15 min (M4.01b) | `RATE_LIMIT_INVITATION_IP` | `rate_limit.exceeded` |
+| 12 invitaciones anónimas por IP, 120 / 15 min | `RATE_LIMIT_INVITATION_IP` | `rate_limit.exceeded` |
 | Contraseña y códigos TOTP de usuarios por `user_id`, 10 / 15 min (capa 2, M4.01b) | `RATE_LIMIT_USER_TOTP` | `rate_limit.exceeded` |
 | 5 página de reserva (`GET /c/:slug`, M3.02) y disponibilidad pública por IP + slug, un mismo contador, 60 / 1 min (M1.04; la ruta se compara decodificada, sin distinguir mayúsculas y con o sin barra final, para que una variante no abra otro contador) | `RATE_LIMIT_PUBLIC_AVAILABILITY` | `rate_limit.exceeded` |
 | 6 crear una reserva pública (`POST /c/:slug/appointments`) por IP + slug, 5 / 10 min (M3.02). Cuenta todo `POST`, también los 422 y las repeticiones con la misma clave: la página valida antes de enviar | `RATE_LIMIT_PUBLIC_BOOKING` | `rate_limit.exceeded` |
@@ -234,7 +237,7 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 | 10 archivos de marca (`/api/storage`) por IP, 300 / 1 min (M2.04) | `RATE_LIMIT_STORAGE` | `rate_limit.exceeded` |
 | 8 cuenta por IP las respuestas de **ruta inexistente** (404/405): a las 10 en 5 min, bloqueo de 1 h | `RATE_LIMIT_NOT_FOUND` | `rate_limit.blocked` |
 
-Las reglas 4, 7 y 9 y el resto de la capa 2 llegan con M4.02 y los módulos que las usan. Los 404 de `/sidekiq` y `/flipper` en el host del back-office no cuentan para la regla 8: un tablero abierto con la sesión vencida los sondea.
+Los límites de reportes y de la API de integradores llegan con los módulos que los usan. Los 404 de `/sidekiq` y `/flipper` en el host del back-office no cuentan para la regla 8: un tablero abierto con la sesión vencida los sondea.
 
 - **Store:** Redis, `RedisCacheStore` con namespace `ratelimit` (claves `ratelimit:rack::attack:...`). En test la URL ya fuerza la base 15 (`config/initializers/redis.rb`). **Falla abierto:** si Redis no responde el límite no se aplica (se registra `rate_limit.store_error`); preferimos dejar pasar a cerrar el login.
 - **Posición:** justo después de `ActionDispatch::RemoteIp` (la clave es `request.env["action_dispatch.remote_ip"]`, la IP del cliente tras los proxies de confianza, no `Rack::Request#ip`) y de `RequestId` (el 429 lleva el `request_id`).

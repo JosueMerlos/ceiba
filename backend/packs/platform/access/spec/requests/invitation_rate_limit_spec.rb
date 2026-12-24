@@ -6,21 +6,24 @@ RSpec.describe "Límite de invitaciones por persona" do
   let(:headers) { { "REMOTE_ADDR" => "203.0.113.10" } }
 
   around do |example|
-    configured = ENV["RATE_LIMIT_INVITE_USER"]
-    ENV["RATE_LIMIT_INVITE_USER"] = "2"
     Rack::Attack.enabled = true
     Rack::Attack.reset!
     example.run
   ensure
-    configured ? ENV["RATE_LIMIT_INVITE_USER"] = configured : ENV.delete("RATE_LIMIT_INVITE_USER")
     Rack::Attack.reset!
     Rack::Attack.enabled = false
   end
 
+  # The owner, signed in with only two invitations left in the hour.
+  before do
+    Rack::Attack.cache.store.increment("rate-limit:invite_user:#{owner.id}", RateLimiting.limit(:invite_user) - 2, expires_in: 1.hour)
+  end
+
   def path(organization = world.organization) = "/api/v1/organizations/#{organization.id}/invitations"
 
-  def invite(signed_in, email, organization: world.organization)
-    post path(organization), params: { email:, full_name: "Persona", role_key: "org_admin" }, headers: headers.merge(signed_in.csrf_headers), as: :json
+  def invite(signed_in, email, organization: world.organization, **role)
+    role = { role_key: "org_admin" } if role.empty?
+    post path(organization), params: { email:, full_name: "Persona", **role }, headers: headers.merge(signed_in.csrf_headers), as: :json
     response
   end
 
@@ -50,6 +53,6 @@ RSpec.describe "Límite de invitaciones por persona" do
     expect(invite(signed_in, "otra@ceiba.test", organization: other.organization)).to have_http_status(:too_many_requests)
 
     admin = user_with_role("org_admin", world)
-    expect(invite(sign_in(admin, browser: open_session), "tercera@ceiba.test")).to have_http_status(:created)
+    expect(invite(sign_in(admin), "tercera@ceiba.test", role_key: "receptionist", company_id: world.company_a.id, branch_id: world.branch_a1.id)).to have_http_status(:created)
   end
 end

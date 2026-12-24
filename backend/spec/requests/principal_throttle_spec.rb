@@ -5,20 +5,21 @@ RSpec.describe "Límite por persona autenticada" do
   let(:headers) { { "REMOTE_ADDR" => "203.0.113.10" } }
 
   around do |example|
-    configured = ENV["RATE_LIMIT_PRINCIPAL"]
-    ENV["RATE_LIMIT_PRINCIPAL"] = "3"
     Rack::Attack.enabled = true
     Rack::Attack.reset!
     example.run
   ensure
-    configured ? ENV["RATE_LIMIT_PRINCIPAL"] = configured : ENV.delete("RATE_LIMIT_PRINCIPAL")
     Rack::Attack.reset!
     Rack::Attack.enabled = false
   end
 
-  def signed_in_browser
+  # Signed in with only `left` requests remaining of the window.
+  def signed_in_browser(left: 3)
+    user = create(:user)
     browser = open_session
-    sign_in(create(:user), browser:)
+    sign_in(user, browser:)
+    used = RateLimiting.limit(:principal) - left
+    Rack::Attack.cache.store.increment("rate-limit:principal:#{user.id}", used, expires_in: RateLimiting.period(:principal))
     browser
   end
 
@@ -28,7 +29,7 @@ RSpec.describe "Límite por persona autenticada" do
     first = signed_in_browser
 
     expect(statuses(first, 4)).to eq([ 200, 200, 200, 429 ])
-    expect(first.response.headers).to include("RateLimit-Limit" => "3", "RateLimit-Remaining" => "0")
+    expect(first.response.headers).to include("RateLimit-Limit" => "2000", "RateLimit-Remaining" => "0")
     expect(first.response.parsed_body["code"]).to eq("rate_limit.exceeded")
     expect(statuses(signed_in_browser, 1)).to eq([ 200 ])
   end

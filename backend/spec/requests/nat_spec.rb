@@ -5,7 +5,7 @@ RSpec.describe "Límites con un equipo detrás de una sola IP" do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:headers) { { "REMOTE_ADDR" => "203.0.113.10" } }
-  let(:users) { Array.new(6) { create(:user) } }
+  let(:users) { create_list(:user, 6) }
 
   around do |example|
     Rack::Attack.enabled = true

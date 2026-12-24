@@ -107,6 +107,10 @@
 | `idempotency.key_required` / `idempotency.key_invalid` | 400 | Endpoint con `required: true` sin el header; clave vacía, de más de 255 caracteres o no ASCII imprimible (M0.11) |
 | `rate_limit.exceeded` | 429 | Ventana de Rack::Attack agotada (login por IP o correo, catch-all). `Retry-After` y `RateLimit-*`; lo responde un middleware, no un controlador ([11](11-security.md)) |
 | `request.too_large` | 413 | Cuerpo de `POST /api/v1/auth/login` de más de 4 KB (o sin longitud conocida): lo rechaza Rack::Attack. También el `PATCH` multipart de la marca de más de 8 MiB o sin `Content-Length` (`ApiRequestGuard`) |
+| `request.blocked` | 403 | Agente de usuario vacío o de un escáner conocido; lo responde un middleware |
+| `auth.locked` | 429 | Demasiadas contraseñas erróneas para ese correo (tenga o no cuenta). `Retry-After` = lo que queda |
+| `auth.password_breached` | 422 | La contraseña aparece en filtraciones conocidas; `errors[]` señala `password` |
+| `auth.reset_link_invalid` | 422 | El enlace para restablecer no existe, ya se usó o venció |
 | `rate_limit.blocked` | 429 | IP bloqueada 1 h por 404/405 repetidos (regla 8). `Retry-After` = lo que queda de bloqueo |
 | `appointments.has_upcoming_appointments` | 422 | Archivar un profesional o recurso con citas por delante (agendadas o confirmadas que aún no terminan). `details` = `{ upcoming_count, next_starts_at (UTC), next_branch_id }`, esquema `UpcomingAppointmentsProblem`; sin datos de clientes |
 | `appointments.archive_conflict` | 409 | Archivar un profesional o recurso se cruzó con una reserva en curso y la base lo resolvió con un deadlock: no se archivó nada; reintentar |

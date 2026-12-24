@@ -1,11 +1,13 @@
 # Rack::Attack, layer 1 of rate limiting. Logic and limits live in config/middleware/rate_limiting.rb.
 #
 #   catch-all per IP                       600 / 5 min   (the /api/health and /api/ready probes do not count)
-#   login per IP                             5 / 15 min
+#   login per IP                            30 / 15 min
 #   login per normalized email              10 / 15 min  (the key is a SHA-256 digest, never the email)
 #   operator login per IP / per email        5 and 10 / 15 min (own counters)
 #   operator second factor per IP           10 / 15 min  (also 10 per operator, counted by the controller)
-#   invitation links per IP                30 / 15 min  (also 10 codes per user, counted by the controllers)
+#   invitation links per IP               120 / 15 min  (also 10 codes per user, counted by the controllers)
+#   password reset (ask and confirm) / IP 10 / 1 h
+#   empty or scanner user agent           403 (probes and the WhatsApp webhook are exempt)
 #   public booking page and availability   60 / 1 min    per IP + slug (the slug is lowercased and the path decoded: variants share the counter)
 #   public booking (POST) per IP + slug     5 / 10 min   (every POST counts, 422s and replays too: the page validates before sending)
 #   signed-link changes per IP + slug     10 / 10 min   (cancel, reschedule, reminders and availability; viewing does not count)
@@ -39,6 +41,7 @@ Rack::Attack.cache.store = ActiveSupport::Cache::RedisCacheStore.new(
   }
 )
 
+Rack::Attack.blocklist("agent/blocked") { |request| RateLimiting.blocked_agent?(request) }
 Rack::Attack.blocklist("login/oversized") { |request| RateLimiting.oversized_login?(request) }
 Rack::Attack.blocklist("not-found/ip") { |request| !RateLimiting.whatsapp_webhook?(request) && RateLimiting.banned?(request) }
 
@@ -56,6 +59,10 @@ end
 
 Rack::Attack.throttle("login/email", limit: ->(_request) { RateLimiting.limit(:login_email) }, period: RateLimiting.period(:login_email)) do |request|
   RateLimiting.login_email_digest(request)
+end
+
+Rack::Attack.throttle("password-reset/ip", limit: ->(_request) { RateLimiting.limit(:password_reset_ip) }, period: RateLimiting.period(:password_reset_ip)) do |request|
+  RateLimiting.client_key(request) if RateLimiting.password_reset?(request)
 end
 
 Rack::Attack.throttle("platform-login/ip", limit: ->(_request) { RateLimiting.limit(:platform_login_ip) }, period: RateLimiting.period(:platform_login_ip)) do |request|

@@ -4,22 +4,14 @@ module Api
   module UserTotpThrottle
     extend ActiveSupport::Concern
 
+    include ThrottledResponse
+
     class_methods do
       def throttle_user_totp(only:, by: -> { Current.session&.principal&.id || request.remote_ip })
         rate_limit to: RateLimiting.limit(:user_totp), within: RateLimiting.period(:user_totp),
-          by:, with: -> { render_user_totp_limited },
+          by:, with: -> { render_limited(:user_totp) },
           store: Rack::Attack.cache.store, scope: "user_totp", only:, if: -> { Rack::Attack.enabled }
       end
-    end
-
-    private
-
-    def render_user_totp_limited
-      status, headers, body = RateLimiting.respond(
-        request, code: "rate_limit.exceeded", retry_after: RateLimiting.period(:user_totp), limit: RateLimiting.limit(:user_totp)
-      )
-      headers.except("Content-Type", "Content-Length").each { |name, value| response.headers[name] = value }
-      render body: body.first, status:, content_type: headers["Content-Type"]
     end
   end
 end
