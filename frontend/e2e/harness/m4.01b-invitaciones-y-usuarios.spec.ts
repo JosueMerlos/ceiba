@@ -43,7 +43,7 @@ for (const [size, viewport] of [
     await page.getByRole("link", { name: "Ver la organización" }).click();
     await expect(page.getByText("Invitación pendiente")).toBeVisible();
     await capture(page, testInfo, `${size}-2-organizacion-invitada`);
-    await page.getByRole("button", { name: "Revocar invitación" }).click();
+    await page.getByRole("button", { name: "Revocar", exact: true }).click();
     await capture(page, testInfo, `${size}-3-revocar-dueno`);
     await page.getByRole("button", { name: "Cancelar" }).click();
     await page.goto(`${BACKOFFICE_URL}/organizaciones?estado=sin-aceptar`);
@@ -60,7 +60,7 @@ for (const [size, viewport] of [
     await createAccount(owner);
     await expect(owner.getByText("O escriba la clave:")).toBeVisible();
     await capture(owner, testInfo, `${size}-7-segundo-paso`);
-    await activateOwnerFactor(owner);
+    await activateOwnerFactor(owner, () => capture(owner, testInfo, `${size}-7b-codigos`));
     await expect(owner).not.toHaveURL(/invitacion/);
 
     const phone = size === "390";
@@ -70,15 +70,15 @@ for (const [size, viewport] of [
     const email = `admin-${stamp}@e2e.test`;
     await dialog.getByLabel("Nombre").fill("Administradora E2E");
     await dialog.getByLabel("Correo electrónico").fill(email);
-    await dialog.getByLabel("Rol").click();
-    await owner.getByRole("option", { name: "Administrador de la organización" }).click();
+    await dialog.getByRole("radio", { name: /^Administrador de la organización/ }).click();
     await capture(owner, testInfo, `${size}-8-invitar`);
     await dialog.getByRole("button", { name: "Enviar invitación" }).click();
     await expect(dialog).toBeHidden();
-    // A phone lists people by name; the address is read in the sheet.
-    if (phone) await owner.getByRole("tab", { name: "Invitaciones (1)" }).click();
+    await owner
+      .getByRole("tab", { name: phone ? "Invitaciones (1)" : /Invitaciones pendientes/ })
+      .click();
     const pending = phone
-      ? owner.getByRole("button", { name: /Administradora E2E/ })
+      ? owner.getByRole("button", { name: new RegExp(email) })
       : owner.getByRole("row", { name: new RegExp(email) });
     await expect(pending).toBeVisible();
     await capture(owner, testInfo, `${size}-9-equipo-con-pendiente`);

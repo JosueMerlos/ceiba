@@ -28,10 +28,11 @@ test("el alta invita al dueño, el dueño entra con 2FA e invita a recepción", 
   const email = `recepcion-${stamp}@e2e.test`;
   await dialog.getByLabel("Nombre").fill("Recepción E2E");
   await dialog.getByLabel("Correo electrónico").fill(email);
-  await dialog.getByLabel("Rol").click();
-  await owner.getByRole("option", { name: "Recepción" }).click();
+  await dialog.getByRole("radio", { name: /^Recepción/ }).click();
   await dialog.getByRole("button", { name: "Enviar invitación" }).click();
-  await expect(owner.getByRole("row", { name: new RegExp(email) })).toContainText("Pendiente");
+  const invitations = owner.getByRole("tab", { name: /Invitaciones pendientes/ });
+  await invitations.click();
+  await expect(owner.getByRole("row", { name: new RegExp(email) })).toContainText("Vence en");
 
   const receptionist = await (await browser.newContext()).newPage();
   await receptionist.goto(await invitationPath(page, email));
@@ -42,6 +43,7 @@ test("el alta invita al dueño, el dueño entra con 2FA e invita a recepción", 
 
   await owner.reload();
   await expect(owner.getByRole("row", { name: new RegExp(email) })).toContainText("Recepción");
+  await invitations.click();
   await expect(owner.getByText("No hay invitaciones pendientes.")).toBeVisible();
 
   await owner.goto(ownerLink);
