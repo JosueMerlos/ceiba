@@ -280,6 +280,21 @@ describe("claves de API: diálogos", () => {
     ).toBeTruthy();
   });
 
+  it("mientras emite la clave, Cancelar espera", async () => {
+    backend();
+    server.use(http.post(KEYS, () => new Promise<never>(() => {})));
+    const { user } = await open();
+
+    await user.click(await button("Crear una clave"));
+    const box = within(await dialog("Crear una clave"));
+    await user.type(box.getByLabelText("Nombre"), "Sitio web");
+    await user.click(box.getByRole("button", { name: "Crear la clave" }));
+
+    await waitFor(() =>
+      expect(box.getByRole<HTMLButtonElement>("button", { name: "Cancelar" }).disabled).toBe(true),
+    );
+  });
+
   it("revocar pregunta antes, quita la clave y lo dice", async () => {
     const state = backend([apiKey({ last_used_at: null })]);
     server.use(

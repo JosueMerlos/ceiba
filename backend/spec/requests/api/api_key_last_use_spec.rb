@@ -22,4 +22,15 @@ RSpec.describe "Último uso de una clave en una lectura" do
     expect(response).to have_http_status(:ok)
     expect(with_tenant(world.organization) { Access::ApiKey.find(key.id).last_used_at }).to be_present
   end
+
+  it "no intenta escribirlo otra vez dentro del mismo minuto" do
+    path = "/api/v1/organizations/#{world.organization.id}/companies/#{world.company_a.id}/appointments/services"
+    get path, headers: key.headers
+    writes = []
+    counter = ->(*, payload) { writes << payload[:sql] if payload[:sql].start_with?(%(UPDATE "api_keys")) }
+
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get path, headers: key.headers }
+
+    expect(writes).to be_empty
+  end
 end
