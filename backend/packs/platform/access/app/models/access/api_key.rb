@@ -9,10 +9,21 @@ module Access
 
     validates :name, presence: true, length: { maximum: 60 }, format: { without: /\p{Cc}/ }
     validates :scopes, presence: true
+    validate :scopes_must_be_grantable, if: :scopes_changed?
 
     scope :active, ->(now = Time.current) { where(revoked_at: nil).where("expires_at IS NULL OR expires_at > ?", now) }
 
     # SHA-256 and not bcrypt: the token has ample entropy and the key is found by this value.
     def self.digest(token) = OpenSSL::Digest::SHA256.hexdigest(token.to_s)
+
+    private
+
+    def scopes_must_be_grantable
+      return if scopes.blank?
+
+      errors.add(:scopes, "incluye un permiso que no existe") if (scopes - Access.api_scopes.keys).any?
+      # A program that books has to see what it books: the answer of a write is a reading of it.
+      errors.add(:scopes, "no puede escribir sin leer el mismo módulo") if scopes.any? { it.start_with?("write:") && !scopes.include?(it.sub("write:", "read:")) }
+    end
   end
 end
