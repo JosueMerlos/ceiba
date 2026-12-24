@@ -1,0 +1,109 @@
+import { screen, waitFor } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+import { describe, expect, test } from "vitest";
+import { organizationDetail, organizationsBackend, problem } from "../../test/organizations-backend";
+import { renderApp } from "../../test/render-app";
+
+const next = (user: UserEvent) => user.click(screen.getByRole("button", { name: "Siguiente" }));
+const title = (name: string) => screen.findByRole("heading", { level: 2, name });
+
+async function fillUntilCompany(user: UserEvent) {
+  await title("La organización");
+  await user.type(screen.getByLabelText("Nombre de la organización"), "Clínica Sonrisas");
+  await next(user);
+  await title("Su primera empresa");
+  await user.type(screen.getByLabelText("Nombre de la empresa"), "Sonrisas");
+  await user.type(screen.getByLabelText("Enlace de reserva"), "sonrisas");
+}
+
+async function fillUntilReview(user: UserEvent) {
+  await fillUntilCompany(user);
+  await screen.findByText("Disponible");
+  await next(user);
+  await title("Su primera sucursal");
+  await user.type(screen.getByLabelText("Nombre de la sucursal"), "Centro");
+  await next(user);
+  await title("Revise antes de crear");
+}
+
+describe("alta de una organización", () => {
+  test("recorre los pasos, envía el cuerpo exacto y muestra «Listo»", async () => {
+    const backend = organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    await user.dblClick(screen.getByRole("button", { name: "Crear organización" }));
+
+    expect(await screen.findByRole("heading", { name: "Clínica Sonrisas ya está en Ceiba" })).toBeTruthy();
+    expect(backend.of("POST", "/organizations").map((c) => c.body)).toEqual([
+      {
+        organization: { name: "Clínica Sonrisas" },
+        company: { name: "Sonrisas", slug: "sonrisas", business_type: "dental", currency: "NIO" },
+        branch: { name: "Centro", time_zone: "America/Managua" },
+      },
+    ]);
+  });
+
+  test("un enlace ocupado no avanza y elegir una sugerencia sí", async () => {
+    organizationsBackend({
+      slug: (request) =>
+        HttpResponse.json({
+          data:
+            new URL(request.url).searchParams.get("slug") === "sonrisas"
+              ? { available: false, reason: "taken", suggestions: ["sonrisas-2", "sonrisas-3"] }
+              : { available: true, reason: null, suggestions: [] },
+        }),
+    });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilCompany(user);
+
+    expect(await screen.findByText("Ese enlace ya lo usa otra empresa. Elija otro.")).toBeTruthy();
+    await next(user);
+    expect(await title("Su primera empresa")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "sonrisas-2" }));
+    await screen.findByText("Disponible");
+    await next(user);
+
+    expect(await title("Su primera sucursal")).toBeTruthy();
+  });
+
+  test("si al crear el enlace ya está tomado, vuelve a Empresa con el error", async () => {
+    organizationsBackend({ create: () => problem(409, "resource.conflict") });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+
+    expect(await title("Su primera empresa")).toBeTruthy();
+    expect(screen.getByText("Ese enlace ya lo usa otra empresa. Elija otro.")).toBeTruthy();
+  });
+
+  test("un 422 de un campo de la sucursal vuelve a ese paso y lo señala", async () => {
+    organizationsBackend({
+      create: () =>
+        HttpResponse.json(
+          { type: "urn:ceiba:error:validation.failed", title: "x", status: 422, code: "validation.failed", errors: [{ field: "time_zone", code: "invalid", message: "No es una zona válida" }] },
+          { status: 422, headers: { "Content-Type": "application/problem+json" } },
+        ),
+    });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    await user.click(screen.getByRole("button", { name: "Crear organización" }));
+
+    expect(await title("Su primera sucursal")).toBeTruthy();
+    expect(screen.getByText("No es una zona válida")).toBeTruthy();
+  });
+
+  test("«Cambiar» vuelve a la sección y conserva lo escrito", async () => {
+    organizationsBackend({ create: () => HttpResponse.json({ data: organizationDetail() }, { status: 201 }) });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await fillUntilReview(user);
+
+    await user.click(screen.getByRole("button", { name: "Cambiar Organización" }));
+
+    await waitFor(() => expect((screen.getByLabelText("Nombre de la organización") as HTMLInputElement).value).toBe("Clínica Sonrisas"));
+  });
+});
