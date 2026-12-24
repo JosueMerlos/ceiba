@@ -131,6 +131,16 @@ describe("claves de API: lista", () => {
   });
 });
 
+describe("claves de API: tope sin rotación", () => {
+  it("con dos claves que no vencen pide revocar una, sin mandar a esperar", async () => {
+    backend([current, apiKey({ id: "k2", name: "Facturación", rotatable: false })]);
+    await open();
+
+    expect(await screen.findByText(/Para crear o rotar una, revoque otra/)).toBeTruthy();
+    expect(screen.queryByText(/se apague/)).toBeNull();
+  });
+});
+
 describe("claves de API: diálogos", () => {
   it("crear envía nombre y permisos, muestra la clave una vez y la olvida al cerrar", async () => {
     const state = backend();
