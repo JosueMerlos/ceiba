@@ -31,6 +31,17 @@ RSpec.describe Access::Invitation do
     end
   end
 
+  describe "nombre" do
+    { "de más de 120 caracteres" => "a" * 121, "con un salto de línea" => "Ana\nEntre en otro.sitio" }.each do |name, value|
+      it "rechaza uno #{name}, porque se imprime en el correo" do
+        invitation = with_tenant(organization) { build(:invitation, full_name: value) }
+
+        with_tenant(organization) { expect(invitation).not_to be_valid }
+        expect(invitation.errors[:full_name]).to be_present
+      end
+    end
+  end
+
   describe "restricciones de la base" do
     it "rechaza una segunda invitación pendiente al mismo correo en la organización" do
       create_in(organization, :invitation, email: "ana@ceiba.test")

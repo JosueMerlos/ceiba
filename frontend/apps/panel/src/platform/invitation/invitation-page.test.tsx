@@ -144,6 +144,23 @@ describe("página de una invitación", () => {
     expect(screen.queryByRole("button", { name: "Aceptar la invitación" })).toBeNull();
   });
 
+  it("al cerrar la otra sesión ofrece entrar con la dirección invitada", async () => {
+    signedInBackend({ session: authSession() });
+    server.use(
+      http.delete("*/api/v1/auth/logout", () => {
+        signedOutBackend();
+        show(details({ email: "otra@ceiba.test", account_exists: true }));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    show(details({ email: "otra@ceiba.test", account_exists: true }));
+    const { user } = await open();
+
+    await user.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
+
+    expect(await screen.findByLabelText("Contraseña")).toBeTruthy();
+  });
+
   it.each([
     [410, "invitation.expired", "Esta invitación venció"],
     [410, "invitation.revoked", "Esta invitación ya no es válida"],

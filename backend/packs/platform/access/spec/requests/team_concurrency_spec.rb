@@ -9,8 +9,10 @@ RSpec.describe "Cambios simultáneos en el equipo" do
   let!(:first) { user_with_role("org_admin", world) }
   let!(:second) { user_with_role("org_admin", world) }
 
+  let(:ids_to_purge) { [ owner, first, second ].map(&:id) }
+
   after do
-    ids = [ owner, first, second ].map(&:id)
+    ids = ids_to_purge
     purge_organizations(world.organization, user_ids: ids)
     [ Identity::Session, Identity::UserBackupCode, Identity::UserTotpCredential ].each { _1.where(user_id: ids).delete_all }
     Identity::User.where(id: ids).delete_all
@@ -70,6 +72,27 @@ RSpec.describe "Cambios simultáneos en el equipo" do
 
     expect(response.parsed_body["code"]).to eq("invitation.already_pending")
     expect(waited).to be < 3
+  end
+
+  # A request caches its reads; what another request commits meanwhile must still count after the lock.
+  def promoted_meanwhile(membership)
+    Thread.new do
+      with_tenant(world.organization) { membership.update!(role: Access::Role.find_by!(key: "org_admin"), company_id: nil) }
+    end.join
+  end
+
+  it "no usa el rol leído antes del candado para decidir sobre un acceso" do
+    person = user_with_role("company_manager", world, company: world.company_a)
+    ids_to_purge << person.id
+
+    with_tenant(world.organization) do
+      ActiveRecord::Base.connection.cache do
+        membership = Access::Membership.includes(:role).find(Access::Membership.find_by!(user_id: person.id).id)
+        promoted_meanwhile(Access::Membership.find(membership.id))
+
+        expect { Access::Team::LockedMembership.call(actor_id: first.id, membership_id: membership.id) }.to raise_error(Pundit::NotAuthorizedError)
+      end
+    end
   end
 
   it "de dos transferencias a la vez gana una y queda exactamente un dueño", :aggregate_failures do

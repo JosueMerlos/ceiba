@@ -99,4 +99,18 @@ describe("scrubEvent con enlaces de invitación", () => {
     expect(JSON.stringify(event)).not.toContain("secreto");
     expect(event.request).toEqual({ url: "https://app.example/invitacion/[token]" });
   });
+
+  test("oculta el token también en el rastro de navegación y peticiones", () => {
+    const event = scrubEvent(
+      errorEvent({
+        breadcrumbs: [
+          { category: "fetch", data: { url: "/api/v1/invitations/0190.secreto/accept" } },
+          { category: "navigation", data: { from: "/", to: "/invitacion/0190.secreto" } },
+          { category: "console", message: "GET /invitacion/0190.secreto de ana@ceiba.test" },
+        ],
+      }),
+    );
+
+    expect(JSON.stringify(event)).not.toMatch(/secreto|ana@ceiba/);
+  });
 });
