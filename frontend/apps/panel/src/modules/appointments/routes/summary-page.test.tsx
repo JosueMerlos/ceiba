@@ -81,11 +81,18 @@ describe("cifras y gráficos", () => {
     const table = screen.getByRole("table", { name: "Citas atendidas por día" });
     expect(within(table).getAllByRole("row")).toHaveLength(16);
     expect(text(await section("Servicios más pedidos"))).toContain("Corte clásico148");
-    expect(text(await section("Profesionales con más citas"))).toContain("Don Efraín Blandón121");
+    expect(text(await section("Profesionales con más citas"))).toContain("DBDon Efraín Blandón121");
     expect(text(await section("De dónde llegan las citas"))).toContain(
       "Reserva en línea 38 %Desde el panel 62 %",
     );
     expect(screen.getByText(/Periodos en hora de Managua\./)).toBeTruthy();
+  });
+
+  it("separa los miles también en las cifras de cuatro dígitos", async () => {
+    backend(() => summaryFixture({ figures: summaryFigures({ attended: 1863 }) }));
+    await open();
+
+    expect(text(await figures())).toContain("Citas atendidas1,863");
   });
 
   it("con todas las sucursales compara sucursales y no muestra «Hoy en»", async () => {
