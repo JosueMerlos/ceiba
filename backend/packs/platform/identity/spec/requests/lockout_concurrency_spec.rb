@@ -4,7 +4,7 @@ require "rails_helper"
 RSpec.describe "Fallos de login en paralelo" do
   self.use_transactional_tests = false
 
-  after { ApplicationRecord.connection.delete("DELETE FROM sign_in_lockouts") }
+  after { delete_committed_identity_rows }
 
   it "cinco fallos simultáneos cuentan cinco" do
     barrier = Concurrent::CyclicBarrier.new(5)

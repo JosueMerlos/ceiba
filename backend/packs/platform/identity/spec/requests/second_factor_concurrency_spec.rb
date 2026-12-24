@@ -6,15 +6,7 @@ RSpec.describe "Segundo paso del login en paralelo" do
 
   let!(:user) { create(:user) }
 
-  after do
-    OwnerConnection.with do |owner|
-      owner.transaction do
-        owner.execute("ALTER TABLE auth_audit_events DISABLE TRIGGER USER")
-        %w[auth_audit_events pending_sign_ins sessions users].each { owner.execute("DELETE FROM #{it}") }
-        owner.execute("ALTER TABLE auth_audit_events ENABLE TRIGGER USER")
-      end
-    end
-  end
+  after { delete_committed_identity_rows }
 
   it "el mismo ingreso pendiente abre una sola sesión" do # rubocop:disable RSpec/ExampleLength
     token = Identity::PendingSignIn.issue!(user:).token

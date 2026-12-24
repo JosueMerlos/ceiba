@@ -415,6 +415,6 @@ RSpec.describe "Aceptar una invitación" do
       post "/api/v1/invitations/#{token}/#{step}", params: { totp_code: "000000" }, as: :json
       expect([ response.status, response.parsed_body["code"] ]).to eq([ 403, "auth.csrf_invalid" ])
     end
-    expect(OwnerConnection.with { it.select_value("SELECT count(*) FROM user_totp_credentials") }).to eq(0)
+    expect(OwnerConnection.with { it.select_value("SELECT count(*) FROM user_totp_credentials JOIN users ON users.id = user_id WHERE full_name = 'Dueña'") }).to eq(0)
   end
 end

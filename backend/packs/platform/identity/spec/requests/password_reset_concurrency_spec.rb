@@ -6,15 +6,7 @@ RSpec.describe "Restablecer la contraseña en paralelo" do
 
   let!(:user) { create(:user) }
 
-  after do
-    OwnerConnection.with do |owner|
-      owner.transaction do
-        owner.execute("ALTER TABLE auth_audit_events DISABLE TRIGGER USER")
-        %w[auth_audit_events password_resets pending_sign_ins sessions sign_in_lockouts users].each { owner.execute("DELETE FROM #{it}") }
-        owner.execute("ALTER TABLE auth_audit_events ENABLE TRIGGER USER")
-      end
-    end
-  end
+  after { delete_committed_identity_rows }
 
   def in_parallel(*blocks)
     barrier = Concurrent::CyclicBarrier.new(blocks.size)

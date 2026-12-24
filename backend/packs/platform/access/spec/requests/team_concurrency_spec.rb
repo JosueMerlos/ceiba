@@ -15,6 +15,7 @@ RSpec.describe "Cambios simultáneos en el equipo" do
     ids = ids_to_purge
     purge_organizations(world.organization, user_ids: ids)
     [ Identity::Session, Identity::UserBackupCode, Identity::UserTotpCredential ].each { _1.where(user_id: ids).delete_all }
+    delete_second_factor_rows(ids)
     Identity::User.where(id: ids).delete_all
   end
 

@@ -238,9 +238,11 @@ RSpec.describe "Equipo y sus accesos" do
     it "sin 2FA responde 422" do
       other = build_access_world
       actor = user_with_role("org_owner", other)
+      headers = as(actor)
+      ApplicationRecord.connection.delete(ApplicationRecord.sanitize_sql([ "DELETE FROM user_totp_credentials WHERE user_id = ?", actor.id ]))
 
       post "/api/v1/organizations/#{other.organization.id}/ownership_transfer",
-           params: { user_id: actor.id, organization_name: other.organization.name, totp_code: "1" }, headers: as(actor), as: :json
+           params: { user_id: actor.id, organization_name: other.organization.name, totp_code: "1" }, headers:, as: :json
 
       expect(outcome).to eq([ 422, "auth.totp_not_enrolled" ])
     end

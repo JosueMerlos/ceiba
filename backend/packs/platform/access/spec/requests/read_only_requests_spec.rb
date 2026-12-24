@@ -11,6 +11,7 @@ RSpec.describe "Transacciones de solo lectura en GET", type: :request do
   after do
     purge_organizations([ world.organization ], user_ids: [ user.id ])
     ApplicationRecord.connection.execute("DELETE FROM sessions WHERE user_id = #{ApplicationRecord.connection.quote(user.id)}")
+    delete_second_factor_rows(user.id)
     Identity::User.where(id: user.id).delete_all
   end
 
