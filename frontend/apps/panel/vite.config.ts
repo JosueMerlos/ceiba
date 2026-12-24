@@ -26,6 +26,9 @@ export default defineConfig({
           const key = /\/modules\/([^/]+)\//.exec(chunk.facadeModuleId ?? "")?.[1];
           return key ? `assets/module-${key}-[hash].js` : "assets/[name]-[hash].js";
         },
+        // The panel and support mode share the startup code; left alone it splits into many tiny chunks, which
+        // compress worse. This keeps what startup needs together, and nothing that loads on demand.
+        codeSplitting: { groups: [{ name: "vendor", test: /node_modules/, tags: ["$initial"] }] },
       },
     },
   },

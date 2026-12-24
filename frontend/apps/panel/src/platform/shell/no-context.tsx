@@ -4,7 +4,7 @@ import { Button, LoadingState, StatusPage } from "@ceiba/ui";
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useContextSelection } from "../context/context-provider";
-import { UnexpectedPage } from "../errors/status-pages";
+import { ForbiddenPage, UnexpectedPage } from "../errors/status-pages";
 import { NoAccessPage } from "./home-page";
 
 /**
@@ -14,11 +14,12 @@ import { NoAccessPage } from "./home-page";
 export default function NoContext({ suspended }: { suspended: boolean }) {
   const { t, ready } = useTranslation(["support", "common"], { useSuspense: false });
   const organizations = useOrganizationsQuery();
-  const { switchContext } = useContextSelection();
+  const { selection, switchContext } = useContextSelection();
   const list = organizations.data?.data ?? [];
   const active = list.find((organization) => organization.status !== "suspended");
   const names = list.filter((organization) => organization.status === "suspended");
-  const moveTo = suspended ? active?.id : undefined;
+  // Once: an active organization that still answers «suspended» is not asked for again.
+  const moveTo = suspended && active?.id !== selection.organization_id ? active?.id : undefined;
 
   useEffect(() => {
     if (moveTo) switchContext({ organization_id: moveTo });
@@ -31,6 +32,7 @@ export default function NoContext({ suspended }: { suspended: boolean }) {
     return <LoadingState label={t("common:loading")} className="min-h-svh" />;
   }
   if (!suspended && (active || names.length === 0)) return <NoAccessPage />;
+  if (suspended && (active || names.length === 0)) return <ForbiddenPage withLogout />;
 
   return <Suspended names={names.map((organization) => organization.name)} />;
 }
