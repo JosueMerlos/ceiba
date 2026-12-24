@@ -162,6 +162,27 @@ describe("usuarios y roles", () => {
     expect(calls).toBe(1);
   });
 
+  it("si reenviar falla porque la invitación ya no está, igual lo dice", async () => {
+    let gone = false;
+    backend(PERMISSIONS, { data: { ...team.data, invitations: [pending] } });
+    server.use(
+      http.get(`${ORGANIZATION}/members`, () =>
+        HttpResponse.json({ data: { ...team.data, invitations: gone ? [] : [pending] } }),
+      ),
+      http.post(`${ORGANIZATION}/invitations/i-1/resend`, () => {
+        gone = true;
+        return refused();
+      }),
+    );
+    const { user } = await renderApp({ route: "/usuarios" });
+
+    const row = await screen.findByRole("row", { name: /Nueva Persona/ });
+    await user.click(within(row).getByRole("button", { name: "Reenviar" }));
+
+    await waitFor(() => expect(screen.queryByRole("row", { name: /Nueva Persona/ })).toBeNull());
+    expect(await screen.findByText(/Se está enviando|intente de nuevo/i)).toBeTruthy();
+  });
+
   it("tras un rechazo vuelve a pedir el equipo", async () => {
     let reads = 0;
     backend(PERMISSIONS, { data: { ...team.data, invitations: [pending] } });
