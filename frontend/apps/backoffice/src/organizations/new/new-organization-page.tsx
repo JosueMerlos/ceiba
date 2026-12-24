@@ -9,6 +9,7 @@ import { Button, cn, PageHeader } from "@ceiba/ui";
 import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
+import { longDate } from "../format";
 import {
   BUSINESS_TYPES,
   CURRENCIES,
@@ -132,6 +133,14 @@ function SignUp({ onAnother }: { onAnother(): void }) {
         <h1 className="font-display text-2xl font-semibold md:text-3xl">
           {t("backoffice:signUp.created", { name: created.name })}
         </h1>
+        {created.owner_invitation ? (
+          <p>
+            {t("backoffice:signUp.invitationSent", {
+              email: created.owner_invitation.email,
+              date: longDate(created.owner_invitation.expires_at),
+            })}
+          </p>
+        ) : null}
         <div className="grid gap-1">
           <h2 className="font-semibold">{t("backoffice:signUp.nextSteps")}</h2>
           <p className="text-muted-foreground">{t("backoffice:signUp.nextStepsBody")}</p>

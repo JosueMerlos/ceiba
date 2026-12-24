@@ -22,11 +22,16 @@ export async function signUpOrganization(
   await page.getByLabel("Nombre de la sucursal").fill("Centro");
   await onStep("alta-3-sucursal");
   await next();
-  await onStep("alta-4-revisar");
-  await page.getByRole("button", { name: "Crear organización" }).click();
+  const owner = { name: "Dueña E2E", email: `duena-${stamp}@e2e.test` };
+  await page.getByLabel("Nombre del dueño").fill(owner.name);
+  await page.getByLabel("Correo del dueño").fill(owner.email);
+  await onStep("alta-4-dueno");
+  await next();
+  await onStep("alta-5-revisar");
+  await page.getByRole("button", { name: "Crear organización y enviar invitación" }).click();
   await expect(
     page.getByRole("heading", { name: `${organization.name} ya está en Ceiba` }),
   ).toBeVisible();
-  await onStep("alta-5-listo");
-  return organization;
+  await onStep("alta-6-listo");
+  return { ...organization, owner };
 }

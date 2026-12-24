@@ -54,7 +54,9 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.dblClick(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+    await user.dblClick(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
 
     expect(
       await screen.findByRole("heading", { name: "Clínica Sonrisas ya está en Ceiba" }),
@@ -98,7 +100,9 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+    await user.click(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
 
     expect(await title("Su primera empresa")).toBeTruthy();
     expect(screen.getByText("Ese enlace ya lo usa otra empresa. Elija otro.")).toBeTruthy();
@@ -124,7 +128,9 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+    await user.click(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
 
     expect(await title("Su primera sucursal")).toBeTruthy();
     expect(screen.getByText("No es una zona válida")).toBeTruthy();
@@ -156,7 +162,9 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+    await user.click(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
 
     expect(await title(step)).toBeTruthy();
     expect(screen.getByText("No se acepta")).toBeTruthy();
@@ -171,7 +179,9 @@ describe("alta de una organización", () => {
     const pills = screen.getByRole("navigation", { name: "Pasos" });
     await user.click(within(pills).getAllByRole("button").at(-1)!);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+    await user.click(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
 
     expect(await title("La organización")).toBeTruthy();
     expect(backend.of("POST", "/organizations")).toEqual([]);
@@ -182,7 +192,9 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+    await user.click(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
 
     const error = await screen.findByRole("alert");
     const currency = screen.getByLabelText("Moneda de sus precios");
@@ -229,7 +241,9 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+    await user.click(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
 
     await title("Su dueño");
     expect(screen.getByText("Correo no válido")).toBeTruthy();
@@ -246,7 +260,9 @@ describe("alta de una organización", () => {
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
-    await user.click(screen.getByRole("button", { name: "Crear organización y enviar invitación" }));
+    await user.click(
+      screen.getByRole("button", { name: "Crear organización y enviar invitación" }),
+    );
 
     expect(
       await screen.findByText(
