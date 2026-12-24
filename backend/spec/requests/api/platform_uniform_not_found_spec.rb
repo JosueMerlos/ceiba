@@ -66,7 +66,7 @@ RSpec.describe "404 uniforme de la API de plataforma" do
     headers = cookie_header(full_session.last)
 
     expect(answer("/api/v1/platform/auth/session", headers:).first).to eq(200)
-    expect(answer("/api/v1/platform/auth/session", host: panel, headers: cookie_header)).to eq(nonexistent(host: panel))
+    expect(answer("/api/v1/platform/auth/session", host: panel, headers:)).to eq(nonexistent(host: panel, headers:))
   end
 
   it "con sesión completa la sonda responde, y una mutación sin CSRF es el mismo 404" do
