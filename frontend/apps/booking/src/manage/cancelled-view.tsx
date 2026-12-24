@@ -34,9 +34,11 @@ export function CancelledView({
         card={
           <ManageCard title={t("manage.cardTitle")} phone={appointment.branch.phone_e164}>
             <p className="m-0 text-sm text-muted-foreground">{t("manage.linkSpent")}</p>
-            <BookingLink slug={context.slug} className={ui.primary}>
-              {t("manage.bookAnother")}
-            </BookingLink>
+            {context.pageClosed ? null : (
+              <BookingLink slug={context.slug} className={ui.primary}>
+                {t("manage.bookAnother")}
+              </BookingLink>
+            )}
           </ManageCard>
         }
       >
@@ -59,9 +61,11 @@ export function CancelledView({
         <h1 className={`${ui.heading} m-0`}>{t("manage.cancelledTitle")}</h1>
         <p className="m-0 text-[15px] leading-normal text-muted-foreground">{text}</p>
         <p className="m-0 text-[13px] text-muted-foreground">{t("manage.linkSpent")}</p>
-        <BookingLink slug={context.slug} className={`${ui.primary} mt-2`}>
-          {t("manage.bookAnother")}
-        </BookingLink>
+        {context.pageClosed ? null : (
+          <BookingLink slug={context.slug} className={`${ui.primary} mt-2`}>
+            {t("manage.bookAnother")}
+          </BookingLink>
+        )}
       </div>
     </BookingColumn>
   );
