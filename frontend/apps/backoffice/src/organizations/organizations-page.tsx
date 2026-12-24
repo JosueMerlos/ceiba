@@ -16,7 +16,7 @@ import {
   ToggleGroupItem,
 } from "@ceiba/ui";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { shortDate } from "./format";
 import { StatusChip } from "./status-chip";
 
@@ -31,20 +31,23 @@ export function OrganizationsPage() {
   const { t } = useTranslation(["backoffice", "common", "errors"]);
   // Search and filter live in the URL: going back from an organization keeps them.
   const [params, setParams] = useSearchParams();
-  const { state } = useLocation();
   const q = params.get("q") ?? "";
   const estado = params.get("estado") ?? "";
   const [text, setText] = useState(q);
   const [seen, setSeen] = useState(q);
+  // The search the box itself last wrote to the URL. Kept here and not in the history, which would replay it on "Back".
+  const [written, setWritten] = useState<string | null>(null);
   // The URL can change from outside, as with the sidebar link: the box follows it.
   if (seen !== q) {
     setSeen(q);
     // Its own write can land after more typing: only a change from elsewhere replaces the text.
-    if (!(state as { typed?: boolean } | null)?.typed) setText(q);
+    if (q !== written) setText(q);
+    setWritten(null);
   }
   const list = usePlatformOrganizationsQuery({ q, status: FILTERS[estado] });
 
-  const update = (name: string, value: string) =>
+  const update = (name: string, value: string) => {
+    if (name === "q") setWritten(value);
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -52,8 +55,9 @@ export function OrganizationsPage() {
         else next.delete(name);
         return next;
       },
-      { replace: true, state: { typed: name === "q" } },
+      { replace: true },
     );
+  };
 
   useEffect(() => {
     if (text.trim() === q) return;
