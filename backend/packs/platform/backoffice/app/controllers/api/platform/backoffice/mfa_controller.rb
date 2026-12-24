@@ -3,8 +3,10 @@ module Api
     module Backoffice
       class MfaController < ::Api::Platform::BaseController
         include SessionResponse
+        include SecondFactorThrottle
 
         platform_auth_endpoint!(only: :create, session: :pending)
+        throttle_second_factor only: :create
 
         def create
           codes = typed_params(totp_code: String, backup_code: String).compact_blank

@@ -21,6 +21,11 @@ module RateLimiting
   PUBLIC_MANAGE_AVAILABILITY_PATH = %r{\A/api/public/v1/c/([^/]+)/manage/[^/]+/availability/?\z}i
   # Branding files served by Tenancy::Storage::RepresentationsController (matched on the decoded, slash-squeezed path).
   STORAGE_PATH = %r{\A/api/storage/}
+  # The operator's sign-in, matched on the decoded, slash-squeezed path (see public_slug).
+  PLATFORM_LOGIN_PATH = %r{\A/api/v1/platform/auth/login/?\z}i
+  PLATFORM_MFA_PATH = %r{\A/api/v1/platform/auth/mfa(?:/enrollment/confirmation)?/?\z}i
+  # Served to operators outside /api: a dashboard left open with an expired session polls them.
+  OPERATOR_TOOL_PATH = %r{\A/(sidekiq|flipper)(/|\z)}
   PROBE_PATHS = %w[/api/health /api/ready].freeze
   # The WhatsApp webhook: Meta posts bursts from a few IPs, so it has its own limit instead of the catch-all, and the
   # nonexistent-route ban (driven by other traffic from a shared IP) must not cut it off. Exact path, as the router has it.
@@ -32,6 +37,11 @@ module RateLimiting
     catch_all: { limit: 600, period: 5.minutes.to_i },
     login_ip: { limit: 5, period: 15.minutes.to_i },
     login_email: { limit: 10, period: 15.minutes.to_i },
+    platform_login_ip: { limit: 5, period: 15.minutes.to_i },
+    platform_login_email: { limit: 10, period: 15.minutes.to_i },
+    platform_mfa_ip: { limit: 10, period: 15.minutes.to_i },
+    # Per operator, counted by the controller (layer 2): the body carries no email, and each login issues a new token.
+    platform_mfa_staff: { limit: 10, period: 15.minutes.to_i },
     public_availability: { limit: 60, period: 1.minute.to_i },
     public_booking: { limit: 5, period: 10.minutes.to_i },
     public_manage: { limit: 10, period: 10.minutes.to_i },
@@ -40,7 +50,7 @@ module RateLimiting
     not_found: { limit: 10, period: 5.minutes.to_i, ban: 1.hour.to_i }
   }.freeze
   # Relaxed in development (a developer mistypes the password more than 5 times); test is not limited.
-  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, public_availability: 100_000, public_booking: 100_000, public_manage: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
+  DEVELOPMENT_LIMITS = { catch_all: 100_000, login_ip: 1000, login_email: 1000, platform_login_ip: 1000, platform_login_email: 1000, platform_mfa_ip: 1000, platform_mfa_staff: 1000, public_availability: 100_000, public_booking: 100_000, public_manage: 100_000, storage: 100_000, whatsapp_webhook: 100_000, not_found: 100_000 }.freeze
 
   module_function
 
@@ -72,7 +82,7 @@ module RateLimiting
   end
 
   def oversized_login?(request)
-    login?(request) && (request.content_length.to_i > MAX_LOGIN_BODY_BYTES || request.get_header("HTTP_TRANSFER_ENCODING").present?)
+    (login?(request) || platform_login?(request)) && (request.content_length.to_i > MAX_LOGIN_BODY_BYTES || request.get_header("HTTP_TRANSFER_ENCODING").present?)
   end
 
   def probe?(request) = PROBE_PATHS.include?(request.path)
@@ -117,9 +127,28 @@ module RateLimiting
 
   def login?(request) = request.post? && LOGIN_PATH.match?(request.path)
 
+  def platform_login?(request) = request.post? && path_matches?(request, PLATFORM_LOGIN_PATH)
+
+  def platform_mfa?(request) = request.post? && path_matches?(request, PLATFORM_MFA_PATH)
+
+  def path_matches?(request, pattern)
+    path = Rack::Utils.unescape_path(request.path).squeeze("/")
+    path.valid_encoding? && pattern.match?(path)
+  rescue ArgumentError
+    false
+  end
+
   # Digest of the normalized email (as Identity::User does): the email is never stored in Redis. Only reads small JSON bodies.
   def login_email_digest(request)
-    return unless login?(request) && request.media_type == "application/json"
+    email_digest(request) if login?(request)
+  end
+
+  def platform_login_email_digest(request)
+    email_digest(request) if platform_login?(request)
+  end
+
+  def email_digest(request)
+    return unless request.media_type == "application/json"
     return unless request.content_length.to_i.between?(1, MAX_LOGIN_BODY_BYTES) # larger ones are rejected earlier (413)
 
     body = request.body.read(MAX_LOGIN_BODY_BYTES)
@@ -181,13 +210,18 @@ module RateLimiting
 
     def call(env)
       response = @app.call(env)
-      record(env) if Rack::Attack.enabled && [ 404, 405 ].include?(response.first) && routing_failure?(env)
+      record(env) if Rack::Attack.enabled && [ 404, 405 ].include?(response.first) && routing_failure?(env) && !operator_tool?(env)
       response
     end
 
     private
 
     ROUTING_ERRORS = [ ActionController::RoutingError, ActionController::UnknownHttpMethod ].freeze
+
+    def operator_tool?(env)
+      request = ActionDispatch::Request.new(env)
+      Api::BackofficeHost.matches?(request) && OPERATOR_TOOL_PATH.match?(env["PATH_INFO"])
+    end
 
     def routing_failure?(env) = ROUTING_ERRORS.any? { |error| env["action_dispatch.exception"].is_a?(error) }
 

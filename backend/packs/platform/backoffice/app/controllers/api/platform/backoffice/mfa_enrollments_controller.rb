@@ -3,8 +3,10 @@ module Api
     module Backoffice
       class MfaEnrollmentsController < ::Api::Platform::BaseController
         include SessionResponse
+        include SecondFactorThrottle
 
         platform_auth_endpoint!(only: %i[create confirm], session: :pending)
+        throttle_second_factor only: :confirm
 
         def create
           enrollment = ::Backoffice::StartEnrollment.call(staff: Current.session.record.staff)
