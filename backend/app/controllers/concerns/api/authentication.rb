@@ -31,13 +31,13 @@ module Api
     end
 
     class_methods do
-      # Makes actions PUBLIC: always comment why, and add the route to the allowlist in authentication_spec.
-      # Without a session there is no CSRF token to check; Origin is still validated.
       # The controller's actions are about the person's own panel session: a support grant never stands in for it.
       def reject_support_mode!
         self.support_mode_allowed = false
       end
 
+      # Makes actions PUBLIC: always comment why, and add the route to the allowlist in authentication_spec.
+      # Without a session there is no CSRF token to check; Origin is still validated.
       def skip_authentication!(**options)
         skip_before_action :authenticate!, **options
       end

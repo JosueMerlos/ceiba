@@ -91,6 +91,33 @@ RSpec.describe "Panel en modo soporte" do
     end
   end
 
+  it "pasadas las 12 horas de la sesión del back-office, el grant vigente sigue" do
+    csrf
+    travel 11.hours
+    late_csrf = sign_in_staff(staff)
+    late = enter_support(self, late_csrf, organization.id, minutes: 240)
+    travel 2.hours
+
+    late.browser.get customers_path, headers: late.headers
+
+    expect(late.browser.response).to have_http_status(:ok)
+  end
+
+  it "todas las causas de corte responden el mismo cuerpo" do
+    bodies = []
+    ask = lambda do |headers|
+      support.browser.get customers_path, headers: headers
+      bodies << support.browser.response.parsed_body.except("request_id", "instance")
+    end
+    ask.call(SupportHelpers::SUPPORT_HEADER => SecureRandom.uuid_v7)
+    Backoffice::AccessGrant.where(id: support.grant_id).update_all(revoked_at: Time.current)
+    ask.call(support.headers)
+    support.browser.cookies.delete(SupportHelpers::SUPPORT_COOKIE)
+    ask.call(support.headers)
+
+    expect(bodies.uniq.size).to eq(1)
+  end
+
   it "una sesión del back-office solo inactiva no corta el soporte" do
     support
     travel 40.minutes

@@ -73,6 +73,11 @@ RSpec.describe "Grants de soporte en el back-office" do
       other_browser.post "#{base}/support_grants/#{grant_id}/handoff", headers: staff_headers(other_csrf), as: :json
       expect(other_browser.response).to have_http_status(:not_found)
 
+      Backoffice::AccessGrant.where(id: grant_id).update_all(revoked_at: Time.current)
+      operator_write(:post, "support_grants/#{grant_id}/handoff")
+      expect(response).to have_http_status(:not_found)
+      Backoffice::AccessGrant.where(id: grant_id).update_all(revoked_at: nil)
+
       travel 61.minutes
       staff_csrf = sign_in_staff(staff)
       operator_write(:post, "support_grants/#{grant_id}/handoff", {}, token: staff_csrf)
@@ -94,6 +99,20 @@ RSpec.describe "Grants de soporte en el back-office" do
       expect(data.last).to include("id" => support.grant_id, "operator" => "Ada Operadora", "status" => "active",
                                    "duration_minutes" => 60, "screens_viewed" => 2, "mine" => true)
       expect(data.first["screens_viewed"]).to eq(0)
+    end
+
+    it "el número de consultas no crece con el número de grants" do
+      count = lambda do
+        queries = 0
+        counter = ->(*, payload) { queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { operator_get("organizations/#{organization.id}/support_grants") }
+        queries
+      end
+      request_grant
+      one = count.call
+      3.times { request_grant }
+
+      expect(count.call).to eq(one)
     end
 
     it "revocar corta la sesión abierta, queda auditado y repetirlo no cambia nada", :aggregate_failures do

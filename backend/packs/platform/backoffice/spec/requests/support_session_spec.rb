@@ -54,7 +54,9 @@ RSpec.describe "Sesión de soporte" do
     token = handoff_token(self, csrf, grant_id)
     redeem(browser, token)
 
-    expect(log.string + ApplicationRecord.connection.select_values("SELECT metadata::text FROM platform_audit_events").join).not_to include(token)
+    cookie = browser.cookies[SupportHelpers::SUPPORT_COOKIE]
+    written = log.string + ApplicationRecord.connection.select_values("SELECT metadata::text FROM platform_audit_events").join
+    expect([ cookie.present?, written.include?(token), written.include?(cookie) ]).to eq([ true, false, false ])
   ensure
     Rails.logger.stop_broadcasting_to(logger)
   end
