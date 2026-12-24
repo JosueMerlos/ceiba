@@ -11,7 +11,7 @@ module Api
 
         def create
           enrollment = ::Identity::UserTwoFactor.start(user_id: pending.user_id, account: pending.email)
-          render json: { data: enrollment.to_h }
+          render json: { data: enrollment.to_h.merge(enabled: false) }
         end
 
         def confirm

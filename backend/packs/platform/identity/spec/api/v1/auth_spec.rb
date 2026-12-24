@@ -1,7 +1,7 @@
 require "swagger_helper"
 
 # rswag requires the `let` to be named like the header parameter (`X-CSRF-Token`).
-# rubocop:disable RSpec/VariableName, RSpec/VariableDefinition
+# rubocop:disable RSpec/VariableName, RSpec/VariableDefinition, RSpec/ScatteredSetup
 
 # Contract of the authentication endpoints. Each `response` runs the real request and validates the body against the
 # schema; backend/openapi/v1.yaml is generated from here.
@@ -29,6 +29,32 @@ RSpec.describe "API v1: autenticación" do
         run_test! do |response|
           expect(response.headers["Set-Cookie"]).to match(/#{Api::SessionCookie.name}=/)
         end
+      end
+
+      response "202", "contraseña correcta pero falta el segundo factor: todavía no hay sesión" do
+        schema type: :object, properties: { data: { "$ref" => "#/components/schemas/PendingSignIn" } }, required: %w[data], additionalProperties: false
+        let(:credentials) { { email: user.email, password: "contraseña-segura-1" } }
+
+        around do |example|
+          flag = Rails.configuration.x.auth.second_factor_at_login
+          Rails.configuration.x.auth.second_factor_at_login = true
+          example.run
+        ensure
+          Rails.configuration.x.auth.second_factor_at_login = flag
+        end
+
+        before { allow(Identity::SecondFactorRequirement).to receive(:required?).and_return(true) }
+
+        run_test!
+      end
+
+      response "429", "demasiados fallos para ese correo (`auth.locked`, con `Retry-After`) o límite por dirección (`rate_limit.exceeded`)" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:credentials) { { email: user.email, password: "contraseña-segura-1" } }
+
+        before { 5.times { Identity::Lockout.new(user.email).record_failure } }
+
+        run_test! { |response| expect(response.parsed_body["code"]).to eq("auth.locked") }
       end
 
       response "401", "credenciales inválidas (código `auth.invalid_credentials`)" do
@@ -155,4 +181,4 @@ RSpec.describe "API v1: autenticación" do
     end
   end
 end
-# rubocop:enable RSpec/VariableName, RSpec/VariableDefinition
+# rubocop:enable RSpec/VariableName, RSpec/VariableDefinition, RSpec/ScatteredSetup

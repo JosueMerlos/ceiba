@@ -383,6 +383,17 @@ export interface paths {
                         };
                     };
                 };
+                /** @description contraseña correcta pero falta el segundo factor: todavía no hay sesión */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PendingSignIn"];
+                        };
+                    };
+                };
                 /** @description faltan el correo o la contraseña */
                 400: {
                     headers: {
@@ -412,6 +423,15 @@ export interface paths {
                 };
                 /** @description el cuerpo no es `application/json` (código `request.unsupported_media_type`) */
                 415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description demasiados fallos para ese correo (`auth.locked`, con `Retry-After`) o límite por dirección (`rate_limit.exceeded`) */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -480,6 +500,288 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pide un enlace para restablecer la contraseña
+         * @description Responde igual haya cuenta o no. El enlace llega por correo, dura 1 hora y sirve una vez.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description recibido */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-resets/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fija la contraseña nueva
+         * @description No abre sesión: cierra las que hubiera y la persona vuelve a ingresar.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: password */
+                        password: string;
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description contraseña cambiada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description enlace inservible (`auth.reset_link_invalid`), contraseña corta (`validation.failed`) o filtrada (`auth.password_breached`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Completa el ingreso con un código
+         * @description Código de la app (`totp_code`) o de respaldo (`backup_code`). Solo acepta la cookie del ingreso pendiente.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `csrf_token` del ingreso pendiente (`202` de `POST /auth/login`) */
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        backup_code?: string;
+                        totp_code?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description sesión iniciada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AuthSession"];
+                        };
+                    };
+                };
+                /** @description sin ingreso pendiente o vencido (`auth.unauthenticated`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description código erróneo (`auth.totp_invalid`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        /**
+         * Abandona el ingreso pendiente
+         * @description Gasta el ingreso pendiente y borra la cookie.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `csrf_token` del ingreso pendiente (`202` de `POST /auth/login`) */
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description abandonado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/second-factor/enrollment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empieza a activar el segundo factor durante el ingreso
+         * @description QR, clave y códigos de respaldo, una sola vez. Para quien debe tenerlo y todavía no lo tiene.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `csrf_token` del ingreso pendiente (`202` de `POST /auth/login`) */
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description datos para la app de autenticación */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["TotpEnrollment"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/second-factor/enrollment/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activa el segundo factor y abre la sesión */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `csrf_token` del ingreso pendiente (`202` de `POST /auth/login`) */
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        totp_code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description sesión iniciada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AuthSession"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9687,6 +9989,17 @@ export interface components {
             has_more: boolean;
             /** @description Cursor opaco para pedir la siguiente página (?after=); null en la última */
             next_cursor: string | null;
+        };
+        /** @description La contraseña fue correcta y falta el segundo factor. No es una sesión: solo sirve para terminar o abandonar el ingreso */
+        PendingSignIn: {
+            csrf_token: string;
+            /** Format: date-time */
+            expires_at: string;
+            /**
+             * @description `verify` pide un código; `enroll` hay que activarlo primero
+             * @enum {string}
+             */
+            step: "verify" | "enroll";
         };
         /** @description Datos para activar el segundo factor. No se vuelven a mostrar */
         PlatformEnrollment: {
