@@ -25,6 +25,10 @@ module AuthorizationMatrix
     "platform.company_module.manage" => %w[org_owner org_admin],
     "platform.branding.update" => %w[org_admin company_manager],
     "platform.user.invite" => %w[org_owner org_admin company_manager branch_manager],
+    "platform.membership.read" => %w[org_owner org_admin company_manager branch_manager],
+    "platform.membership.invite" => %w[org_owner org_admin company_manager branch_manager],
+    "platform.membership.manage" => %w[org_owner org_admin company_manager branch_manager],
+    "platform.organization.transfer" => %w[org_owner],
     "platform.api_key.manage" => %w[org_owner org_admin],
     "platform.reports.consolidated" => %w[org_owner org_admin],
     # Customers belong to a company but are managed from a branch; professionals get no access until they have appointments.
