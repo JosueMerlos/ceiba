@@ -3,6 +3,7 @@ import { formatDate, translator, useTranslation } from "@ceiba/i18n";
 import { Button, CeibaMark, Checkbox, Input, Label, LoadingState, buttonVariants } from "@ceiba/ui";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { problemText } from "../forms/problem-text";
 import { useAcceptInvitation, useEnterPanel, useInvitationQuery, useViewer } from "./api";
 import { OwnerStep } from "./owner-step";
 import { PrivacyNotice } from "./privacy-notice";
@@ -97,7 +98,7 @@ export function InvitationPage() {
         <NewAccount details={details} pending={accept.isPending} onSubmit={join} />
       )}
 
-      {accept.isError ? <Failure>{describeError(accept.error, t)}</Failure> : null}
+      {accept.isError ? <Failure>{problemText(accept.error, t)}</Failure> : null}
     </Frame>
   );
 }

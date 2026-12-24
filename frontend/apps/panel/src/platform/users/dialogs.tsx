@@ -1,4 +1,3 @@
-import { describeError } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import {
   Button,
@@ -12,6 +11,7 @@ import {
   toast,
 } from "@ceiba/ui";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { problemText } from "../forms/problem-text";
 import { useTeamMutations, type Access, type Grantable } from "./api";
 import { placeKey } from "./place";
 import { RoleFields, useRoleChoice } from "./role-fields";
@@ -47,7 +47,7 @@ export function Failure({ error }: { error: unknown }) {
   if (!error) return null;
   return (
     <p role="alert" className="text-sm font-medium text-destructive">
-      {describeError(error, t)}
+      {problemText(error, t)}
     </p>
   );
 }
