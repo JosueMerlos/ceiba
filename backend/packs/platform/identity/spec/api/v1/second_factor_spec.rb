@@ -8,13 +8,10 @@ RSpec.describe "API v1: segundo paso del login y contraseña olvidada" do
   let(:user) { create(:user, email: "ana@ceiba.test", password:) }
 
   around do |example|
-    flag = Rails.configuration.x.auth.second_factor_at_login
     resolver = Identity::SecondFactorRequirement.resolver
-    Rails.configuration.x.auth.second_factor_at_login = true
     Identity::SecondFactorRequirement.resolver = ->(_user_id) { true }
     example.run
   ensure
-    Rails.configuration.x.auth.second_factor_at_login = flag
     Identity::SecondFactorRequirement.resolver = resolver
   end
 

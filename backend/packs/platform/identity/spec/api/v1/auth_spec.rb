@@ -35,14 +35,6 @@ RSpec.describe "API v1: autenticación" do
         schema type: :object, properties: { data: { "$ref" => "#/components/schemas/PendingSignIn" } }, required: %w[data], additionalProperties: false
         let(:credentials) { { email: user.email, password: "contraseña-segura-1" } }
 
-        around do |example|
-          flag = Rails.configuration.x.auth.second_factor_at_login
-          Rails.configuration.x.auth.second_factor_at_login = true
-          example.run
-        ensure
-          Rails.configuration.x.auth.second_factor_at_login = flag
-        end
-
         before { allow(Identity::SecondFactorRequirement).to receive(:required?).and_return(true) }
 
         run_test!

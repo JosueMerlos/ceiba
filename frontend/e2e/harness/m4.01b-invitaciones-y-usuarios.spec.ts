@@ -91,6 +91,8 @@ for (const [size, viewport] of [
     const admin = await open();
     await admin.goto(await invitationPath(page, email));
     await createAccount(admin);
+    // An administrator turns the second factor on before joining, like an owner.
+    await activateOwnerFactor(admin);
     await expect(admin).not.toHaveURL(/invitacion/);
 
     await owner.reload();

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PASSWORD } from "./helpers";
 
 export const BACKOFFICE_URL =
@@ -37,20 +37,28 @@ export async function submitStaffPassword(page: Page) {
 }
 
 /**
- * Signs the development operator in. A code already used is rejected, and the last one used is not remembered across runs
- * or workers: on rejection it waits for the next 30 s step and tries once more.
+ * Types a code on the "verify" screen and waits for `home`. A code already used is rejected, and the last one used is not
+ * remembered across runs or workers: on rejection it waits for the next 30 s step and tries once more.
  */
-export async function signInStaff(page: Page) {
-  await submitStaffPassword(page);
-  const home = page.getByRole("heading", { name: "Organizaciones", level: 1 });
+export async function submitTotp(page: Page, home: Locator, secret?: string) {
   const rejected = page.getByRole("alert");
 
   for (const attempt of [1, 2]) {
-    await page.getByRole("textbox", { name: "Dígito 1" }).fill(totpCode());
+    await page.getByRole("textbox", { name: "Dígito 1" }).fill(totpCode(secret));
     await page.getByRole("button", { name: "Verificar y entrar" }).click();
     await expect(home.or(rejected)).toBeVisible();
     if (await home.isVisible()) return;
-    if (attempt === 1) await page.waitForTimeout(STEP_MS - (Date.now() % STEP_MS) + 500);
+    if (attempt === 1) {
+      // Waiting for the next code is not the test being slow.
+      test.info().setTimeout(test.info().timeout + STEP_MS);
+      await page.waitForTimeout(STEP_MS - (Date.now() % STEP_MS) + 500);
+    }
   }
   await expect(home).toBeVisible();
+}
+
+/** Signs the development operator in. */
+export async function signInStaff(page: Page) {
+  await submitStaffPassword(page);
+  await submitTotp(page, page.getByRole("heading", { name: "Organizaciones", level: 1 }));
 }

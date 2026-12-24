@@ -10,13 +10,10 @@ RSpec.describe "Segundo paso del login del panel" do
   let(:cookie_name) { Api::SessionCookie.name }
 
   around do |example|
-    flag = Rails.configuration.x.auth.second_factor_at_login
     resolver = Identity::SecondFactorRequirement.resolver
-    Rails.configuration.x.auth.second_factor_at_login = true
     Identity::SecondFactorRequirement.resolver = ->(user_id) { required.include?(user_id) }
     example.run
   ensure
-    Rails.configuration.x.auth.second_factor_at_login = flag
     Identity::SecondFactorRequirement.resolver = resolver
     travel_back
   end
@@ -221,16 +218,6 @@ RSpec.describe "Segundo paso del login del panel" do
 
       expect(response).to have_http_status(:ok)
       expect(data.keys).to contain_exactly("user", "csrf_token", "expires_at")
-    end
-  end
-
-  context "cuando está apagada la exigencia" do
-    it "entra directo aunque el rol lo pida" do
-      Rails.configuration.x.auth.second_factor_at_login = false
-
-      login
-
-      expect(response).to have_http_status(:ok)
     end
   end
 end

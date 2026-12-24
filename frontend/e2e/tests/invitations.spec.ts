@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import { activateOwnerFactor, createAccount } from "./invitation-helpers";
-import { invitationPath } from "./mailpit-helpers";
+import { invitationPath, passwordResetPath } from "./mailpit-helpers";
 import { signUpOrganization } from "./organization-helpers";
 import { signInStaff } from "./staff-helpers";
 
@@ -48,4 +48,35 @@ test("el alta invita al dueño, el dueño entra con 2FA e invita a recepción", 
 
   await owner.goto(ownerLink);
   await expect(owner.getByRole("heading", { name: "Esta invitación ya se usó" })).toBeVisible();
+
+  // The new receptionist forgets the password: the account is this run's own, so changing it disturbs nobody.
+  const forgetful = await (await browser.newContext()).newPage();
+  await forgetful.goto("/login");
+  await forgetful.getByRole("link", { name: "¿Olvidó su contraseña?" }).click();
+  await expect(
+    forgetful.getByRole("heading", { name: "Restablezca su contraseña" }),
+  ).toBeVisible();
+  await forgetful.getByLabel("Correo electrónico").fill(email);
+  await forgetful.getByRole("button", { name: "Enviar el enlace" }).click();
+  await expect(forgetful.getByRole("heading", { name: "Revise su correo" })).toBeVisible();
+
+  const resetLink = await passwordResetPath(page, email);
+  await forgetful.goto(resetLink);
+  await expect(forgetful.getByText(email)).toBeVisible();
+  await expect(forgetful).toHaveURL(/\/restablecer$/);
+  await forgetful.getByLabel("Contraseña nueva").fill("sombra-de-ceiba-e2e");
+  await forgetful.getByRole("button", { name: "Guardar la contraseña" }).click();
+  await expect(forgetful.getByRole("heading", { name: "Su contraseña cambió" })).toBeVisible();
+
+  // The session that was open is gone, the link is spent and the new password is the one that works.
+  await receptionist.reload();
+  await expect(receptionist.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
+  await forgetful.goto("/login");
+  await forgetful.goto(resetLink);
+  await expect(forgetful.getByRole("heading", { name: "Este enlace ya no sirve" })).toBeVisible();
+  await forgetful.goto("/login");
+  await forgetful.getByLabel("Correo electrónico").fill(email);
+  await forgetful.getByLabel("Contraseña", { exact: true }).fill("sombra-de-ceiba-e2e");
+  await forgetful.getByRole("button", { name: "Entrar" }).click();
+  await expect(forgetful.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
 });

@@ -11,10 +11,6 @@ Rails.application.config.middleware.use ApiRequestGuard
 # HTTPS only: production and staging (RAILS_ENV=production); development and test are served over HTTP.
 Rails.application.config.x.auth.secure_cookies = Rails.env.production?
 
-# Whether a panel sign-in stops at the second factor for whoever has or must have one. Off until the panel can ask for
-# the code.
-Rails.application.config.x.auth.second_factor_at_login = false
-
 # New passwords are looked up in a list of breached ones. Off in development, which also runs the browser tests.
 Rails.application.config.x.auth.check_breached_passwords = !Rails.env.development?
 

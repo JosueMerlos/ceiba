@@ -57,8 +57,6 @@ module Identity
     end
 
     def second_factor_due?(user)
-      return false unless Rails.configuration.x.auth.second_factor_at_login
-
       UserTwoFactor.enabled?(user.id) || SecondFactorRequirement.required?(user.id)
     end
 
