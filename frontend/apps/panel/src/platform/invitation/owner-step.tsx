@@ -1,7 +1,6 @@
 import { describeError } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import { Button, LoadingState } from "@ceiba/ui";
-import { useEffect } from "react";
 import { TotpActivation } from "../users/totp-activation";
 import { useOwnerEnrollment } from "./api";
 
@@ -9,14 +8,12 @@ import { useOwnerEnrollment } from "./api";
 export function OwnerStep({ token, onDone }: { token: string; onDone(): void }) {
   const { t } = useTranslation(["invitation", "common", "errors"]);
   const { start, confirm } = useOwnerEnrollment(token);
-  const { mutate } = start;
-  useEffect(() => mutate(), [mutate]);
 
   if (start.isError)
     return (
       <div className="grid gap-3">
         <p role="alert">{describeError(start.error, t)}</p>
-        <Button type="button" onClick={() => start.mutate()}>
+        <Button type="button" onClick={() => void start.refetch()}>
           {t("common:retry")}
         </Button>
       </div>

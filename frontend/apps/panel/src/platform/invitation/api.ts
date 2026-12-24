@@ -43,9 +43,16 @@ export function useOwnerEnrollment(token: string) {
   const client = useApiClient();
   const params = { path: { token }, header: CSRF };
   return {
-    start: useMutation({
-      meta: { silent: true },
-      mutationFn: () => unwrap(client.POST("/api/v1/invitations/{token}/accept/totp", { params })),
+    // A query although it posts: each request replaces the secret on the server, so it must happen once however often
+    // the screen mounts.
+    start: useQuery({
+      queryKey: ["invitation-totp", token],
+      queryFn: () => unwrap(client.POST("/api/v1/invitations/{token}/accept/totp", { params })),
+      staleTime: Infinity,
+      gcTime: 0,
+      retry: false,
+      refetchOnReconnect: false,
+      throwOnError: false,
     }),
     confirm: useMutation({
       meta: { silent: true },
@@ -63,5 +70,9 @@ export function useOwnerEnrollment(token: string) {
 /** Whatever this browser cached belongs to before joining. */
 export function useEnterPanel() {
   const queryClient = useQueryClient();
-  return () => queryClient.resetQueries();
+  // Not the invitation's own queries: asking again for a used link only fails.
+  return () =>
+    queryClient.resetQueries({
+      predicate: (query) => !String(query.queryKey[0]).startsWith("invitation"),
+    });
 }
