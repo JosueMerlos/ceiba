@@ -181,3 +181,8 @@ Tenancy::Directory.organizations_for(organization_ids).order(:name).each do |org
     end
   end
 end
+
+unless Rails.env.production?
+  Backoffice::DevelopmentStaff.ensure!
+  puts "Operador de plataforma listo: #{Backoffice::DevelopmentStaff::EMAIL}"
+end

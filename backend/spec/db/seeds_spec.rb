@@ -218,6 +218,8 @@ RSpec.describe "db/seeds.rb" do
     it "en producción no siembra ningún operador de plataforma, ni con SEED_DEMO_PASSWORD" do
       app.write("config/database.yml", app.read("config/database.yml").gsub("ceiba_production", app.database))
       env = { "RAILS_ENV" => "production", "SECRET_KEY_BASE" => "x" * 64, "RAILS_LOG_LEVEL" => "fatal", "SEED_DEMO_PASSWORD" => "otra-contraseña-segura" }
+      # The demo customers are encrypted: a production boot needs its keys.
+      env.merge!(%w[AR_ENCRYPTION_PRIMARY_KEY AR_ENCRYPTION_DETERMINISTIC_KEY AR_ENCRYPTION_KEY_DERIVATION_SALT].index_with("k" * 32))
       app.run!("bin/rails", "db:seed", env:)
 
       expect(users_report.call).not_to eq("[]")
@@ -227,8 +229,8 @@ RSpec.describe "db/seeds.rb" do
     it "en desarrollo siembra un solo operador de plataforma aunque corra dos veces" do
       2.times { app.run!("bin/rails", "db:seed") }
 
-      expect(app.rails_runner('puts ActiveRecord::Base.connection.select_value("SELECT string_agg(email::text, ',') FROM platform_staff")'))
-        .to eq("operador@plataforma.ceiba.test")
+      expect(app.rails_runner('puts ActiveRecord::Base.connection.select_values("SELECT email FROM platform_staff").to_json'))
+        .to eq('["operador@plataforma.ceiba.test"]')
     end
 
     it "en producción NO siembra usuarios con la contraseña de desarrollo (exige SEED_DEMO_PASSWORD)", :aggregate_failures do

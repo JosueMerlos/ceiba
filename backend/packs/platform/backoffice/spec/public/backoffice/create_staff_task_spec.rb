@@ -2,7 +2,7 @@ require "rails_helper"
 require "rake"
 require "io/console"
 
-RSpec.describe "rake backoffice:create_staff" do
+RSpec.describe "rake backoffice:create_staff" do # rubocop:disable RSpec/DescribeClass
   before(:context) { Rails.application.load_tasks unless Rake::Task.task_defined?("backoffice:create_staff") } # rubocop:disable RSpec/BeforeAfterAll
 
   let(:task) { Rake::Task["backoffice:create_staff"] }
