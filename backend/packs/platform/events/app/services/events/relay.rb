@@ -68,12 +68,12 @@ module Events
     def record_failure(events, error)
       return if events.empty?
 
-      message = "#{error.class}: #{error.message}".truncate(MAX_ERROR_LENGTH)
+      message = "#{error.class}: #{SafeJobError.message_for(error)}".truncate(MAX_ERROR_LENGTH)
       per_organization(events) do |ids|
         OutboxEvent.where(id: ids).update_all([ "attempts = attempts + 1, last_error = ?", message ])
       end
     rescue StandardError => nested
-      Rails.logger.error("events.relay no pudo anotar el fallo: #{nested.class}: #{nested.message}")
+      Rails.logger.error("events.relay no pudo anotar el fallo: #{nested.class}: #{SafeJobError.message_for(nested)}")
     end
 
     # State writes go through the tenant guard: one organization at a time, inside its context.

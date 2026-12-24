@@ -91,7 +91,7 @@ RSpec.describe Events::DeliverJob do
 
       marks = -> { with_tenant(organization) { Events::ProcessedEvent.where(subscriber: "test.flaky").count } }
 
-      expect { deliver(outbox_event, "test.flaky") }.to raise_error("boom")
+      expect { deliver(outbox_event, "test.flaky") }.to raise_error(RuntimeError)
       expect(marks.call).to eq(0)
 
       deliver(outbox_event, "test.flaky")
@@ -105,7 +105,7 @@ RSpec.describe Events::DeliverJob do
         raise "boom"
       end
 
-      expect { deliver(outbox_event, "test.writer") }.to raise_error("boom")
+      expect { deliver(outbox_event, "test.writer") }.to raise_error(RuntimeError)
 
       expect(with_tenant(organization) { Tenancy::Company.count }).to eq(0)
     end

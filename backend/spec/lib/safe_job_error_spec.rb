@@ -36,12 +36,13 @@ RSpec.describe SafeJobError do
   end
 
   it "un teléfono duplicado real no sale con el nombre ni el teléfono, y conserva la clase y la restricción" do
-    existing = create(:customer, full_name: name, phone_e164: phone)
+    organization = create(:organization)
+    company = create_in(organization, :company)
+    create_in(organization, :customer, company:, full_name: name, phone_e164: phone)
 
     error = error_of_job do
-      Tenancy.with_context(organization: existing.organization) do
-        create(:customer, company: existing.company, full_name: name, phone_e164: phone)
-      end
+      # Past the model validation, so the database constraint is what refuses it.
+      with_tenant(organization) { build(:customer, company:, organization:, full_name: name, phone_e164: phone).save!(validate: false) }
     end
 
     expect(error).to be_a(ActiveRecord::RecordNotUnique)
@@ -50,10 +51,11 @@ RSpec.describe SafeJobError do
   end
 
   it "una fila rechazada por PostgreSQL no sale en el error ni en su causa" do
-    existing = create(:customer)
+    organization = create(:organization)
+    existing = create_in(organization, :customer, company: create_in(organization, :company))
 
     error = error_of_job do
-      Tenancy.with_context(organization: existing.organization) do
+      with_tenant(organization) do
         ApplicationRecord.connection.execute(
           "UPDATE customers SET full_name = NULL, email = '#{email}', notes = '#{name} #{phone}' WHERE id = '#{existing.id}'"
         )
