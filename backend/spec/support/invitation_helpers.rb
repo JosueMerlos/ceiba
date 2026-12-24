@@ -14,6 +14,13 @@ module InvitationHelpers
     end
   end
 
+  # Confirms with the previous step, so the current code is still unspent for what the spec does next.
+  def enable_two_factor(user)
+    secret = Identity::UserTwoFactor.start(user_id: user.id, account: user.email).secret_key
+    Identity::UserTwoFactor.confirm(user_id: user.id, code: ROTP::TOTP.new(secret).at(Time.current - 30))
+    secret
+  end
+
   def invitation_record(organization, id) = with_tenant(organization) { Access::Invitation.find(id) }
 end
 
