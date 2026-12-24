@@ -1,7 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
-import { ORG_ID, organizationDetail, organizationsBackend, problem } from "../test/organizations-backend";
+import {
+  ORG_ID,
+  organizationDetail,
+  organizationsBackend,
+  problem,
+} from "../test/organizations-backend";
 import { renderApp } from "../test/render-app";
 
 const route = `/organizaciones/${ORG_ID}`;
@@ -14,8 +19,14 @@ describe("una organización", () => {
     await renderApp({ route });
     await heading();
 
-    expect(screen.getByText("Sonrisas S.A. Alta el 2 de diciembre de 2026 por Ana Ruiz.")).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Módulo de Citas en Sonrisas Managua" }).getAttribute("aria-checked")).toBe("true");
+    expect(
+      screen.getByText("Sonrisas S.A. Alta el 2 de diciembre de 2026 por Ana Ruiz."),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("switch", { name: "Módulo de Citas en Sonrisas Managua" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
     expect(screen.getByText("Sucursales: Centro")).toBeTruthy();
     expect(screen.getByText("marta@sonrisas.test")).toBeTruthy();
     const history = await screen.findByRole("row", { name: /El negocio pide revisar/ });
@@ -28,7 +39,9 @@ describe("una organización", () => {
 
     const { app } = await renderApp({ route });
 
-    expect(await screen.findByRole("heading", { name: "No encontramos esta organización" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "No encontramos esta organización" }),
+    ).toBeTruthy();
     expect(app.router.state.location.pathname).toBe(route);
   });
 
@@ -39,7 +52,11 @@ describe("una organización", () => {
 
     await user.click(screen.getByRole("switch", { name: /Módulo de Citas/ }));
 
-    await waitFor(() => expect(backend.of("PUT", "/modules/appointments").map((c) => c.body)).toEqual([{ enabled: false }]));
+    await waitFor(() =>
+      expect(backend.of("PUT", "/modules/appointments").map((c) => c.body)).toEqual([
+        { enabled: false },
+      ]),
+    );
   });
 
   test("suspender exige un motivo y lo envía", async () => {
@@ -56,17 +73,27 @@ describe("una organización", () => {
     await user.type(within(dialog).getByLabelText("Motivo"), "Fin del piloto");
     await user.click(within(dialog).getByRole("button", { name: "Suspender organización" }));
 
-    await waitFor(() => expect(backend.of("POST", "/suspension").map((c) => c.body)).toEqual([{ reason: "Fin del piloto" }]));
+    await waitFor(() =>
+      expect(backend.of("POST", "/suspension").map((c) => c.body)).toEqual([
+        { reason: "Fin del piloto" },
+      ]),
+    );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
   test("suspendida ofrece reactivar y no deja entrar como soporte", async () => {
-    const backend = organizationsBackend({ detail: () => HttpResponse.json({ data: organizationDetail({ status: "suspended" }) }) });
+    const backend = organizationsBackend({
+      detail: () => HttpResponse.json({ data: organizationDetail({ status: "suspended" }) }),
+    });
     const { user } = await renderApp({ route });
     await heading();
 
-    expect(screen.getByRole("button", { name: "Entrar como soporte" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByText("No se puede entrar como soporte a una organización suspendida.")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Entrar como soporte" }).hasAttribute("disabled"),
+    ).toBe(true);
+    expect(
+      screen.getByText("No se puede entrar como soporte a una organización suspendida."),
+    ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Reactivar" }));
 
     await waitFor(() => expect(backend.of("DELETE", "/suspension")).toHaveLength(1));

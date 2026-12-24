@@ -2,7 +2,11 @@ import { screen, waitFor } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
-import { organizationDetail, organizationsBackend, problem } from "../../test/organizations-backend";
+import {
+  organizationDetail,
+  organizationsBackend,
+  problem,
+} from "../../test/organizations-backend";
 import { renderApp } from "../../test/render-app";
 
 const next = (user: UserEvent) => user.click(screen.getByRole("button", { name: "Siguiente" }));
@@ -35,7 +39,9 @@ describe("alta de una organización", () => {
 
     await user.dblClick(screen.getByRole("button", { name: "Crear organización" }));
 
-    expect(await screen.findByRole("heading", { name: "Clínica Sonrisas ya está en Ceiba" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Clínica Sonrisas ya está en Ceiba" }),
+    ).toBeTruthy();
     expect(backend.of("POST", "/organizations").map((c) => c.body)).toEqual([
       {
         organization: { name: "Clínica Sonrisas" },
@@ -84,7 +90,13 @@ describe("alta de una organización", () => {
     organizationsBackend({
       create: () =>
         HttpResponse.json(
-          { type: "urn:ceiba:error:validation.failed", title: "x", status: 422, code: "validation.failed", errors: [{ field: "time_zone", code: "invalid", message: "No es una zona válida" }] },
+          {
+            type: "urn:ceiba:error:validation.failed",
+            title: "x",
+            status: 422,
+            code: "validation.failed",
+            errors: [{ field: "time_zone", code: "invalid", message: "No es una zona válida" }],
+          },
           { status: 422, headers: { "Content-Type": "application/problem+json" } },
         ),
     });
@@ -98,12 +110,18 @@ describe("alta de una organización", () => {
   });
 
   test("«Cambiar» vuelve a la sección y conserva lo escrito", async () => {
-    organizationsBackend({ create: () => HttpResponse.json({ data: organizationDetail() }, { status: 201 }) });
+    organizationsBackend({
+      create: () => HttpResponse.json({ data: organizationDetail() }, { status: 201 }),
+    });
     const { user } = await renderApp({ route: "/organizaciones/nueva" });
     await fillUntilReview(user);
 
     await user.click(screen.getByRole("button", { name: "Cambiar Organización" }));
 
-    await waitFor(() => expect((screen.getByLabelText("Nombre de la organización") as HTMLInputElement).value).toBe("Clínica Sonrisas"));
+    await waitFor(() =>
+      expect((screen.getByLabelText("Nombre de la organización") as HTMLInputElement).value).toBe(
+        "Clínica Sonrisas",
+      ),
+    );
   });
 });

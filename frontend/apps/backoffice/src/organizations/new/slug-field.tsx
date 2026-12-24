@@ -1,0 +1,78 @@
+import { useSlugAvailabilityQuery } from "@ceiba/api-client";
+import { useTranslation } from "@ceiba/i18n";
+import { Button } from "@ceiba/ui";
+import { useEffect, useState } from "react";
+import { Field } from "./field";
+
+const DELAY = 300;
+
+/** The availability of the slug as typed: `null` until the server has answered about exactly that one. */
+export function useSlugCheck(slug: string) {
+  const [settled, setSettled] = useState(slug);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(slug), DELAY);
+    return () => clearTimeout(timer);
+  }, [slug]);
+  const query = useSlugAvailabilityQuery(settled);
+  return settled === slug && slug ? (query.data?.data ?? null) : null;
+}
+
+export function SlugField({
+  value,
+  onChange,
+  error,
+  check,
+}: {
+  value: string;
+  onChange(value: string): void;
+  error?: string;
+  check: ReturnType<typeof useSlugCheck>;
+}) {
+  const { t } = useTranslation("backoffice");
+  const problem =
+    check && !check.available
+      ? t(
+          check.reason === "taken"
+            ? "signUp.slugTaken"
+            : check.reason === "reserved"
+              ? "signUp.slugReserved"
+              : "signUp.slugInvalid",
+        )
+      : undefined;
+
+  return (
+    <Field
+      label={t("signUp.slug")}
+      prefix="ceiba.app/c/"
+      help={t("signUp.slugHelp")}
+      value={value}
+      autoCapitalize="none"
+      spellCheck={false}
+      maxLength={40}
+      error={problem ?? error}
+      onChange={(event) => onChange(event.target.value.toLowerCase().replace(/\s+/g, "-"))}
+    >
+      {check?.available ? (
+        <p role="status" className="text-sm text-primary">
+          {t("signUp.slugAvailable")}
+        </p>
+      ) : null}
+      {check?.suggestions.length ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          {t("signUp.free")}
+          {check.suggestions.map((suggestion) => (
+            <Button
+              key={suggestion}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onChange(suggestion)}
+            >
+              {suggestion}
+            </Button>
+          ))}
+        </p>
+      ) : null}
+    </Field>
+  );
+}

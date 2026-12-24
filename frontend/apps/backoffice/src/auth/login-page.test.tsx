@@ -5,7 +5,7 @@ import { renderApp } from "../test/render-app";
 import { submitCredentials } from "../test/sign-in";
 
 const firstBox = () => screen.findByRole("textbox", { name: "Dígito 1" });
-const signedIn = () => screen.findByRole("heading", { name: "Hola, Ana Ruiz" });
+const signedIn = () => screen.findByRole("heading", { name: "Organizaciones" });
 
 async function reachCodeStep(backend = platformBackend()) {
   const view = await renderApp({ route: "/login" });

@@ -88,9 +88,7 @@ export function useCreateOrganizationMutation() {
     mutationFn: (body: NewOrganization) =>
       platformCall(
         queryClient,
-        unwrap(
-          client.POST("/api/v1/platform/organizations", { params: { header: CSRF }, body }),
-        ),
+        unwrap(client.POST("/api/v1/platform/organizations", { params: { header: CSRF }, body })),
       ),
     meta: { silent: true },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: organizations }),

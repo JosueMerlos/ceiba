@@ -29,7 +29,7 @@ describe("activación del segundo factor", () => {
     expect(qr.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
     expect(screen.getByText("JBSW Y3DP EHPK 3PXP")).toBeTruthy();
     for (const code of BACKUP_CODES) expect(screen.getByText(code)).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Hola, Ana Ruiz" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Organizaciones" })).toBeNull();
     expect(backend.bodies("confirmation")).toEqual([]);
   });
 
@@ -52,7 +52,7 @@ describe("activación del segundo factor", () => {
     await user.click(saved());
     await user.click(activate());
 
-    expect(await screen.findByRole("heading", { name: "Hola, Ana Ruiz" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Organizaciones" })).toBeTruthy();
     expect(backend.bodies("confirmation")).toEqual([{ totp_code: "123456" }]);
   });
 

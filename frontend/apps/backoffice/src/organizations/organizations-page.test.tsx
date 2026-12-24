@@ -31,11 +31,14 @@ describe("organizaciones", () => {
       const last = backend.of("GET", "/organizations").at(-1)!.url.searchParams;
       expect([last.get("q"), last.get("status")]).toEqual(["sonri", "suspended"]);
     });
-    expect(app.router.state.location.search).toBe("?q=sonri&estado=suspendidas");
+    const search = new URLSearchParams(app.router.state.location.search);
+    expect([search.get("q"), search.get("estado")]).toEqual(["sonri", "suspendidas"]);
   });
 
   test("sin resultados lo dice", async () => {
-    organizationsBackend({ list: () => HttpResponse.json({ data: [], page: { next_cursor: null, has_more: false } }) });
+    organizationsBackend({
+      list: () => HttpResponse.json({ data: [], page: { next_cursor: null, has_more: false } }),
+    });
 
     await renderApp({ route: "/organizaciones" });
 
@@ -45,7 +48,13 @@ describe("organizaciones", () => {
   test("con error ofrece reintentar", async () => {
     let fail = true;
     organizationsBackend({
-      list: () => (fail ? problem(500, "http.500") : HttpResponse.json({ data: [summary("Tras el error")], page: { next_cursor: null, has_more: false } })),
+      list: () =>
+        fail
+          ? problem(500, "http.500")
+          : HttpResponse.json({
+              data: [summary("Tras el error")],
+              page: { next_cursor: null, has_more: false },
+            }),
     });
     const { user } = await renderApp({ route: "/organizaciones" });
 
@@ -62,7 +71,10 @@ describe("organizaciones", () => {
       list: (request) =>
         new URL(request.url).searchParams.get("after")
           ? HttpResponse.json({ data: [second], page: { next_cursor: null, has_more: false } })
-          : HttpResponse.json({ data: [summary("Clínica Sonrisas")], page: { next_cursor: "c2", has_more: true } }),
+          : HttpResponse.json({
+              data: [summary("Clínica Sonrisas")],
+              page: { next_cursor: "c2", has_more: true },
+            }),
     });
     const { user } = await renderApp({ route: "/organizaciones" });
     await row("Clínica Sonrisas");

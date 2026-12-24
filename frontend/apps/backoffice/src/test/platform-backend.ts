@@ -58,6 +58,10 @@ export function platformBackend({
   };
 
   server.use(
+    // The screen an operator lands on.
+    http.get(`${API}/api/v1/platform/organizations`, () =>
+      HttpResponse.json({ data: [], page: { next_cursor: null, has_more: false } }),
+    ),
     http.get(
       `${AUTH}/session`,
       handle("session", () =>

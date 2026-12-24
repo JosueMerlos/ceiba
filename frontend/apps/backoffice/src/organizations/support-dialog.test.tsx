@@ -15,7 +15,9 @@ function fakeTab() {
 async function openDialog() {
   const view = await renderApp({ route });
   await view.user.click(await screen.findByRole("button", { name: "Entrar como soporte" }));
-  const dialog = await screen.findByRole("dialog", { name: "Entrar como soporte a Clínica Sonrisas" });
+  const dialog = await screen.findByRole("dialog", {
+    name: "Entrar como soporte a Clínica Sonrisas",
+  });
   return { ...view, dialog: within(dialog) };
 }
 
@@ -30,10 +32,14 @@ describe("entrar como soporte", () => {
     await user.type(dialog.getByLabelText("Motivo"), REASON);
     await user.click(dialog.getByRole("button", { name: "Entrar como soporte" }));
 
-    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith("http://localhost:8080/soporte#secreto"));
+    await waitFor(() =>
+      expect(tab.location.replace).toHaveBeenCalledWith("http://localhost:8080/soporte#secreto"),
+    );
     expect(open).toHaveBeenCalledWith("", "_blank");
     expect(tab.opener).toBeNull();
-    expect(backend.of("POST", "/support_grants").map((c) => c.body)).toEqual([{ reason: REASON, duration_minutes: 60 }]);
+    expect(backend.of("POST", "/support_grants").map((c) => c.body)).toEqual([
+      { reason: REASON, duration_minutes: 60 },
+    ]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
