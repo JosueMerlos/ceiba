@@ -217,6 +217,64 @@ RSpec.describe "API pública v1: Mi cita (enlace firmado)" do
     end
   end
 
+  describe "con la organización suspendida" do
+    before do
+      token
+      Tenancy::ChangeOrganizationStatus.suspend(organization_id: org.id, reason: "Terminó el piloto")
+    end
+
+    it "deja ver la cita, sin ofrecer reprogramar, con el teléfono de la sucursal", :aggregate_failures do
+      get manage_path
+
+      expect(response).to have_http_status(:ok)
+      data = response.parsed_body["data"]
+      expect(data).to include("id" => appointment.id, "can_cancel" => true, "can_reschedule" => false)
+      expect(data.dig("branch", "phone_e164")).to eq(branch.phone_e164)
+    end
+
+    it "deja cancelar y retirar un recordatorio", :aggregate_failures do
+      write(:delete, "#{manage_path}/reminders/whatsapp", key: SecureRandom.uuid)
+      expect(response).to have_http_status(:ok)
+
+      write(:post, "#{manage_path}/cancellation")
+      expect(response).to have_http_status(:ok)
+      expect(status_of(appointment)).to eq("cancelled")
+    end
+
+    it "rechaza reprogramar sin mover la cita ni gastar el enlace", :aggregate_failures do
+      write(:post, "#{manage_path}/reschedule", body: { starts_at: "2026-11-16T17:00:00Z", professional_id: professional.id })
+
+      expect(problem).to eq([ 422, { "code" => "appointments.organization_suspended", "status" => 422,
+                                     "title" => "La reserva de este negocio está cerrada: comuníquese con el negocio" } ])
+      expect(status_of(appointment)).to eq("scheduled")
+
+      write(:post, "#{manage_path}/cancellation", key: SecureRandom.uuid)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "un enlace inventado responde el 404 de siempre" do
+      get manage_path("x" * 43)
+
+      expect(problem.last["code"]).to eq("public_link.invalid")
+    end
+
+    it "la disponibilidad, la reserva y la marca siguen cerradas", :aggregate_failures do
+      [ "#{manage_path}/availability?date=2026-11-16", "/api/public/v1/c/#{slug}", "/api/public/v1/c/#{slug}/availability", "/api/public/v1/c/#{slug}/branding" ].each do |path|
+        get path
+
+        expect(response).to have_http_status(:not_found), path
+      end
+    end
+
+    it "una empresa inactiva sigue en 404" do
+      with_tenant(org) { Tenancy::Company.find(company.id).update!(status: "inactive") }
+
+      get manage_path
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "recordatorios" do
     it "retirar y volver a activar WhatsApp registra el consentimiento con fuente self_service", :aggregate_failures do
       write(:put, "#{manage_path}/reminders/whatsapp")
