@@ -186,7 +186,7 @@ describe("organizaciones", () => {
     const { user } = await renderApp({ route: "/organizaciones" });
     await screen.findByRole("searchbox");
 
-    await user.click(screen.getByRole("button", { name: "Sin aceptar" }));
+    await user.click(screen.getByRole("button", { name: "Invitación sin aceptar" }));
 
     await waitFor(() =>
       expect(backend.calls.at(-1)?.url.searchParams.get("owner_invitation")).toBe("unaccepted"),
