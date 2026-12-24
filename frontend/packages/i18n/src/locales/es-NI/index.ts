@@ -8,6 +8,7 @@ import { customers } from "./customers";
 import { errors } from "./errors";
 import { imports } from "./imports";
 import { shell } from "./shell";
+import { support } from "./support";
 
 export const esNI = {
   common,
@@ -20,4 +21,5 @@ export const esNI = {
   branding,
   customers,
   imports,
+  support,
 } as const;

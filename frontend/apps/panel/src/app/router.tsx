@@ -8,7 +8,7 @@ import { ModuleRoutes, Workspace } from "../platform/shell/workspace";
 
 export type History = { type: "browser" } | { type: "memory"; initialEntries: string[] };
 
-const pages: RouteObject[] = [
+export const pages: RouteObject[] = [
   { index: true, element: <HomePage /> },
   // Platform settings screen (not a business module): its own chunk, loaded on demand.
   {

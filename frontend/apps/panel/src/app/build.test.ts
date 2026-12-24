@@ -77,8 +77,23 @@ describe("build de producción del panel", () => {
   });
 
   it("el arranque solo lo importa dinámicamente (no con un import estático)", () => {
-    expect(entry().imports ?? []).not.toContain(MODULE_ENTRY);
-    expect(entry().dynamicImports ?? []).toContain(MODULE_ENTRY);
+    // The routes are a chunk of their own (support mode shares them), so this looks at everything critical.
+    const critical = [...criticalChunks()];
+    expect(critical).not.toContain(MODULE_ENTRY);
+    expect(critical.flatMap((key) => manifest[key]!.dynamicImports ?? [])).toContain(MODULE_ENTRY);
+  });
+
+  it("el modo soporte viaja diferido, fuera del JS crítico", () => {
+    const critical = criticalChunks();
+    // The header only support mode sends.
+    const withSupport = Object.entries(manifest).filter(
+      ([, item]) => item.file.endsWith(".js") && read(item.file).includes("X-Ceiba-Support-Grant"),
+    );
+
+    expect(withSupport.length).toBeGreaterThan(0);
+    expect(withSupport.filter(([key]) => critical.has(key)).map(([, item]) => item.file)).toEqual(
+      [],
+    );
   });
 
   it("la librería del calendario viaja solo con sus dos adaptadores: ni en el JS crítico ni con las páginas del módulo", () => {

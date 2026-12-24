@@ -1,5 +1,6 @@
 import { useTranslation } from "@ceiba/i18n";
 import {
+  Badge,
   Button,
   buttonVariants,
   Input,
@@ -26,10 +27,12 @@ import {
   type Customer,
   type CustomerInput,
 } from "./api";
+import { useSupportMode } from "../support-mode";
+import { ContactValue } from "./contact-value";
 import { ContextBranchGate } from "../context/context-branch-gate";
 import { useContextBranch } from "../context/use-context-branch";
 import { CustomerDialog } from "./customer-dialog";
-import { formatPhone } from "./lib";
+import { PHONE_LIKE } from "./api";
 
 const SEARCH_DELAY_MS = 250;
 
@@ -56,12 +59,14 @@ export function CustomersPage() {
 function CustomersHeader({ onNew }: { onNew?(): void }) {
   const { t } = useTranslation("customers");
   const can = useCan();
+  const support = useSupportMode();
   return (
     <PageHeader
       title={t("title")}
       description={t("description")}
       actions={
         <div className="flex flex-wrap gap-2">
+          {support ? <Badge variant="muted">{t("support.noCreate")}</Badge> : null}
           {can("platform.customer.import") ? (
             <Link to="/customers/import" className={buttonVariants({ variant: "outline" })}>
               <FileUp aria-hidden="true" />
@@ -92,7 +97,10 @@ function CustomersList({ branchId, creating, onCreatingChange }: CustomersListPr
   const navigate = useNavigate();
   const [term, setTerm] = useState("");
   const [searched, setSearched] = useState("");
-  const customers = useCustomersQuery(branchId, searched);
+  const support = useSupportMode();
+  // Phones are masked in support and the API refuses to search them: say so instead of asking.
+  const phoneInSupport = !!support && PHONE_LIKE.test(searched);
+  const customers = useCustomersQuery(branchId, phoneInSupport ? "" : searched);
   const create = useCreateCustomer(branchId);
 
   useEffect(() => {
@@ -118,13 +126,19 @@ function CustomersList({ branchId, creating, onCreatingChange }: CustomersListPr
         />
         <Input
           type="search"
-          aria-label={t("searchLabel")}
-          placeholder={t("searchPlaceholder")}
+          aria-label={t(support ? "support.searchLabel" : "searchLabel")}
+          placeholder={t(support ? "support.searchPlaceholder" : "searchPlaceholder")}
           value={term}
           onChange={(event) => setTerm(event.target.value)}
           className="pl-9"
         />
       </div>
+
+      {phoneInSupport ? (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          {t("support.noPhoneSearch")}
+        </p>
+      ) : null}
 
       <QueryBoundary
         query={customers}
@@ -201,14 +215,22 @@ function CustomersTable({ customers }: { customers: readonly Customer[] }) {
               </Link>
               {/* At phone width the phone column folds under the name. */}
               <span className="block font-normal text-muted-foreground tabular-nums sm:hidden">
-                {formatPhone(customer.phone_e164)}
+                <ContactValue
+                  customerId={customer.id}
+                  field="phone_e164"
+                  value={customer.phone_e164}
+                />
               </span>
             </TableCell>
             <TableCell className="hidden whitespace-nowrap tabular-nums sm:table-cell">
-              {formatPhone(customer.phone_e164)}
+              <ContactValue
+                customerId={customer.id}
+                field="phone_e164"
+                value={customer.phone_e164}
+              />
             </TableCell>
             <TableCell className="hidden text-muted-foreground sm:table-cell">
-              {customer.email ?? ""}
+              <ContactValue customerId={customer.id} field="email" value={customer.email ?? ""} />
             </TableCell>
           </TableRow>
         ))}

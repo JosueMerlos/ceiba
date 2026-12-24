@@ -32,7 +32,7 @@ const CONSENT = `${CONSENTS}/{id}` as const;
 // The contract declares X-CSRF-Token as required; the client middleware replaces this with the real token.
 const CSRF = { "X-CSRF-Token": "" };
 const PAGE_SIZE = 50;
-const PHONE_LIKE = /^[\d\s()+-]+$/;
+export const PHONE_LIKE = /^[\d\s()+-]+$/;
 
 /** The prefix every other screen's customer search is cached under: what a change of a customer here makes stale. */
 export const CUSTOMER_SEARCHES_KEY = ["customer-searches"] as const;
