@@ -220,7 +220,7 @@ aparece en logs, errores de Sentry ni en el `Referer`. Un token inventado y una 
 | API del panel | `user_id` (el operador, en soporte) | 2000 / 5 min (`RATE_LIMIT_PRINCIPAL`) |
 | Códigos TOTP y contraseña para activar el 2FA | `user_id` (IP sin sesión) | 10 / 15 min (`RATE_LIMIT_USER_TOTP`) |
 | Invitar y reenviar, un solo contador | `user_id` | 20 / 1 h (`RATE_LIMIT_INVITE_USER`) |
-| Reportes (cuando existan) | `user_id` | 30 / 1 min |
+| Reportes (resumen de citas), un solo contador | `user_id` | 30 / 1 min (`RATE_LIMIT_REPORTS`) |
 | API de integradores | `api_key_id` | 120 / 1 min |
 | Reportes vía API | `api_key_id` | 10 / 1 min |
 

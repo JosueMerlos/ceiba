@@ -288,6 +288,28 @@ y `membership.exists` (409), `membership.owner_locked` (422), `auth.password_inv
   el principal ya lo tiene a alcance de sucursal: es la unión de `GET …/branches/:branch_id/service_overrides`, así que no
   amplía el acceso de nadie. Sin ninguna sucursal legible responde `403 access.forbidden`.
 
+## Resumen de citas (M4.06)
+
+`GET …/companies/:company_id/appointments/summary` y `GET …/appointments/branches/:branch_id/summary`, con `period`
+(`month` por defecto, `quarter` o `year`) y `date` (cualquier día del periodo; por defecto, hoy). Exigen
+`appointments.appointment.count`. La ruta de empresa suma solo las sucursales donde la persona puede contar: ningún parámetro
+amplía el alcance. Un valor inválido o repetido, un periodo futuro o anterior a 2000 → 400 `request.bad_request`.
+
+| Cifra | Definición |
+| --- | --- |
+| Atendidas | citas `completed` (`checked_in` no cuenta) |
+| Ausencias | `no_show` sobre `completed` + `no_show`, con un decimal; `null` sin ninguna |
+| Reservas en línea | citas sin canceladas ni reprogramadas cuya **reserva original** fue pública (una cita movida conserva el origen de la primera); `null` sin citas |
+| Ingresos | suma de los precios copiados en las citas completadas al reservar, entero en la moneda de la empresa |
+
+- Los límites de mes, trimestre y año son medianoche en la **zona de la empresa**
+  ([`09`](09-data-conventions.md#tiempo)); «hoy» usa la zona de la sucursal.
+- Un periodo en curso se compara con el **mismo tramo** del anterior (mismo día y hora; si ese día no existe, hasta el
+  primer día del mes siguiente). Un periodo cerrado, completo contra completo. `comparison.figures` es `null` si ese tramo no
+  tuvo citas.
+- Una cita sin cerrar cuenta como reserva pero no como atendida: un periodo en curso puede salir bajo frente al anterior.
+- La respuesta no lleva ningún dato de clientes.
+
 ## Cómo agregar un endpoint
 
 1. Controlador `Api::V1::<Pack>::XController < Api::BaseController` en el pack (exige sesión **y autorización** por defecto: cada acción debe llamar a `authorize` y cada `index` a `policy_scope`, o falla en test; si el recurso cuelga de `organizations/:organization_id/...` el contexto se resuelve y valida solo; una acción que no autoriza declara `skip_authorization!(reason:)`; solo si DEBE ser público, `skip_authentication!` comentado y en la allowlist del spec; ver más abajo), con su archivo de rutas en el pack (`packs/<capa>/<pack>/config/routes/<pack>.rb`, montado con `draw(:<pack>)` bajo `/api/v1` en `config/routes.rb`).

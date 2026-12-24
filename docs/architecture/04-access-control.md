@@ -124,6 +124,10 @@ end
 | Usuarios: invitar | cualquier rol (incl. `org_admin`) | roles de empresa y sucursal | staff de su empresa | staff de su sucursal | — | — |
 | API keys | ✅ | ✅ | — | — | — | — |
 
+- **Resumen del negocio** (`…/appointments/summary`): pide `appointments.appointment.count` y **incluye los ingresos**. Como el
+  permiso no sube de sucursal a empresa, la ruta de empresa suma solo las sucursales donde la persona puede contar. Un operador
+  en modo soporte no lo tiene (403).
+
 **Cambio de M0.08 (decisión de producto, "lectura de su alcance"):** todo rol con membership puede **leer** (datos básicos: nombre, zona horaria, dirección, moneda, estado) la sucursal y la empresa a las que pertenece. Motivo: el personal opera la agenda de una sucursal y necesita esos datos. Es solo lectura —crear/editar sigue según la matriz— y un membership de sucursal **no** da lectura de las sucursales hermanas. Las celdas en negrita son el cambio respecto a la matriz original.
 
 Correcciones respecto a `plans/`: `org_admin` **sí** edita branding (la decisión ya lo decía; la matriz no). Se añade la fila de módulos y la de API keys.
