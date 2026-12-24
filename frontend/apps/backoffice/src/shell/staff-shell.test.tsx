@@ -3,11 +3,11 @@ import { describe, expect, test } from "vitest";
 import { platformBackend, problem } from "../test/platform-backend";
 import { renderApp } from "../test/render-app";
 
-const greeting = () => screen.findByRole("heading", { name: "Hola, Ana Ruiz" });
+const greeting = () => screen.findByRole("heading", { name: "Organizaciones" });
 const logout = () => screen.getByRole("button", { name: "Cerrar sesión" });
 
 describe("shell del operador", () => {
-  test("ofrece Sidekiq y Flipper como enlaces que sirve Rails, sin organizaciones todavía", async () => {
+  test("ofrece Organizaciones, y Sidekiq y Flipper como enlaces que sirve Rails", async () => {
     platformBackend({ signedIn: true });
 
     await renderApp();
@@ -20,16 +20,18 @@ describe("shell del operador", () => {
       ["Funciones activas", "/flipper"],
     ]) {
       const links = screen.getAllByRole("link", { name: new RegExp(name!) });
-      expect(links.map((link) => link.getAttribute("href"))).toEqual([href, href]);
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([href]);
     }
-    expect(screen.queryByText(/Organizaciones/)).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Organizaciones" })[0]!.getAttribute("href")).toBe(
+      "/organizaciones",
+    );
     expect(screen.getByText("Operador")).toBeTruthy();
   });
 
   test("una ruta desconocida muestra «no encontrada» dentro del shell", async () => {
     platformBackend({ signedIn: true });
 
-    await renderApp({ route: "/organizaciones" });
+    await renderApp({ route: "/no-existe" });
 
     expect(await screen.findByRole("heading", { name: "No encontramos esta página" })).toBeTruthy();
     expect(logout()).toBeTruthy();
@@ -64,7 +66,7 @@ describe("shell del operador", () => {
     await user.click(logout());
 
     await waitFor(() => expect(document.querySelector("[data-sonner-toast]")).toBeTruthy());
-    expect(app.router.state.location.pathname).toBe("/");
+    expect(app.router.state.location.pathname).toBe("/organizaciones");
     expect(await greeting()).toBeTruthy();
   });
 });

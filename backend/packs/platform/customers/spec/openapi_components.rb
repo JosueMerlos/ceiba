@@ -2,7 +2,7 @@
 OpenapiComponents.register(
   Customer: {
     type: :object,
-    description: "Cliente de una empresa. El teléfono, el correo y las notas solo salen por los endpoints de clientes (`platform.customer.read`).",
+    description: "Cliente de una empresa. El teléfono, el correo y las notas solo salen por los endpoints de clientes (`platform.customer.read`). En modo soporte el teléfono y el correo salen enmascarados (`•••• 1234`, `m•••@dominio`).",
     properties: {
       id: { type: :string, format: :uuid },
       full_name: { type: :string },

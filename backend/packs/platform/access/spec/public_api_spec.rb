@@ -13,7 +13,7 @@ RSpec.describe "API pública de access" do
       "access.rb", "access/error.rb", "access/unknown_permission.rb", "access/organization_suspended.rb", "access/sync_refused.rb",
       "access/scope.rb", "access/reach.rb", "access/grant_role.rb", "access/update_branding.rb", "access/base_policy.rb", "access/authorization.rb",
       "access/principal.rb", "access/principal/user.rb", "access/principal/system.rb", "access/principal/api_key.rb",
-      "access/principal/public_token.rb", "access/principal/platform_staff.rb"
+      "access/principal/public_token.rb", "access/principal/platform_staff.rb", "access/organization_owners.rb", "access/principal/staff_support.rb"
     )
   end
 

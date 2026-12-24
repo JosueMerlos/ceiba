@@ -25,6 +25,7 @@ module RateLimiting
   # The operator's sign-in, matched on the decoded, slash-squeezed path (see public_slug).
   PLATFORM_LOGIN_PATH = %r{\A/api/v1/platform/auth/login/?\z}i
   PLATFORM_MFA_PATH = %r{\A/api/v1/platform/auth/mfa(?:/enrollment/confirmation)?/?\z}i
+  PLATFORM_API_PATH = %r{\A/api/v1/platform/}
   PROBE_PATHS = %w[/api/health /api/ready].freeze
   # The WhatsApp webhook: Meta posts bursts from a few IPs, so it has its own limit instead of the catch-all, and the
   # nonexistent-route ban (driven by other traffic from a shared IP) must not cut it off. Exact path, as the router has it.
@@ -208,7 +209,7 @@ module RateLimiting
 
     def call(env)
       response = @app.call(env)
-      record(env) if Rack::Attack.enabled && [ 404, 405 ].include?(response.first) && routing_failure?(env) && !operator_tool?(env)
+      record(env) if Rack::Attack.enabled && [ 404, 405 ].include?(response.first) && routing_failure?(env) && !operator_traffic?(env)
       response
     end
 
@@ -216,9 +217,13 @@ module RateLimiting
 
     ROUTING_ERRORS = [ ActionController::RoutingError, ActionController::UnknownHttpMethod ].freeze
 
-    # A dashboard left open with an expired session keeps polling: those 404s are not probing.
-    def operator_tool?(env)
-      RateLimiting.back_office?(Rack::Attack::Request.new(env)) && OperatorTools.path?(env["PATH_INFO"])
+    # A screen or dashboard left open with an expired session keeps asking: those 404s are not probing. The API is exempted
+    # by prefix, not by real route, so a route that exists and an invented one are treated alike and neither is given away.
+    def operator_traffic?(env)
+      request = Rack::Attack::Request.new(env)
+      return false unless RateLimiting.back_office?(request)
+
+      OperatorTools.path?(env["PATH_INFO"]) || RateLimiting.path_matches?(request, PLATFORM_API_PATH)
     end
 
     def routing_failure?(env) = ROUTING_ERRORS.any? { |error| env["action_dispatch.exception"].is_a?(error) }

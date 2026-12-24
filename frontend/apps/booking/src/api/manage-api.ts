@@ -32,8 +32,11 @@ async function failure(response: Response): Promise<ManageFailure> {
   // Every closed door of the public API is the same 404; only this code says the link itself is gone.
   if (response.status === 404)
     return code === "public_link.invalid" ? { status: "invalid" } : { status: "closed" };
-  if (response.status === 422)
+  if (response.status === 422) {
+    // Suspended after the page was opened: nothing can be moved, whatever the hour.
+    if (code === "appointments.organization_suspended") return { status: "closed" };
     return code === "appointments.outside_window" ? { status: "outside" } : { status: "rejected" };
+  }
   return { status: "failed" };
 }
 

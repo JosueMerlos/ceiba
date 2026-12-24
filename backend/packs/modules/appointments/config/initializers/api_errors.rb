@@ -32,6 +32,7 @@ Rails.application.config.to_prepare do
     code: "appointments.schedule_branch_without_hours")
   # Any link that does not work (unknown, used, expired, revoked, another company's) is the same 404.
   Api::ErrorRegistry.register(Appointments::ManageLink::Invalid, status: :not_found, code: "public_link.invalid")
+  Api::ErrorRegistry.register(Appointments::SelfService::OrganizationSuspended, status: :unprocessable_content, code: "appointments.organization_suspended")
   Api::ErrorRegistry.register(Appointments::SelfService::OutsideWindow, status: :unprocessable_content, code: "appointments.outside_window")
   # How many, when (UTC) and where the next one is, so the client can say it and open that day of the agenda; never who.
   Api::ErrorRegistry.register(Appointments::HasUpcomingAppointments, status: :unprocessable_content, code: "appointments.has_upcoming_appointments",

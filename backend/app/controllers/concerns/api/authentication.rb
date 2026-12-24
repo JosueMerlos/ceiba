@@ -23,12 +23,19 @@ module Api
       # config/initializers/authentication.rb).
       include ActionController::Cookies
 
+      class_attribute :support_mode_allowed, instance_writer: false, default: true
+
       before_action :verify_origin!
       before_action :authenticate!
       before_action :verify_csrf_token!
     end
 
     class_methods do
+      # The controller's actions are about the person's own panel session: a support grant never stands in for it.
+      def reject_support_mode!
+        self.support_mode_allowed = false
+      end
+
       # Makes actions PUBLIC: always comment why, and add the route to the allowlist in authentication_spec.
       # Without a session there is no CSRF token to check; Origin is still validated.
       def skip_authentication!(**options)
@@ -39,11 +46,21 @@ module Api
     private
 
     def authenticate!
+      # With the header the panel cookie is not even read; without it, neither is the support one.
+      return authenticate_support! if request.headers.key?(SupportMode::HEADER)
+
       current = ::Identity::CurrentSession.resolve(cookies[SessionCookie.name])
       raise ::Identity::Unauthenticated, "No hay una sesión válida" unless current
 
       Current.session = current
       Current.principal = current.principal
+    end
+
+    # Leaves Current.session empty: there is no panel session to speak of.
+    def authenticate_support!
+      raise ::Identity::Unauthenticated, "No hay una sesión válida" unless support_mode_allowed
+
+      Current.principal = SupportMode.authenticator.authenticate!(request:, cookies:)
     end
 
     def verify_csrf_token!

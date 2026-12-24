@@ -22,8 +22,9 @@ La contraseña (mínimo 12 caracteres) se pide por consola y no se muestra.
 
 **Desde el back-office (camino normal):** el operador entra a `admin.<dominio>` con su contraseña y su 2FA, abre
 *Organizaciones → Dar de alta* y completa el alta guiada: Organización, Empresa (con el enlace de reserva, que se valida
-contra los ocupados), Sucursal, Dueño (nombre y correo) y Revisar. «Crear organización y enviar invitación» hace todo en
-una transacción. El operador **no ve ni escribe la contraseña del dueño**: el dueño la define al aceptar la invitación.
+contra los ocupados), Sucursal y Revisar. «Crear organización» hace todo en una transacción. **Hasta M4.01b la organización
+queda sin dueño** y el dueño se crea por consola; con M4.01b el alta pedirá su nombre y correo y enviará la invitación, sin
+que el operador vea ni escriba nunca su contraseña.
 
 **Desde la consola** (equivalente, mientras el back-office no exista o para soporte):
 

@@ -188,6 +188,10 @@ Ceiba/TenantBypass:
     - "packs/platform/access/app/services/access/membership_directory.rb"
     # Anonymous lookup of a company by its public slug, before any tenant exists (one company and its organization, readonly).
     - "packs/platform/tenancy/app/public/tenancy/public_directory.rb"
+    # Whether a slug is taken, for the operator's signup form: reads slugs only.
+    - "packs/platform/tenancy/app/public/tenancy/slug_availability.rb"
+    # The operator's listing of organizations, with their slugs and counts (RLS will need a privileged read).
+    - "packs/platform/backoffice/app/services/backoffice/organization_directory.rb"
     # Purges expired idempotency_keys across all organizations.
     - "packs/platform/idempotency/app/services/idempotency/cross_tenant.rb"
     # Reads which organizations have expired import previews or stuck batches (the purge then runs per organization).

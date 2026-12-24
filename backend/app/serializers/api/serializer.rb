@@ -5,5 +5,8 @@ module Api
   # openapi/v1.yaml).
   class Serializer
     include Alba::Resource
+
+    # Masked unless the principal says otherwise, so a caller that forgets who is asking leaks nothing.
+    def self.masks_pii? = !(Current.principal.respond_to?(:masks_pii?) && !Current.principal.masks_pii?)
   end
 end

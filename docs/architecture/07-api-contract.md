@@ -199,6 +199,26 @@ specs de rswag (spec/api, packs/*/spec/api) ──bin/rails openapi:generate─�
 
 En el pack `platform/access` (`Api::V1::Access::*`, rutas en `packs/platform/access/config/routes/access.rb`): `GET /api/v1/organizations`, `GET /api/v1/organizations/:id`, `GET .../organizations/:organization_id/companies[/:id]` y `GET .../companies/:company_id/branches[/:id]`; además `POST .../companies/:company_id/branches` crea una sucursal (`platform.branch.create`; la empresa sale de la ruta y la sucursal nace sin horario) y `PATCH .../companies/:company_id/branches/:id` edita su nombre, dirección y teléfono (`platform.branch.update`, M3.07): solo cambia lo enviado, `""` o `null` borran la dirección y el teléfono, el teléfono va en E.164 (si no, `422 tenancy.invalid` con el error en `phone_e164`); `time_zone` se rechaza con `422 tenancy.invalid` (`immutable` en `time_zone`), y una clave que `BranchUpdate` no declara, con el mismo `422` y el error en esa clave, porque los horarios y citas guardados se leen en ella. Sin `lock_version`: el último guardado gana. Audita `branch.updated` con el nombre antes y después y la lista de campos cambiados (nunca la dirección ni el teléfono); una edición que no cambia nada no se audita. Los listados usan `render_page` (paginación por cursor) y **solo devuelven lo que el principal puede leer**; `GET /organizations` devuelve un resumen (`OrganizationSummary`: `id`, `name`, `status`). Códigos: `401 auth.unauthenticated`, `404 resource.not_found` (no existe o no es visible para el principal: indistinguibles), `403 access.forbidden` (visible, pero la policy lo niega) y `403 access.organization_suspended`. El endpoint de ejemplo de M0.06 dejó de estar bajo el flag `open_organization_endpoint`, que se **eliminó**. Reglas completas en [04](04-access-control.md#del-request-al-recurso).
 
+## Organizaciones y soporte (M4.01a2)
+
+En el host del back-office (`/api/v1/platform/*`, todo fallo de acceso es el 404 uniforme):
+
+| Método y ruta | Para qué |
+| --- | --- |
+| `GET/POST /platform/organizations`, `GET /platform/organizations/{id}` | Listar (búsqueda y estado, por cursor), dar de alta y ver |
+| `GET /platform/slug_availability` | Enlace libre, ocupado o reservado, con sugerencias |
+| `PUT /platform/organizations/{organization_id}/companies/{company_id}/modules/{key}` | Activar o desactivar un módulo |
+| `POST/DELETE /platform/organizations/{organization_id}/suspension` | Suspender (con motivo) y reactivar |
+| `GET/POST /platform/organizations/{organization_id}/support_grants`, `DELETE /platform/support_grants/{id}`, `POST /platform/support_grants/{id}/handoff` | Pedir, revocar y traspasar un acceso de soporte |
+
+En el host del panel: `POST/GET/DELETE /support/session` (canjea el código de un solo uso, muestra y cierra la sesión) y
+`POST /support/customers/{customer_id}/contact` (revela los campos pedidos y lo audita). El resto de la API se lee con la
+cabecera `X-Ceiba-Support-Grant` además de la cookie de soporte.
+
+Códigos nuevos: `platform.support_grant_expired` (403), `platform.support_read_only` (403),
+`platform.organization_suspended` (409), `platform.support_fields_invalid` (422) y `appointments.organization_suspended`
+(422, al reprogramar desde «Mi cita»).
+
 ## Autenticación en la API (M0.07)
 
 - `Api::BaseController` incluye `Api::Authentication`: **deny by default**. Un controlador que hereda de él sin hacer nada exige sesión; para ser público declara `skip_authentication!` (con un comentario del porqué) **y** se añade a la allowlist de `spec/requests/api/authentication_spec.rb`. Ese spec recorre todas las rutas del router sin sesión y exige `401`.

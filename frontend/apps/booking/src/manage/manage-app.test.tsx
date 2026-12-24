@@ -284,6 +284,41 @@ describe("Mi cita", () => {
     expect(screen.queryByRole("button", { name: "Cambiar día u hora" })).toBeNull();
   });
 
+  test("reprogramar en una organización recién suspendida dice que está cerrada, no que la hora no se puede", async () => {
+    server.use(
+      http.post(`*${MANAGE}/reschedule`, () =>
+        HttpResponse.json({ code: "appointments.organization_suspended" }, { status: 422 }),
+      ),
+    );
+    await toNineOnFriday();
+    press("Confirmar el cambio");
+
+    expect(await screen.findByText("La reserva en línea no está disponible ahora")).toBeTruthy();
+  });
+
+  test("con la página de la empresa cerrada se cancela, sin ofrecer reservar otra", async () => {
+    server.use(http.get(`*${API}`, () => new HttpResponse(null, { status: 404 })));
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar la cita" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Sí, cancelar la cita",
+      }),
+    );
+
+    expect(await screen.findByRole("heading", { name: "Su cita fue cancelada" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Reservar otra cita" })).toBeNull();
+  });
+
+  test("si la página de la empresa falla por otra causa, el enlace para reservar sigue", async () => {
+    server.use(http.get(`*${API}`, () => new HttpResponse(null, { status: 500 })));
+    serve({ status: "cancelled", can_cancel: false });
+    server.use(http.get(`*${API}`, () => new HttpResponse(null, { status: 500 })));
+    await open();
+
+    expect(await screen.findByRole("link", { name: "Reservar otra cita" })).toBeTruthy();
+  });
+
   test("si la disponibilidad responde que la reserva en línea está cerrada, lo dice en vez de las horas", async () => {
     server.use(
       http.get(`*${MANAGE}/availability`, () =>

@@ -1,2 +1,5 @@
 # Idempotent by key, so every development reload can register it again.
-Rails.application.config.to_prepare { Audit::ProvisioningHook.register }
+Rails.application.config.to_prepare do
+  Audit::ProvisioningHook.register
+  Audit::StatusChangeHook.register
+end

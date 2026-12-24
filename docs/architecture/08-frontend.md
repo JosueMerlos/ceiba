@@ -333,6 +333,23 @@ Dos presentaciones sobre el **mismo estado** (`useReducer` de `schedule-editor-s
 - Pantallas (M4.01a1): ingreso, código o código de respaldo, activación del 2FA y shell con los enlaces a `/sidekiq` y `/flipper`, que sirve Rails (son `<a href>`, no rutas del router). El paso del ingreso vive en el estado de la pantalla: recargar lo reinicia. La clave y los códigos de respaldo no se guardan ni en el navegador ni en la caché de consultas. Textos en el namespace `backoffice`.
 - A `packages/` pasaron `createQueryClient` y `describeError` (`@ceiba/api-client`) e `initials` (`@ceiba/ui`); `CodeInput` es nuevo en `@ceiba/ui`.
 
+### Organizaciones y modo soporte (M4.01a2)
+
+El back-office añade *Organizaciones* (lista, alta guiada, detalle e historial de soporte); el alta, el detalle y el
+historial se cargan aparte.
+
+El **modo soporte** es una app hermana dentro del panel (`apps/panel/src/support/`), bajo `/soporte/<grant>`: router, caché de
+consultas, token CSRF y cliente TS propios (con `X-Ceiba-Support-Grant`), para no compartir nada con una sesión normal del
+mismo navegador. El código de un solo uso llega en el fragmento y `main.tsx` lo borra de la dirección antes de cargar nada.
+Los componentes saben que están en soporte por `useSupportMode()`; cada pantalla vuelve a pedir sus datos (`staleTime: 0`)
+para que una revocación se note al navegar. No viaja en el JS crítico.
+
+`VITE_CEIBA_CONTACT` (correo o teléfono, en la compilación del panel) es el contacto que ve quien solo tiene una organización
+suspendida; sin valor se muestra «Escriba a la persona de Ceiba que lleva su cuenta.».
+
+El `vite.config.ts` del panel agrupa las dependencias de arranque en un solo chunk: compartidas con la app de soporte, se
+partían en muchos chunks pequeños que comprimen peor.
+
 ## Booking (`apps/booking`)
 
 - Ruta: `/c/:slug` (mismo origen, servida por el proxy).

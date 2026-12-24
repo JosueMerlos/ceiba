@@ -21,5 +21,9 @@ RSpec.configure do |config|
 end
 
 # `drain`/`perform_one` run test jobs through Sidekiq::Testing's server middleware chain: the same tenant middleware as
-# in production is added (packs/platform/tenancy/config/initializers/sidekiq_tenant.rb).
-Sidekiq::Testing.server_middleware { |chain| chain.add TenantJobMiddleware::Server }
+# in production is added (packs/platform/tenancy/config/initializers/sidekiq_tenant.rb), and the one that keeps personal
+# data out of errors (config/initializers/sidekiq.rb).
+Sidekiq::Testing.server_middleware do |chain|
+  chain.add SafeJobError::Middleware
+  chain.add TenantJobMiddleware::Server
+end

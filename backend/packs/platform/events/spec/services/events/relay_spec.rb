@@ -104,6 +104,16 @@ RSpec.describe Events::Relay do
       expect([ published_at, attempts, last_error ]).to match([ nil, 1, /Redis caído/ ])
     end
 
+    it "el error anotado no lleva datos personales" do
+      allow(Sidekiq::Client).to receive(:push_bulk).and_raise(ArgumentError, "destinatario juana@example.com +50588887777")
+      pending_event
+
+      expect { described_class.call }.to raise_error(ArgumentError)
+
+      expect(states.first.last).to start_with("ArgumentError: [mensaje omitido")
+      expect(states.first.last).not_to include("juana", "8888")
+    end
+
     it "cada reintento suma un intento" do
       pending_event
 

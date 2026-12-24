@@ -17,7 +17,7 @@ module Api
           skip_authentication!
           skip_authorization!(reason: "enlace firmado de una sola cita: el principal es el enlace y solo cambia esa cita o los recordatorios de su cliente", only: %i[cancel enable_reminder disable_reminder])
           requires_module :appointments
-          public_company doors: :active, writable: true
+          public_company doors: :active, writable: true, allow_suspended: true
           manage_link
           idempotent :cancel, :enable_reminder, :disable_reminder, required: true
 

@@ -56,6 +56,13 @@ RSpec.describe Tenancy::PublicDirectory do
       expect { found[:company].update!(name: "x") }.to raise_error(ActiveRecord::ReadOnlyRecord)
     end
 
+    it "con allow_suspended también encuentra la de una organización suspendida" do
+      company = create_in(create(:organization, status: "suspended"), :company, slug: "clinica-cerrada")
+
+      expect(described_class.company_by_slug("clinica-cerrada")).to be_nil
+      expect(described_class.company_by_slug("clinica-cerrada", allow_suspended: true)[:company].id).to eq(company.id)
+    end
+
     it "no deja un tenant puesto al terminar" do
       described_class.company_by_slug("barberia-central")
 

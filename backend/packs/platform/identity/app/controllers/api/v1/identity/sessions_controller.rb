@@ -6,6 +6,7 @@ module Api
         # PUBLIC on purpose: it is the entry point, there is no session to require yet. It is still protected by Origin
         # validation. The other actions require a session.
         skip_authentication! only: :create
+        reject_support_mode!
         # These actions operate on the principal's OWN session (not on an organization's resource): there is nothing to
         # authorize beyond being authenticated.
         skip_authorization! reason: "login, sesión y logout operan sobre la propia sesión, no sobre recursos de una organización",

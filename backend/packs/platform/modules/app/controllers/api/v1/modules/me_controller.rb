@@ -11,8 +11,11 @@ module Api
 
         def show
           user_id = Current.principal.id
-          payload, selection = ::Modules::Me.call(principal: Current.principal, requested: requested_selection, remembered: ::Modules::ContextCookie.read(cookies, user_id:))
-          ::Modules::ContextCookie.write(cookies, selection, user_id:) if selection
+          # The remembered context belongs to a panel user; support neither reads nor changes it.
+          remembers = Current.principal.kind == :user
+          remembered = ::Modules::ContextCookie.read(cookies, user_id:) if remembers
+          payload, selection = ::Modules::Me.call(principal: Current.principal, requested: requested_selection, remembered:)
+          ::Modules::ContextCookie.write(cookies, selection, user_id:) if selection && remembers
           render json: { data: payload }
         end
 

@@ -10,8 +10,8 @@
 #   signed-link changes per IP + slug     10 / 10 min   (cancel, reschedule, reminders and availability; viewing does not count)
 #   branding files (/api/storage) per IP  300 / 1 min
 #   WhatsApp webhook per IP                600 / 1 min   (outside the catch-all and the 404 ban: Meta's bursts)
-#   404/405 on a NONEXISTENT ROUTE          10 / 5 min -> 1 h block (business 404s and Sidekiq/Flipper on the
-#                                           back-office host do not count)
+#   404/405 on a NONEXISTENT ROUTE          10 / 5 min -> 1 h block (business 404s, and Sidekiq/Flipper and
+#                                           /api/v1/platform/* on the back-office host, do not count)
 #   login with a body > 4 KB                413 (closes the padding that would dodge the per-email rule)
 #   The per-IP key groups IPv6 by /64.
 #

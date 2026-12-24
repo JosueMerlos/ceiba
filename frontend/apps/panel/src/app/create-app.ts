@@ -3,11 +3,13 @@ import {
   createCsrfStore,
   describeError,
   createQueryClient,
+  isApiError,
 } from "@ceiba/api-client";
 import { createI18n, type CreateI18nOptions } from "@ceiba/i18n";
 import type { RouteObject } from "react-router";
 import { toast } from "@ceiba/ui";
 import { loginPathFor } from "../platform/auth/return-path";
+import { isSuspended } from "../platform/errors/suspended";
 import { createAppRouter, type History } from "./router";
 
 interface CreateAppOptions {
@@ -39,6 +41,14 @@ export async function createApp({
 
   const queryClient = createQueryClient({
     retry,
+    // Suspended with the session open: /me decides where to go from here (never re-asked for its own answer).
+    onError: (error, queryKey) => {
+      if (isSuspended(error) && queryKey?.[0] !== "me") {
+        void queryClient.invalidateQueries({ queryKey: ["me"] });
+      }
+    },
+    toErrorBoundary: (error) =>
+      !isSuspended(error) && isApiError(error) && (error.status === 403 || error.status === 404),
     onUnauthorized: (fromSession) => {
       const { location } = router.state;
       if (location.pathname === "/login") return;

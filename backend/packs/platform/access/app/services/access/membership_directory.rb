@@ -1,14 +1,28 @@
 module Access
   # The ONLY path that reads memberships across ALL organizations: "which organizations does this user belong to?"
-  # (context selector; GET /organizations). It is an explicit privileged path, listed in AllowedFiles of the
-  # Ceiba/TenantBypass cop (CODEOWNERS review). It only READS and only returns the user's own organization ids.
+  # (context selector; GET /organizations) and "who owns these organizations?" (the operator's listing). It is an explicit
+  # privileged path, listed in AllowedFiles of the Ceiba/TenantBypass cop (CODEOWNERS review). It only READS ids.
   #
   # Once RLS is enabled this read will need a per-user policy or a platform role with BYPASSRLS.
   module MembershipDirectory
+    OWNER_ROLE = "org_owner".freeze
+
     module_function
 
     def organization_ids_for(user_id)
       ActsAsTenant.without_tenant { Membership.where(user_id:).distinct.pluck(:organization_id) }
     end
+
+    # [organization_id, user_id] of the owners of the given organizations, the longest-standing first.
+    def owners_of(organization_ids)
+      ActsAsTenant.without_tenant { owner_memberships.where(organization_id: organization_ids).order(:created_at).pluck(:organization_id, :user_id) }
+    end
+
+    def organization_ids_owned_by(user_ids)
+      ActsAsTenant.without_tenant { owner_memberships.where(user_id: user_ids).distinct.pluck(:organization_id) }
+    end
+
+    def owner_memberships = Membership.joins(:role).where(roles: { key: OWNER_ROLE })
+    private_class_method :owner_memberships
   end
 end

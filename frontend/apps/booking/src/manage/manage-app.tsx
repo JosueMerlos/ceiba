@@ -29,6 +29,8 @@ export interface ManageContext {
   slug: string;
   token: string;
   page: BookingPage | null;
+  /** The company's booking page does not exist: there is nowhere to send the customer for a new booking. */
+  pageClosed: boolean;
   now: Date;
   /** The appointment changed (or the link stopped working): show what the server says now. */
   reload: () => void;
@@ -51,13 +53,17 @@ export function ManageApp({
 }) {
   const [token, setToken] = useState(initialToken);
   const [page, setPage] = useState<BookingPage | null>(null);
+  const [pageClosed, setPageClosed] = useState(false);
   const [view, setView] = useState<View>({ name: "loading" });
   const [round, setRound] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchBookingPage(slug, controller.signal)
-      .then((result) => result.status === "ready" && setPage(result.page))
+      .then((result) => {
+        if (result.status === "ready") setPage(result.page);
+        else if (result.status === "not-found") setPageClosed(true);
+      })
       .catch(() => undefined);
     return () => controller.abort();
   }, [slug]);
@@ -90,7 +96,7 @@ export function ManageApp({
 
   const reload = useCallback(() => setRound((value) => value + 1), []);
   const invalid = useCallback(() => setView({ name: "invalid" }), []);
-  const context: ManageContext = { slug, token, page, now, reload, invalid };
+  const context: ManageContext = { slug, token, page, pageClosed, now, reload, invalid };
 
   switch (view.name) {
     case "loading":

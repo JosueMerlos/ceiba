@@ -1,0 +1,109 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
+import { describe, expect, test } from "vitest";
+import { organizationsBackend, problem, summary } from "../test/organizations-backend";
+import { renderApp } from "../test/render-app";
+
+const row = (name: string) => screen.findByRole("row", { name: new RegExp(name) });
+
+describe("organizaciones", () => {
+  test("la portada es la lista, con sus datos", async () => {
+    organizationsBackend();
+
+    const { app } = await renderApp();
+
+    const cells = await row("Clínica Sonrisas");
+    expect(app.router.state.location.pathname).toBe("/organizaciones");
+    for (const text of ["/c/sonrisas", "Marta López", "Activa", "2 dic 2026"]) {
+      expect(cells.textContent).toContain(text);
+    }
+  });
+
+  test("buscar y filtrar piden al servidor y quedan en la URL", async () => {
+    const backend = organizationsBackend();
+    const { user, app } = await renderApp({ route: "/organizaciones" });
+    await row("Clínica Sonrisas");
+
+    await user.type(screen.getByRole("searchbox", { name: "Buscar organizaciones" }), "sonri");
+    await user.click(screen.getByRole("button", { name: "Suspendidas" }));
+
+    await waitFor(() => {
+      const last = backend.of("GET", "/organizations").at(-1)!.url.searchParams;
+      expect([last.get("q"), last.get("status")]).toEqual(["sonri", "suspended"]);
+    });
+    const search = new URLSearchParams(app.router.state.location.search);
+    expect([search.get("q"), search.get("estado")]).toEqual(["sonri", "suspendidas"]);
+  });
+
+  test("sin resultados lo dice", async () => {
+    organizationsBackend({
+      list: () => HttpResponse.json({ data: [], page: { next_cursor: null, has_more: false } }),
+    });
+
+    await renderApp({ route: "/organizaciones" });
+
+    expect(await screen.findByText("Ninguna organización con ese filtro.")).toBeTruthy();
+  });
+
+  test("con error ofrece reintentar", async () => {
+    let fail = true;
+    organizationsBackend({
+      list: () =>
+        fail
+          ? problem(500, "http.500")
+          : HttpResponse.json({
+              data: [summary("Tras el error")],
+              page: { next_cursor: null, has_more: false },
+            }),
+    });
+    const { user } = await renderApp({ route: "/organizaciones" });
+
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    fail = false;
+    await user.click(retry);
+
+    expect(await row("Tras el error")).toBeTruthy();
+  });
+
+  test("cargar más agrega la página siguiente sin repetir filas", async () => {
+    const second = { ...summary("Barbería Norte"), id: "0198f0a0-0000-7000-8000-00000000a002" };
+    organizationsBackend({
+      list: (request) =>
+        new URL(request.url).searchParams.get("after")
+          ? HttpResponse.json({ data: [second], page: { next_cursor: null, has_more: false } })
+          : HttpResponse.json({
+              data: [summary("Clínica Sonrisas")],
+              page: { next_cursor: "c2", has_more: true },
+            }),
+    });
+    const { user } = await renderApp({ route: "/organizaciones" });
+    await row("Clínica Sonrisas");
+
+    await user.click(screen.getByRole("button", { name: "Cargar más" }));
+
+    expect(await row("Barbería Norte")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3);
+  });
+
+  test("con la sesión vencida va al ingreso y no repite peticiones", async () => {
+    const backend = organizationsBackend({ list: () => problem(404, "route.not_found") });
+
+    const { app } = await renderApp({ route: "/organizaciones" });
+
+    await waitFor(() => expect(app.router.state.location.pathname).toBe("/login"));
+    expect(backend.of("GET", "/organizations")).toHaveLength(1);
+  });
+
+  test("«Organizaciones» en la barra lateral limpia la búsqueda", async () => {
+    organizationsBackend();
+    const { user, app } = await renderApp({ route: "/organizaciones?q=sonrisa" });
+    const search = (await screen.findByRole("searchbox")) as HTMLInputElement;
+    expect(search.value).toBe("sonrisa");
+
+    await user.click(screen.getByRole("link", { name: "Organizaciones" }));
+    await waitFor(() => expect(search.value).toBe(""));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(app.router.state.location.search).toBe("");
+  });
+});

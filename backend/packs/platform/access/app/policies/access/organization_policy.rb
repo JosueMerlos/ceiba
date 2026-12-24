@@ -3,7 +3,7 @@ module Access
   # reverse (Packwerk rejects cycles); controllers pass it with `policy_class:`.
   class OrganizationPolicy < BasePolicy
     # "My organizations" (context selector): any authenticated user; the Scope narrows it to their own.
-    def index? = principal.kind == :user
+    def index? = %i[user staff_support].include?(principal.kind)
 
     def show? = can?("platform.organization.read", scope_of(record))
     def update? = can?("platform.organization.update", scope_of(record))
@@ -16,7 +16,7 @@ module Access
 
     class Scope < BasePolicy::Scope
       def resolve
-        return scope.none unless principal.kind == :user
+        return scope.none unless %i[user staff_support].include?(principal.kind)
 
         scope.or(Tenancy::Directory.organizations_for(principal.organization_ids))
       end

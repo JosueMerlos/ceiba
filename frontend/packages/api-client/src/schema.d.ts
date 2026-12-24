@@ -7066,6 +7066,829 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista las organizaciones */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Nombre, enlace o correo del dueño */
+                    q?: string;
+                    /**
+                     * @description :
+                     *      * `active`
+                     *      * `suspended`
+                     * @enum {unknown}
+                     */
+                    status?: string;
+                    after?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description de a 25, de la más nueva a la más antigua */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformOrganizationSummary"][];
+                            page: components["schemas"]["PageInfo"];
+                        };
+                    };
+                };
+                /** @description filtro o cursor no válido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Da de alta una organización con su primera empresa y sucursal */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        branch: {
+                            address?: string;
+                            name: string;
+                            phone_e164?: string;
+                            time_zone?: string;
+                        };
+                        company: {
+                            business_type?: string;
+                            currency?: string;
+                            name: string;
+                            slug?: string;
+                        };
+                        organization: {
+                            legal_name?: string;
+                            name: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description creada */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformOrganization"];
+                        };
+                    };
+                };
+                /** @description falta una sección o hay campos desconocidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+                /** @description datos no válidos */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Detalle de una organización */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description empresas, sucursales, módulos y dueño */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformOrganization"];
+                        };
+                    };
+                };
+                /** @description no existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{organization_id}/companies/{company_id}/modules/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+                /** Format: uuid */
+                company_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Activa o desactiva un módulo de una empresa */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                    /** Format: uuid */
+                    company_id: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description estado resultante */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                changed: boolean;
+                                enabled: boolean;
+                                key: string;
+                            };
+                        };
+                    };
+                };
+                /** @description `enabled` no es true ni false */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description la empresa no es de la organización */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{organization_id}/support_grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        /** Historial de accesos de soporte */
+        get: {
+            parameters: {
+                query?: {
+                    after?: string;
+                };
+                header?: never;
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description de a 25, del más nuevo al más antiguo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformSupportGrant"][];
+                            page: components["schemas"]["PageInfo"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Abre un acceso de soporte de solo lectura */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        duration_minutes: 30 | 60 | 240;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description creado */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: date-time */
+                                expires_at: string;
+                                /** Format: uuid */
+                                id: string;
+                            };
+                        };
+                    };
+                };
+                /** @description la organización está suspendida (`platform.organization_suspended`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description motivo corto o duración no permitida */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{organization_id}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspende la organización */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description suspendida (repetir no cambia nada) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                changed: boolean;
+                                /** @enum {string} */
+                                status: "active" | "suspended";
+                            };
+                        };
+                    };
+                };
+                /** @description sin motivo (`tenancy.suspension_invalid`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        /** Reactiva la organización */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description activa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                changed: boolean;
+                                /** @enum {string} */
+                                status: "active" | "suspended";
+                            };
+                        };
+                    };
+                };
+                /** @description no existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/slug_availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comprueba si un enlace público está libre */
+        get: {
+            parameters: {
+                query: {
+                    slug: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description disponible, u ocupado con alternativas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformSlugAvailability"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/support_grants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoca un acceso y sus sesiones */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description revocado (repetir no cambia nada) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description no existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/support_grants/{id}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Código de un solo uso para entrar al panel */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description vence en 60 segundos; solo el operador dueño del acceso */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: date-time */
+                                expires_at: string;
+                                handoff_token: string;
+                                url: string;
+                            };
+                        };
+                    };
+                };
+                /** @description de otro operador, revocado o vencido */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support/customers/{customer_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muestra el teléfono o el correo de un cliente */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `grant_id` de la sesión de soporte */
+                    "X-Ceiba-Support-Grant": string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    customer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        fields: ("phone_e164" | "email")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description solo los campos pedidos; queda auditado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                email?: string | null;
+                                phone_e164?: string;
+                            };
+                        };
+                    };
+                };
+                /** @description no es un cliente de la organización */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description campos no válidos (`platform.support_fields_invalid`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** La sesión de soporte actual */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `grant_id` de la sesión de soporte */
+                    "X-Ceiba-Support-Grant": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description sesión vigente */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["SupportSession"];
+                        };
+                    };
+                };
+                /** @description terminó (`platform.support_grant_expired`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Canjea el código de traspaso por una sesión de soporte */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        handoff_token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description cookie de soporte puesta */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["SupportSession"];
+                        };
+                    };
+                };
+                /** @description código usado, vencido o inventado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        /** Sale del modo soporte y revoca el acceso */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description `grant_id` de la sesión de soporte */
+                    "X-Ceiba-Support-Grant": string;
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description cerrada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description token CSRF inválido */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7497,7 +8320,7 @@ export interface components {
             /** @enum {string} */
             purpose: "appointment_reminders";
         };
-        /** @description Cliente de una empresa. El teléfono, el correo y las notas solo salen por los endpoints de clientes (`platform.customer.read`). */
+        /** @description Cliente de una empresa. El teléfono, el correo y las notas solo salen por los endpoints de clientes (`platform.customer.read`). En modo soporte el teléfono y el correo salen enmascarados (`•••• 1234`, `m•••@dominio`). */
         Customer: {
             /**
              * Format: date-time
@@ -7878,6 +8701,61 @@ export interface components {
             qr_svg: string;
             secret_key: string;
         };
+        /** @description Detalle de una organización para el operador */
+        PlatformOrganization: {
+            companies: components["schemas"]["PlatformOrganizationCompany"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            legal_name: string | null;
+            name: string;
+            owner: components["schemas"]["PlatformOwner"] | null;
+            /** @description Operador que la dio de alta; null si fue por consola */
+            provisioned_by: string | null;
+            /** @enum {string} */
+            status: "active" | "suspended";
+        };
+        PlatformOrganizationCompany: {
+            branches: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+            currency: string;
+            /** Format: uuid */
+            id: string;
+            modules: components["schemas"]["PlatformOrganizationModule"][];
+            name: string;
+            slug: string;
+            status: string;
+        };
+        PlatformOrganizationModule: {
+            enabled: boolean;
+            key: string;
+            name: string;
+        };
+        /** @description Fila del listado de organizaciones */
+        PlatformOrganizationSummary: {
+            branches_count: number;
+            companies_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            owner: components["schemas"]["PlatformOwner"] | null;
+            /** @description Enlaces públicos de sus empresas */
+            slugs: string[];
+            /** @enum {string} */
+            status: "active" | "suspended";
+        };
+        PlatformOwner: {
+            email: string;
+            full_name: string;
+            /** Format: uuid */
+            id: string;
+        };
         /** @description La contraseña fue aceptada y falta el segundo factor (10 minutos para completarlo) */
         PlatformPendingSession: {
             csrf_token: string;
@@ -7899,6 +8777,12 @@ export interface components {
             expires_at: string;
             staff: components["schemas"]["PlatformStaff"];
         };
+        PlatformSlugAvailability: {
+            available: boolean;
+            /** @enum {string|null} */
+            reason: "taken" | "reserved" | "invalid" | null;
+            suggestions: string[];
+        };
         /** @description Operador de la plataforma. No tiene relación con los usuarios del panel */
         PlatformStaff: {
             /** Format: email */
@@ -7906,6 +8790,24 @@ export interface components {
             full_name: string;
             /** Format: uuid */
             id: string;
+        };
+        /** @description Acceso de soporte de un operador a una organización */
+        PlatformSupportGrant: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description Duración real: hasta que se revocó o hasta que vence */
+            duration_minutes: number;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            mine: boolean;
+            operator: string;
+            reason: string;
+            /** @description Pantallas distintas vistas */
+            screens_viewed: number;
+            /** @enum {string} */
+            status: "active" | "expired" | "revoked";
         };
         /** @description application/problem+json (RFC 9457) */
         Problem: {
@@ -8327,6 +9229,24 @@ export interface components {
         /** @description El conjunto completo de tipos de recurso que necesita el servicio; lo que no viene se quita */
         ServiceResourceRequirementsInput: {
             kinds: ("chair" | "room" | "equipment")[];
+        };
+        /** @description Sesión de soporte de solo lectura en el panel */
+        SupportSession: {
+            backoffice_url: string;
+            csrf_token: string;
+            /** Format: date-time */
+            expires_at: string;
+            /**
+             * Format: uuid
+             * @description Va en `X-Ceiba-Support-Grant` en cada petición
+             */
+            grant_id: string;
+            organization: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            reason: string;
         };
         /** @description Ausencia de un profesional o de un recurso (exactamente uno de `professional_id` y `resource_id`). */
         TimeOff: {
@@ -8850,6 +9770,15 @@ export interface operations {
                         data: components["schemas"]["ManagedAppointment"];
                         manage_token: string;
                     };
+                };
+            };
+            /** @description el negocio cerró la reserva (appointments.organization_suspended); ver y cancelar siguen disponibles */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

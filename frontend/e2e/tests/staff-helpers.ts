@@ -7,7 +7,6 @@ export const BACKOFFICE_URL =
 
 // The development operator of backend/db/seeds.rb.
 export const STAFF_EMAIL = "operador@plataforma.ceiba.test";
-export const STAFF_NAME = "Operador Demo";
 const TOTP_SECRET = "CEIBADEMOSTAFFTOTP234567CEIBADEM";
 
 const STEP_MS = 30_000;
@@ -43,7 +42,7 @@ export async function submitStaffPassword(page: Page) {
  */
 export async function signInStaff(page: Page) {
   await submitStaffPassword(page);
-  const home = page.getByRole("heading", { name: `Hola, ${STAFF_NAME}` });
+  const home = page.getByRole("heading", { name: "Organizaciones", level: 1 });
   const rejected = page.getByRole("alert");
 
   for (const attempt of [1, 2]) {

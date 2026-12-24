@@ -6,7 +6,8 @@ RSpec.describe Database::TenantTables, :tenant_schema do
   let(:exempt) do
     { "whatsapp_message_routes" => "global por diseño: el webhook de WhatsApp la lee para SABER a qué tenant va un estado o una respuesta; " \
                                    "organization_id es el dato de enrutamiento, no un aislamiento",
-      "platform_audit_events" => "auditoría global del operador: organization_id dice sobre qué organización actuó, no a quién pertenece la fila" }
+      "platform_audit_events" => "auditoría global del operador: organization_id dice sobre qué organización actuó, no a quién pertenece la fila",
+      "platform_access_grants" => "grant del operador de plataforma: organization_id dice qué organización abre, no a quién pertenece la fila" }
   end
 
   it "el esquema real es consistente: organization_id <=> tabla registrada" do

@@ -14,6 +14,7 @@ import { LogOut, ShieldOff } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMe } from "../me/me-provider";
+import { useSupportMode } from "../support-mode";
 
 // The dialog loads the first time it is requested (it does not weigh on panel startup).
 const LogoutAllDialog = lazy(() => import("./logout-all-dialog"));
@@ -21,6 +22,8 @@ const LogoutAllDialog = lazy(() => import("./logout-all-dialog"));
 export function UserMenu() {
   const { t } = useTranslation(["shell", "auth", "common"]);
   const { principal } = useMe();
+  // The operator's session belongs to the back-office: there is nothing of the panel to log out of.
+  const support = useSupportMode();
   const navigate = useNavigate();
   const logout = useLogoutMutation();
   const logoutAll = useLogoutAllMutation();
@@ -59,15 +62,19 @@ export function UserMenu() {
             <span className="text-sm font-medium text-foreground">{principal.name}</span>
             <span className="truncate">{principal.email}</span>
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => logout.mutate(undefined, { onSuccess: goToLogin })}>
-            <LogOut aria-hidden="true" />
-            {t("auth:logout")}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={() => setConfirmOpen(true)}>
-            <ShieldOff aria-hidden="true" />
-            {t("auth:logoutAll")}
-          </DropdownMenuItem>
+          {support ? null : (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => logout.mutate(undefined, { onSuccess: goToLogin })}>
+                <LogOut aria-hidden="true" />
+                {t("auth:logout")}
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirmOpen(true)}>
+                <ShieldOff aria-hidden="true" />
+                {t("auth:logoutAll")}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

@@ -10,6 +10,8 @@ export interface ApiClientOptions {
   fetch?: typeof globalThis.fetch;
   /** Where the CSRF token lives. Defaults to the shared in-memory store (`csrfStore`). */
   csrf?: CsrfStore;
+  /** Headers every request of this client carries. */
+  headers?: Record<string, string>;
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -33,7 +35,15 @@ const PLATFORM = {
   // The operator API answers 404, not 401, when there is no session: these two can only mean that.
   goneOn404: ["/api/v1/platform/auth/session", "/api/v1/platform/auth/logout"],
 };
-const SURFACES = [PANEL, PLATFORM];
+// Support mode opens and closes its session on one path: the DELETE is what ends it.
+const SUPPORT_SESSION = "/api/v1/support/session";
+const SUPPORT = {
+  issuesToken: [SUPPORT_SESSION],
+  endsSession: [] as string[],
+  login: SUPPORT_SESSION,
+  goneOn404: [] as string[],
+};
+const SURFACES = [PANEL, PLATFORM, SUPPORT];
 const SESSION_PATHS = new Set(SURFACES.flatMap((surface) => surface.issuesToken));
 const SESSION_END_PATHS = new Set(SURFACES.flatMap((surface) => surface.endsSession));
 const LOGIN_PATHS = new Set(SURFACES.map((surface) => surface.login));
@@ -50,9 +60,11 @@ function csrfMiddleware(csrf: CsrfStore): Middleware {
       if (token && !SAFE_METHODS.has(request.method)) request.headers.set("X-CSRF-Token", token);
       return request;
     },
-    async onResponse({ response, schemaPath }) {
-      const isSessionEnd = SESSION_END_PATHS.has(schemaPath);
-      if (response.ok && SESSION_PATHS.has(schemaPath)) {
+    async onResponse({ request, response, schemaPath }) {
+      const isSessionEnd =
+        SESSION_END_PATHS.has(schemaPath) ||
+        (schemaPath === SUPPORT_SESSION && request.method === "DELETE");
+      if (response.ok && !isSessionEnd && SESSION_PATHS.has(schemaPath)) {
         const body: unknown = await response
           .clone()
           .json()
@@ -78,10 +90,20 @@ function csrfMiddleware(csrf: CsrfStore): Middleware {
  *   const client = createApiClient();
  *   const body = await unwrap(client.GET("/api/v1/organizations/{id}", { params: { path: { id } } }));
  */
-export function createApiClient({ baseUrl = "", fetch, csrf = csrfStore }: ApiClientOptions = {}) {
+export function createApiClient({
+  baseUrl = "",
+  fetch,
+  csrf = csrfStore,
+  headers,
+}: ApiClientOptions = {}) {
   // `fetch` is resolved on every call (not when the client is created) so MSW and later-installed polyfills intercept it.
   const resolveFetch = fetch ?? ((request: Request) => globalThis.fetch(request));
-  const client = createClient<paths>({ baseUrl, credentials: "include", fetch: resolveFetch });
+  const client = createClient<paths>({
+    baseUrl,
+    credentials: "include",
+    fetch: resolveFetch,
+    headers,
+  });
   client.use(csrfMiddleware(csrf));
   return client;
 }

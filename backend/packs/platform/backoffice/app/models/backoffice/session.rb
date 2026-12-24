@@ -46,6 +46,13 @@ module Backoffice
       live(now).where.not(mfa_verified_at: nil).where("last_seen_at > ?", now - IDLE_TIMEOUT).find_by(token_digest: digest(token))
     end
 
+    # Expired or not, but past the second factor: only good for ending it, never for authenticating.
+    def self.find_unrevoked(token)
+      return unless usable?(token)
+
+      where.not(mfa_verified_at: nil).find_by(token_digest: digest(token), revoked_at: nil)
+    end
+
     def self.issue!(staff:, ip:, user_agent:, now:, **attributes)
       token = SecureRandom.urlsafe_base64(32)
       create!(

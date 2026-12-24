@@ -7,6 +7,7 @@ module Access
   #   ApiKey       integrations (Bearer): interface only for now
   #   PublicToken  end customer with a signed link: one appointment, no permission of the matrix
   #   PlatformStaff  operator on the back-office: no permission of the matrix
+  #   StaffSupport   operator looking at one organization with a support grant: read permissions only
   module Principal
     def can?(_permission_key, _scope) = raise(NotImplementedError, "#{self.class} debe implementar can?(permission_key, scope)")
     def kind = raise(NotImplementedError, "#{self.class} debe implementar kind")
@@ -16,6 +17,9 @@ module Access
     # do not derive the type from the class name.
     def actor_type = kind.to_s
     def id = nil
+
+    # Whether customers' personal data must leave masked for this principal.
+    def masks_pii? = false
 
     # An unregistered permission is a bug in the asking code, not a denial.
     def self.ensure_registered!(permission_key)

@@ -28,6 +28,9 @@ module Modules
       candidates.each do |selection|
         return build(selection)
       rescue ActiveRecord::RecordNotFound, Access::OrganizationSuspended
+        # Support has a single organization: there is nothing to fall back to, so it must hear why.
+        raise if @principal.kind == :staff_support
+
         next # a stale remembered or default context is not a user error
       end
       [ payload(EMPTY_CONTEXT, [], [], [], []), nil ]

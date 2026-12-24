@@ -160,6 +160,18 @@ Correcciones respecto a `plans/`: `org_admin` **sí** edita branding (la decisi�
 - **PII enmascarada:** teléfono y correo de los clientes salen enmascarados (`principal.masks_pii?`); revelarlos es un `POST` de `/api/v1/support/*` y queda auditado.
 - **Auditoría global `platform_audit_events`** (append-only): login y 2FA del staff, grants, cada lectura en soporte (`support.viewed`) y cada PII revelada (`support.pii_revealed`, sin el valor). Se escribe en su propia transacción, antes del contexto de solo lectura, y falla cerrado.
 
+### Soporte de solo lectura (`Access::Principal::StaffSupport`, M4.01a2)
+
+El operador que entra como soporte es un principal aparte: tiene todos los permisos `*.read` sobre **una** organización (la del
+grant), ninguno de escritura, y ve los datos de contacto enmascarados. Sus peticiones abren el contexto en solo lectura y cada
+una queda en `platform_audit_events` (`support.viewed`) antes de leer. Comparte con `Principal::User` el módulo
+`Access::MembershipChecks` y su spec de contrato.
+
+**Provisional (decisión pendiente del desarrollador):** en soporte las notas del cliente no se devuelven (`notes: null`, y el
+panel dice que están ocultas), el motivo de las ausencias tampoco (`reason: null`, con el mismo aviso) y el listado rechaza
+el filtro por teléfono. Es la opción más protectora mientras se decide; no
+cambia el ADR.
+
 ## API keys
 
 Ver [11-security §API keys](11-security.md#api-keys). Pertenecen a la organización, tienen scopes `read:<modulo>` / `write:<modulo>`, y su principal se evalúa con el mismo Pundit: un scope se traduce a un conjunto de permisos del módulo.

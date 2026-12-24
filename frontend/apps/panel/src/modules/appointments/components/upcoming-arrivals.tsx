@@ -1,6 +1,7 @@
 import { formatTime, useTranslation } from "@ceiba/i18n";
 import { Button, buttonVariants } from "@ceiba/ui";
 import { useCustomerQuery } from "../../../platform/customers/api";
+import { useSupportMode } from "../../../platform/support-mode";
 import { useCan } from "../../../platform/permissions/can";
 import { useNow } from "../lib/use-now";
 import type { AgendaAppointment } from "../api/agenda";
@@ -61,7 +62,9 @@ function LateAction({
 function WhatsAppLink({ branchId, customerId }: { branchId: string; customerId: string }) {
   const { t } = useTranslation("appointments");
   const can = useCan();
-  const canRead = can("platform.customer.read");
+  // In support the phone is masked: a WhatsApp link from it would be a wrong number.
+  const support = useSupportMode();
+  const canRead = can("platform.customer.read") && !support;
   const customer = useCustomerQuery(branchId, customerId, {
     enabled: canRead,
     throwOnError: false,

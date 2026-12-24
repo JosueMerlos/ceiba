@@ -15,7 +15,7 @@ module Api
           skip_authentication!
           skip_authorization!(reason: "enlace firmado de una sola cita: el principal es el enlace y solo ve esa cita, sin más datos del cliente que una pista enmascarada", only: :show)
           requires_module :appointments
-          public_company doors: :active
+          public_company doors: :active, allow_suspended: true
           manage_link
 
           def show = render_managed(usable_manage_link!)

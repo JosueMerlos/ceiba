@@ -8,3 +8,18 @@ scope path: "auth" do
   post "mfa/enrollment", to: "backoffice/mfa_enrollments#create"
   post "mfa/enrollment/confirmation", to: "backoffice/mfa_enrollments#confirm"
 end
+
+get "slug_availability", to: "backoffice/slug_availabilities#show"
+get "organizations", to: "backoffice/organizations#index"
+post "organizations", to: "backoffice/organizations#create"
+get "organizations/:id", to: "backoffice/organizations#show"
+scope path: "organizations/:organization_id" do
+  put "companies/:company_id/modules/:key", to: "backoffice/organization_modules#update"
+  post "suspension", to: "backoffice/suspensions#create"
+  delete "suspension", to: "backoffice/suspensions#destroy"
+end
+
+get "organizations/:organization_id/support_grants", to: "backoffice/support_grants#index"
+post "organizations/:organization_id/support_grants", to: "backoffice/support_grants#create"
+delete "support_grants/:id", to: "backoffice/support_grants#destroy"
+post "support_grants/:id/handoff", to: "backoffice/support_grants#handoff"

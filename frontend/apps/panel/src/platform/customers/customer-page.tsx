@@ -7,6 +7,8 @@ import { ContextBranchGate } from "../context/context-branch-gate";
 import { ForbiddenPage, NotFoundPage } from "../errors/status-pages";
 import { useMe } from "../me/me-provider";
 import { useCan } from "../permissions/can";
+import { useSupportMode } from "../support-mode";
+import { ContactValue } from "./contact-value";
 import {
   useCustomerConsents,
   useCustomerQuery,
@@ -61,6 +63,7 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
   const { t } = useTranslation(["customers", "common"]);
   const can = useCan();
   const me = useMe();
+  const support = useSupportMode();
   const [editing, setEditing] = useState(false);
   const update = useUpdateCustomer(branch.id);
 
@@ -118,15 +121,29 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
             {archived ? <Badge variant="muted">{t("profile.archivedBadge")}</Badge> : null}
           </div>
           <div className="flex flex-wrap gap-1.5 text-[0.8125rem]">
-            <a
-              href={`tel:${customer.phone_e164}`}
-              className={`${CHIP} text-foreground hover:bg-muted`}
-            >
-              <Phone aria-hidden="true" className="size-[13px]" />
-              {formatPhone(customer.phone_e164)}
-            </a>
+            {support ? (
+              // A masked number is not a number: nothing to call.
+              <span className={CHIP}>
+                <Phone aria-hidden="true" className="size-[13px]" />
+                <ContactValue
+                  customerId={customer.id}
+                  field="phone_e164"
+                  value={customer.phone_e164}
+                />
+              </span>
+            ) : (
+              <a
+                href={`tel:${customer.phone_e164}`}
+                className={`${CHIP} text-foreground hover:bg-muted`}
+              >
+                <Phone aria-hidden="true" className="size-[13px]" />
+                {formatPhone(customer.phone_e164)}
+              </a>
+            )}
             {customer.email ? (
-              <span className={CHIP}>{customer.email}</span>
+              <span className={CHIP}>
+                <ContactValue customerId={customer.id} field="email" value={customer.email} />
+              </span>
             ) : canEdit ? (
               <button
                 type="button"
@@ -219,7 +236,7 @@ function Profile({ customer, branch }: { customer: Customer; branch: WorkingBran
             }
           >
             <p className="leading-normal whitespace-pre-line text-muted-foreground">
-              {customer.notes ?? t("profile.notes.empty")}
+              {support ? t("support.notesHidden") : (customer.notes ?? t("profile.notes.empty"))}
             </p>
           </SideCard>
           <SideCard id="customer-reminders" title={t("profile.reminders.title")}>

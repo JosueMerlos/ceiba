@@ -96,6 +96,14 @@ Eventos de plataforma:
 | Todo job es idempotente | Sidekiq puede ejecutar dos veces |
 | Colas (pesos en `config/sidekiq.yml`): `critical` 6 (relay, entregas), `default` 3, `notifications` 2, `low` 1 (reportes, mantenimiento, purgas) | Que un envío masivo no frene el relay |
 
+**Errores sin datos personales.** El mensaje de un job fallido viaja a los sets de reintento y de muertos, al log y a Sentry.
+`SafeJobError` (middleware de servidor de Sidekiq) reemplaza el mensaje de cualquier excepción y de sus causas por uno sin
+datos; solo los errores cuyo texto escribimos nosotros (lista `TRUSTED`) lo conservan, filtrando correos y teléfonos. La clase
+(que decide los reintentos) y el backtrace no cambian.
+
+**Organización suspendida.** El escaneo de recordatorios sigue incluyéndola: las citas ya reservadas siguen en pie y sus
+clientes reciben el aviso, aunque el panel responda `403` y el enlace de reserva `404`.
+
 ## Tareas programadas (escáneres)
 
 Los recordatorios **no** se programan como jobs con días de anticipación (`perform_at(cita - 24h)`). Si la cita se reprograma o se cancela, ese job queda huérfano y envía un recordatorio falso.

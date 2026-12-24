@@ -12,3 +12,9 @@ dependencies:
   - "packs/platform/identity"
   - "packs/platform/access"
   - "packs/platform/audit"
+  # Organizations: listing, signup and suspension.
+  - "packs/platform/tenancy"
+  # Turning a company's modules on and off.
+  - "packs/platform/modules"
+  # «Mostrar» in support mode reads one customer's contact data.
+  - "packs/platform/customers"

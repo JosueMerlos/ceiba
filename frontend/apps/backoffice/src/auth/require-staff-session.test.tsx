@@ -25,7 +25,7 @@ describe("pantallas con sesión", () => {
       },
     });
     const { app } = await renderApp();
-    await screen.findByRole("heading", { name: "Hola, Ana Ruiz" });
+    await screen.findByRole("heading", { name: "Organizaciones" });
 
     expired = true;
     await act(() => app.queryClient.invalidateQueries());
@@ -49,6 +49,6 @@ describe("pantallas con sesión", () => {
 
     await user.click(await screen.findByRole("button", { name: "Reintentar" }));
 
-    expect(await screen.findByRole("heading", { name: "Hola, Ana Ruiz" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Organizaciones" })).toBeTruthy();
   });
 });

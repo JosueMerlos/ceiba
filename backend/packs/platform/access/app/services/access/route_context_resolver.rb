@@ -28,7 +28,11 @@ module Access
 
     def call(&block)
       organization = Tenancy::Directory.organization!(identifier(@organization_id))
-      Tenancy.with_context(organization:, principal: @principal, read_only: @read_only) do
+      support = @principal.kind == :staff_support
+      not_found! if support && @principal.organization_id != organization.id
+
+      # Support never writes, whatever the verb: the database transaction enforces it.
+      Tenancy.with_context(organization:, principal: @principal, read_only: @read_only || support) do
         @principal.activate!(organization.id)
         not_found! unless @principal.member?
         raise OrganizationSuspended, "La organización está suspendida" if organization.suspended?

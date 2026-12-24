@@ -17,9 +17,9 @@ module Tenancy
     # Only the given organizations (ids come from the user's memberships).
     def organizations_for(ids) = Organization.readonly.where(id: ids)
 
-    # The ids of every active organization, and nothing else: for system jobs that then work inside each one's context
-    # (the reminder scanner). It reads only the root table, so no tenant is bypassed.
-    def active_organization_ids = Organization.active.pluck(:id)
+    # The ids of the organizations whose booked work goes on, active or suspended (a suspended one still reminds its
+    # appointments), and nothing else: for system jobs that then work inside each one's context. Only the root table.
+    def operating_organization_ids = Organization.where(status: %w[active suspended]).pluck(:id)
 
     def companies = Company.readonly
     def company!(id) = Company.readonly.find(id)

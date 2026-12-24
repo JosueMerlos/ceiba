@@ -39,3 +39,24 @@ export {
 } from "./query";
 export type { MeContext } from "./query";
 export type { components, paths } from "./schema";
+export {
+  platformOrganizationKeys,
+  useCreateOrganizationMutation,
+  usePlatformOrganizationQuery,
+  usePlatformOrganizationsQuery,
+  useReactivateMutation,
+  useSetModuleMutation,
+  useSlugAvailabilityQuery,
+  useSuspendMutation,
+  type NewOrganization,
+  type OrganizationStatus,
+  type PlatformOrganization,
+  type PlatformOrganizationSummary,
+} from "./platform-organizations";
+export {
+  useEnterSupportMutation,
+  useRevokeGrantMutation,
+  useSupportGrantsQuery,
+  type PlatformSupportGrant,
+  type SupportDuration,
+} from "./platform-support";

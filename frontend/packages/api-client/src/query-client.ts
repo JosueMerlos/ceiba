@@ -11,6 +11,8 @@ interface GlobalErrorHandlers {
   retry?: false;
   /** Which query errors go to the error boundary. By default, the permission and not-found screens. */
   toErrorBoundary?: (error: Error) => boolean;
+  /** Sees every failed query and mutation, whatever else happens to it. */
+  onError?(error: unknown, queryKey?: readonly unknown[]): void;
 }
 
 const isSessionExpired = (error: unknown) =>
@@ -34,15 +36,18 @@ export function createQueryClient({
   notify,
   retry,
   toErrorBoundary = isForbiddenOrNotFound,
+  onError,
 }: GlobalErrorHandlers) {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
+        onError?.(error, query.queryKey);
         if (isSessionExpired(error)) onUnauthorized(query.queryKey[0] === "session");
       },
     }),
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
+        onError?.(error);
         if (isSessionExpired(error)) return onUnauthorized(false);
         if (mutation.meta?.silent) return;
         if (shouldNotify(error)) notify(error);
