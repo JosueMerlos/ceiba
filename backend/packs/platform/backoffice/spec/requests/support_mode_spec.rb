@@ -89,6 +89,24 @@ RSpec.describe "Panel en modo soporte" do
       delete "/api/v1/platform/auth/logout", headers: staff_headers(csrf)
       expect_cut
     end
+
+    it "al cerrar una sesión del back-office que ya venció por inactividad" do
+      support
+      travel 31.minutes
+      host!(StaffAuthenticationHelpers::HOST)
+      delete "/api/v1/platform/auth/logout", headers: staff_headers(csrf)
+      expect(response).to have_http_status(:not_found)
+      expect_cut
+    end
+
+    it "al volver a entrar tras la inactividad y cerrar esa sesión nueva" do
+      support
+      travel 31.minutes
+      new_csrf = sign_in_staff(staff)
+      host!(StaffAuthenticationHelpers::HOST)
+      delete "/api/v1/platform/auth/logout", headers: staff_headers(new_csrf)
+      expect_cut
+    end
   end
 
   it "pasadas las 12 horas de la sesión del back-office, el grant vigente sigue" do
