@@ -53,9 +53,7 @@ test("el alta invita al dueño, el dueño entra con 2FA e invita a recepción", 
   const forgetful = await (await browser.newContext()).newPage();
   await forgetful.goto("/login");
   await forgetful.getByRole("link", { name: "¿Olvidó su contraseña?" }).click();
-  await expect(
-    forgetful.getByRole("heading", { name: "Restablezca su contraseña" }),
-  ).toBeVisible();
+  await expect(forgetful.getByRole("heading", { name: "Restablezca su contraseña" })).toBeVisible();
   await forgetful.getByLabel("Correo electrónico").fill(email);
   await forgetful.getByRole("button", { name: "Enviar el enlace" }).click();
   await expect(forgetful.getByRole("heading", { name: "Revise su correo" })).toBeVisible();

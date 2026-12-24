@@ -86,4 +86,20 @@ test.describe("build de producción", () => {
     await injectInlineScript(page);
     await expect.poll(() => takeViolations().join()).toContain("script-src");
   });
+
+  test("el segundo paso, con el QR del servidor, tampoco viola la política", async ({
+    page,
+  }, testInfo) => {
+    await page.goto(`${origin}/`);
+    await page.getByLabel("Correo electrónico").fill("admin@salud-estilo.ceiba.test");
+    await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    const qr = page.getByRole("img", { name: /Código QR/ });
+    await expect(qr).toBeVisible();
+    await expect
+      .poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    await shot(page, testInfo, "m4.02-csp-segundo-paso");
+    expect(takeViolations()).toEqual([]);
+  });
 });
