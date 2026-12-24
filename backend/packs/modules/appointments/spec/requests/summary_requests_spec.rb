@@ -10,7 +10,7 @@ RSpec.describe "Resumen de citas" do
   let(:base) { "/api/v1/organizations/#{world.organization.id}/companies/#{world.company_a.id}/appointments" }
   let(:professional) { create_in(world.organization, :professional, company: world.company_a) }
   let(:customer) do
-    create_in(world.organization, :customer, company: world.company_a, name: "Mariela Ruiz", phone_e164: "+50588772210", email: "mariela@correo.com")
+    create_in(world.organization, :customer, company: world.company_a, full_name: "Mariela Ruiz", phone_e164: "+50588772210", email: "mariela@correo.com")
   end
   let(:haircut) { create_in(world.organization, :service, company: world.company_a, price_minor: 15_000) }
 

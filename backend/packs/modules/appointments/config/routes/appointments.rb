@@ -12,6 +12,10 @@ scope path: "organizations/:organization_id/companies/:company_id/appointments" 
   # The same overrides seen from the company, for the "varies in N branches" label: only the branches the principal can
   # already read, so it is the union of the branch routes above.
   get "service_overrides", to: "appointments/company_service_overrides#index"
+
+  # The business overview of the branches the principal may count in, and of one branch.
+  get "summary", to: "appointments/summaries#show"
+  get "branches/:branch_id/summary", to: "appointments/summaries#show_in_branch"
 end
 
 # Professionals are company records; their branch assignment lives under the branch. The member param is named

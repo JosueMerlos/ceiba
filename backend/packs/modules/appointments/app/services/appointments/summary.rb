@@ -3,6 +3,8 @@ module Appointments
   # customer. Every query aggregates in SQL; their number does not depend on how much data there is. Must run inside a tenant
   # context.
   module Summary
+    PeriodOutOfRange = Class.new(StandardError)
+    FIRST_YEAR = 2000
     Result = Data.define(:period, :figures, :comparison, :series, :top_services, :top_professionals, :branch_ranking, :today)
     # `figures` is nil when the compared stretch had no bookings.
     Comparison = Data.define(:from, :through, :first_period, :figures)
@@ -11,7 +13,9 @@ module Appointments
 
     def call(company:, branches:, unit:, date: nil, now: Time.current)
       zone = time_zone(company)
-      period = Period.new(unit:, date: date || now.in_time_zone(zone).to_date, zone:, now:)
+      today = now.in_time_zone(zone).to_date
+      period = Period.new(unit:, date: date || today, zone:, now:)
+      raise PeriodOutOfRange unless period.from <= today && period.from.year >= FIRST_YEAR
       branch_ids = branches.map(&:id)
       completed = Scope.appointments(company:, branch_ids:, range: period.range).where(status: "completed")
 
