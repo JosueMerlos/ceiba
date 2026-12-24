@@ -317,4 +317,16 @@ RSpec.describe "Aceptar una invitación" do
 
     expect([ response.status, error_code ]).to eq([ 403, "access.forbidden" ])
   end
+
+  it "los dos pasos del 2FA sin X-CSRF-Token responden 403 y no cambian nada", :aggregate_failures do
+    _invitation, token = invite!(organization: world.organization, by: Access::Invitations::Inviter.staff(create(:platform_staff).id), role_key: "org_owner")
+    post "/api/v1/invitations/#{token}/accept", params: { full_name: "Dueña", password: "una clave bien larga", privacy_accepted: true }, as: :json
+
+    [ "accept/totp", "accept/totp/confirmation" ].each do |step|
+      post "/api/v1/invitations/#{token}/#{step}", params: { totp_code: "000000" }, as: :json
+      expect([ response.status, response.parsed_body["code"] ]).to eq([ 403, "auth.csrf_invalid" ])
+    end
+    expect(OwnerConnection.with { it.select_value("SELECT count(*) FROM user_totp_credentials") }).to eq(0)
+  end
+
 end

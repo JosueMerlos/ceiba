@@ -88,4 +88,23 @@ RSpec.describe "Invitar desde el panel" do
 
     expect(response).to have_http_status(:unauthorized)
   end
+
+  it "fuera de su alcance, reenviar y revocar responden 404 como si no existiera" do
+    invitation, = invite!(organization:, by: owner, branch_id: world.branch_a1.id)
+    headers = as(user_with_role("branch_manager", world, branch: world.branch_a2))
+
+    statuses = [ -> { post "#{base}/#{invitation.id}/resend", headers:, as: :json }, -> { delete "#{base}/#{invitation.id}", headers:, as: :json } ]
+      .map { _1.call && response.status }
+
+    expect(statuses).to eq([ 404, 404 ])
+  end
+
+  it "un administrador no toca la invitación de dueño que envió un operador" do
+    invitation, = invite!(organization:, by: Access::Invitations::Inviter.staff(create(:platform_staff).id), role_key: "org_owner")
+
+    delete "#{base}/#{invitation.id}", headers: as(user_with_role("org_admin", world)), as: :json
+
+    expect([ response.status, invitation_record(organization, invitation.id).status ]).to eq([ 403, "pending" ])
+  end
+
 end

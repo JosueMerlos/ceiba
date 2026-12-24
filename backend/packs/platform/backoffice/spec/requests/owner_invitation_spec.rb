@@ -111,4 +111,27 @@ RSpec.describe "Invitación al dueño desde el back-office" do
     expect { Access::OwnerInvitations.invite(organization:, email: "otra@sonrisas.test", full_name: "Otra", operator_id: staff.id) }
       .to raise_error(Access::Invitations::Errors::AlreadyPending)
   end
+
+  it "audita alta, reenvío, revocación e invitación por consola con el operador como actor" do
+    id = signed_up
+    operator(:post, "organizations/#{id}/owner_invitation/resend")
+    operator(:delete, "organizations/#{id}/owner_invitation")
+    organization = Tenancy::Directory.organization!(id)
+    Access::OwnerInvitations.invite(organization:, email: "otra@sonrisas.test", full_name: "Otra", operator_id: staff.id)
+
+    events = with_tenant(organization) do
+      ApplicationRecord.connection.select_rows("SELECT action, actor_type, actor_id FROM audit_events WHERE action LIKE '%invit%' ORDER BY created_at, id")
+    end
+
+    expect(events).to eq([ "membership.invited", "invitation.resent", "invitation.revoked", "membership.invited" ].map { [ _1, "platform_staff", staff.id ] })
+  end
+
+  it "una sección owner que no es un objeto responde 400 y no crea nada", :aggregate_failures do
+    [ "x", [], nil ].each do |owner|
+      operator(:post, "organizations", signup.merge(owner:))
+      expect(response).to have_http_status(:bad_request)
+    end
+    expect(OwnerConnection.with { it.select_value("SELECT count(*) FROM organizations") }).to eq(0)
+  end
+
 end
