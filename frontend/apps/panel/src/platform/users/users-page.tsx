@@ -1,7 +1,7 @@
-import { describeError } from "@ceiba/api-client";
 import { translator, useTranslation } from "@ceiba/i18n";
 import {
   ActionDialog,
+  ActionSheet,
   Badge,
   Button,
   PageHeader,
@@ -19,6 +19,7 @@ import { ForbiddenPage } from "../errors/status-pages";
 import { useMe } from "../me/me-provider";
 import { useCan } from "../permissions/can";
 import { QueryBoundary } from "../ui/query-boundary";
+import { useCompactScreen } from "../ui/use-compact-screen";
 import {
   useTeamMutations,
   useTeamQuery,
@@ -28,21 +29,18 @@ import {
   type Team,
 } from "./api";
 import { ChangeRoleDialog, Failure, InviteDialog } from "./dialogs";
+import type { Open } from "./open";
+import { PhoneTeam } from "./phone-team";
 import { placeName } from "./place";
+import { ResendButton } from "./resend-button";
 import { TransferDialog } from "./transfer-dialog";
-
-type Open =
-  | { kind: "invite" }
-  | { kind: "transfer" }
-  | { kind: "change"; member: Member; access: Access }
-  | { kind: "remove"; member: Member; access: Access }
-  | { kind: "revoke"; invitation: PendingInvitation };
 
 /** /usuarios: who gets into the panel and as what; only what the viewer may do is offered. */
 export function UsersPage() {
   const { t } = useTranslation("team");
   const can = useCan();
   const team = useTeamQuery();
+  const compact = useCompactScreen();
   const [open, setOpen] = useState<Open | null>(null);
   if (!can("platform.membership.read")) return <ForbiddenPage />;
 
@@ -60,7 +58,8 @@ export function UsersPage() {
                 {t("transfer")}
               </Button>
             ) : null}
-            {data?.grantable.length ? (
+            {/* A phone invites from the floating button. */}
+            {!compact && data?.grantable.length ? (
               <Button type="button" onClick={() => setOpen({ kind: "invite" })}>
                 <UserPlus aria-hidden="true" />
                 {t("invite")}
@@ -70,7 +69,13 @@ export function UsersPage() {
         }
       />
       <QueryBoundary query={team} isEmpty={() => false} empty={null}>
-        {(loaded) => <TeamLists team={loaded.data} onAction={setOpen} />}
+        {(loaded) =>
+          compact ? (
+            <PhoneTeam team={loaded.data} onAction={setOpen} />
+          ) : (
+            <TeamLists team={loaded.data} onAction={setOpen} />
+          )
+        }
       </QueryBoundary>
       {open && data ? <Dialogs open={open} team={data} onClose={() => setOpen(null)} /> : null}
     </>
@@ -170,8 +175,9 @@ function DangerDialog({
   ...rest
 }: DangerDialogProps) {
   const { t } = useTranslation("common");
+  const Frame = useCompactScreen() ? ActionSheet : ActionDialog;
   return (
-    <ActionDialog
+    <Frame
       open
       onOpenChange={(open) => !open && onClose()}
       busy={pending}
@@ -216,13 +222,12 @@ function Members({ members, onAction }: { members: Member[]; onAction(open: Open
   const { t } = useTranslation("team");
   const me = useMe();
   return (
-    // Folded columns fit a phone: no minimum width to scroll sideways.
-    <Table className="min-w-0">
+    <Table>
       <TableHeader>
         <TableRow className="border-b">
           <TableHead>{t("columns.person")}</TableHead>
           <TableHead>{t("columns.role")}</TableHead>
-          <TableHead className="hidden lg:table-cell">{t("columns.twoFactor")}</TableHead>
+          <TableHead>{t("columns.twoFactor")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -236,10 +241,6 @@ function Members({ members, onAction }: { members: Member[]; onAction(open: Open
                 </Badge>
               ) : null}
               <span className="block text-sm break-all text-muted-foreground">{member.email}</span>
-              <span className="block text-xs text-muted-foreground lg:hidden">
-                {t("columns.twoFactor")}:{" "}
-                {t(member.two_factor_enabled ? "twoFactorOn" : "twoFactorOff")}
-              </span>
             </TableCell>
             <TableCell className="align-top">
               <ul className="grid gap-3">
@@ -253,7 +254,7 @@ function Members({ members, onAction }: { members: Member[]; onAction(open: Open
                 ))}
               </ul>
             </TableCell>
-            <TableCell className="hidden align-top text-sm text-muted-foreground lg:table-cell">
+            <TableCell className="align-top text-sm text-muted-foreground">
               {t(member.two_factor_enabled ? "twoFactorOn" : "twoFactorOff")}
             </TableCell>
           </TableRow>
@@ -293,28 +294,6 @@ function AccessItem({
   );
 }
 
-/** One per row, so that each waits for its own answer and reports it. */
-function ResendButton({ id }: { id: string }) {
-  const { t } = useTranslation(["team", "errors"]);
-  const { resend } = useTeamMutations();
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      loading={resend.isPending}
-      onClick={() =>
-        resend.mutate(id, {
-          onSuccess: () => toast.success(t("team:resent")),
-          onError: (error) => toast.error(describeError(error, t)),
-        })
-      }
-    >
-      {t("team:resend")}
-    </Button>
-  );
-}
-
 function Invitations({
   invitations,
   onAction,
@@ -324,12 +303,12 @@ function Invitations({
 }) {
   const { t } = useTranslation(["team", "errors"]);
   return (
-    <Table className="min-w-0">
+    <Table>
       <TableHeader>
         <TableRow className="border-b">
           <TableHead>{t("team:columns.person")}</TableHead>
           <TableHead>{t("team:columns.role")}</TableHead>
-          <TableHead className="hidden sm:table-cell">{t("team:columns.status")}</TableHead>
+          <TableHead>{t("team:columns.status")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -348,13 +327,6 @@ function Invitations({
               <span className="block text-sm text-muted-foreground">
                 {placeName(invitation, t("team:wholeOrganization"))}
               </span>
-              {/* The status column is folded away on a phone. */}
-              <Badge
-                variant={invitation.status === "pending" ? "muted" : "outline"}
-                className="mt-1 sm:hidden"
-              >
-                {t(`team:status.${invitation.status}`)}
-              </Badge>
               {invitation.manageable ? (
                 <span className="mt-1 flex flex-wrap gap-2">
                   <ResendButton id={invitation.id} />
@@ -369,7 +341,7 @@ function Invitations({
                 </span>
               ) : null}
             </TableCell>
-            <TableCell className="hidden align-top sm:table-cell">
+            <TableCell className="align-top">
               <Badge variant={invitation.status === "pending" ? "muted" : "outline"}>
                 {t(`team:status.${invitation.status}`)}
               </Badge>

@@ -2,6 +2,8 @@ export const team = {
   title: "Usuarios y roles",
   description: "Quién entra al panel de su negocio y qué puede hacer.",
   invite: "Invitar a alguien",
+  inviteShort: "Invitar",
+  tabs: { members: "Miembros ({{total}})", invitations: "Invitaciones ({{total}})" },
   transfer: "Transferir la propiedad",
   columns: {
     person: "Persona",
