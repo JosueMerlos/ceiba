@@ -29,4 +29,14 @@ RSpec.describe Observability::SensitivePath do
     expect(described_class.redact(nil)).to be_nil
     expect(described_class.redact(200)).to eq(200)
   end
+
+  it "oculta una clave de API en una frase, una URL o una cabecera, y deja su máscara" do
+    key = "cb_live_#{'7Kq2M9xDaB' * 3}Z1"
+
+    expect(described_class.redact("no sirve #{key}, avisa")).to eq("no sirve [FILTERED], avisa")
+    expect(described_class.redact("/api/v1/x?token=#{key.sub('live', 'test')}&a=1")).to eq("/api/v1/x?token=[FILTERED]&a=1")
+    expect(described_class.redact("Bearer #{key}")).to eq("Bearer [FILTERED]")
+    expect(described_class.redact("cb_live_7Kq2M9xD")).to eq("cb_live_7Kq2M9xD")
+  end
+
 end
