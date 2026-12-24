@@ -62,6 +62,7 @@ export const team = {
       "Usted pasará a Administrador de la organización. Solo el nuevo dueño puede devolverle la propiedad.",
     confirmName: "Para confirmar, escriba el nombre de la organización: {{organization}}",
     code: "Código de su aplicación de autenticación",
+    codeHelp: "Si acaba de usar uno, espere a que la aplicación muestre otro.",
     submit: "Transferir",
     done: "La propiedad se transfirió",
     noRecipients: "Primero invite a otra persona.",
@@ -78,7 +79,8 @@ export const team = {
     code: "Código de 6 dígitos",
     codeIncomplete: "Escriba los 6 dígitos",
     codesTitle: "Códigos de respaldo",
-    codesHelp: "Guárdelos: sirven si pierde el teléfono. No se volverán a mostrar.",
+    codesHelp:
+      "Guárdelos en un lugar seguro: no se volverán a mostrar. Todavía no se pueden usar aquí.",
     download: "Descargar",
     copy: "Copiar",
     fileName: "codigos-de-respaldo-ceiba.txt",

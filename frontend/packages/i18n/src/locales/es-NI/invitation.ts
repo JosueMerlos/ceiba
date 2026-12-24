@@ -40,7 +40,8 @@ export const invitation = {
     code: "Código de 6 dígitos",
     codeIncomplete: "Escriba los 6 dígitos",
     codesTitle: "Códigos de respaldo",
-    codesHelp: "Guárdelos: sirven si pierde el teléfono. No se volverán a mostrar.",
+    codesHelp:
+      "Guárdelos en un lugar seguro: no se volverán a mostrar. Todavía no se pueden usar aquí.",
     download: "Descargar",
     copy: "Copiar",
     fileName: "codigos-de-respaldo-ceiba.txt",

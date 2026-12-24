@@ -161,6 +161,7 @@ function TransferForm({ members, onDone }: { members: Member[]; onDone(): void }
           autoComplete="one-time-code"
           onChange={(event) => setCode(event.target.value)}
         />
+        <p className="text-sm text-muted-foreground">{t("transferDialog.codeHelp")}</p>
       </div>
       <Failure error={transfer.error} />
       <Button

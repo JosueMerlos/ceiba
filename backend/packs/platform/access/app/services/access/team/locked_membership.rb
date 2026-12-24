@@ -5,7 +5,7 @@ module Access
     module LockedMembership
       def self.call(actor_id:, membership_id:)
         Tenancy::LockOrganization.call(ActsAsTenant.current_tenant.id)
-        membership = Membership.includes(:role).find(membership_id)
+        membership = Membership.includes(:role).lock.find(membership_id)
         raise Errors::OwnerLocked, "La propiedad solo se mueve con una transferencia" if membership.role.key == Invitations::Ownership::ROLE
 
         Invitations::Inviter.user(actor_id).ensure_may_give!(membership.role.key, company_id: membership.company_id, branch_id: membership.branch_id)

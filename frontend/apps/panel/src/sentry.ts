@@ -25,6 +25,13 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
   event.exception?.values?.forEach((exception) => {
     exception.value = scrub(exception.value);
   });
+  event.breadcrumbs?.forEach((crumb) => {
+    crumb.message = scrub(crumb.message);
+    for (const key of ["url", "from", "to"]) {
+      const value: unknown = crumb.data?.[key];
+      if (typeof value === "string") crumb.data![key] = scrub(value);
+    }
+  });
   delete event.user;
   if (event.request)
     event.request = event.request.url ? { url: scrub(event.request.url.split("?")[0]) } : {};

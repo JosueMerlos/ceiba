@@ -31,6 +31,8 @@ export function InvitationPage() {
   const enter = useEnterPanel();
   const navigate = useNavigate();
   const accept = useAcceptInvitation(token);
+  // Held here: clearing the cache notifies nobody, so the page itself has to render again to ask anew.
+  const logout = useLogoutMutation();
   const [owner, setOwner] = useState(false);
 
   async function intoPanel() {
@@ -40,6 +42,10 @@ export function InvitationPage() {
 
   function join(body: Parameters<typeof accept.mutate>[0]) {
     accept.mutate(body, {
+      // The account appeared after the page loaded: ask again, so that it offers to sign in.
+      onError: (error) => {
+        if (isApiError(error) && error.code === "invitation.account_exists") void query.refetch();
+      },
       onSuccess: (answer) => {
         if (answer.data.status === "totp_required") setOwner(true);
         else void intoPanel();
@@ -87,7 +93,11 @@ export function InvitationPage() {
       <Offer details={details} />
 
       {viewer.email && !mine ? (
-        <OtherSession email={details.email} />
+        <OtherSession
+          email={details.email}
+          pending={logout.isPending}
+          onLogout={() => logout.mutate()}
+        />
       ) : mine ? (
         <Button size="lg" loading={accept.isPending} onClick={() => join({})}>
           {t("invitation:join")}
@@ -153,13 +163,18 @@ function Offer({ details }: { details: Details }) {
   );
 }
 
-function OtherSession({ email }: { email: string }) {
+interface OtherSessionProps {
+  email: string;
+  pending: boolean;
+  onLogout(): void;
+}
+
+function OtherSession({ email, pending, onLogout }: OtherSessionProps) {
   const { t } = useTranslation("invitation");
-  const logout = useLogoutMutation();
   return (
     <div className="grid gap-3">
       <p role="status">{t("otherSession", { email })}</p>
-      <Button type="button" loading={logout.isPending} onClick={() => logout.mutate()}>
+      <Button type="button" loading={pending} onClick={onLogout}>
         {t("logout")}
       </Button>
     </div>

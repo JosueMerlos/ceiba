@@ -19,7 +19,8 @@ module Access
     normalizes :email, with: ->(email) { InvitationEmail.normalize(email) }
 
     validates :email, presence: true, length: { maximum: 254 }, format: { with: URI::MailTo::EMAIL_REGEXP, allow_blank: true }
-    validates :full_name, presence: true
+    # It is printed in the mail: no line breaks, and no room for a message of its own.
+    validates :full_name, presence: true, length: { maximum: 120 }, format: { without: /\p{Cc}/ }
     validates :invited_by_type, inclusion: { in: INVITER_TYPES }
 
     scope :pending_or_expired, -> { where(accepted_at: nil, revoked_at: nil) }
