@@ -8,6 +8,7 @@ module Backoffice
       reject!(email) unless staff&.active?
 
       session = Session.transaction do
+        staff.lock! # the same order as the second factor (operator, then its sessions), or the two can deadlock
         (Session.find_pending(previous_token) || Session.find_full(previous_token))&.revoke!
         Audit.record_platform(action: "staff.login_succeeded", staff_id: staff.id)
         Session.issue_pending!(staff:, ip:, user_agent:)

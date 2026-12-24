@@ -4,15 +4,15 @@ module Api
       class SessionsController < ::Api::Platform::BaseController
         include SessionResponse
 
-        # login has no session yet; logout is an auth/* endpoint, so a bad origin or token answers 403.
+        # login has no session yet. The others are auth/* endpoints too: they are not hidden.
         platform_auth_endpoint!(only: :create, session: :none)
-        platform_auth_endpoint!(only: :destroy, session: :full)
+        platform_auth_endpoint!(only: %i[show destroy], session: :full)
 
         def create
-          typed_params(email: String, password: String) # a NUL byte would reach PostgreSQL and answer 500
+          typed_params(email: String, password: String) # text PostgreSQL would reject answers 400, not 500
           email, password = params.expect(:email, :password)
           result = ::Backoffice::Authenticate.call(
-            email:, password:, ip: request.remote_ip, user_agent: request.user_agent,
+            email:, password:, ip: request.remote_ip, user_agent: Current.user_agent,
             previous_token: cookies[::Backoffice::CurrentSession.cookie.name]
           )
           current = result.current_session

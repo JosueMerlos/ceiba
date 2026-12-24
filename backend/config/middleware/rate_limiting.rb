@@ -145,13 +145,14 @@ module RateLimiting
   end
 
   def email_digest(request)
-    return unless request.media_type == "application/json"
+    # Resolved as Rails does: its JSON synonyms (text/x-json, ...) reach the endpoint and must be counted too.
+    return unless ActionDispatch::Request.new(request.env).media_type == "application/json"
     return unless request.content_length.to_i.between?(1, MAX_LOGIN_BODY_BYTES) # larger ones are rejected earlier (413)
 
     body = request.body.read(MAX_LOGIN_BODY_BYTES)
     request.body.rewind
     email = JSON.parse(body.to_s)["email"] if body.to_s.lstrip.start_with?("{")
-    Digest::SHA256.hexdigest(email.strip.downcase) if email.is_a?(String) && email.present?
+    Digest::SHA256.hexdigest(email.strip.downcase) if email.is_a?(String) && email.valid_encoding? && email.present?
   rescue JSON::ParserError
     nil
   end

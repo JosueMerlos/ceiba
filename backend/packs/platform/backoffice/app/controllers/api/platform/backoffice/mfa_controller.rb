@@ -14,7 +14,7 @@ module Api
 
           render_signed_in(::Backoffice::VerifyMfa.call(
             pending: Current.session.record, totp_code: codes[:totp_code], backup_code: codes[:backup_code],
-            ip: request.remote_ip, user_agent: request.user_agent
+            ip: request.remote_ip, user_agent: Current.user_agent
           ))
         end
       end

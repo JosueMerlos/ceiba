@@ -107,6 +107,7 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
 
       expect(declared.to_h).to eq(
         "api/platform/backoffice/sessions#create" => :none, "api/platform/backoffice/sessions#destroy" => :full,
+        "api/platform/backoffice/sessions#show" => :full,
         "api/platform/backoffice/mfa#create" => :pending, "api/platform/backoffice/mfa_enrollments#create" => :pending,
         "api/platform/backoffice/mfa_enrollments#confirm" => :pending
       )

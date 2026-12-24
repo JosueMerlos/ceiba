@@ -47,32 +47,39 @@ RSpec.describe Backoffice::VerifyMfa do # rubocop:disable RSpec/SpecFilePathForm
 
     def full_sessions = Backoffice::Session.where(staff_id: staff.id).where.not(mfa_verified_at: nil).count
 
-    it "un ingreso nuevo del mismo navegador mientras se verifica el código no se interbloquea" do
-      shared = pending
-      locked = Queue.new
-      verification = Thread.new do
+    # Runs the block on its own connection and returns :done, or the class of what it raised.
+    def in_thread
+      Thread.new do
         ApplicationRecord.connection_pool.with_connection do
-          Backoffice::Session.transaction do
-            Backoffice::Staff.find(staff.id).lock!
-            locked << true
-            sleep 1 # lets the sign-in reach whatever it blocks on
-            Backoffice::Session.find(shared.id).revoke!
-          end
+          yield
           :done
         rescue StandardError => error
           error.class
         end
       end
+    end
+
+    # Holds the operator's row, as the second factor does, and only then revokes the pending session.
+    def verification_holding_the_operator(session_id, locked)
+      in_thread do
+        Backoffice::Session.transaction do
+          Backoffice::Staff.find(staff.id).lock!
+          locked << true
+          sleep 1 # lets the sign-in reach whatever it blocks on
+          Backoffice::Session.find(session_id).revoke!
+        end
+      end
+    end
+
+    it "un ingreso nuevo del mismo navegador mientras se verifica el código no se interbloquea" do
+      shared = pending
+      locked = Queue.new
+      verification = verification_holding_the_operator(shared.id, locked)
       locked.pop
 
-      login = Thread.new do
-        ApplicationRecord.connection_pool.with_connection do
-          Backoffice::Authenticate.call(email: staff.email, password: StaffAuthenticationHelpers::PASSWORD,
-            previous_token: shared.token, ip: "203.0.113.1", user_agent: "spec")
-          :done
-        rescue StandardError => error
-          error.class
-        end
+      login = in_thread do
+        Backoffice::Authenticate.call(email: staff.email, password: StaffAuthenticationHelpers::PASSWORD,
+          previous_token: shared.token, ip: "203.0.113.1", user_agent: "spec")
       end
 
       expect([ verification.value, login.value ]).to eq([ :done, :done ])

@@ -18,7 +18,7 @@ module Api
           raise ActionController::BadRequest, "Envíe totp_code" if totp_code.blank?
 
           render_signed_in(::Backoffice::ConfirmEnrollment.call(
-            pending: Current.session.record, totp_code:, ip: request.remote_ip, user_agent: request.user_agent
+            pending: Current.session.record, totp_code:, ip: request.remote_ip, user_agent: Current.user_agent
           ))
         end
       end

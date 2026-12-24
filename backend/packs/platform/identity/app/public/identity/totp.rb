@@ -16,7 +16,8 @@ module Identity
     def provisioning_uri(account:) = @totp.provisioning_uri(account)
 
     def qr_svg(account:)
-      RQRCode::QRCode.new(provisioning_uri(account:)).as_svg(viewbox: true, use_path: true)
+      # Medium error correction: the default, the highest, is too dense for a phone camera at the size on screen.
+      RQRCode::QRCode.new(provisioning_uri(account:), level: :m).as_svg(viewbox: true, use_path: true)
     end
 
     # The accepted step, or nil. `after_step` is the last step already used: that one and older ones are rejected.

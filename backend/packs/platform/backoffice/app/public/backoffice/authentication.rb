@@ -25,6 +25,7 @@ module Backoffice
       before_action :authenticate_staff
       before_action :verify_platform_csrf
 
+      rescue_from ActionController::RoutingError, with: :render_uniform_not_found
       # To the client, a spent pending session is the same as none.
       rescue_from PendingSessionSpent, with: :render_spent_session
     end
@@ -77,7 +78,15 @@ module Backoffice
 
     def not_found! = raise(uniform_not_found)
 
-    def render_spent_session(_error) = render_problem(uniform_not_found)
+    def render_spent_session(_error) = render_uniform_not_found(uniform_not_found)
+
+    # Outside auth/* nothing may tell the route apart from one that was never drawn: the error leaves the controller and is
+    # answered, and counted by the rate limiter, the same way. auth/* reveals itself anyway (403).
+    def render_uniform_not_found(error)
+      return render_problem(error) if platform_auth_endpoints.key?(action_name)
+
+      raise error
+    end
 
     def uniform_not_found = ActionController::RoutingError.new("No route matches")
   end
