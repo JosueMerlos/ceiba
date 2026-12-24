@@ -1,6 +1,17 @@
 import { Input, Label } from "@ceiba/ui";
 import { useId, type ComponentProps, type ReactNode } from "react";
 
+const describedBy = (id: string, help: unknown, error: unknown) =>
+  [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+
+function FieldError({ id, error }: { id: string; error?: string }) {
+  return error ? (
+    <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+      {error}
+    </p>
+  ) : null;
+}
+
 /** A labelled control with its help and its error, wired for screen readers. */
 export function Field({
   label,
@@ -25,7 +36,7 @@ export function Field({
         <Input
           id={id}
           aria-invalid={!!error}
-          aria-describedby={help ? `${id}-help` : undefined}
+          aria-describedby={describedBy(id, help, error)}
           {...input}
         />
       </div>
@@ -34,7 +45,7 @@ export function Field({
           {help}
         </p>
       ) : null}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      <FieldError id={id} error={error} />
       {children}
     </div>
   );
@@ -63,6 +74,8 @@ export function Choice({
       <select
         id={id}
         className="h-9 rounded-md border bg-card px-3 text-sm focus-visible:ring-3 focus-visible:ring-ring/30"
+        aria-invalid={!!error}
+        aria-describedby={describedBy(id, help, error)}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -72,8 +85,12 @@ export function Choice({
           </option>
         ))}
       </select>
-      {help ? <p className="text-xs text-muted-foreground">{help}</p> : null}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {help ? (
+        <p id={`${id}-help`} className="text-xs text-muted-foreground">
+          {help}
+        </p>
+      ) : null}
+      <FieldError id={id} error={error} />
     </div>
   );
 }

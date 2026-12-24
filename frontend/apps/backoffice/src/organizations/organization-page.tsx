@@ -43,7 +43,7 @@ export function OrganizationPage() {
 }
 
 function Organization({ organization }: { organization: PlatformOrganization }) {
-  const { t } = useTranslation("backoffice");
+  const { t } = useTranslation(["backoffice", "errors", "common"]);
   const [dialog, setDialog] = useState<"suspend" | "support" | null>(null);
   const reactivate = useReactivateMutation(organization.id);
   const grants = useSupportGrantsQuery(organization.id);
@@ -110,6 +110,15 @@ function Organization({ organization }: { organization: PlatformOrganization }) 
         </div>
         {grants.data ? (
           <GrantsTable organizationId={organization.id} grants={grants.data.pages[0]?.data ?? []} />
+        ) : grants.isError ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-destructive" role="alert">
+              {t("errors:generic")}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void grants.refetch()}>
+              {t("common:retry")}
+            </Button>
+          </div>
         ) : null}
         {grants.hasNextPage ? (
           <Link
