@@ -37,6 +37,9 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
     end
   end
 
+  # Rack apps mounted for operators: no controller to inherit from.
+  let(:operator_mounts) { [ "/sidekiq", "/flipper" ] }
+
   # Operator routes, told apart by what their controller inherits, not by their path.
   let(:platform_routes) do
     Rails.application.routes.routes.filter_map do |route|
@@ -53,7 +56,9 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
 
   it "todas las rutas, salvo la allowlist, responden 401 sin sesión" do
     platform = platform_routes.map { |route| label(route) }
-    protected_routes = routes.reject { |route| public_routes.key?(label(route)) || platform.include?(label(route)) }
+    protected_routes = routes.reject do |route|
+      public_routes.key?(label(route)) || platform.include?(label(route)) || operator_mounts.include?(route[:path])
+    end
     expect(protected_routes).not_to be_empty
 
     offenders = protected_routes.filter_map do |route|
@@ -81,6 +86,18 @@ RSpec.describe "Autenticación obligatoria por defecto (deny by default)" do
     it "todas sus rutas, salvo la allowlist, responden el 404 uniforme sin sesión" do
       expect(protected_platform_routes).not_to be_empty
       expect(offenders(protected_platform_routes)).to be_empty
+    end
+
+    it "Sidekiq y Flipper están montados y sin sesión no existen" do
+      expect(routes.map { _1[:path] }).to include(*operator_mounts)
+
+      statuses = operator_mounts.map do |path|
+        host!(StaffAuthenticationHelpers::HOST)
+        get path
+        response.status
+      end
+
+      expect(statuses).to eq([ 404, 404 ])
     end
 
     it "las acciones que piden menos que una sesión completa o responden 403 son EXACTAMENTE estas" do
