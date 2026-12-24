@@ -134,4 +134,16 @@ describe("organizaciones", () => {
     await waitFor(() => expect(app.router.state.location.search).toBe("?q=sonrisa"));
     expect(search.value).toBe("sonrisa");
   });
+
+  test("filtra las que no aceptaron la invitación al dueño", async () => {
+    const backend = organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones" });
+    await screen.findByRole("searchbox");
+
+    await user.click(screen.getByRole("radio", { name: "Sin aceptar" }));
+
+    await waitFor(() =>
+      expect(backend.calls.at(-1)?.url.searchParams.get("owner_invitation")).toBe("unaccepted"),
+    );
+  });
 });

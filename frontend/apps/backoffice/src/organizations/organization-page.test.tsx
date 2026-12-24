@@ -5,6 +5,7 @@ import {
   ORG_ID,
   organizationDetail,
   organizationsBackend,
+  ownerInvitation,
   problem,
 } from "../test/organizations-backend";
 import { renderApp } from "../test/render-app";
@@ -129,5 +130,40 @@ describe("una organización", () => {
 
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancelar" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("el dueño invitado", () => {
+  const invited = (status: "pending" | "expired" = "pending") => ({
+    detail: () =>
+      HttpResponse.json({
+        data: organizationDetail({ owner: null, owner_invitation: ownerInvitation(status) }),
+      }),
+  });
+
+  test("muestra a quién se invitó y reenvía el enlace", async () => {
+    const backend = organizationsBackend(invited("expired"));
+    const { user } = await renderApp({ route });
+
+    expect(await screen.findByText("duena@sonrisas.test")).toBeTruthy();
+    expect(screen.getByText("Invitación vencida")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Reenviar invitación" }));
+
+    await waitFor(() =>
+      expect(backend.of("POST", "/owner_invitation/resend")).toHaveLength(1),
+    );
+  });
+
+  test("revocar avisa que la siguiente solo sale por consola antes de hacerlo", async () => {
+    const backend = organizationsBackend(invited());
+    const { user } = await renderApp({ route });
+
+    await user.click(await screen.findByRole("button", { name: "Revocar invitación" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("consola");
+    expect(backend.of("DELETE", "/owner_invitation")).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Revocar invitación" }));
+
+    await waitFor(() => expect(backend.of("DELETE", "/owner_invitation")).toHaveLength(1));
   });
 });

@@ -28,6 +28,10 @@ async function fillUntilReview(user: UserEvent) {
   await title("Su primera sucursal");
   await user.type(screen.getByLabelText("Nombre de la sucursal"), "Centro");
   await next(user);
+  await title("Su dueño");
+  await user.type(screen.getByLabelText("Nombre del dueño"), "Dueña Nueva");
+  await user.type(screen.getByLabelText("Correo del dueño"), "duena@sonrisas.test");
+  await next(user);
   await title("Revise antes de crear");
 }
 
@@ -59,6 +63,7 @@ describe("alta de una organización", () => {
         organization: { name: "Clínica Sonrisas" },
         company: { name: "Sonrisas", slug: "sonrisas", business_type: "dental", currency: "NIO" },
         branch: { name: "Centro", time_zone: "America/Managua" },
+        owner: { full_name: "Dueña Nueva", email: "duena@sonrisas.test" },
       },
     ]);
   });
