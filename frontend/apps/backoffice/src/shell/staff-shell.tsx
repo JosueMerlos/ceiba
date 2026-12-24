@@ -26,7 +26,7 @@ export function StaffShell() {
           aria-label={t("shell.goHome")}
           className="min-w-0 rounded-md focus-visible:outline-offset-4"
         >
-          <Brand className="md:group-data-[collapsed=true]/frame:[&>span]:hidden" />
+          <Brand compact className="md:group-data-[collapsed=true]/frame:[&>span]:hidden" />
         </Link>
       }
       navigation={

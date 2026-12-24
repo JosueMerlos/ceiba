@@ -175,11 +175,12 @@ export async function restoreSeededBookingBranding(page: Page, session: BrandSes
  */
 export function watch(page: Page, { requestFailures = true }: { requestFailures?: boolean } = {}) {
   const problems: string[] = [];
-  // The anonymous session probe before login answers 401 by design (and Chrome logs it as a console error).
+  // The anonymous session probe before login answers 401 by design (404 on the operator API), and Chrome logs it as a
+  // console error.
   let anonymousProbes = 0;
   page.on("console", (message) => {
     if (message.type() !== "error") return;
-    if (/status of 401/.test(message.text()) && anonymousProbes-- > 0) return;
+    if (/status of 40[14]/.test(message.text()) && anonymousProbes-- > 0) return;
     problems.push(`console: ${message.text()}`);
   });
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
@@ -192,7 +193,10 @@ export function watch(page: Page, { requestFailures = true }: { requestFailures?
     });
   }
   page.on("response", (response) => {
-    if (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) {
+    const probe =
+      (response.status() === 401 && response.url().endsWith("/api/v1/auth/session")) ||
+      (response.status() === 404 && response.url().endsWith("/api/v1/platform/auth/session"));
+    if (probe) {
       anonymousProbes += 1;
       return;
     }
