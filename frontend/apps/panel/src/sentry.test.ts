@@ -86,3 +86,17 @@ describe("scrubEvent", () => {
     expect(event.request).toEqual({ url: "https://app.example/x" });
   });
 });
+
+describe("scrubEvent con enlaces de invitación", () => {
+  test("oculta el token en la URL y en los mensajes", () => {
+    const event = scrubEvent(
+      errorEvent({
+        message: "falló /api/v1/invitations/0190.secreto/accept",
+        request: { url: "https://app.example/invitacion/0190.secreto" },
+      }),
+    );
+
+    expect(JSON.stringify(event)).not.toContain("secreto");
+    expect(event.request).toEqual({ url: "https://app.example/invitacion/[token]" });
+  });
+});
