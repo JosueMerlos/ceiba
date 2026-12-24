@@ -29,7 +29,8 @@ module Access
     def call(&block)
       organization = Tenancy::Directory.organization!(identifier(@organization_id))
       support = @principal.kind == :staff_support
-      not_found! if support && @principal.organization_id != organization.id
+      # A support grant and an API key belong to one organization: any other does not exist for them.
+      not_found! if (support || @principal.kind == :api_key) && @principal.organization_id != organization.id
 
       # Support never writes, whatever the verb: the database transaction enforces it.
       Tenancy.with_context(organization:, principal: @principal, read_only: @read_only || support) do

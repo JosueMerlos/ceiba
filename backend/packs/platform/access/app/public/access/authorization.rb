@@ -24,6 +24,9 @@ module Access
 
     DEFAULT_ROUTE_PARAMS = { organization: :organization_id, company: :company_id, branch: :branch_id }.freeze
 
+    # The principals whose permissions are read inside the organization of the route.
+    IN_ORGANIZATION = [ Principal::User, Principal::StaffSupport, Principal::ApiKey ].freeze
+
     included do
       include Pundit::Authorization
 
@@ -89,7 +92,7 @@ module Access
       # path_parameters comes solely from the router.
       route = request.path_parameters
       organization_id = route[route_context_params.fetch(:organization)]
-      return yield unless (principal.is_a?(Principal::User) || principal.is_a?(Principal::StaffSupport)) && organization_id.present?
+      return yield unless IN_ORGANIZATION.any? { principal.is_a?(it) } && organization_id.present?
 
       RouteContextResolver.call(
         principal:, organization_id:,
