@@ -17,6 +17,8 @@ interface BottomSheetProps {
   title: ReactNode;
   description?: ReactNode;
   className?: string;
+  /** The little bar that says the panel came up from the edge. */
+  handle?: boolean;
   children: ReactNode;
 }
 
@@ -27,6 +29,7 @@ function BottomSheet({
   title,
   description,
   className,
+  handle,
   children,
 }: BottomSheetProps) {
   return (
@@ -39,6 +42,12 @@ function BottomSheet({
           // Radix warns about a missing description unless the attribute is explicitly absent.
           {...(description ? {} : { "aria-describedby": undefined })}
         >
+          {handle ? (
+            <span
+              aria-hidden="true"
+              className="h-1 w-10 justify-self-center rounded-full bg-input"
+            />
+          ) : null}
           <DialogPrimitive.Title className={TITLE}>{title}</DialogPrimitive.Title>
           {description ? (
             <DialogPrimitive.Description className="text-muted-foreground">

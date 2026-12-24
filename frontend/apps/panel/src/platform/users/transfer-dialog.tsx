@@ -159,8 +159,12 @@ function TransferForm({ members, transfer, onDone }: TransferFormProps) {
       </div>
       {chosen ? (
         <div className="grid gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm leading-relaxed">
-          <p>{t("transferDialog.becomes", { name: chosen.full_name })}</p>
-          <p>{t("transferDialog.youBecome")}</p>
+          <p>
+            <strong>{chosen.full_name}</strong> {t("transferDialog.becomes")}
+          </p>
+          <p>
+            <strong>{t("you")}</strong> {t("transferDialog.youBecome")}
+          </p>
           <p className="text-[0.8125rem] text-muted-foreground">
             {t("transferDialog.consequence", { name: chosen.full_name })}
           </p>

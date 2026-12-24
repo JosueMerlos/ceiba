@@ -58,8 +58,6 @@ export const invitation = {
       "La verificación en dos pasos ya está activa. Estos códigos le sirven si pierde el teléfono: cada uno funciona una sola vez y no se vuelven a mostrar.",
     saved: "Guardé mis códigos en un lugar seguro",
     enter: "Entrar al panel",
-    codesTitle: "Códigos de respaldo",
-    codesHelp: "Guárdelos fuera del teléfono.",
     download: "Descargar",
     copy: "Copiar",
     fileName: "codigos-de-respaldo-ceiba.txt",

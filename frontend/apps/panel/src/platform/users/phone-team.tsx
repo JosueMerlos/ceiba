@@ -175,7 +175,9 @@ function Sheet({
           <span className="min-w-0 break-all">{title}</span>
         </span>
       }
-      description={<span className="block text-[13px] break-all">{description}</span>}
+      // Pulled up beside the avatar, under the name.
+      description={<span className="-mt-4 block pl-14 text-[13px] break-all">{description}</span>}
+      handle
     >
       {children}
       <Button type="button" variant="outline" size="lg" onClick={onClose}>

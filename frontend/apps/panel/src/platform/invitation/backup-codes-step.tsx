@@ -25,9 +25,8 @@ export function BackupCodesStep({ codes, onDone }: { codes: string[]; onDone(): 
       </header>
       <BackupCodeList
         codes={codes}
+        narrow
         labels={{
-          title: t("totp.codesTitle"),
-          help: t("totp.codesHelp"),
           download: t("totp.download"),
           copy: t("totp.copy"),
           fileName: t("totp.fileName"),

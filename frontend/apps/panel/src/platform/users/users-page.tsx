@@ -1,6 +1,6 @@
 import { translator, useTranslation } from "@ceiba/i18n";
 import { ActionDialog, ActionSheet, Button, PageHeader, toast } from "@ceiba/ui";
-import { ArrowLeftRight, UserPlus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { ForbiddenPage } from "../errors/status-pages";
 import { useMe } from "../me/me-provider";
@@ -37,14 +37,13 @@ export function UsersPage() {
           <div className="flex flex-wrap gap-2">
             {can("platform.organization.transfer") && data ? (
               <Button type="button" variant="outline" onClick={() => setOpen({ kind: "transfer" })}>
-                <ArrowLeftRight aria-hidden="true" />
                 {t("transfer")}
               </Button>
             ) : null}
             {/* A phone invites from the floating button. */}
             {!compact && data?.grantable.length ? (
               <Button type="button" onClick={() => setOpen({ kind: "invite" })}>
-                <UserPlus aria-hidden="true" />
+                <Plus aria-hidden="true" />
                 {t("invite")}
               </Button>
             ) : null}

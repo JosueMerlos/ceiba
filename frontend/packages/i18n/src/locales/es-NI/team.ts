@@ -34,7 +34,8 @@ export const team = {
   removed: "Acceso quitado",
   changed: "Rol cambiado",
   invitations: "Invitaciones pendientes",
-  invitationsHelp: "Las invitaciones duran 7 días. Reenviar crea un enlace nuevo y anula el anterior.",
+  invitationsHelp:
+    "Las invitaciones duran 7 días. Reenviar crea un enlace nuevo y anula el anterior.",
   status: {
     expiresIn_one: "Vence en {{count}} día",
     expiresIn_other: "Vence en {{count}} días",
@@ -84,8 +85,8 @@ export const team = {
       "La organización siempre tiene un solo dueño. Elija a quién le pasa ese rol; debe ser alguien que ya está en el panel.",
     recipient: "Nuevo dueño",
     recipientRequired: "Elija a una persona",
-    becomes: "{{name}} pasará a ser Dueño.",
-    youBecome: "Usted pasará a Administrador de la organización y conservará su acceso.",
+    becomes: "pasará a ser Dueño.",
+    youBecome: "pasará a Administrador de la organización y conservará su acceso.",
     consequence:
       "Si {{name}} no tiene la verificación en dos pasos, se le pedirá en su próximo ingreso. Solo el nuevo dueño puede devolverle la propiedad.",
     confirmName: "Para confirmar, escriba el nombre de la organización",
