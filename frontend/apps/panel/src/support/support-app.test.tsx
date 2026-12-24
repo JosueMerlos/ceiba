@@ -267,3 +267,54 @@ test("cada pantalla vuelve a preguntar: una revocación se nota al navegar, sin 
 
   await screen.findByRole("alertdialog", { name: "Su acceso de soporte venció" });
 });
+
+test("en «Usuarios» se ve el equipo con correos enmascarados y sin ninguna acción", async () => {
+  backend();
+  server.use(
+    http.get(`${API}/api/v1/me`, () =>
+      HttpResponse.json(
+        meFixture({
+          permissions: ["platform.membership.read"],
+          organization: organization(ids.orgA, "Barbería El Güegüense"),
+          name: "Ana Ruiz",
+        }),
+      ),
+    ),
+    http.get(`${API}/api/v1/organizations/${ids.orgA}/members`, () =>
+      HttpResponse.json({
+        data: {
+          members: [
+            {
+              user_id: "u2",
+              full_name: "Rafa Recepción",
+              email: "r•••@ceiba.test",
+              two_factor_enabled: false,
+              memberships: [
+                {
+                  id: "m-u2",
+                  role_key: "receptionist",
+                  scope_level: "branch",
+                  company_id: null,
+                  branch_id: null,
+                  company_name: null,
+                  branch_name: "Sucursal Centro",
+                  manageable: false,
+                },
+              ],
+            },
+          ],
+          invitations: [],
+          grantable: [],
+        },
+      }),
+    ),
+  );
+  const { user } = await open({ path: `/soporte/${GRANT}` });
+
+  await user.click((await screen.findAllByRole("link", { name: "Usuarios" }))[0]!);
+
+  expect(await screen.findByText("r•••@ceiba.test")).toBeTruthy();
+  for (const name of [/Invitar/, /Cambiar rol/, /Quitar acceso/, /Transferir/, /Mostrar/]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+});

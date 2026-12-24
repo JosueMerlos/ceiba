@@ -4,6 +4,7 @@ import { activateOwnerFactor, createAccount } from "../tests/invitation-helpers"
 import { invitationPath } from "../tests/mailpit-helpers";
 import { signUpOrganization } from "../tests/organization-helpers";
 import { BACKOFFICE_URL, signInStaff } from "../tests/staff-helpers";
+import { DEMO_ORGANIZATION, enterSupport, openOrganization } from "../tests/support-helpers";
 
 // UI QA smoke against the P5 boards: inviting and accepting, and the team screen, on a computer and on a phone.
 test.describe.configure({ timeout: 180_000 });
@@ -105,4 +106,19 @@ test("el dueño demo ve su equipo y la página de un enlace que no existe", asyn
   await page.goto("/invitacion/01a2a720-190b-7bf6-bf7a-b890f2aaeda1.no-existe");
   await expect(page.getByRole("heading", { name: "No encontramos esa invitación" })).toBeVisible();
   await capture(page, testInfo, "1440-14-enlace-inexistente");
+});
+
+test("en soporte el equipo se ve enmascarado y sin acciones", async ({ page }, testInfo) => {
+  await signInStaff(page);
+  await openOrganization(page, DEMO_ORGANIZATION);
+  const { tab } = await enterSupport(page);
+  await tab.getByRole("link", { name: "Usuarios" }).first().click();
+  await expect(tab.getByRole("heading", { name: "Usuarios y roles" })).toBeVisible();
+  await expect(tab.getByText("Recepción", { exact: true }).first()).toBeVisible();
+  await expect(tab.getByRole("table").first()).toContainText("•");
+  await expect(tab.getByRole("table").first()).not.toContainText("recepcion@");
+  for (const name of [/Invitar/, /Cambiar rol/, /Quitar acceso/, /Transferir/, /Mostrar/]) {
+    await expect(tab.getByRole("button", { name })).toHaveCount(0);
+  }
+  await capture(tab, testInfo, "1440-15-soporte-usuarios");
 });
