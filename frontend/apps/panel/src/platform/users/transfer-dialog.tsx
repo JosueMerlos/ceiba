@@ -112,15 +112,20 @@ function TransferForm({ members, onDone }: { members: Member[]; onDone(): void }
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!ready) return;
-    transfer.mutate(
-      { user_id: recipient, organization_name: name, totp_code: code.replace(/\s/g, "") },
-      {
-        onSuccess: () => {
+    // Not through the call's callbacks: the reset that follows unmounts this form before they would run.
+    void transfer
+      .mutateAsync({
+        user_id: recipient,
+        organization_name: name,
+        totp_code: code.replace(/\s/g, ""),
+      })
+      .then(
+        () => {
           toast.success(t("transferDialog.done"));
           onDone();
         },
-      },
-    );
+        () => {},
+      );
   };
 
   return (

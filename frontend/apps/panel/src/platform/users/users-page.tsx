@@ -1,9 +1,9 @@
 import { describeError } from "@ceiba/api-client";
 import { translator, useTranslation } from "@ceiba/i18n";
 import {
+  ActionDialog,
   Badge,
   Button,
-  ConfirmDialog,
   PageHeader,
   Table,
   TableBody,
@@ -27,7 +27,7 @@ import {
   type PendingInvitation,
   type Team,
 } from "./api";
-import { ChangeRoleDialog, InviteDialog } from "./dialogs";
+import { ChangeRoleDialog, Failure, InviteDialog } from "./dialogs";
 import { placeName } from "./place";
 import { TransferDialog } from "./transfer-dialog";
 
@@ -83,17 +83,6 @@ function Dialogs({ open, team, onClose }: { open: Open; team: Team; onClose(): v
   const query = useTeamQuery();
   const { remove, revoke } = useTeamMutations();
 
-  const closing = (message: string) => ({
-    onSuccess: () => {
-      toast.success(message);
-      onClose();
-    },
-    onError: (error: unknown) => {
-      toast.error(describeError(error, t));
-      onClose();
-    },
-  });
-
   switch (open.kind) {
     case "invite":
       return <InviteDialog grantable={team.grantable} onClose={onClose} />;
@@ -119,32 +108,88 @@ function Dialogs({ open, team, onClose }: { open: Open; team: Team; onClose(): v
       );
     case "remove":
       return (
-        <ConfirmDialog
-          open
-          onOpenChange={(value) => !value && onClose()}
+        <DangerDialog
           title={t("team:removeTitle", { name: open.member.full_name })}
           description={t("team:removeDescription", {
             role: translator(t)(`team:roles.${open.access.role_key}`),
             place: placeName(open.access, t("team:wholeOrganization")),
           })}
-          cancelLabel={t("common:cancel")}
           confirmLabel={t("team:remove")}
-          onConfirm={() => remove.mutate(open.access.id, closing(t("team:removed")))}
+          pending={remove.isPending}
+          error={remove.error}
+          onClose={onClose}
+          onConfirm={() =>
+            remove.mutate(open.access.id, {
+              onSuccess: () => {
+                toast.success(t("team:removed"));
+                onClose();
+              },
+            })
+          }
         />
       );
     case "revoke":
       return (
-        <ConfirmDialog
-          open
-          onOpenChange={(value) => !value && onClose()}
+        <DangerDialog
           title={t("team:revokeTitle", { email: open.invitation.email })}
           description={t("team:revokeDescription")}
-          cancelLabel={t("common:cancel")}
           confirmLabel={t("team:revoke")}
-          onConfirm={() => revoke.mutate(open.invitation.id, closing(t("team:revoked")))}
+          pending={revoke.isPending}
+          error={revoke.error}
+          onClose={onClose}
+          onConfirm={() =>
+            revoke.mutate(open.invitation.id, {
+              onSuccess: () => {
+                toast.success(t("team:revoked"));
+                onClose();
+              },
+            })
+          }
         />
       );
   }
+}
+
+interface DangerDialogProps {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  pending: boolean;
+  error: unknown;
+  onConfirm(): void;
+  onClose(): void;
+}
+
+/** Stays open until the server answers, so a refusal is read where it was asked. */
+function DangerDialog({
+  confirmLabel,
+  pending,
+  error,
+  onConfirm,
+  onClose,
+  ...rest
+}: DangerDialogProps) {
+  const { t } = useTranslation("common");
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      busy={pending}
+      title={rest.title}
+      cancelLabel={t("cancel")}
+      description={
+        <div className="grid gap-2">
+          <p>{rest.description}</p>
+          <Failure error={error} />
+        </div>
+      }
+      actions={
+        <Button variant="destructive" loading={pending} onClick={onConfirm}>
+          {confirmLabel}
+        </Button>
+      }
+    />
+  );
 }
 
 function TeamLists({ team, onAction }: { team: Team; onAction(open: Open): void }) {
@@ -191,6 +236,10 @@ function Members({ members, onAction }: { members: Member[]; onAction(open: Open
                 </Badge>
               ) : null}
               <span className="block text-sm break-all text-muted-foreground">{member.email}</span>
+              <span className="block text-xs text-muted-foreground lg:hidden">
+                {t("columns.twoFactor")}:{" "}
+                {t(member.two_factor_enabled ? "twoFactorOn" : "twoFactorOff")}
+              </span>
             </TableCell>
             <TableCell className="align-top">
               <ul className="grid gap-3">
