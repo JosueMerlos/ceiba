@@ -13,7 +13,8 @@ RSpec.describe "API pública de identity" do
       "identity/invalid_csrf_token.rb", "identity/forbidden_origin.rb", "identity/totp.rb", "identity/backup_codes.rb", "identity/user_directory.rb",
       "identity/user_two_factor.rb", "identity/totp_already_enabled.rb", "identity/password_invalid.rb",
       "identity/totp_invalid.rb", "identity/totp_not_enrolled.rb", "identity/development_two_factor.rb",
-      "identity/second_factor_requirement.rb", "identity/account_locked.rb"
+      "identity/second_factor_requirement.rb", "identity/account_locked.rb", "identity/breached_password.rb",
+      "identity/password_breached.rb"
     )
   end
 

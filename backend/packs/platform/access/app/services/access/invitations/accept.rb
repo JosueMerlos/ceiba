@@ -18,6 +18,8 @@ module Access
       end
 
       def call
+        refuse_breached_password unless @session
+
         OpenInvitation.call(@token, lock: true) do |invitation, organization|
           Ownership.ensure_vacant!(invitation)
           user, opened = @session ? [ signed_in_user(invitation), nil ] : register(invitation)
@@ -31,6 +33,12 @@ module Access
       end
 
       private
+
+      # Before any lock, because it asks another service; and only for a link that works, so a made-up one asks nobody.
+      def refuse_breached_password
+        OpenInvitation.call(@token, lock: false) { nil }
+        ::Identity::BreachedPassword.ensure_safe!(@account[:password].to_s)
+      end
 
       def signed_in_user(invitation) = Signee.call(invitation, @session)
 
