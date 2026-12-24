@@ -1,3 +1,4 @@
+import { apiKeys } from "./api-keys";
 import { appointments } from "./appointments";
 import { auth } from "./auth";
 import { backoffice } from "./backoffice";
@@ -18,6 +19,7 @@ export const esNI = {
   auth,
   shell,
   errors,
+  apiKeys,
   appointments,
   backoffice,
   booking,

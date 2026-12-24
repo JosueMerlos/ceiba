@@ -8,6 +8,7 @@ module Api
   #   end
   #
   # Filters run in declaration order:
+  #   0. authenticate_api_key! (BearerKey) with a Bearer: a key or 401, and then no cookie is read
   #   1. verify_origin!     mutation with a foreign Origin/Referer -> 403 (with or without session)
   #   2. authenticate!      no valid session -> 401
   #   3. verify_csrf_token! mutation with a session but no valid X-CSRF-Token -> 403
@@ -24,6 +25,8 @@ module Api
       include ActionController::Cookies
 
       class_attribute :support_mode_allowed, instance_writer: false, default: true
+
+      include BearerKey
 
       before_action :verify_origin!
       before_action :authenticate!
@@ -46,6 +49,8 @@ module Api
     private
 
     def authenticate!
+      return if BearerToken.present?(request) # already settled by authenticate_api_key!
+
       # With the header the panel cookie is not even read; without it, neither is the support one.
       return authenticate_support! if request.headers.key?(SupportMode::HEADER)
 

@@ -1,0 +1,81 @@
+export const apiKeys = {
+  title: "Claves de API",
+  description:
+    "Permiten que otro programa se conecte con la agenda de {{organization}} sin usar la cuenta de nadie.",
+  create: "Crear una clave",
+  columns: {
+    key: "Clave",
+    permissions: "Permisos",
+    created: "Creada",
+    lastUse: "Último uso",
+    status: "Estado",
+    actions: "Acciones",
+  },
+  permissions: { read: "Ver citas", write: "Ver y crear citas" },
+  createdBy: "{{date}}, {{name}}",
+  never: "Nunca",
+  neverInSentence: "nunca",
+  cardSummary: "{{permissions}}. Último uso: {{use}}.",
+  cardSummaryClosed: "{{permissions}}. Último uso: {{use}}",
+  lastUsed: "Último uso: {{use}}",
+  previous: "{{name}} (anterior)",
+  active: "Activa",
+  endsIn_one: "Se apaga en {{count}} día",
+  endsIn_other: "Se apaga en {{count}} días",
+  rotate: "Rotar",
+  revoke: "Revocar",
+  rotateKey: "Rotar la clave {{name}}",
+  revokeKey: "Revocar la clave {{name}}",
+  limitFull:
+    "Puede tener 2 claves activas a la vez. Para crear otra, espere a que la anterior se apague o revóquela.",
+  limitFullLasting: "Puede tener 2 claves activas a la vez. Para crear o rotar una, revoque otra.",
+  limitRoom:
+    "Puede tener 2 claves activas a la vez. Al rotar una, la anterior sigue funcionando 7 días.",
+  empty: {
+    title: "Todavía no hay claves",
+    description:
+      "Cree una solo si alguien va a conectar otro programa con su agenda, como su sitio web o un sistema de facturación. Para el uso diario del panel no la necesita.",
+  },
+  form: {
+    name: "Nombre",
+    nameHelp: "Diga dónde la usará, para reconocerla después.",
+    nameRequired: "Escriba un nombre.",
+    scopes: "Qué puede hacer en Citas",
+    read: "Ver citas y servicios",
+    readHelp: "No incluye los datos de los clientes.",
+    write: "Crear y cambiar citas",
+    writeHelp: "Márquelo solo si el programa va a reservar.",
+    scopeRequired: "Elija qué puede hacer la clave.",
+    reach: "La clave funciona en todas las empresas de {{organization}} que tengan Citas activo.",
+    submit: "Crear la clave",
+  },
+  created: {
+    title: "Copie su clave ahora",
+    once: "Es la única vez que la mostramos completa. Si la pierde, tendrá que crear otra.",
+    copy: "Copiar",
+    copied: "Copiada",
+    copyFailed: "No se pudo copiar. Seleccione la clave y cópiela a mano.",
+    warning:
+      "Trátela como una contraseña: no la envíe por WhatsApp ni la ponga en una página visible para otros.",
+    saved: "Ya guardé la clave en un lugar seguro",
+    done: "Listo",
+  },
+  rotation: {
+    title: "Rotar «{{name}}»",
+    explanation:
+      "Crearemos una clave nueva con los mismos permisos. La actual seguirá funcionando 7 días para que alcance a cambiarla sin cortes.",
+    today: "Hoy:",
+    todayStep: "copia la clave nueva y la pone en el otro programa.",
+    deadline: "{{date}}:",
+    deadlineStep: "la clave anterior deja de funcionar sola.",
+    leaked: "Si cree que alguien más tiene la clave, no la rote: revóquela.",
+    submit: "Rotar la clave",
+  },
+  revocation: {
+    title: "¿Revocar «{{name}}»?",
+    explanation:
+      "Deja de funcionar en este momento y no se puede deshacer. El programa que la usa perderá la conexión con su agenda hasta que le ponga otra clave.",
+    submit: "Revocar la clave",
+    done: "Clave revocada",
+  },
+} as const;

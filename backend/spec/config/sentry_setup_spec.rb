@@ -105,6 +105,18 @@ RSpec.describe SentrySetup, type: :request do
     expect(texts.join).to include("[email]")
   end
 
+  it "oculta una clave de API en el mensaje, la excepción, las cabeceras y la URL", :aggregate_failures do
+    key = "cb_live_#{'7Kq2M9xDaB' * 3}Z1"
+    Sentry.with_scope do |scope|
+      scope.set_rack_env(Rack::MockRequest.env_for("https://api.ceiba.test/api/v1/x?k=#{key}", "HTTP_X_DEBUG" => "Bearer #{key}"))
+      Sentry.capture_message("falló #{key}")
+      Sentry.capture_exception(RuntimeError.new("con #{key}"))
+    end
+
+    expect(captured.map { it.slice(:message, :request, :transaction).to_json }.join).not_to include(key)
+    expect(captured.filter_map { it.dig(:exception, :values) }.flatten.pluck(:value).join).not_to include(key)
+  end
+
   it "oculta el token de un enlace firmado en la URL de la request y en los mensajes", :aggregate_failures do
     token = "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123"
     Sentry.with_scope do |scope|

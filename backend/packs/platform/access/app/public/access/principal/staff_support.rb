@@ -4,7 +4,7 @@ module Access
     # else, and customers' personal data masked. It has no memberships.
     class StaffSupport
       include Principal
-      include MembershipChecks
+      include SingleOrganization
 
       attr_reader :grant_id
 
@@ -18,17 +18,10 @@ module Access
 
       def kind = :staff_support
       def actor_type = "platform_staff"
-      def masks_pii? = true
 
-      def activate!(target_organization_id)
-        raise ArgumentError, "El grant de soporte es de otra organización" unless target_organization_id == organization_id
+      private
 
-        ensure_current_tenant!(target_organization_id)
-        rows = Access.permission_keys.select { it.split(".").last == "read" }.map { |key| [ "organization", nil, nil, key, nil ] }
-        use_grants(target_organization_id, Grants.new(rows))
-      end
-
-      def organization_ids = [ organization_id ]
+      def granted_keys = Access.permission_keys.select { it.split(".").last == "read" }
     end
   end
 end

@@ -40,7 +40,7 @@ RSpec.describe "Policies de organización, empresa y sucursal" do
     end
 
     it "un principal que no es un usuario no lista organizaciones" do
-      expect(described_class.new(Access::Principal::ApiKey.new, organization).index?).to be(false)
+      expect(described_class.new(Access::Principal::ApiKey.new(id: SecureRandom.uuid, organization_id: organization.id, scopes: []), organization).index?).to be(false)
     end
   end
 

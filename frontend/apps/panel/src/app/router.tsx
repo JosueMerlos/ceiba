@@ -38,6 +38,12 @@ export const pages: RouteObject[] = [
     path: "usuarios",
     element: lazyPage(() => import("../platform/users/users-page"), "UsersPage", ["team"]),
   },
+  {
+    path: "claves-de-api",
+    element: lazyPage(() => import("../platform/api-keys/api-keys-page"), "ApiKeysPage", [
+      "apiKeys",
+    ]),
+  },
   { path: "*", element: <ModuleRoutes /> },
 ];
 

@@ -47,6 +47,8 @@ module Api
         end
 
         def resolve_optional_session
+          return if ::Api::BearerToken.present?(request)
+
           Current.session = ::Identity::CurrentSession.resolve(cookies[::Api::SessionCookie.name])
         end
       end

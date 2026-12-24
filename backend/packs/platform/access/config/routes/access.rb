@@ -5,6 +5,9 @@ resources :organizations, only: %i[index show], controller: "access/organization
   get "members", to: "access/members#index"
   patch "memberships/:id", to: "access/memberships#update"
   delete "memberships/:id", to: "access/memberships#destroy"
+  resources :api_keys, only: %i[index create destroy], controller: "access/api_keys" do
+    post "rotation", on: :member, action: :rotate
+  end
   post "ownership_transfer", to: "access/ownership_transfers#create"
   resources :invitations, only: %i[create destroy], controller: "access/invitations" do
     post "resend", on: :member

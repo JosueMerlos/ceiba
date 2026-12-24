@@ -187,6 +187,8 @@ Ceiba/TenantBypass:
     # Context selector: reads a user's memberships across all organizations; the operator's listing also reads who owns each
     # one and which owner invitations are still open.
     - "packs/platform/access/app/services/access/membership_directory.rb"
+    # A request with an API key does not say whose it is: one row, by the digest of its token.
+    - "packs/platform/access/app/services/access/api_key_lookup.rb"
     # Anonymous lookup of a company by its public slug, before any tenant exists (one company and its organization, readonly).
     - "packs/platform/tenancy/app/public/tenancy/public_directory.rb"
     # Whether a slug is taken, for the operator's signup form: reads slugs only.

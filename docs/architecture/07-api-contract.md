@@ -12,7 +12,7 @@
 
 | Prefijo | Consumidor | Credencial |
 | --- | --- | --- |
-| `/api/v1/...` | Panel (SPA) e integradores | Cookie de sesión (M0.07) **o** API key (`Authorization: Bearer`, M4.02b) |
+| `/api/v1/...` | Panel (SPA) e integradores | Cookie de sesión (M0.07) **o** API key (`Authorization: Bearer`, M4.02b) solo en las operaciones que declaran `bearerAuth` |
 | `/api/public/v1/c/:slug/...` | `apps/booking` (anónimo) | Ninguna; rate limit por IP + slug. Implementado en M1.04: disponibilidad, con la empresa resuelta por `Tenancy::PublicDirectory` y un `404` uniforme para todo lo que no aplica ([ADR-0036](../adr/0036-motor-de-disponibilidad-completo-y-superficie-publica.md)). M3.02 suma la página de reserva (`GET /c/:slug`, todo lo que los tres pasos necesitan en una petición) y la reserva (`POST /c/:slug/appointments`, con `Idempotency-Key`; la respuesta nunca lleva datos del cliente) ([ADR-0044](../adr/0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md)) |
 | `/api/public/v1/manage/:token/...` | Cliente con enlace firmado | Token de un uso |
 | `/api/v1/platform/...` | `apps/backoffice` (M4.01a1), solo en `admin.<dominio>` | Cookie de sesión de `PlatformStaff` (`ceiba_platform_session`) + 2FA. Rutas en M4.01a1: `auth/login`, `auth/mfa`, `auth/mfa/enrollment` y su `confirmation`, `auth/session` y `auth/logout`; errores `422 platform.mfa_code_invalid` y `409 platform.mfa_already_enabled`. `404` uniforme a quien no es staff, con o sin sesión del panel; solo `/api/v1/platform/auth/*` responde a un anónimo ([ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md), [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) |
@@ -114,6 +114,9 @@
 | `rate_limit.blocked` | 429 | IP bloqueada 1 h por 404/405 repetidos (regla 8). `Retry-After` = lo que queda de bloqueo |
 | `appointments.has_upcoming_appointments` | 422 | Archivar un profesional o recurso con citas por delante (agendadas o confirmadas que aún no terminan). `details` = `{ upcoming_count, next_starts_at (UTC), next_branch_id }`, esquema `UpcomingAppointmentsProblem`; sin datos de clientes |
 | `appointments.archive_conflict` | 409 | Archivar un profesional o recurso se cruzó con una reserva en curso y la base lo resolvió con un deadlock: no se archivó nada; reintentar |
+| `api_key.not_allowed` | 403 | Una clave de API válida en una ruta que no admite claves (M4.02b) |
+| `api_key.limit_reached` | 409 | La organización ya tiene 2 claves activas |
+| `api_key.not_rotatable` | 409 | Solo se rota cuando hay una sola clave activa y sin fecha de apagado |
 | `internal.error` | 500 | Cualquier excepción sin registrar |
 
 - **`Tenancy::TenantMismatch` y `Tenancy::TenantIsImmutable` no se registran a propósito:** solo se lanzan si el servidor intentó escribir en otro tenant, es decir, ante un **bug**. Responden `500 internal.error` genérico y el detalle va al log. Si algún día una regla de negocio los lanzara de forma legítima, se registran con su status.
@@ -249,6 +252,15 @@ y `membership.exists` (409), `membership.owner_locked` (422), `auth.password_inv
 - Las mutaciones (`POST`/`PUT`/`PATCH`/`DELETE`) con sesión exigen `X-CSRF-Token` (el `csrf_token` de `POST /auth/login` o `GET /auth/session`) y, si llega `Origin`, que sea el propio. Detalle y razones en [11](11-security.md#csrf-panel).
 - Endpoints `auth` documentados en el contrato con el esquema de seguridad `cookieAuth` (`apiKey` en cookie) y el parámetro de cabecera `X-CSRF-Token`. En los specs de rswag, el login es el real (`sign_in`, `spec/support/authentication_helpers.rb`): la cookie viaja por el jar de la sesión de integración, no se simula.
 - `Current.session` (`Identity::CurrentSession`) y `Current.principal` (`Identity::Principal::User`) quedan fijados en las acciones autenticadas.
+
+## Claves de API (M4.02b)
+
+- Gestión con sesión: `GET`/`POST /api/v1/organizations/{organization_id}/api_keys`, `DELETE .../api_keys/{id}` y
+  `POST .../api_keys/{id}/rotation`. Solo crear y rotar devuelven `token`.
+- Uso: `Authorization: Bearer <token>`, sin `X-CSRF-Token`. La cita sale en su forma reducida (sin `customer_id`,
+  `customer_name` ni `notes`) y el alcance de idempotencia es `api_key:<id>`.
+- La superficie abierta y sus reglas están en [11](11-security.md#api-keys) y en
+  [ADR-0051](../adr/0051-claves-de-api-por-declaracion-expresa-y-sin-datos-de-clientes.md).
 
 ## Marca de la empresa (M2.04)
 

@@ -42,6 +42,13 @@ module Access
 
     def permission_keys = registry.keys
 
+    # { "read:appointments" => [permission keys] }: what an API key may be given. Declared like the permissions.
+    def register_api_scopes(module_key, scopes) = scope_registry.register(module_key, scopes)
+
+    def api_scopes = scope_registry.all
+
+    def permissions_for_api_scopes(scopes) = scope_registry.permissions_for(scopes)
+
     # Does the user hold any membership in the organization? Reads inside the ACTIVE tenant (it never crosses
     # organizations), so asking about another organization than the active one answers false.
     def member?(user_id:, organization_id:) = Membership.exists?(user_id:, organization_id:)
@@ -77,5 +84,9 @@ module Access
     attr_accessor :module_gate
 
     def registry = @registry ||= PermissionRegistry.new
+
+    private
+
+    def scope_registry = @scope_registry ||= ApiScopes.new
   end
 end

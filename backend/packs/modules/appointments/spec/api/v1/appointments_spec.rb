@@ -50,7 +50,7 @@ RSpec.describe "API v1: reserva de citas" do
 
     post "Reserva una cita en la sucursal desde el panel" do
       tags "Citas"
-      description "Exige `appointments.appointment.create` en la sucursal (company_manager, branch_manager y receptionist); se comprueba ANTES de la clave y de validar. " \
+      description "Con una clave de API la respuesta no trae `customer_id`, `customer_name` ni `notes`. Exige `appointments.appointment.create` en la sucursal (company_manager, branch_manager y receptionist); se comprueba ANTES de la clave y de validar. " \
                   "`Idempotency-Key` es obligatoria. Solo un profesional concreto: `professional_id` es el del hueco que mostró la disponibilidad, y `any` responde 422 " \
                   "(`appointments.booking_invalid`, `professional_id: any_not_allowed`). `starts_at` es ISO 8601 con zona horaria y debe ser un inicio que el motor ofrezca " \
                   "(rejilla, horarios y ausencias); el panel no aplica la anticipación mínima ni la máxima. El recurso lo asigna el motor. " \
@@ -59,7 +59,7 @@ RSpec.describe "API v1: reserva de citas" do
                   "El precio de cada servicio queda congelado en la cita. `notes` (hasta 500 caracteres) se guarda cifrada y no se devuelve en la respuesta."
       consumes "application/json"
       produces "application/json", "application/problem+json"
-      security [ { cookieAuth: [] } ]
+      security [ { cookieAuth: [] }, { bearerAuth: [] } ]
       parameter "$ref" => "#/components/parameters/IdempotencyKeyRequired"
       parameter name: "X-CSRF-Token", in: :header, type: :string, required: true, description: "`csrf_token` de la sesión (login o GET /auth/session)"
       parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/AppointmentInput" }

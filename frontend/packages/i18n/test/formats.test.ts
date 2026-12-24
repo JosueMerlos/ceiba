@@ -18,6 +18,8 @@ import {
   formatDayMonthYear,
   formatDuration,
   formatList,
+  formatLongDay,
+  formatRecentUse,
   formatMonthHeading,
   formatNumber,
   formatPlainDate,
@@ -248,5 +250,32 @@ describe("días de calendario de la tira de una cita nueva", () => {
   it("da el día corto y el número de una casilla de la tira", () => {
     expect(dayTile("2026-12-02")).toEqual({ weekday: "mié", day: "2" });
     expect(dayTile("2026-12-31")).toEqual({ weekday: "jue", day: "31" });
+  });
+});
+
+describe("fechas de una lista sin sucursal", () => {
+  const zone = "America/Managua";
+  const now = new Date("2026-12-24T18:00:00Z");
+  const plain = (text: string) => text.replace(/\u00a0/g, " ");
+
+  it("formatLongDay: día y mes, con el año solo si no es el actual", () => {
+    expect(plain(formatLongDay("2026-12-31T18:00:00Z", zone, now))).toBe("31 de diciembre");
+    expect(plain(formatLongDay("2025-11-03T18:00:00Z", zone, now))).toBe("3 de noviembre de 2025");
+  });
+
+  it("formatRecentUse: hoy y ayer con la hora, antes solo el día", () => {
+    const use = (instant: string) => plain(formatRecentUse(instant, zone, now));
+
+    expect(use("2026-12-24T15:42:00Z")).toBe("hoy, 9:42 a. m.");
+    expect(use("2026-12-24T00:10:00Z")).toBe("ayer, 6:10 p. m.");
+    expect(use("2026-12-22T15:00:00Z")).toBe("22 de diciembre");
+    expect(use("2025-12-24T15:00:00Z")).toBe("24 de diciembre de 2025");
+  });
+
+  it("formatRecentUse: el cambio de día es el de la zona", () => {
+    const instant = "2026-12-24T03:00:00Z"; // the 23rd in Managua, the 24th in UTC
+
+    expect(plain(formatRecentUse(instant, zone, now))).toBe("ayer, 9:00 p. m.");
+    expect(plain(formatRecentUse(instant, "UTC", now))).toBe("hoy, 3:00 a. m.");
   });
 });

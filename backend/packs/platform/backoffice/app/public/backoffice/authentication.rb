@@ -21,6 +21,8 @@ module Backoffice
       class_attribute :platform_auth_endpoints, default: {}, instance_writer: false
 
       before_action :forbid_caching
+      # An API key is no credential here, and with one the staff cookie is not read.
+      before_action :reject_bearer
       before_action :verify_platform_origin
       before_action :authenticate_staff
       before_action :verify_platform_csrf
@@ -43,6 +45,10 @@ module Backoffice
 
     def forbid_caching
       response.headers["Cache-Control"] = "no-store"
+    end
+
+    def reject_bearer
+      not_found! if Api::BearerToken.present?(request)
     end
 
     def required_session = platform_auth_endpoints.fetch(action_name, :full)
