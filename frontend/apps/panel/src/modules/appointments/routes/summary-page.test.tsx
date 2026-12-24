@@ -222,6 +222,27 @@ describe("periodo", () => {
     expect(asked.map((each) => each.query)).not.toContain("period=month&date=2027-01-01");
   });
 
+  it("volver al periodo actual con las flechas y cambiar de tipo sigue en el actual", async () => {
+    const asked = backend((query) => {
+      const unit = query.get("period") as Summary["period"]["unit"];
+      const current = unit === "year" ? "2026-01-01" : "2026-12-01";
+      const from = query.get("date") ?? current;
+      return summaryFixture({
+        period: { ...summaryFixture().period, unit, from, in_progress: from === current },
+      });
+    });
+    const { user } = await open("/agenda/summary?period=year");
+    await figures();
+    await user.click(screen.getByRole("button", { name: "Periodo anterior" }));
+    await screen.findByText("2025");
+    await user.click(screen.getByRole("button", { name: "Periodo siguiente" }));
+    await screen.findByText("2026");
+
+    await user.click(screen.getByRole("radio", { name: "Mes" }));
+
+    await waitFor(() => expect(asked.at(-1)?.query).toBe("period=month"));
+  });
+
   it("de un periodo que el servidor rechaza, «Reintentar» vuelve al actual", async () => {
     backend((query) =>
       query.get("date")
