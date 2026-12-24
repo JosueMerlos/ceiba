@@ -12,7 +12,7 @@
 
 | Prefijo | Consumidor | Credencial |
 | --- | --- | --- |
-| `/api/v1/...` | Panel (SPA) e integradores | Cookie de sesión (M0.07) **o** API key (`Authorization: Bearer`, M4.02) |
+| `/api/v1/...` | Panel (SPA) e integradores | Cookie de sesión (M0.07) **o** API key (`Authorization: Bearer`, M4.02b) |
 | `/api/public/v1/c/:slug/...` | `apps/booking` (anónimo) | Ninguna; rate limit por IP + slug. Implementado en M1.04: disponibilidad, con la empresa resuelta por `Tenancy::PublicDirectory` y un `404` uniforme para todo lo que no aplica ([ADR-0036](../adr/0036-motor-de-disponibilidad-completo-y-superficie-publica.md)). M3.02 suma la página de reserva (`GET /c/:slug`, todo lo que los tres pasos necesitan en una petición) y la reserva (`POST /c/:slug/appointments`, con `Idempotency-Key`; la respuesta nunca lleva datos del cliente) ([ADR-0044](../adr/0044-reserva-publica-en-tres-pasos-y-confirmacion-siempre.md)) |
 | `/api/public/v1/manage/:token/...` | Cliente con enlace firmado | Token de un uso |
 | `/api/v1/platform/...` | `apps/backoffice` (M4.01a1), solo en `admin.<dominio>` | Cookie de sesión de `PlatformStaff` (`ceiba_platform_session`) + 2FA. Rutas en M4.01a1: `auth/login`, `auth/mfa`, `auth/mfa/enrollment` y su `confirmation`, `auth/session` y `auth/logout`; errores `422 platform.mfa_code_invalid` y `409 platform.mfa_already_enabled`. `404` uniforme a quien no es staff, con o sin sesión del panel; solo `/api/v1/platform/auth/*` responde a un anónimo ([ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md), [ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)) |

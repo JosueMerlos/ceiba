@@ -84,7 +84,7 @@ Decisiones tomadas en M0.07:
 - **Fuga en logs (cerrada):** un cuerpo JSON SIN `Content-Type` lo parsea Rack como formulario y la línea `Parameters:` de Rails lo registraba como *clave* (el filtro de parámetros solo oculta valores), con la contraseña en claro. Al rechazarse en el middleware, el controlador no se ejecuta y esa línea nunca se escribe; `filtered_path` ya filtra la query de la línea `Started`. Cubierto por specs que capturan el log. Un cuerpo JSON correcto sigue filtrando por `filter_parameters`.
 - **Orden de los filtros:** Origin (403) → autenticación (401) → token CSRF (403). Una mutación sin sesión responde 401, no 403.
 - **Login:** no lleva token (todavía no hay sesión) pero sí la validación de Origin, que frena el "login CSRF" (iniciar la sesión de la víctima en la cuenta del atacante); `SameSite=Lax` tampoco envía cookies en POST entre sitios.
-- Las requests con API key (`Authorization: Bearer`) **no** usan cookie, así que no aplica CSRF (M4.02).
+- Las requests con API key (`Authorization: Bearer`) **no** usan cookie, así que no aplica CSRF (M4.02b).
 - **Cliente (M0.12):** `packages/api-client` envía `X-CSRF-Token` en toda mutación, captura el token de `POST /auth/login` y de `GET /auth/session` (que el panel llama al arrancar), lo guarda en memoria y lo olvida al cerrar sesión o ante un 401. Probado con MSW (`test/csrf.test.ts`) y de punta a punta en el E2E (logout con `DELETE` + token).
 
 ## Contraseñas y 2FA
@@ -291,7 +291,7 @@ Access token de 15 min con algoritmo asimétrico (EdDSA o RS256) y `kid` para ro
 - [ ] `Idempotency-Key` en la creación de citas y en el envío de recordatorios (M0.11, M1.05, M3.03). Recordatorios (M3.03 ✅): clave por despacho `appointment:<id>:reminder:<tipo>`, única por empresa en `reminder_dispatches` y en `deliveries`
 - [ ] Rack::Attack y `rate_limit` con la IP real verificada: Rack::Attack con la IP real tras el proxy de desarrollo (M0.13 ✅); `rate_limit` por usuario y repetir tras el proxy de producción (M4.02, M4.04)
 - [ ] 2FA obligatorio para `PlatformStaff` (M4.01a1), y para `org_owner` y `org_admin` (activación del dueño en M4.01b, exigido en el login en M4.02)
-- [x] Principal `User` pasando por Pundit (M0.08); `ApiKey` y `PublicToken` existen como interfaz que niega todo hasta M4.02 / M3.04
+- [x] Principal `User` pasando por Pundit (M0.08); `ApiKey` y `PublicToken` existen como interfaz que niega todo hasta M4.02b / M3.04
 - [x] Matriz de autorización en specs (M0.08, `bin/ci backend-test`), con la allowlist de `skip_authorization!` verificada contra las rutas reales y los cops `Ceiba/AccessPolicyRoles` y `Ceiba/AuthorizationSkips`
 - [ ] Suite de aislamiento de tenant (M0.05) y **RLS activo** (M4.03)
 - [ ] `brakeman` + `bundler-audit` en CI (M0.02)

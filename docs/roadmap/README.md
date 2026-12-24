@@ -19,12 +19,12 @@
 | **F1 — Citas: dominio** | Modelo de citas y motor de disponibilidad, solo backend | 6 | ~77 | 7 | Se puede reservar, reprogramar y cancelar vía API sin dobles reservas |
 | **F2 — Agenda interna** | El staff opera su agenda desde el panel | 12 | ~154 | 12–13 | Piloto interno con datos de prueba; panel rediseñado tras probarlo con datos reales ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)) |
 | **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios; se paga la deuda de F2 y el panel se usa desde el celular | 8 | ~97 | 6 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
-| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787; pulir la UI antes de los pilotos | 9 | ~131 | 8 | Producción y staging listos para 2–3 negocios reales |
+| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787; pulir la UI antes de los pilotos | 10 | ~139 | 8 | Producción y staging listos para 2–3 negocios reales |
 | F5 — Pilotos | 2–3 negocios en Nicaragua, 3 meses | — | operativo | 12 | Uso diario medido, feedback priorizado |
 | F6 — Producto vendible | Planes, entitlements y cobro | — | por definir | — | Primer cliente pagando |
 | F7 — Segundo módulo | Validar el playbook de módulos de punta a punta | — | por definir | — | Un módulo nuevo sin tocar `platform/` (o con cambios justificados) |
 
-**Total F0–F4: ~605 h, unos 10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
+**Total F0–F4: ~613 h, unos 10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
 
 > F5–F7 se detallan en hitos **cuando F4 cierre**. Planificarlos hoy sería planificar sobre suposiciones que los pilotos van a corregir.
 
@@ -101,6 +101,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md) | Organizaciones, soporte de solo lectura y su auditoría | 16 | [M4.01a1](../milestones/F4-preparacion-pilotos/M4.01a1-app-de-backoffice-staff-y-2fa.md), [M3.01](../milestones/F3-reserva-publica/M3.01-notificaciones-y-consentimiento.md) | ✅ |
 | [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md) | Invitaciones, usuarios y roles, y un solo dueño | 18 | [M4.01a2](../milestones/F4-preparacion-pilotos/M4.01a2-organizaciones-soporte-y-auditoria.md) | ✅ |
 | [M4.02](../milestones/F4-preparacion-pilotos/M4.02-seguridad-completa.md) | Seguridad completa (2FA exigido en el panel, lockout, HIBP, límites) y fidelidad al lienzo de M4.01 | 16 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md), [M4.01a1](../milestones/F4-preparacion-pilotos/M4.01a1-app-de-backoffice-staff-y-2fa.md), [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md) | ⬜ |
+| [M4.02b](../milestones/F4-preparacion-pilotos/M4.02b-claves-de-api.md) | Claves de API: crear, rotar y revocar, con scopes de Citas | 8 | [M4.02](../milestones/F4-preparacion-pilotos/M4.02-seguridad-completa.md) | ⬜ |
 | [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md) | Activación de RLS y pruebas de bypass | 10 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | ⬜ |
 | [M4.04](../milestones/F4-preparacion-pilotos/M4.04-produccion-y-staging.md) | Producción y staging (Kamal, WAL-G/PITR, simulacro) | 15 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md) | ⬜ _adelantable_ |
 | [M4.05](../milestones/F4-preparacion-pilotos/M4.05-privacidad-ley-787.md) | Privacidad Ley 787 (aviso, exportación, borrado) | 12 | [M3.01](../milestones/F3-reserva-publica/M3.01-notificaciones-y-consentimiento.md) | ⬜ |
@@ -186,6 +187,7 @@ flowchart LR
     M401a2[M4.01a2 Organizaciones y soporte]
     M401b[M4.01b Invitaciones y usuarios]
     M402[M4.02 Seguridad]
+    M402b[M4.02b Claves de API]
     M403[M4.03 RLS]
     M404[M4.04 Producción]
     M405[M4.05 Ley 787]
@@ -200,6 +202,7 @@ flowchart LR
   M013 --> M402
   M401a1 --> M402
   M401b --> M402
+  M402 --> M402b
   M304 --> M403
   M013 --> M404
   M301 --> M405

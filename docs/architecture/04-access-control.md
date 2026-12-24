@@ -203,7 +203,7 @@ Pack `platform/access` (depende de `tenancy` e `identity`). Lo que existe y cóm
 
 ### Principal y permisos efectivos
 
-- `Access::Principal` es la interfaz (`can?(key, scope)` y `kind`): `User` (memberships), `System` (todo permiso registrado), y `ApiKey` **solo como interfaz que niega todo** hasta M4.02. `PublicToken(id, appointment_id)` (M3.04) también niega todo
+- `Access::Principal` es la interfaz (`can?(key, scope)` y `kind`): `User` (memberships), `System` (todo permiso registrado), y `ApiKey` **solo como interfaz que niega todo** hasta M4.02b. `PublicToken(id, appointment_id)` (M3.04) también niega todo
   permiso: las rutas de Mi cita no consultan la matriz, el enlace firmado es la capacidad y su alcance es una sola cita
   (ver [11 §Enlaces firmados](11-security.md#enlaces-firmados-cliente-final)).
 - `Access::Scope` (organización | empresa | sucursal, con sus ids) es lo que las policies pasan a `can?`; los modelos de otros packs son privados, así que se pasan ids.
