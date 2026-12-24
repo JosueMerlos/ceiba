@@ -29,6 +29,47 @@ RSpec.describe "Aceptar una invitación" do
 
   def audit_actors = with_tenant(organization) { Audit::Event.where(action: %w[membership.granted invitation.accepted]).pluck(:action, :actor_type, :actor_id) }
 
+  describe "contraseña conocida por filtraciones" do
+    let(:password) { "password123456" }
+
+    before do
+      sha1 = Digest::SHA1.hexdigest(password).upcase
+      stub_request(:get, "https://api.pwnedpasswords.com/range/#{sha1[0, 5]}").to_return(body: "#{sha1[5..]}:42\r\n")
+    end
+
+    it "responde 422 en el campo de la contraseña y no crea la cuenta", :aggregate_failures do
+      _invitation, token = reception_invitation
+
+      accept(token)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(error_code).to eq("auth.password_breached")
+      expect(response.parsed_body["errors"]).to contain_exactly(include("field" => "password"))
+      expect(user_by("nueva@ceiba.test")).to be_nil
+    end
+
+    it "un enlace inventado responde 404 sin consultar a nadie", :aggregate_failures do
+      accept("#{organization.id}.inventado")
+
+      expect(response).to have_http_status(:not_found)
+      expect(a_request(:get, /pwnedpasswords/)).not_to have_been_made
+    end
+
+    it "consulta antes de bloquear la invitación" do
+      _invitation, token = reception_invitation
+      locks_at_lookup = nil
+      locked = false
+      allow(Tenancy::LockOrganization).to receive(:call).and_wrap_original { |original, *args| locked = true; original.call(*args) }
+      WebMock.after_request { locks_at_lookup = locked }
+
+      accept(token)
+
+      expect(locks_at_lookup).to be(false)
+    ensure
+      WebMock::CallbackRegistry.reset
+    end
+  end
+
   describe "consultar el enlace" do
     it "dice la organización, el rol, el destino, quién invita y si el correo ya tiene cuenta" do
       _invitation, token = reception_invitation
