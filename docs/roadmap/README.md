@@ -105,7 +105,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md) | Activación de RLS y pruebas de bypass | 10 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | ⬜ |
 | [M4.04](../milestones/F4-preparacion-pilotos/M4.04-produccion-y-staging.md) | Producción y staging (Kamal, WAL-G/PITR, simulacro) | 15 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md) | ⬜ _adelantable_ |
 | [M4.05](../milestones/F4-preparacion-pilotos/M4.05-privacidad-ley-787.md) | Privacidad Ley 787 (aviso, exportación, borrado) | 12 | [M3.01](../milestones/F3-reserva-publica/M3.01-notificaciones-y-consentimiento.md) | ⬜ |
-| [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md) | Resumen del negocio en el panel | 9 | [M1.06](../milestones/F1-citas-dominio/M1.06-ciclo-de-vida-de-la-cita.md) | ⬜ |
+| [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md) | Resumen del negocio en el panel | 9 | [M1.06](../milestones/F1-citas-dominio/M1.06-ciclo-de-vida-de-la-cita.md) | ✅ |
 | [M4.06b](../milestones/F4-preparacion-pilotos/M4.06b-metricas-de-pilotos.md) | Métricas de los pilotos en el back-office | 8 | [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md), [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md) | ⬜ |
 | [M4.07](../milestones/F4-preparacion-pilotos/M4.07-mejoras-de-ui.md) | Mejoras de UI: Mi cita en la computadora, alta de sucursal en modal y archivado seguro | 17 | [M3.06](../milestones/F3-reserva-publica/M3.06-reserva-en-la-computadora.md), [M3.07](../milestones/F3-reserva-publica/M3.07-catalogos-y-sucursales-en-el-celular.md) | ✅ |
 
