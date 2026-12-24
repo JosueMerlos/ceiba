@@ -4,7 +4,6 @@ RSpec.shared_context "con un negocio de prueba" do
   let(:company) { create_in(organization, :company) }
   let(:branch) { create_in(organization, :branch, company:, name: "Centro") }
   let(:professional) { create_in(organization, :professional, company:, display_name: "Ana") }
-  let(:customer) { create_in(organization, :customer, company:) }
 
   around { |example| with_tenant(organization) { example.run } }
 
@@ -17,7 +16,7 @@ RSpec.shared_context "con un negocio de prueba" do
 
   def book(at: nil, status: "completed", who: professional, where: branch, price: nil, services: nil, **attributes)
     start = at || free_slots.next
-    appointment = create(:appointment, professional: who, branch: where, customer:, starts_at: start, ends_at: start + 10.minutes, status:, **attributes)
+    appointment = create(:appointment, professional: who, branch: where, starts_at: start, ends_at: start + 10.minutes, status:, **attributes)
     Array(services).each_with_index do |service, position|
       create(:appointment_service, appointment:, service:, position:, price_minor: price || service.price_minor)
     end
