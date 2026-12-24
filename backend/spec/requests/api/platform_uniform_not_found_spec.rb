@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # Outside auth/*, whoever is not a signed-in operator on the back-office host gets the same answer as for a route that
-# does not exist: same status, content type and body (instance and request_id aside).
+# does not exist: same status, headers and body (instance, request_id and what derives from them aside).
 RSpec.describe "404 uniforme de la API de plataforma" do
   include_context "con la sonda de plataforma"
 
@@ -12,7 +12,10 @@ RSpec.describe "404 uniforme de la API de plataforma" do
   let(:admin) { StaffAuthenticationHelpers::HOST }
   let(:panel) { "www.example.com" }
 
-  def shape = [ response.status, response.media_type, response.parsed_body.except("instance", "request_id") ]
+  def shape
+    headers = response.headers.to_h.except("x-request-id", "x-runtime", "content-length", "server-timing", "etag", "set-cookie")
+    [ response.status, headers, response.parsed_body.except("instance", "request_id") ]
+  end
 
   # What a path nobody drew answers to the same request.
   def nonexistent(verb = :get, host: admin, **options)

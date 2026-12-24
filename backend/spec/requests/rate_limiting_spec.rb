@@ -576,6 +576,24 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
       expect_rate_limited(retry_after: 899, limit: 10)
     end
 
+    it "un sinónimo de JSON como Content-Type cuenta en el mismo contador por correo" do
+      host!(StaffAuthenticationHelpers::HOST)
+      11.times do |n|
+        post "/api/v1/platform/auth/login", params: { email: staff.email, password: "incorrecta-12345" }.to_json,
+          headers: { "REMOTE_ADDR" => "198.51.100.#{n}", "Origin" => StaffAuthenticationHelpers::ORIGIN, "CONTENT_TYPE" => "text/x-json" }
+      end
+
+      expect_rate_limited(retry_after: 899, limit: 10)
+    end
+
+    it "un correo que no es UTF-8 válido responde 400, no 500" do
+      host!(StaffAuthenticationHelpers::HOST)
+      post "/api/v1/platform/auth/login", params: "{\"email\":\"\xFF@ceiba.test\",\"password\":\"x\"}".b,
+        headers: { "REMOTE_ADDR" => ip, "Origin" => StaffAuthenticationHelpers::ORIGIN, "CONTENT_TYPE" => "application/json" }
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
     it "un login de más de 4 KB responde 413" do
       platform_login(password: "x" * 5000)
 
@@ -622,6 +640,24 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
 
       platform_login(from: "198.51.100.7")
       expect(response).to have_http_status(:unauthorized)
+    end
+
+    context "con una ruta protegida que sí existe" do
+      include_context "con la sonda de plataforma"
+
+      it "sus 404 cuentan para el bloqueo como los de una inexistente: no se distinguen" do
+        host!(StaffAuthenticationHelpers::HOST)
+        11.times { get "/api/v1/platform/probes", headers: { "REMOTE_ADDR" => ip } }
+
+        expect(response).to have_http_status(:too_many_requests)
+      end
+
+      it "los 404 de auth/* no cuentan: el ingreso comprueba la sesión en cada visita" do
+        host!(StaffAuthenticationHelpers::HOST)
+        11.times { get "/api/v1/platform/auth/session", headers: { "REMOTE_ADDR" => ip } }
+
+        expect(response).to have_http_status(:not_found)
+      end
     end
 
     it "en el host del panel, /sidekiq sí cuenta" do

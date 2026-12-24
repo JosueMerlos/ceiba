@@ -47,6 +47,37 @@ RSpec.describe Backoffice::VerifyMfa do # rubocop:disable RSpec/SpecFilePathForm
 
     def full_sessions = Backoffice::Session.where(staff_id: staff.id).where.not(mfa_verified_at: nil).count
 
+    it "un ingreso nuevo del mismo navegador mientras se verifica el código no se interbloquea" do
+      shared = pending
+      locked = Queue.new
+      verification = Thread.new do
+        ApplicationRecord.connection_pool.with_connection do
+          Backoffice::Session.transaction do
+            Backoffice::Staff.find(staff.id).lock!
+            locked << true
+            sleep 1 # lets the sign-in reach whatever it blocks on
+            Backoffice::Session.find(shared.id).revoke!
+          end
+          :done
+        rescue StandardError => error
+          error.class
+        end
+      end
+      locked.pop
+
+      login = Thread.new do
+        ApplicationRecord.connection_pool.with_connection do
+          Backoffice::Authenticate.call(email: staff.email, password: StaffAuthenticationHelpers::PASSWORD,
+            previous_token: shared.token, ip: "203.0.113.1", user_agent: "spec")
+          :done
+        rescue StandardError => error
+          error.class
+        end
+      end
+
+      expect([ verification.value, login.value ]).to eq([ :done, :done ])
+    end
+
     it "el mismo TOTP desde dos sesiones pendientes abre una sola sesión" do
       results = race([ [ pending, { totp_code: } ], [ pending, { totp_code: } ] ])
 

@@ -24,6 +24,15 @@ RSpec.describe "POST /api/v1/platform/auth/login" do
     expect(statuses).to eq([ 400, 400 ])
   end
 
+  it "un User-Agent que no es UTF-8 no rompe el ingreso ni pierde su auditoría" do
+    host!(StaffAuthenticationHelpers::HOST)
+    post "/api/v1/platform/auth/login", params: { email: staff.email, password: "equivocada-12345" }, as: :json,
+      headers: staff_headers.merge("User-Agent" => "navegador \xFF".b)
+
+    expect(response).to have_http_status(:unauthorized)
+    expect(events.map { _1["action"] }).to eq([ "staff.login_failed" ])
+  end
+
   it "la cookie es HttpOnly" do
     staff_post("login", { email: staff.email, password: StaffAuthenticationHelpers::PASSWORD })
 

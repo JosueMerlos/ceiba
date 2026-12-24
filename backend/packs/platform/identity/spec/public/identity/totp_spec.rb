@@ -10,6 +10,12 @@ RSpec.describe Identity::Totp do
 
   def code_at(time) = ROTP::TOTP.new(secret).at(time)
 
+  it "genera el QR con corrección de errores media: menos denso, más fácil de leer con el teléfono" do
+    uri = totp.provisioning_uri(account: "ana@ceiba.test")
+
+    expect(totp.qr_svg(account: "ana@ceiba.test")).to eq(RQRCode::QRCode.new(uri, level: :m).as_svg(viewbox: true, use_path: true))
+  end
+
   it "acepta el código del paso actual y devuelve ese paso" do
     expect(totp.verify(code_at(now), now:)).to eq(step)
   end
