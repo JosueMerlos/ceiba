@@ -1016,6 +1016,34 @@ CREATE TABLE public.time_offs (
 
 
 --
+-- Name: user_backup_codes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_backup_codes (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    user_id uuid NOT NULL,
+    code_digest character varying NOT NULL,
+    used_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: user_totp_credentials; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_totp_credentials (
+    user_id uuid NOT NULL,
+    secret character varying NOT NULL,
+    enabled_at timestamp(6) without time zone,
+    last_step bigint,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1760,6 +1788,22 @@ ALTER TABLE ONLY public.weekly_schedules
 
 
 --
+-- Name: user_backup_codes user_backup_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_backup_codes
+    ADD CONSTRAINT user_backup_codes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_totp_credentials user_totp_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_totp_credentials
+    ADD CONSTRAINT user_totp_credentials_pkey PRIMARY KEY (user_id);
+
+
+--
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2307,6 +2351,13 @@ CREATE UNIQUE INDEX index_sessions_on_token_digest ON public.sessions USING btre
 --
 
 CREATE INDEX index_sessions_on_user_id ON public.sessions USING btree (user_id);
+
+
+--
+-- Name: index_user_backup_codes_on_user_id_and_code_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_user_backup_codes_on_user_id_and_code_digest ON public.user_backup_codes USING btree (user_id, code_digest);
 
 
 --
@@ -3320,6 +3371,22 @@ ALTER TABLE ONLY public.time_offs
 
 
 --
+-- Name: user_backup_codes fk_user_backup_codes_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_backup_codes
+    ADD CONSTRAINT fk_user_backup_codes_user FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: user_totp_credentials fk_user_totp_credentials_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_totp_credentials
+    ADD CONSTRAINT fk_user_totp_credentials_user FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: weekly_schedules fk_weekly_schedules_company; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3577,6 +3644,7 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224080600'),
 ('20261224075900'),
 ('20261224075319'),
 ('20261224000200'),
