@@ -70,11 +70,13 @@ export const summaryFixture = (overrides: Partial<Summary> = {}): Summary => ({
 
 /** Answers both summary routes; `answer` sees the query and the branch of the route (null for the company's). */
 export function summaryBackend(
-  answer: (query: URLSearchParams, branchId: string | null) => Summary | Response = () =>
-    summaryFixture(),
+  answer: (
+    query: URLSearchParams,
+    branchId: string | null,
+  ) => Summary | Response | Promise<Summary> = () => summaryFixture(),
 ) {
-  const respond = (request: Request, branchId: string | null) => {
-    const result = answer(new URL(request.url).searchParams, branchId);
+  const respond = async (request: Request, branchId: string | null) => {
+    const result = await answer(new URL(request.url).searchParams, branchId);
     return result instanceof Response ? result : HttpResponse.json({ data: result });
   };
   server.use(
