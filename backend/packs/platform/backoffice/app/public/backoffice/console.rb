@@ -23,10 +23,23 @@ module Backoffice
           config.version_check_enabled = false
         end
 
-        with_session(OperatorTools::FLIPPER, without_cloud_upload(::Flipper::UI.app(::Flipper)))
+        with_session(OperatorTools::FLIPPER, without_cloud_upload(attributed(::Flipper::UI.app)))
       end
 
       private
+
+      # Gives Flipper UI, for this request only, an adapter that records changes under the operator who makes them.
+      def attributed(app)
+        lambda do |env|
+          request = ActionDispatch::Request.new(env)
+          operator = CurrentSession.resolve(request.cookies[CurrentSession.cookie.name], touch: false)
+          next [ 404, {}, [] ] unless operator
+
+          Api::RequestMetadata.capture(request)
+          env["flipper"] = ::Flipper.new(AuditedFlags.new(::Flipper.adapter, staff_id: operator.principal.id))
+          app.call(env)
+        end
+      end
 
       # Flipper UI can send every flag to its hosted service.
       def without_cloud_upload(app)
