@@ -9,10 +9,11 @@ module Backoffice
     module_function
 
     # [rows, page meta], newest first.
-    def page(query: nil, status: nil, after: nil)
+    def page(query: nil, status: nil, unaccepted_owner: false, after: nil)
       scope = Tenancy::OperatorDirectory.organizations
       scope = scope.where(status:) if status
       scope = scope.where(id: matching_ids(query)) if query
+      scope = scope.where(id: Access::OwnerInvitations.unaccepted_organization_ids) if unaccepted_owner
       page = Api::Pagination::Cursor.paginate(scope, limit: PAGE_SIZE, after:, order: { created_at: :desc })
 
       [ rows(page.records), page.meta ]
@@ -21,10 +22,11 @@ module Backoffice
     def find!(id)
       organization = Tenancy::Directory.organization!(id)
       owner = owners([ organization.id ])[organization.id]
+      owner_invitation = owner_invitations([ organization.id ])[organization.id]
 
       Tenancy.with_context(organization:) do
         organization.attributes.symbolize_keys.slice(:id, :name, :legal_name, :status).merge(
-          created_at: organization.created_at.iso8601, owner:, provisioned_by: provisioned_by, companies: companies_of_current_tenant
+          created_at: organization.created_at.iso8601, owner:, owner_invitation:, provisioned_by: provisioned_by, companies: companies_of_current_tenant
         )
       end
     end
@@ -45,11 +47,13 @@ module Backoffice
           Tenancy::Directory.branches.where(organization_id: ids).group(:organization_id).count ]
       end
       owners = owners(ids)
+      invitations = owner_invitations(ids)
 
       organizations.map do |organization|
         own_slugs = slugs.fetch(organization.id, []).map(&:last)
         { id: organization.id, name: organization.name, status: organization.status, created_at: organization.created_at.iso8601,
-          companies_count: own_slugs.size, branches_count: branches.fetch(organization.id, 0), slugs: own_slugs, owner: owners[organization.id] }
+          companies_count: own_slugs.size, branches_count: branches.fetch(organization.id, 0), slugs: own_slugs, owner: owners[organization.id],
+          owner_invitation: invitations[organization.id] }
       end
     end
 
@@ -58,6 +62,11 @@ module Backoffice
       user_ids = Access::OrganizationOwners.user_ids_by_organization(organization_ids)
       users = Identity::UserDirectory.summaries(user_ids.values)
       user_ids.transform_values { |user_id| users[user_id]&.to_h }.compact
+    end
+
+    # { organization_id => { email:, full_name:, status:, expires_at: } }
+    def owner_invitations(organization_ids)
+      Access::OwnerInvitations.summaries(organization_ids).transform_values { it.to_h.merge(expires_at: it.expires_at.iso8601) }
     end
 
     def provisioned_by
@@ -75,6 +84,6 @@ module Backoffice
         )
       end
     end
-    private_class_method :matching_ids, :rows, :owners, :provisioned_by, :companies_of_current_tenant
+    private_class_method :matching_ids, :rows, :owners, :owner_invitations, :provisioned_by, :companies_of_current_tenant
   end
 end

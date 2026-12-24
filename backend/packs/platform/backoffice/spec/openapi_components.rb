@@ -40,6 +40,14 @@ OpenapiComponents.register(
     required: %i[qr_svg secret_key backup_codes],
     additionalProperties: false
   },
+  PlatformOwnerInvitation: {
+    type: :object, required: %w[email full_name status expires_at], additionalProperties: false,
+    description: "La invitación al dueño que sigue sin aceptar.",
+    properties: {
+      email: { type: :string }, full_name: { type: :string }, status: { type: :string, enum: %w[pending expired] },
+      expires_at: { type: :string, format: "date-time" }
+    }
+  },
   PlatformOrganizationSummary: {
     type: :object,
     description: "Fila del listado de organizaciones",
@@ -47,9 +55,10 @@ OpenapiComponents.register(
       id: { type: :string, format: :uuid }, name: { type: :string }, status: { type: :string, enum: %w[active suspended] },
       created_at: { type: :string, format: "date-time" }, companies_count: { type: :integer }, branches_count: { type: :integer },
       slugs: { type: :array, items: { type: :string }, description: "Enlaces públicos de sus empresas" },
-      owner: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwner" } ], nullable: true }
+      owner: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwner" } ], nullable: true },
+      owner_invitation: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwnerInvitation" } ], nullable: true }
     },
-    required: %i[id name status created_at companies_count branches_count slugs owner],
+    required: %i[id name status created_at companies_count branches_count slugs owner owner_invitation],
     additionalProperties: false
   },
   PlatformOwner: {
@@ -84,9 +93,10 @@ OpenapiComponents.register(
       status: { type: :string, enum: %w[active suspended] }, created_at: { type: :string, format: "date-time" },
       provisioned_by: { type: :string, nullable: true, description: "Operador que la dio de alta; null si fue por consola" },
       owner: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwner" } ], nullable: true },
+      owner_invitation: { allOf: [ { "$ref" => "#/components/schemas/PlatformOwnerInvitation" } ], nullable: true },
       companies: { type: :array, items: { "$ref" => "#/components/schemas/PlatformOrganizationCompany" } }
     },
-    required: %i[id name legal_name status created_at provisioned_by owner companies],
+    required: %i[id name legal_name status created_at provisioned_by owner owner_invitation companies],
     additionalProperties: false
   },
   PlatformSlugAvailability: {

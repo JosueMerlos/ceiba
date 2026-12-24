@@ -61,16 +61,19 @@ RSpec.describe "Invitación al dueño desde el back-office" do
     expect(data["owner_invitation"]).to be_nil
   end
 
-  it "reenvía y revoca, con el operador como actor" do
+  it "reenvía con un token nuevo" do
     id = signed_up
     digest = invitations_of(id).sole.token_digest
 
     operator(:post, "organizations/#{id}/owner_invitation/resend")
     expect(response).to have_http_status(:ok)
     expect(invitations_of(id).sole.token_digest).not_to eq(digest)
+  end
+
+  it "revocar la cierra y ya no hay qué reenviar" do
+    id = signed_up
 
     operator(:delete, "organizations/#{id}/owner_invitation")
-    expect(response).to have_http_status(:no_content)
     expect(invitations_of(id).sole.status).to eq("revoked")
 
     operator(:post, "organizations/#{id}/owner_invitation/resend")

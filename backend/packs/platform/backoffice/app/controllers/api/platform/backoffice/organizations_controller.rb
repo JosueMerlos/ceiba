@@ -8,18 +8,23 @@ module Api
           "branch" => %w[name address phone_e164 time_zone]
         }.freeze
 
+        OWNER_FIELDS = %w[full_name email].freeze
+
         def index
           status = text_filter(:status)
           raise ActionController::BadRequest, "status debe ser active o suspended" if status && ::Backoffice::OrganizationDirectory::STATUSES.exclude?(status)
 
-          rows, page = ::Backoffice::OrganizationDirectory.page(query: text_filter(:q), status:, after: params[:after])
+          invitation = text_filter(:owner_invitation)
+          raise ActionController::BadRequest, "owner_invitation debe ser unaccepted" if invitation && invitation != "unaccepted"
+
+          rows, page = ::Backoffice::OrganizationDirectory.page(query: text_filter(:q), status:, unaccepted_owner: !invitation.nil?, after: params[:after])
           render json: { data: rows, page: }
         end
 
         def show = render_organization(params[:id])
 
         def create
-          result = ::Tenancy::ProvisionOrganization.call(**signup_params)
+          result = ::Tenancy::ProvisionOrganization.call(**signup_params, extras: owner_extras)
           render_organization(result.organization.id, status: :created)
         end
 
@@ -39,15 +44,28 @@ module Api
         # { organization:, company:, branch: } with only the known text fields; anything else is a 400, never ignored.
         def signup_params
           SIGNUP_FIELDS.to_h do |section, fields|
-            values = request.request_parameters[section]
-            raise ActionController::ParameterMissing, section unless values.is_a?(Hash)
+            values = section_params(section, fields)
+            raise ActionController::ParameterMissing, section unless values
 
-            unknown = values.keys - fields
-            invalid = values.reject { |_, value| value.nil? || (value.is_a?(String) && value.valid_encoding? && value.exclude?("\u0000")) }.keys
-            raise ActionController::BadRequest, "Campos inválidos en #{section}: #{(unknown | invalid).join(', ')}" if unknown.any? || invalid.any?
-
-            [ section.to_sym, values.symbolize_keys ]
+            [ section.to_sym, values ]
           end
+        end
+
+        # The owner is invited, never created: without the section the organization is born with neither.
+        def owner_extras
+          owner = section_params("owner", OWNER_FIELDS)
+          owner ? { owner_invitation: { email: owner[:email], full_name: owner[:full_name], operator_id: Current.principal.id } } : {}
+        end
+
+        def section_params(section, fields)
+          values = request.request_parameters[section]
+          return unless values.is_a?(Hash)
+
+          unknown = values.keys - fields
+          invalid = values.reject { |_, value| value.nil? || (value.is_a?(String) && value.valid_encoding? && value.exclude?("\u0000")) }.keys
+          raise ActionController::BadRequest, "Campos inválidos en #{section}: #{(unknown | invalid).join(', ')}" if unknown.any? || invalid.any?
+
+          values.symbolize_keys
         end
       end
     end

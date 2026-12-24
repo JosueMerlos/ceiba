@@ -76,6 +76,7 @@ RSpec.describe "Clientes enmascarados en soporte" do
     # Why a route cannot answer 200 here: what support may not read, or an id with nothing behind it.
     not_read = {
       "401 /api/v1/auth/session" => "no hay sesión del panel en soporte",
+      "403 /api/v1/invitations/:token" => "una invitación nunca se alcanza desde soporte",
       "403 /api/v1/organizations/:organization_id/companies/:company_id/branding" => "la marca exige permiso de edición",
       "403 #{appointments}/branches/:branch_id/appointments/:appointment_id" => "el detalle lleva las notas: exige editar la cita",
       "403 #{appointments}/branches/:branch_id/availability" => "consultar huecos exige crear citas",

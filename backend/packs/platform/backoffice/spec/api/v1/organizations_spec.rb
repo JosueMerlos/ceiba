@@ -64,6 +64,8 @@ RSpec.describe "API v1: organizaciones de plataforma" do
       platform
       parameter name: :q, in: :query, type: :string, required: false, description: "Nombre, enlace o correo del dueño"
       parameter name: :status, in: :query, type: :string, required: false, enum: %w[active suspended]
+      parameter name: :owner_invitation, in: :query, type: :string, required: false, enum: %w[unaccepted],
+                description: "Solo las que aún no tienen dueño porque no aceptó la invitación"
       parameter name: :after, in: :query, type: :string, required: false
 
       response "200", "de a 25, de la más nueva a la más antigua" do
@@ -87,7 +89,9 @@ RSpec.describe "API v1: organizaciones de plataforma" do
           company: { type: :object, properties: { name: { type: :string }, slug: { type: :string }, business_type: { type: :string },
                                                   currency: { type: :string } }, required: %w[name] },
           branch: { type: :object, properties: { name: { type: :string }, address: { type: :string }, phone_e164: { type: :string },
-                                                 time_zone: { type: :string } }, required: %w[name] }
+                                                 time_zone: { type: :string } }, required: %w[name] },
+          owner: { type: :object, description: "Se le envía una invitación de Dueño",
+                   properties: { full_name: { type: :string }, email: { type: :string } }, required: %w[full_name email] }
         },
         required: %w[organization company branch]
       }
@@ -105,6 +109,33 @@ RSpec.describe "API v1: organizaciones de plataforma" do
       problem("422", "datos no válidos", component: "ValidationProblem") do
         let(:signup) { { organization: { name: "" }, company: { name: "A", slug: "a" }, branch: { name: "B" } } }
       end
+    end
+  end
+
+  path "/api/v1/platform/organizations/{organization_id}/owner_invitation" do
+    parameter name: :organization_id, in: :path, type: :string, format: :uuid
+    before { Access::OwnerInvitations.invite(organization: setup[:organization], email: "duena@sonrisas.test", full_name: "Dueña", operator_id: staff.id) }
+
+    delete "Revoca la invitación al dueño" do
+      platform(csrf: true)
+
+      response("204", "revocada") { run_test! }
+      problem("404", "no hay invitación sin aceptar") { let(:organization_id) { SecureRandom.uuid_v7 } }
+    end
+  end
+
+  path "/api/v1/platform/organizations/{organization_id}/owner_invitation/resend" do
+    parameter name: :organization_id, in: :path, type: :string, format: :uuid
+    before { Access::OwnerInvitations.invite(organization: setup[:organization], email: "duena@sonrisas.test", full_name: "Dueña", operator_id: staff.id) }
+
+    post "Reenvía la invitación al dueño" do
+      platform(csrf: true)
+
+      response "200", "reenviada" do
+        schema data("PlatformOwnerInvitation")
+        run_test!
+      end
+      problem("404", "no hay invitación sin aceptar") { let(:organization_id) { SecureRandom.uuid_v7 } }
     end
   end
 

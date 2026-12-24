@@ -1,0 +1,46 @@
+# OpenAPI schemas of the access pack (loaded by spec/swagger_helper.rb).
+nullable_uuid = { type: :string, format: :uuid, nullable: true }
+role_keys = %w[org_owner org_admin company_manager branch_manager receptionist professional]
+
+OpenapiComponents.register(
+  Invitation: {
+    type: :object, additionalProperties: false,
+    description: "Invitación a un rol de la organización. Nunca incluye el token",
+    properties: {
+      id: { type: :string, format: :uuid }, email: { type: :string }, full_name: { type: :string },
+      role_key: { type: :string, enum: role_keys }, scope_level: { type: :string, enum: %w[organization company branch] },
+      company_id: nullable_uuid, branch_id: nullable_uuid,
+      status: { type: :string, enum: %w[pending expired accepted revoked] }, expires_at: { type: :string, format: "date-time" }
+    },
+    required: %i[id email full_name role_key scope_level company_id branch_id status expires_at]
+  },
+  InvitationDetails: {
+    type: :object, additionalProperties: false,
+    description: "Lo que muestra la página de una invitación antes de aceptarla",
+    properties: {
+      organization_name: { type: :string }, role_key: { type: :string, enum: role_keys },
+      company_name: { type: :string, nullable: true }, branch_name: { type: :string, nullable: true },
+      invited_by: { type: :string, nullable: true }, email: { type: :string }, full_name: { type: :string },
+      expires_at: { type: :string, format: "date-time" }, account_exists: { type: :boolean }
+    },
+    required: %i[organization_name role_key company_name branch_name invited_by email full_name expires_at account_exists]
+  },
+  InvitationAcceptance: {
+    type: :object, additionalProperties: false,
+    properties: {
+      status: { type: :string, enum: %w[accepted totp_required], description: "`totp_required`: el dueño debe activar el 2FA" },
+      organization_id: { type: :string, format: :uuid },
+      csrf_token: { type: :string, description: "El de la sesión con la que sigue" }
+    },
+    required: %i[status organization_id csrf_token]
+  },
+  TotpEnrollment: {
+    type: :object, additionalProperties: false,
+    description: "Con `enabled: true` la cuenta ya tiene 2FA y solo confirma un código; el resto llega una sola vez",
+    properties: {
+      enabled: { type: :boolean }, qr_svg: { type: :string }, secret_key: { type: :string },
+      backup_codes: { type: :array, items: { type: :string } }
+    },
+    required: %i[enabled]
+  }
+)

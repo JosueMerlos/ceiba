@@ -17,6 +17,8 @@ scope path: "organizations/:organization_id" do
   put "companies/:company_id/modules/:key", to: "backoffice/organization_modules#update"
   post "suspension", to: "backoffice/suspensions#create"
   delete "suspension", to: "backoffice/suspensions#destroy"
+  post "owner_invitation/resend", to: "backoffice/owner_invitations#resend"
+  delete "owner_invitation", to: "backoffice/owner_invitations#destroy"
 end
 
 get "organizations/:organization_id/support_grants", to: "backoffice/support_grants#index"
