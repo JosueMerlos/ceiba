@@ -32,11 +32,11 @@ module Api
         end
 
         def totp
-          render json: { data: ::Access::Invitations::OwnerEnrollment.start(token: params[:token], session: Current.session) }
+          render json: { data: ::Access::Invitations::SecondFactorEnrollment.start(token: params[:token], session: Current.session) }
         end
 
         def confirm_totp
-          render json: { data: ::Access::Invitations::OwnerEnrollment.confirm(token: params[:token], session: Current.session, code: typed_params(totp_code: String)[:totp_code]) }
+          render json: { data: ::Access::Invitations::SecondFactorEnrollment.confirm(token: params[:token], session: Current.session, code: typed_params(totp_code: String)[:totp_code]) }
         end
 
         private

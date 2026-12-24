@@ -1,7 +1,7 @@
 module Access
   module Invitations
     # Takes an invitation: creates the account (or uses the signed-in one, which must be of the same address) and gives
-    # the role. An invitation to own the organization stays pending until the second factor is on (see OwnerEnrollment).
+    # the role. An invitation to a role that needs a second factor stays pending until it is on (see SecondFactorEnrollment).
     #
     #   account: { full_name:, password:, privacy_accepted: }   # ignored with a session
     #   client:  { ip:, user_agent:, previous_token: }
@@ -23,10 +23,11 @@ module Access
         OpenInvitation.call(@token, lock: true) do |invitation, organization|
           Ownership.ensure_vacant!(invitation)
           user, opened = @session ? [ signed_in_user(invitation), nil ] : register(invitation)
-          Completion.call(invitation:, organization:, user:) unless Ownership.invitation?(invitation)
+          second_factor_first = SecondFactorRoles.include?(invitation.role_key)
+          Completion.call(invitation:, organization:, user:) unless second_factor_first
 
           Result.new(
-            status: Ownership.invitation?(invitation) ? "totp_required" : "accepted", organization_id: organization.id,
+            status: second_factor_first ? "totp_required" : "accepted", organization_id: organization.id,
             session: opened&.current_session || @session, session_token: opened&.token
           )
         end
