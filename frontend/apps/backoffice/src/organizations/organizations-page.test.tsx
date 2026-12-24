@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 import { organizationsBackend, problem, summary } from "../test/organizations-backend";
@@ -127,12 +127,16 @@ describe("organizaciones", () => {
     organizationsBackend();
     const { user, app } = await renderApp({ route: "/organizaciones" });
     const search = (await screen.findByRole("searchbox")) as HTMLInputElement;
+    // The next letter arrives exactly as the box's own search reaches the address.
+    const stop = app.router.subscribe((state) => {
+      if (state.location.search !== "?q=son") return;
+      stop();
+      fireEvent.change(search, { target: { value: "sonr" } });
+    });
     await user.type(search, "son");
-    await waitFor(() => expect(app.router.state.location.search).toBe("?q=son"));
-    await user.type(search, "risa");
 
-    await waitFor(() => expect(app.router.state.location.search).toBe("?q=sonrisa"));
-    expect(search.value).toBe("sonrisa");
+    await waitFor(() => expect(app.router.state.location.search).toBe("?q=sonr"));
+    expect(search.value).toBe("sonr");
   });
 
   test("filtra las que no aceptaron la invitación al dueño", async () => {
