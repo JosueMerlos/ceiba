@@ -24,6 +24,8 @@ export {
   formatDayMonthYear,
   formatDuration,
   formatList,
+  formatLongDay,
+  formatRecentUse,
   formatMonthHeading,
   formatNumber,
   formatPlainDate,
@@ -65,6 +67,7 @@ export type LazyNamespace = Exclude<keyof Catalog, keyof typeof startupCatalog>;
 // One `import()` per namespace, so Vite emits each in its own chunk. Typed against the catalog: a namespace added to
 // locales/es-NI/index.ts without its loader does not compile.
 const loaders: { [N in LazyNamespace]: () => Promise<Catalog[N]> } = {
+  apiKeys: () => import("./locales/es-NI/api-keys").then((file) => file.apiKeys),
   appointments: () => import("./locales/es-NI/appointments").then((file) => file.appointments),
   backoffice: () => import("./locales/es-NI/backoffice").then((file) => file.backoffice),
   booking: () => import("./locales/es-NI/booking").then((file) => file.booking),

@@ -1,6 +1,6 @@
 import { useTranslation } from "@ceiba/i18n";
 import { AppLayout, CeibaMark, NavItem } from "@ceiba/ui";
-import { Contact, Palette, Users, type LucideIcon } from "lucide-react";
+import { CodeXml, Contact, Palette, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
 import { navigationFor } from "../../modules/registry";
@@ -16,21 +16,29 @@ import { UserMenu } from "./user-menu";
 interface ShellNavItem {
   key: string;
   path: string;
-  labelKey: ModuleNavigation["labelKey"] | "nav.branding" | "nav.customers" | "nav.users";
+  labelKey:
+    ModuleNavigation["labelKey"] | "nav.branding" | "nav.customers" | "nav.users" | "nav.apiKeys";
   icon: LucideIcon;
 }
 
 /** Platform screens are not module navigation (/me only offers modules): they show by permission. */
 const platformNavigation = (can: (permission: string) => boolean): ShellNavItem[] => {
   const items: ShellNavItem[] = [];
-  if (can("platform.membership.read"))
-    items.push({ key: "platform.users", path: "/usuarios", labelKey: "nav.users", icon: Users });
   if (can("platform.branding.update"))
     items.push({
       key: "platform.branding",
       path: "/settings/branding",
       labelKey: "nav.branding",
       icon: Palette,
+    });
+  if (can("platform.membership.read"))
+    items.push({ key: "platform.users", path: "/usuarios", labelKey: "nav.users", icon: Users });
+  if (can("platform.api_key.manage"))
+    items.push({
+      key: "platform.api_keys",
+      path: "/claves-de-api",
+      labelKey: "nav.apiKeys",
+      icon: CodeXml,
     });
   return items;
 };

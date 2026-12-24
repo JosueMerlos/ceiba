@@ -1,5 +1,6 @@
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
+import { cn } from "../lib/cn";
 import { useFocusOnChange } from "../lib/use-focus-on-change";
 import { buttonVariants } from "./button";
 
@@ -69,6 +70,8 @@ interface ActionDialogProps {
   busy?: boolean;
   /** What the dialog is asking now; when it changes while open, focus moves to the new title. */
   step?: string;
+  /** A roomier box, with taller buttons. */
+  wide?: boolean;
 }
 
 /**
@@ -84,6 +87,7 @@ function ActionDialog({
   actions,
   busy = false,
   step,
+  wide = false,
 }: ActionDialogProps) {
   const titleRef = useFocusOnChange<HTMLHeadingElement>(step, open);
   return (
@@ -100,13 +104,21 @@ function ActionDialog({
           onEscapeKeyDown={(event) => {
             if (busy) event.preventDefault();
           }}
-          className="fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-(--dialog-radius) border bg-popover p-6 text-popover-foreground shadow-lg sm:max-w-[460px]"
+          className={cn(
+            "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border bg-popover p-6 text-popover-foreground shadow-lg",
+            wide
+              ? "gap-4 rounded-[18px] sm:max-w-135"
+              : "gap-5 rounded-(--dialog-radius) sm:max-w-[460px]",
+          )}
         >
           <div className="grid gap-3">
             <AlertDialogPrimitive.Title
               ref={titleRef}
               tabIndex={-1}
-              className="font-display text-xl leading-snug font-semibold outline-none"
+              className={cn(
+                "font-display leading-snug font-semibold outline-none",
+                wide ? "text-[1.375rem]" : "text-xl",
+              )}
             >
               {title}
             </AlertDialogPrimitive.Title>
@@ -117,7 +129,10 @@ function ActionDialog({
           <div className="flex flex-col-reverse flex-wrap gap-2 sm:flex-row sm:justify-end">
             <AlertDialogPrimitive.Cancel
               disabled={busy}
-              className={buttonVariants({ variant: "outline" })}
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                wide && "h-11 rounded-xl px-4.5 font-bold",
+              )}
             >
               {cancelLabel}
             </AlertDialogPrimitive.Cancel>

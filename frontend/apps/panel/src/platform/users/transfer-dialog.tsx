@@ -14,7 +14,8 @@ import { useId, useState, type FormEvent } from "react";
 import { useMe } from "../me/me-provider";
 import { useActivateTwoFactor, useTeamMutations, type Member } from "./api";
 import { DialogActions } from "./dialog-actions";
-import { Failure, TeamDialog } from "./dialogs";
+import { Failure } from "../ui/failure";
+import { TeamDialog } from "./dialogs";
 import { TotpActivation } from "./totp-activation";
 
 interface TransferDialogProps {

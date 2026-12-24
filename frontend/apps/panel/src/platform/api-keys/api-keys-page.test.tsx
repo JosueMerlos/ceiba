@@ -45,6 +45,8 @@ function backend(keys: object[] = [], permissions = ["platform.api_key.manage"])
   return state;
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 const open = () => renderApp({ route: "/claves-de-api" });
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const dialog = (name: string, role = "dialog") => screen.findByRole(role, { name });
@@ -54,7 +56,8 @@ describe("claves de API: acceso", () => {
     backend();
     await open();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Claves de API" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Todavía no hay claves" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Claves de API" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Claves de API" })).toBeTruthy();
     expect(screen.getByText(/se conecte con la agenda de Barbería El Güegüense/)).toBeTruthy();
   });
@@ -115,25 +118,20 @@ describe("claves de API: lista", () => {
     expect(screen.getAllByRole("button", { name: "Crear una clave" })).toHaveLength(1);
   });
 
-  describe("en el celular", () => {
+  it("en el celular, tarjetas en vez de tabla", async () => {
     phoneScreen();
+    backend([apiKey({ last_used_at: null })]);
+    await open();
 
-    it("tarjetas en vez de tabla", async () => {
-      backend([apiKey({ last_used_at: null })]);
-      await open();
-
-      const card = await screen.findByRole("listitem", { name: "Sitio web de la clínica" });
-      expect(card.textContent).toContain("Ver y crear citas. Último uso: nunca.");
-      expect(within(card).getByRole("button", { name: /^Rotar la clave/ })).toBeTruthy();
-      expect(within(card).getByRole("button", { name: /^Revocar la clave/ })).toBeTruthy();
-      expect(screen.queryByRole("table")).toBeNull();
-    });
+    const card = await screen.findByRole("listitem", { name: "Sitio web de la clínica" });
+    expect(card.textContent).toContain("Ver y crear citas. Último uso: nunca.");
+    expect(within(card).getByRole("button", { name: /^Rotar la clave/ })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: /^Revocar la clave/ })).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });
 
 describe("claves de API: diálogos", () => {
-  afterEach(() => vi.restoreAllMocks());
-
   it("crear envía nombre y permisos, muestra la clave una vez y la olvida al cerrar", async () => {
     const state = backend();
     let body: unknown;
@@ -154,7 +152,10 @@ describe("claves de API: diálogos", () => {
     await user.click(within(form).getByRole("button", { name: "Crear la clave" }));
 
     const created = await dialog("Copie su clave ahora");
-    expect(body).toEqual({ name: "Sitio web", scopes: ["read:appointments", "write:appointments"] });
+    expect(body).toEqual({
+      name: "Sitio web",
+      scopes: ["read:appointments", "write:appointments"],
+    });
     expect(within(created).getByText(TOKEN)).toBeTruthy();
     expect(within(created).queryByRole("button", { name: "Cancelar" })).toBeNull();
     await user.click(within(created).getByRole("button", { name: "Copiar" }));
@@ -172,8 +173,14 @@ describe("claves de API: diálogos", () => {
     expect(document.body.textContent).not.toContain(TOKEN);
     await waitFor(() => {
       const caches = [
-        app.queryClient.getMutationCache().getAll().map((mutation) => mutation.state.data),
-        app.queryClient.getQueryCache().getAll().map((query) => query.state.data),
+        app.queryClient
+          .getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state.data),
+        app.queryClient
+          .getQueryCache()
+          .getAll()
+          .map((query) => query.state.data),
       ];
       expect(JSON.stringify(caches)).not.toContain(TOKEN);
     });
@@ -243,7 +250,10 @@ describe("claves de API: diálogos", () => {
     server.use(
       http.post(`${KEYS}/k1/rotation`, () => {
         state.keys = [current, previous];
-        return HttpResponse.json({ data: { ...apiKey({ id: "k3" }), token: TOKEN } }, { status: 201 });
+        return HttpResponse.json(
+          { data: { ...apiKey({ id: "k3" }), token: TOKEN } },
+          { status: 201 },
+        );
       }),
     );
     const { user } = await open();
@@ -276,5 +286,6 @@ describe("claves de API: diálogos", () => {
 
     expect(await screen.findByRole("heading", { name: "Todavía no hay claves" })).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(await screen.findByText("Clave revocada")).toBeTruthy();
   });
 });
