@@ -92,11 +92,19 @@ RSpec.describe "Purga de ingreso con un fallo que entra a la vez" do
 
   after { delete_committed_identity_rows }
 
+  # Asked from inside the open transaction: without clearing it, the statistics snapshot and the query cache answer with
+  # what they saw the first time.
   def wait_until_blocked
+    connection = ApplicationRecord.connection
+    waiting = "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
+
     Timeout.timeout(10) do
-      sleep 0.05 until ApplicationRecord.connection.select_value(
-        "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
-      ).positive?
+      loop do
+        connection.select_value("SELECT pg_stat_clear_snapshot()")
+        break if connection.uncached { connection.select_value(waiting) }.positive?
+
+        sleep 0.05
+      end
     end
   end
 
