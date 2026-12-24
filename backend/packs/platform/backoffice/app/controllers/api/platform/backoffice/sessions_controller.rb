@@ -9,6 +9,7 @@ module Api
         platform_auth_endpoint!(only: :destroy, session: :full)
 
         def create
+          typed_params(email: String, password: String) # a NUL byte would reach PostgreSQL and answer 500
           email, password = params.expect(:email, :password)
           result = ::Backoffice::Authenticate.call(
             email:, password:, ip: request.remote_ip, user_agent: request.user_agent,

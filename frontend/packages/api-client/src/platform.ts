@@ -18,10 +18,11 @@ const CSRF = { header: { "X-CSRF-Token": "" } };
  * `null` = no session (the API answers 404). It is data and not an error, so that a later check that finds the session
  * gone replaces what was cached.
  */
-export function usePlatformSessionQuery() {
+export function usePlatformSessionQuery({ enabled = true }: { enabled?: boolean } = {}) {
   const client = useApiClient();
   return useQuery({
     queryKey: platformSessionKey,
+    enabled,
     queryFn: async () => {
       try {
         return await unwrap(client.GET("/api/v1/platform/auth/session"));

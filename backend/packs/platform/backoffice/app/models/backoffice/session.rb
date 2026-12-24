@@ -30,14 +30,18 @@ module Backoffice
       issue!(staff:, ip:, user_agent:, now:, mfa_verified_at: now, expires_at: now + ABSOLUTE_LIFETIME)
     end
 
+    # A cookie is raw bytes: invalid UTF-8 would raise further down and answer 500, revealing the route.
+    def self.usable?(token) = token.to_s.valid_encoding? && token.present?
+    private_class_method :usable?
+
     def self.find_pending(token, now: Time.current)
-      return if token.blank?
+      return unless usable?(token)
 
       live(now).where(mfa_verified_at: nil).find_by(token_digest: digest(token))
     end
 
     def self.find_full(token, now: Time.current)
-      return if token.blank?
+      return unless usable?(token)
 
       live(now).where.not(mfa_verified_at: nil).where("last_seen_at > ?", now - IDLE_TIMEOUT).find_by(token_digest: digest(token))
     end

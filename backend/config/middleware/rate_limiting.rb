@@ -126,9 +126,12 @@ module RateLimiting
 
   def login?(request) = request.post? && LOGIN_PATH.match?(request.path)
 
-  def platform_login?(request) = request.post? && path_matches?(request, PLATFORM_LOGIN_PATH)
+  # On any other host these routes do not exist, and a limit of their own would give them away.
+  def platform_login?(request) = request.post? && back_office?(request) && path_matches?(request, PLATFORM_LOGIN_PATH)
 
-  def platform_mfa?(request) = request.post? && path_matches?(request, PLATFORM_MFA_PATH)
+  def platform_mfa?(request) = request.post? && back_office?(request) && path_matches?(request, PLATFORM_MFA_PATH)
+
+  def back_office?(request) = Api::BackofficeHost.matches?(ActionDispatch::Request.new(request.env))
 
   def path_matches?(request, pattern) = pattern.match?(normalized_path(request).to_s)
 
@@ -214,8 +217,7 @@ module RateLimiting
 
     # A dashboard left open with an expired session keeps polling: those 404s are not probing.
     def operator_tool?(env)
-      request = ActionDispatch::Request.new(env)
-      Api::BackofficeHost.matches?(request) && OperatorTools.path?(env["PATH_INFO"])
+      RateLimiting.back_office?(Rack::Attack::Request.new(env)) && OperatorTools.path?(env["PATH_INFO"])
     end
 
     def routing_failure?(env) = ROUTING_ERRORS.any? { |error| env["action_dispatch.exception"].is_a?(error) }

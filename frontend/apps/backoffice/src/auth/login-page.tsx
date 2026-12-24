@@ -26,10 +26,11 @@ type Step =
 
 export function LoginPage() {
   const { t } = useTranslation(["backoffice", "errors"]);
-  const session = usePlatformSessionQuery();
+  const [step, setStep] = useState<Step>({ name: "credentials" });
+  // Only before signing in: with a pending session the check answers 404, and that drops the token the next step needs.
+  const session = usePlatformSessionQuery({ enabled: step.name === "credentials" });
   const login = usePlatformLoginMutation();
   const startEnrollment = useStartEnrollmentMutation();
-  const [step, setStep] = useState<Step>({ name: "credentials" });
 
   if (session.data) return <Navigate to="/" replace />;
 
