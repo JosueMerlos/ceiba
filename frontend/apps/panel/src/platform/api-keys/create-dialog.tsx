@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useMe } from "../me/me-provider";
 import { Failure } from "../ui/failure";
 import { useCreateKey, type Scope } from "./api";
-import { CreatedDialog } from "./created-dialog";
+import { IssuedKey } from "./created-dialog";
 import { ACTION, KeyDialog } from "./key-dialog";
 
 /** Mounted only while open: asks what the key is for, then shows it once. */
@@ -19,16 +19,7 @@ export function CreateDialog({ onClose }: { onClose(): void }) {
   const nameId = useId();
   const helpId = useId();
 
-  if (create.data)
-    return (
-      <CreatedDialog
-        token={create.data.data.token}
-        onClose={() => {
-          create.reset();
-          onClose();
-        }}
-      />
-    );
+  if (create.data) return <IssuedKey issued={create} onClose={onClose} />;
 
   const scopes: Scope[] = [
     ...(read ? (["read:appointments"] as const) : []),
@@ -40,13 +31,8 @@ export function CreateDialog({ onClose }: { onClose(): void }) {
     if (!name.trim() || !scopes.length) return;
     create.mutate({ name: name.trim(), scopes });
   };
-  const close = () => {
-    // Closing while the key is being issued would lose the only copy of it.
-    if (!create.isPending) onClose();
-  };
-
   return (
-    <KeyDialog title={t("create")} onClose={close}>
+    <KeyDialog title={t("create")} onClose={onClose} busy={create.isPending}>
       <form onSubmit={submit} noValidate className="grid gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor={nameId}>{t("form.name")}</Label>
@@ -100,7 +86,13 @@ export function CreateDialog({ onClose }: { onClose(): void }) {
         </p>
         <Failure error={create.error} />
         <div className="flex flex-wrap justify-end gap-2.5">
-          <Button type="button" variant="outline" className={ACTION} onClick={close}>
+          <Button
+            type="button"
+            variant="outline"
+            className={ACTION}
+            disabled={create.isPending}
+            onClick={onClose}
+          >
             {t("common:cancel")}
           </Button>
           <Button type="submit" className={ACTION} loading={create.isPending}>

@@ -5,6 +5,8 @@ module Access
       SECRET_LENGTH = 32
       PREFIX_LENGTH = 16
       ENVIRONMENTS = %w[live test].freeze
+      # The log redaction repeats this shape; a spec ties the two.
+      FORMAT = /\Acb_(?:#{ENVIRONMENTS.join('|')})_[A-Za-z0-9]{#{SECRET_LENGTH}}\z/
 
       Generated = Data.define(:token, :prefix, :digest)
 

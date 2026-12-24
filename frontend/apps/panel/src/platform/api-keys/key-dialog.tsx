@@ -3,18 +3,21 @@ import type { ReactNode } from "react";
 
 export const ACTION = "h-11 rounded-xl px-4.5 font-bold";
 
-/** The box every key dialog shares: no X, so it closes by one of its answers (or Escape, when `onClose` allows it). */
+/** The box every key dialog shares: no X, so it closes by one of its answers or Escape. */
 export function KeyDialog({
   title,
   onClose,
+  busy = false,
   children,
 }: {
   title: string;
   onClose(): void;
+  /** A key is being issued: closing now would lose the only copy of it. */
+  busy?: boolean;
   children: ReactNode;
 }) {
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
         closeLabel={false}
         aria-describedby={undefined}

@@ -3,7 +3,7 @@ import { Button } from "@ceiba/ui";
 import { useState } from "react";
 import { Failure } from "../ui/failure";
 import { useRotateKey, type ApiKey } from "./api";
-import { CreatedDialog } from "./created-dialog";
+import { IssuedKey } from "./created-dialog";
 import { viewerZone } from "./format";
 import { ACTION, KeyDialog } from "./key-dialog";
 
@@ -15,23 +15,14 @@ export function RotateDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose(): v
   const rotate = useRotateKey();
   const [deadline] = useState(() => formatLongDay(Date.now() + OVERLAP_MS, viewerZone()));
 
-  if (rotate.data)
-    return (
-      <CreatedDialog
-        token={rotate.data.data.token}
-        onClose={() => {
-          rotate.reset();
-          onClose();
-        }}
-      />
-    );
-
-  const close = () => {
-    if (!rotate.isPending) onClose();
-  };
+  if (rotate.data) return <IssuedKey issued={rotate} onClose={onClose} />;
 
   return (
-    <KeyDialog title={t("rotation.title", { name: apiKey.name })} onClose={close}>
+    <KeyDialog
+      title={t("rotation.title", { name: apiKey.name })}
+      onClose={onClose}
+      busy={rotate.isPending}
+    >
       <p className="text-muted-foreground">{t("rotation.explanation")}</p>
       <ol className="list-decimal rounded-xl bg-muted/50 py-3 pr-3.5 pl-8 leading-relaxed">
         <li>
@@ -44,7 +35,13 @@ export function RotateDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose(): v
       <p className="text-[0.8125rem] text-muted-foreground">{t("rotation.leaked")}</p>
       <Failure error={rotate.error} />
       <div className="flex flex-wrap justify-end gap-2.5">
-        <Button type="button" variant="outline" className={ACTION} onClick={close}>
+        <Button
+          type="button"
+          variant="outline"
+          className={ACTION}
+          disabled={rotate.isPending}
+          onClick={onClose}
+        >
           {t("common:cancel")}
         </Button>
         <Button

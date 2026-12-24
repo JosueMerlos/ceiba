@@ -12,15 +12,19 @@ module Access
     def call(token)
       key = ApiKeyLookup.call(token) or return
 
-      Principal::ApiKey.new(id: key.id, organization_id: key.organization_id, scopes: key.scopes)
+      Principal::ApiKey.new(id: key.id, organization_id: key.organization_id, scopes: key.scopes, last_used_at: key.last_used_at)
     end
 
     # Before the request's own context, which is read-only on GET.
     def record_use(principal)
+      stale = Time.current - TOUCH_INTERVAL
+      return if principal.last_used_at&.>(stale)
+
       organization = Tenancy::Directory.organization!(principal.organization_id)
 
       Tenancy.with_context(organization:, principal:) do
-        ApiKey.where(id: principal.id).where("last_used_at IS NULL OR last_used_at <= ?", Time.current - TOUCH_INTERVAL)
+        # The condition is repeated in the UPDATE for requests that arrive together.
+        ApiKey.where(id: principal.id).where("last_used_at IS NULL OR last_used_at <= ?", stale)
               .update_all(last_used_at: Time.current)
       end
     end

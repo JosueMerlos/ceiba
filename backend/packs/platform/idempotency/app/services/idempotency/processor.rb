@@ -115,7 +115,7 @@ module Idempotency
       )
     end
 
-    # No principal, or one without its own id (ApiKey for now, System): shares the anonymous scope.
+    # No principal, or one without its own id (System): shares the anonymous scope.
     def anonymous? = Current.principal.nil? || Current.principal.id.nil?
 
     def principal_key

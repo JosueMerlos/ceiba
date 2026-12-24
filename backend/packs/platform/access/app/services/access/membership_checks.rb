@@ -1,5 +1,5 @@
 module Access
-  # What a principal that lives inside ONE organization can answer once its grants are loaded. Shared by the panel user
+  # What a principal with permissions inside ONE organization can answer once its grants are loaded. Shared by the panel user
   # and the read-only support operator: they differ only in where the grants come from.
   module MembershipChecks
     attr_reader :id, :email, :full_name, :organization_id

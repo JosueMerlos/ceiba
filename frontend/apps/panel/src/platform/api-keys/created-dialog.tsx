@@ -3,8 +3,27 @@ import { Button, Checkbox, cn } from "@ceiba/ui";
 import { useId, useState } from "react";
 import { ACTION, KeyDialog } from "./key-dialog";
 
+/** The second step of issuing: shows the key and, on closing, drops it from the mutation before leaving. */
+export function IssuedKey({
+  issued,
+  onClose,
+}: {
+  issued: { data?: { data: { token: string } }; reset(): void };
+  onClose(): void;
+}) {
+  return issued.data ? (
+    <CreatedDialog
+      token={issued.data.data.token}
+      onClose={() => {
+        issued.reset();
+        onClose();
+      }}
+    />
+  ) : null;
+}
+
 /** The only time the whole key is on screen: it closes once the person says it is stored. */
-export function CreatedDialog({ token, onClose }: { token: string; onClose(): void }) {
+function CreatedDialog({ token, onClose }: { token: string; onClose(): void }) {
   const { t } = useTranslation("apiKeys");
   const [saved, setSaved] = useState(false);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");

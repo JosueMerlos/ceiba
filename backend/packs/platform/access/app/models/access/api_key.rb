@@ -16,6 +16,9 @@ module Access
     # SHA-256 and not bcrypt: the token has ample entropy and the key is found by this value.
     def self.digest(token) = OpenSSL::Digest::SHA256.hexdigest(token.to_s)
 
+    # Only the sole active key that is not already ending can be rotated, so that there are never more than two.
+    def self.rotatable_among(active) = (active.first if active.one? && active.first.expires_at.nil?)
+
     # What the audit keeps of a key: never its digest.
     def audit_summary = { name:, scopes:, prefix: }
 

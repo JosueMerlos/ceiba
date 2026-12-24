@@ -15,7 +15,9 @@ export function RevokeDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose(): v
   return (
     <ActionDialog
       open
-      wide
+      className="gap-4 rounded-[18px] sm:max-w-135"
+      titleClassName="text-[1.375rem]"
+      cancelClassName={ACTION}
       onOpenChange={(open) => !open && onClose()}
       busy={revoke.isPending}
       // After rotating there are two keys of the same name: the title says which one stops.

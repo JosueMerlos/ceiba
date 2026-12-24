@@ -70,8 +70,10 @@ interface ActionDialogProps {
   busy?: boolean;
   /** What the dialog is asking now; when it changes while open, focus moves to the new title. */
   step?: string;
-  /** A roomier box, with taller buttons. */
-  wide?: boolean;
+  /** Restyles for a screen whose design differs: the box, its title and the Cancel button. */
+  className?: string;
+  titleClassName?: string;
+  cancelClassName?: string;
 }
 
 /**
@@ -87,7 +89,9 @@ function ActionDialog({
   actions,
   busy = false,
   step,
-  wide = false,
+  className,
+  titleClassName,
+  cancelClassName,
 }: ActionDialogProps) {
   const titleRef = useFocusOnChange<HTMLHeadingElement>(step, open);
   return (
@@ -106,9 +110,8 @@ function ActionDialog({
           }}
           className={cn(
             "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border bg-popover p-6 text-popover-foreground shadow-lg",
-            wide
-              ? "gap-4 rounded-[18px] sm:max-w-135"
-              : "gap-5 rounded-(--dialog-radius) sm:max-w-[460px]",
+            "gap-5 rounded-(--dialog-radius) sm:max-w-[460px]",
+            className,
           )}
         >
           <div className="grid gap-3">
@@ -116,8 +119,8 @@ function ActionDialog({
               ref={titleRef}
               tabIndex={-1}
               className={cn(
-                "font-display leading-snug font-semibold outline-none",
-                wide ? "text-[1.375rem]" : "text-xl",
+                "font-display text-xl leading-snug font-semibold outline-none",
+                titleClassName,
               )}
             >
               {title}
@@ -129,10 +132,7 @@ function ActionDialog({
           <div className="flex flex-col-reverse flex-wrap gap-2 sm:flex-row sm:justify-end">
             <AlertDialogPrimitive.Cancel
               disabled={busy}
-              className={cn(
-                buttonVariants({ variant: "outline" }),
-                wide && "h-11 rounded-xl px-4.5 font-bold",
-              )}
+              className={cn(buttonVariants({ variant: "outline" }), cancelClassName)}
             >
               {cancelLabel}
             </AlertDialogPrimitive.Cancel>
