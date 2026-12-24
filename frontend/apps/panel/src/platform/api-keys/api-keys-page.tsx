@@ -94,7 +94,7 @@ function NoKeys({ onCreate }: { onCreate(): void }) {
         <CodeXml className="size-6.5" />
       </span>
       <h2 className="font-display text-[1.375rem] font-semibold">{t("empty.title")}</h2>
-      <p>{t("empty.description")}</p>
+      <p className="text-muted-foreground">{t("empty.description")}</p>
       <Button type="button" className="h-11 px-4.5 font-bold" onClick={onCreate}>
         {t("create")}
       </Button>

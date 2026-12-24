@@ -174,6 +174,9 @@ api_keys
   plataforma y los tableros de operador, el `404` uniforme. Una clave inválida, revocada o vencida es `401`.
 - **Sin datos de clientes:** las citas salen sin `customer_id`, `customer_name` ni `notes`, y crear con `notes` es `400`.
 - El token no llega a logs, Sentry (backend y panel), auditoría ni caché del navegador.
+- **Antes de los 120 por clave actúan los límites de la capa 1:** el general por IP (600 / 5 min, unas 120 por minuto) lo
+  comparten las claves que salen de una misma dirección, y una petición sin `User-Agent` recibe `403 request.blocked`: la
+  integración debe enviar uno.
 
 ## Enlaces de invitación (M4.01b)
 

@@ -24,8 +24,8 @@ export function CreatedDialog({ token, onClose }: { token: string; onClose(): vo
 
   return (
     <KeyDialog title={t("created.title")} onClose={finish}>
-      <p>{t("created.once")}</p>
-      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border bg-muted px-3.5 py-3">
+      <p className="text-muted-foreground">{t("created.once")}</p>
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border bg-muted/50 px-3.5 py-3">
         <code className="min-w-50 flex-1 font-mono text-sm font-semibold break-all select-all">
           {token}
         </code>

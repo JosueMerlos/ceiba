@@ -36,7 +36,7 @@ export function KeyTable({ keys, onRotate, onRevoke }: KeyListProps) {
         {keys.map((key) => {
           const said = describeKey(key, t);
           return (
-            <TableRow key={key.id}>
+            <TableRow key={key.id} className="border-t border-b-0">
               <TableCell className="py-3.5">
                 <span className="grid gap-0.5">
                   <span className="font-semibold">{said.name}</span>
@@ -45,9 +45,9 @@ export function KeyTable({ keys, onRotate, onRevoke }: KeyListProps) {
                   </span>
                 </span>
               </TableCell>
-              <TableCell>{said.permissions}</TableCell>
-              <TableCell>{said.created}</TableCell>
-              <TableCell>{said.lastUse ?? t("never")}</TableCell>
+              <TableCell className="text-muted-foreground">{said.permissions}</TableCell>
+              <TableCell className="text-muted-foreground">{said.created}</TableCell>
+              <TableCell className="text-muted-foreground">{said.lastUse ?? t("never")}</TableCell>
               <TableCell>
                 <Badge variant={said.ending ? "warning" : "default"}>{said.status}</Badge>
               </TableCell>

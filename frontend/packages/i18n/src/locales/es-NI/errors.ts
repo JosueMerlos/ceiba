@@ -47,7 +47,8 @@ export const errors = {
     "api_key.limit_reached":
       "Ya tiene 2 claves activas. Espere a que la anterior se apague o revóquela.",
     "api_key.not_rotatable": "Esta clave ya no se puede rotar. Revise la lista.",
-    "auth.totp_not_enrolled": "Active primero la verificación en dos pasos.",
+    "auth.totp_not_enrolled":
+      "Active primero la verificación en dos pasos: salga y vuelva a ingresar.",
     "access.organization_suspended": "Esta organización está suspendida. Contacte a soporte.",
     "slot.unavailable": "El horario ya no está disponible. Elija otro.",
     "appointments.slot_unavailable": "El horario ya no está disponible. Elija otro.",

@@ -2,7 +2,7 @@ import { formatRecentUse, useTranslation } from "@ceiba/i18n";
 import { ActionDialog, Button, toast } from "@ceiba/ui";
 import { Failure } from "../ui/failure";
 import { useRevokeKey, type ApiKey } from "./api";
-import { viewerZone } from "./format";
+import { describeKey, viewerZone } from "./format";
 import { ACTION } from "./key-dialog";
 
 export function RevokeDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose(): void }) {
@@ -18,12 +18,15 @@ export function RevokeDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose(): v
       wide
       onOpenChange={(open) => !open && onClose()}
       busy={revoke.isPending}
-      title={t("revocation.title", { name: apiKey.name })}
+      // After rotating there are two keys of the same name: the title says which one stops.
+      title={t("revocation.title", { name: describeKey(apiKey, t).name })}
       cancelLabel={t("common:cancel")}
       description={
         <div className="grid gap-4">
-          <p>{t("revocation.explanation")}</p>
-          <p className="rounded-xl bg-muted px-3.5 py-3">{t("lastUsed", { use })}</p>
+          <p className="text-muted-foreground">{t("revocation.explanation")}</p>
+          <p className="rounded-xl bg-muted/50 px-3.5 py-3 text-muted-foreground">
+            {t("lastUsed", { use })}
+          </p>
           <Failure error={revoke.error} />
         </div>
       }

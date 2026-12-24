@@ -273,9 +273,7 @@ describe("claves de API: diálogos", () => {
     backend([current, previous]);
     const { user } = await open();
 
-    await user.click(
-      await button("Revocar la clave Sitio web de la clínica (anterior)"),
-    );
+    await user.click(await button("Revocar la clave Sitio web de la clínica (anterior)"));
 
     expect(
       await dialog("¿Revocar «Sitio web de la clínica (anterior)»?", "alertdialog"),

@@ -95,7 +95,9 @@ export function CreateDialog({ onClose }: { onClose(): void }) {
             <p className="mt-1.5 text-sm text-destructive">{t("form.scopeRequired")}</p>
           ) : null}
         </fieldset>
-        <p className="rounded-xl bg-muted px-3.5 py-3">{t("form.reach", { organization })}</p>
+        <p className="rounded-xl bg-muted/50 px-3.5 py-3 text-muted-foreground">
+          {t("form.reach", { organization })}
+        </p>
         <Failure error={create.error} />
         <div className="flex flex-wrap justify-end gap-2.5">
           <Button type="button" variant="outline" className={ACTION} onClick={close}>

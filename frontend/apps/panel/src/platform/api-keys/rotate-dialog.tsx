@@ -32,8 +32,8 @@ export function RotateDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose(): v
 
   return (
     <KeyDialog title={t("rotation.title", { name: apiKey.name })} onClose={close}>
-      <p>{t("rotation.explanation")}</p>
-      <ol className="list-decimal rounded-xl bg-muted py-3 pr-3.5 pl-8 leading-relaxed">
+      <p className="text-muted-foreground">{t("rotation.explanation")}</p>
+      <ol className="list-decimal rounded-xl bg-muted/50 py-3 pr-3.5 pl-8 leading-relaxed">
         <li>
           <strong>{t("rotation.today")}</strong> {t("rotation.todayStep")}
         </li>

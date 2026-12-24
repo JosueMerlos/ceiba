@@ -25,7 +25,7 @@ export function KeyCards({ keys, onRotate, onRevoke }: KeyListProps) {
               <Badge variant={said.ending ? "warning" : "default"}>{said.status}</Badge>
             </div>
             <span className="font-mono text-[0.8125rem] text-muted-foreground">{said.mask}</span>
-            <span>{summary}</span>
+            <span className="text-muted-foreground">{summary}</span>
             <div className="flex gap-2">
               {key.rotatable ? (
                 <Button
