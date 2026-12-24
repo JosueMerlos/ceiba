@@ -108,6 +108,34 @@ describe("página de una invitación", () => {
     expect(screen.getByRole("button", { name: "Activar y entrar al panel" })).toBeTruthy();
   });
 
+  it("con el segundo paso ya activo también admite un código de respaldo", async () => {
+    signedOutBackend();
+    show(details({ role_key: "org_admin", company_name: null, branch_name: null }));
+    let sent: unknown;
+    server.use(
+      http.post(`${INVITATION}/accept`, () =>
+        HttpResponse.json({
+          data: { status: "totp_required", organization_id: "o", csrf_token: "nuevo" },
+        }),
+      ),
+      http.post(`${INVITATION}/accept/totp`, () => HttpResponse.json({ data: { enabled: true } })),
+      http.post(`${INVITATION}/accept/totp/confirmation`, async ({ request }) => {
+        sent = await request.json();
+        signedInBackend();
+        return HttpResponse.json({ data: { status: "accepted", organization_id: "o" } });
+      }),
+    );
+    const { user } = await open();
+    await user.type(await screen.findByLabelText("Contraseña"), "una clave bien larga");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
+
+    await user.type(await screen.findByLabelText(/o uno de respaldo/), "7kq2m-9mxd4");
+    await user.click(screen.getByRole("button", { name: "Activar y entrar al panel" }));
+
+    await waitFor(() => expect(sent).toEqual({ totp_code: "7kq2m-9mxd4" }));
+  });
+
   const enrolling = (confirmation: () => Response) => {
     signedOutBackend();
     show(details({ role_key: "org_owner", company_name: null, branch_name: null }));

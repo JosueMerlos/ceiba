@@ -172,6 +172,20 @@ RSpec.describe "Restablecer la contraseña" do
     Rails.logger.stop_broadcasting_to(sink)
   end
 
+  it "envía el correo fuera de toda transacción, y si falla el enlace no queda", :aggregate_failures do
+    outside = Identity::PasswordReset.connection.open_transactions
+    during = nil
+    allow_any_instance_of(Mail::Message).to receive(:deliver) do
+      during = Identity::PasswordReset.connection.open_transactions
+      raise Net::OpenTimeout
+    end
+    request_link
+
+    expect { deliver_queued }.to raise_error(Net::OpenTimeout)
+    expect(during).to eq(outside)
+    expect(Identity::PasswordReset.where(user_id: user.id)).to be_empty
+  end
+
   describe "consultar el enlace" do
     def lookup(token)
       post "/api/v1/auth/password-resets/lookup", params: { token: }, as: :json
