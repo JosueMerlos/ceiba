@@ -16,7 +16,7 @@ export async function signUpOrganization(
   await next();
   await page.getByLabel("Nombre de la empresa").fill(organization.name);
   await page.getByLabel("Enlace de reserva").fill(organization.slug);
-  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.getByText("Disponible")).toBeVisible();
   await onStep("alta-2-empresa");
   await next();
   await page.getByLabel("Nombre de la sucursal").fill("Centro");
