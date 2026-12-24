@@ -243,6 +243,48 @@ describe("periodo", () => {
     await waitFor(() => expect(asked.at(-1)?.query).toBe("period=month"));
   });
 
+  /** A backend whose answer for one query waits until released, painting each period by what was asked. */
+  function gatedBackend(held: (query: URLSearchParams) => boolean) {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const asked = backend((query) => {
+      const unit = query.get("period") as Summary["period"]["unit"];
+      const current = unit === "year" ? "2026-01-01" : "2026-12-01";
+      const from = query.get("date") ?? current;
+      const data = summaryFixture({
+        period: { ...summaryFixture().period, unit, from, in_progress: from === current },
+      });
+      return held(query) ? gate.then(() => data) : data;
+    });
+    return { asked, release: () => release() };
+  }
+
+  it("cambiar de tipo mientras carga un periodo pasado conserva ese periodo", async () => {
+    const { asked, release } = gatedBackend((query) => query.get("date") === "2025-01-01");
+    const { user } = await open("/agenda/summary?period=year");
+    await figures();
+    await user.click(screen.getByRole("button", { name: "Periodo anterior" }));
+
+    await user.click(screen.getByRole("radio", { name: "Mes" }));
+
+    await waitFor(() => expect(asked.at(-1)?.query).toBe("period=month&date=2025-01-01"));
+    release();
+  });
+
+  it("las flechas esperan a que llegue el tipo de periodo elegido", async () => {
+    const { asked, release } = gatedBackend((query) => query.get("period") === "month");
+    const { user } = await open("/agenda/summary?period=year");
+    await figures();
+    await user.click(screen.getByRole("radio", { name: "Mes" }));
+    const previous = screen.getByRole("button", { name: "Periodo anterior" });
+
+    await user.click(previous);
+
+    expect(previous.getAttribute("aria-disabled")).toBe("true");
+    expect(asked.map((each) => each.query)).toEqual(["period=year", "period=month"]);
+    release();
+  });
+
   it("de un periodo que el servidor rechaza, «Reintentar» vuelve al actual", async () => {
     backend((query) =>
       query.get("date")
