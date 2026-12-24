@@ -46,9 +46,9 @@ module Appointments
                     "ELSE (#{CHAIN} SELECT chain.source FROM chain WHERE chain.rescheduled_from_id IS NULL) END".freeze
     private_constant :CHAIN, :BOOKED_AT, :ORIGIN_SOURCE
 
-    def self.booked_online_condition = sanitize_sql([ "(#{ORIGIN_SOURCE}) = ?", "public_booking" ])
+    def self.booked_online_condition = Arel::Nodes::Grouping.new(Arel.sql(ORIGIN_SOURCE)).eq("public_booking")
     # A booking still holds or held its time: neither cancelled nor moved away.
-    def self.booking_condition = sanitize_sql([ "status NOT IN (?)", RELEASING_STATUSES ])
+    def self.booking_condition = arel_table[:status].not_in(RELEASING_STATUSES)
 
     # A customer's appointments at ONE branch: what the profile's history and figures read. `since` hides what was booked
     # before the customer was restored, also once moved: the phone number may have belonged to someone else.

@@ -14,13 +14,12 @@ module Appointments
       end
 
       def call
-        completed_condition = status_condition("completed")
-        bookings_condition = Appointment.booking_condition
+        booking = Appointment.booking_condition
         attended, no_shows, bookings, online = @appointments.pick(
-          Arel.sql("COUNT(*) FILTER (WHERE #{completed_condition})"),
-          Arel.sql("COUNT(*) FILTER (WHERE #{status_condition('no_show')})"),
-          Arel.sql("COUNT(*) FILTER (WHERE #{bookings_condition})"),
-          Arel.sql("COUNT(*) FILTER (WHERE #{bookings_condition} AND #{Appointment.booked_online_condition})")
+          count_where(status_condition("completed")),
+          count_where(status_condition("no_show")),
+          count_where(booking),
+          count_where(booking.and(Appointment.booked_online_condition))
         )
         Result.new(attended:, no_shows:, no_show_rate: rate(no_shows, attended + no_shows, 1), bookings:, online_bookings: online,
                    online_rate: rate(online, bookings, 0), revenue: Money.new(amount_minor: revenue, currency: @company.currency))
@@ -28,7 +27,9 @@ module Appointments
 
       private
 
-      def status_condition(status) = Appointment.sanitize_sql([ "status = ?", status ])
+      def status_condition(status) = Appointment.arel_table[:status].eq(status)
+
+      def count_where(condition) = Arel.star.count.filter(condition)
 
       # The price copied onto the appointment when it was booked.
       def revenue

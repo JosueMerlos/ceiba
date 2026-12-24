@@ -17,8 +17,8 @@ module Appointments
 
       def call
         appointments, to_confirm = Scope.appointments(company: @company, branch_ids: [ @branch.id ], range: @day).pick(
-          Arel.sql("COUNT(*) FILTER (WHERE #{Appointment.booking_condition})"),
-          Arel.sql(Appointment.sanitize_sql([ "COUNT(*) FILTER (WHERE status = ?)", "scheduled" ]))
+          Arel.star.count.filter(Appointment.booking_condition),
+          Arel.star.count.filter(Appointment.arel_table[:status].eq("scheduled"))
         )
         Result.new(appointments:, to_confirm:, free_gaps:)
       end
