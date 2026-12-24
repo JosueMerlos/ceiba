@@ -536,4 +536,87 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
 
     expect(response).to have_http_status(:unauthorized)
   end
+
+  describe "superficie del operador" do
+    let(:staff) { create(:platform_staff, :enrolled) }
+
+    def platform_post(path, params, from: ip, csrf: nil)
+      host!(StaffAuthenticationHelpers::HOST)
+      post "/api/v1/platform/auth/#{path}", params:, as: :json,
+        headers: { "REMOTE_ADDR" => from, "Origin" => StaffAuthenticationHelpers::ORIGIN, "X-CSRF-Token" => csrf }.compact
+    end
+
+    def platform_login(email: staff.email, from: ip, password: "incorrecta-12345")
+      platform_post("login", { email:, password: }, from:)
+      response.parsed_body.dig("data", "csrf_token")
+    end
+
+    it "el sexto login desde una IP responde 429, sin afectar al login del panel" do
+      6.times { platform_login }
+
+      expect_rate_limited(retry_after: 899, limit: 5)
+      login
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "la ruta con barras repetidas cuenta en el mismo contador" do
+      5.times { platform_login }
+
+      host!(StaffAuthenticationHelpers::HOST)
+      post "/api//v1/platform//auth/login", params: { email: staff.email, password: "x" }, headers: { "REMOTE_ADDR" => ip }, as: :json
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "10 intentos por correo desde IP distintas y el siguiente responde 429" do
+      10.times { |n| platform_login(from: "198.51.100.#{n}") }
+
+      platform_login(from: "198.51.100.99")
+
+      expect_rate_limited(retry_after: 899, limit: 10)
+    end
+
+    it "un login de más de 4 KB responde 413" do
+      platform_login(password: "x" * 5000)
+
+      expect(response).to have_http_status(:content_too_large)
+    end
+
+    it "10 códigos por IP cada 15 minutos" do
+      11.times { platform_post("mfa", { totp_code: "000000" }) }
+
+      expect_rate_limited(retry_after: 899, limit: 10)
+    end
+
+    it "10 códigos malos por operador, repartidos entre logins e IP, y el siguiente responde 429 aunque sea correcto" do
+      attempts = 0
+      tokens = Array.new(2) { |n| platform_login(from: "198.51.100.#{n}", password: StaffAuthenticationHelpers::PASSWORD) }
+      csrf = tokens.last
+      5.times { platform_post("mfa", { totp_code: "000000" }, from: "192.0.2.#{attempts += 1}", csrf:) }
+      5.times { platform_post("mfa/enrollment/confirmation", { totp_code: "000000" }, from: "192.0.2.#{attempts += 1}", csrf:) }
+      expect(response).to have_http_status(:conflict)
+
+      platform_post("mfa", { totp_code: ROTP::TOTP.new(staff.totp_secret).at(Time.current) }, from: "192.0.2.200", csrf:)
+
+      expect_rate_limited(retry_after: 900, limit: 10)
+    end
+
+    it "los 404 de Sidekiq y Flipper en el back-office no bloquean la IP; los de rutas inexistentes, sí" do
+      host!(StaffAuthenticationHelpers::HOST)
+      30.times { get "/sidekiq/stats", headers: { "REMOTE_ADDR" => ip } }
+      get "/api/health", headers: { "REMOTE_ADDR" => ip }
+      get "/no-existe", headers: { "REMOTE_ADDR" => ip }
+      expect(response).to have_http_status(:not_found)
+
+      10.times { get "/no-existe", headers: { "REMOTE_ADDR" => ip } }
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "en el host del panel, /sidekiq sí cuenta" do
+      11.times { get "/sidekiq", headers: { "REMOTE_ADDR" => ip } }
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+  end
 end
