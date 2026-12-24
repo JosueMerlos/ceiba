@@ -662,7 +662,7 @@ RSpec.describe "Rate limiting (Rack::Attack)" do
     end
 
     it "no cuenta las invitaciones por id de una organización" do
-      31.times { open_link("/api/v1/organizations/#{SecureRandom.uuid}/invitations") }
+      31.times { post("/api/v1/organizations/#{SecureRandom.uuid}/invitations", headers: { "REMOTE_ADDR" => ip }, as: :json) }
 
       expect(response).not_to have_http_status(:too_many_requests)
     end

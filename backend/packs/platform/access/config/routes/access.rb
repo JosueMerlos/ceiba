@@ -2,6 +2,9 @@
 # They live in access, not tenancy, because each one resolves against the principal's memberships (Access::Authorization).
 # Read-only, except creating and editing a branch under a company and a company's branding (GET and PATCH, multipart).
 resources :organizations, only: %i[index show], controller: "access/organizations" do
+  resources :invitations, only: %i[create destroy], controller: "access/invitations" do
+    post "resend", on: :member
+  end
   resources :companies, only: %i[index show], controller: "access/companies" do
     # PATCH only (no PUT): it is the one method the request guard lets carry multipart.
     resource :branding, only: :show, controller: "access/brandings"
