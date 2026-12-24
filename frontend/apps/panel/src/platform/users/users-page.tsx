@@ -278,6 +278,13 @@ function Invitations({
               <span className="block text-sm text-muted-foreground">
                 {placeName(invitation, t("team:wholeOrganization"))}
               </span>
+              {/* The status column is folded away on a phone. */}
+              <Badge
+                variant={invitation.status === "expired" ? "outline" : "muted"}
+                className="mt-1 sm:hidden"
+              >
+                {t(`team:status.${invitation.status}`)}
+              </Badge>
               {invitation.manageable ? (
                 <span className="mt-1 flex flex-wrap gap-2">
                   <Button
