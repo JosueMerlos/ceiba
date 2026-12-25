@@ -25,7 +25,9 @@ module Tenancy
       (candidates - taken(candidates)).first(SUGGESTIONS)
     end
 
-    def taken(slugs) = ActsAsTenant.without_tenant { Company.where(slug: slugs).pluck(:slug) }
+    def taken(slugs)
+      Company.connection.select_values(Company.sanitize_sql([ "SELECT * FROM cross_tenant_taken_slugs(ARRAY[?]::text[])", slugs ]))
+    end
     private_class_method :unavailable, :suggestions_for, :taken
   end
 end

@@ -6,10 +6,11 @@ module Events
     module_function
 
     def measure
-      CrossTenant.read do
-        oldest = OutboxEvent.pending.in_publication_order.limit(1).pick(:occurred_at)
-        { pending: OutboxEvent.pending.count, oldest_age_seconds: oldest ? (Time.current - oldest).to_i : 0 }
+      pending, oldest = ApplicationRecord.uncached do
+        ApplicationRecord.connection.select_all("SELECT pending, oldest_occurred_at FROM cross_tenant_outbox_lag()").cast_values.first
       end
+
+      { pending:, oldest_age_seconds: oldest ? (Time.current - oldest).to_i : 0 }
     end
 
     def report

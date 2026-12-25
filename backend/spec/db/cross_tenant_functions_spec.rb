@@ -3,7 +3,8 @@ require "rails_helper"
 # The functions that read across organizations run as their owner, which row security does not restrict. This list is the
 # whole set the application may have: a new one, or a column more in one of them, needs review.
 RSpec.describe "Funciones que leen entre organizaciones" do # rubocop:disable RSpec/DescribeClass
-  APPROVED = {
+  let(:approved) do
+    {
     "cross_tenant_active_api_key(text)" =>
       "TABLE(id uuid, organization_id uuid, scopes text[], last_used_at timestamp without time zone, expires_at timestamp without time zone, revoked_at timestamp without time zone)",
     "cross_tenant_branch_counts(uuid[])" => "TABLE(organization_id uuid, branches_count bigint)",
@@ -21,14 +22,18 @@ RSpec.describe "Funciones que leen entre organizaciones" do # rubocop:disable RS
     "cross_tenant_taken_slugs(text[])" => "SETOF character varying",
     "cross_tenant_user_holds_role(uuid,text[])" => "boolean",
     "cross_tenant_user_organization_ids(uuid)" => "SETOF uuid"
-  }.freeze
+    }
+  end
 
   # The company the public page serves is the whole row, so a new column of companies reaches an anonymous reader: listed
   # here to be noticed.
-  COMPANY_COLUMNS = %w[id organization_id name slug business_type currency locale status created_at updated_at brand_name tagline
-                       primary_color secondary_color accent_color font_choice].freeze
+  let(:company_columns) do
+    %w[id organization_id name slug business_type currency locale status created_at updated_at brand_name tagline
+       primary_color secondary_color accent_color font_choice]
+  end
 
-  CALLERS = %w[
+  let(:authorized_callers) do
+    %w[
     packs/platform/events/app/services/events/relay.rb
     packs/platform/events/app/services/events/outbox_lag.rb
     packs/platform/access/app/services/access/membership_directory.rb
@@ -36,7 +41,8 @@ RSpec.describe "Funciones que leen entre organizaciones" do # rubocop:disable RS
     packs/platform/tenancy/app/public/tenancy/public_directory.rb
     packs/platform/tenancy/app/public/tenancy/slug_availability.rb
     packs/platform/backoffice/app/services/backoffice/organization_directory.rb
-  ].freeze
+    ]
+  end
 
   def connection = ApplicationRecord.connection
 
@@ -52,11 +58,11 @@ RSpec.describe "Funciones que leen entre organizaciones" do # rubocop:disable RS
   end
 
   it "son exactamente las aprobadas, con las columnas aprobadas" do
-    expect(definer_functions.to_h { [ it["signature"], it["result"] ] }).to eq(APPROVED)
+    expect(definer_functions.to_h { [ it["signature"], it["result"] ] }).to eq(approved)
   end
 
   it "la fila de empresa que entrega el enlace público tiene las columnas revisadas" do
-    expect(connection.select_all("SELECT * FROM cross_tenant_company_by_slug(NULL)").columns).to eq(COMPANY_COLUMNS)
+    expect(connection.select_all("SELECT * FROM cross_tenant_company_by_slug(NULL)").columns).to eq(company_columns)
   end
 
   it "pertenecen a app_owner, fijan el search_path y no arman SQL dinámico" do
@@ -71,6 +77,6 @@ RSpec.describe "Funciones que leen entre organizaciones" do # rubocop:disable RS
     callers = Dir.glob("{app,lib,config,packs/*/*/app,packs/*/*/lib,packs/*/*/config}/**/*.{rb,rake}", base: Rails.root)
                  .select { |path| Rails.root.join(path).read.match?(/cross_tenant_[a-z]+(_[a-z]+)*\(/) }
 
-    expect(callers).to match_array(CALLERS)
+    expect(callers).to match_array(authorized_callers)
   end
 end

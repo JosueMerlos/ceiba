@@ -32,6 +32,32 @@ RSpec.describe "Lecturas entre organizaciones con seguridad por filas activa" do
       expect(organizations.map { |org| with_tenant(org) { Events::OutboxEvent.pending.count } }).to eq([ 0, 0 ])
     end
 
+    it "el relay salta, sin esperar, el evento que otra transacción tiene bloqueado" do
+      locked = with_tenant(organization) { Events::OutboxEvent.pick(:id) }
+
+      holding_a_row_lock(organization, locked) { expect(Events::Relay.call).to eq(1) }
+
+      expect(with_tenant(organization) { Events::OutboxEvent.pending.pluck(:id) }).to eq([ locked ])
+    end
+
+    # Another connection keeps the event locked while the block runs.
+    def holding_a_row_lock(org, event_id)
+      locked = Queue.new
+      release = Queue.new
+      holder = Thread.new do
+        Tenancy.with_context(organization: org) do
+          Events::OutboxEvent.lock.find(event_id)
+          locked << true
+          release.pop
+        end
+      end
+      locked.pop(timeout: 5) or raise "no se tomó el bloqueo"
+      yield
+    ensure
+      release << true
+      holder&.join
+    end
+
     it "el relay toma lotes acotados hasta vaciar lo pendiente" do
       expect(Events::Relay.call(batch_size: 1)).to eq(2)
     end
@@ -78,7 +104,7 @@ RSpec.describe "Lecturas entre organizaciones con seguridad por filas activa" do
     end
   end
 
-  describe "claves de API" do
+  describe "claves de API" do # rubocop:disable RSpec/MultipleMemoizedHelpers -- two organizations and their rows
     let(:tokens) { organizations.map { Access::ApiKeys::Token.generate } }
 
     before do
@@ -100,7 +126,7 @@ RSpec.describe "Lecturas entre organizaciones con seguridad por filas activa" do
     end
   end
 
-  describe "empresas" do
+  describe "empresas" do # rubocop:disable RSpec/MultipleMemoizedHelpers -- two organizations and their rows
     let!(:companies) do
       organizations.map do |org|
         with_tenant(org) { create(:company).tap { |company| create(:branch, company:) } }
