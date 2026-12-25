@@ -43,35 +43,42 @@ module Appointments
     # Original bookings by when they were made, cancelled ones included: a moved appointment counts once.
     def creation
       by_week(appointments.where(created_at: @range, rescheduled_from_id: nil), :created_at,
-              Arel.star.count, Summary::AppointmentCounts.count_where(Appointment.booked_online_condition))
+              Arel.star.count, Summary::AppointmentCounts.count_where(Appointment.originally_online_condition))
     end
 
-    # An appointment counts once, in the week of its first sent reminder, and as confirmed if its thank-you exists.
+    # An appointment counts once, in the week of its first sent reminder, and as confirmed if its thank-you exists. Counted
+    # by the database in one query, over a subquery named after its table so that the tenant scope applies to it too.
     def reminders_by_week
-      first_reminders.each_with_object({}) do |(sent_at, confirmed), weeks|
-        week = weeks[sent_at.in_time_zone(@time_zone).to_date.beginning_of_week] ||= [ 0, 0 ]
-        week[0] += 1
-        week[1] += 1 if confirmed
-      end
+      week = Summary::WallClock.bucket(:first_sent, unit: "week", time_zone: @time_zone)
+      ReminderDispatch.from(first_reminders, :reminder_dispatches).group(week)
+                      .pluck(week, Arel.star.count, Summary::AppointmentCounts.count_where(ReminderDispatch.arel_table[:confirmed]))
+                      .to_h { |monday, *values| [ monday, values ] }
     end
 
-    # [first sent_at, confirmed] per appointment first reminded inside the range. Only the range's deliveries are joined; the
-    # ones reminded before it are excluded by key.
+    # One row per appointment first reminded inside the range. Only the range's deliveries are joined; the appointments
+    # reminded before it are excluded by key.
     def first_reminders
       dispatches = ReminderDispatch.arel_table
       sent = Notifications::DeliveryLog.sent(template: ScheduleReminders::TEMPLATE).where(company_id: @company.id)
       in_range = sent.where(sent_at: @range).arel.as("sent")
-      thanks = Notifications::DeliveryLog.recorded(template: ConfirmAttendance::THANKS_TEMPLATE).where(company_id: @company.id).arel.as("thanks")
-      thanks_key = Arel::Nodes::NamedFunction.new("format", [ Arel::Nodes.build_quoted(ConfirmAttendance::THANKS_KEY), dispatches[:appointment_id] ])
-      joins = dispatches.join(in_range).on(in_range[:idempotency_key].eq(dispatches[:idempotency_key]))
-                        .join(thanks, Arel::Nodes::OuterJoin).on(thanks[:idempotency_key].eq(thanks_key))
+      join = dispatches.join(in_range).on(in_range[:idempotency_key].eq(dispatches[:idempotency_key]))
       earlier = ReminderDispatch.where(company_id: @company.id, idempotency_key: sent.where(sent_at: ...@range.begin).reselect(:idempotency_key))
 
       ReminderDispatch.where(company_id: @company.id)
                       .where.not(appointment_id: earlier.select(:appointment_id))
-                      .joins(joins.join_sources)
-                      .group(:appointment_id)
-                      .pluck(in_range[:sent_at].minimum, Arel::Nodes::NamedFunction.new("bool_or", [ thanks[:idempotency_key].not_eq(nil) ]))
+                      .joins(join.join_sources)
+                      .group(:organization_id, :appointment_id)
+                      .select(:organization_id, in_range[:sent_at].minimum.as("first_sent"), thanked.as("confirmed"))
+    end
+
+    # Correlated, so each appointment is one probe of the key's unique index. Joining on a computed key instead lets the
+    # planner, which underestimates the rows of one company, pick a nested loop that grows with the square of the log.
+    def thanked
+      thanks = Notifications::DeliveryLog.recorded(template: ConfirmAttendance::THANKS_TEMPLATE)
+      key = Arel::Nodes::NamedFunction.new("format", [ Arel::Nodes.build_quoted(ConfirmAttendance::THANKS_KEY),
+                                                        ReminderDispatch.arel_table[:appointment_id] ])
+
+      thanks.where(company_id: @company.id).where(Notifications::DeliveryLog.key_column.eq(key)).arel.exists
     end
   end
 end

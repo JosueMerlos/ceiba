@@ -5,7 +5,7 @@ module Appointments
   module ConfirmAttendance
     REPLY = "confirm_attendance".freeze
     THANKS_TEMPLATE = "appointment_attendance_confirmed".freeze
-    # Its delivery is the durable trace that the customer confirmed. Same placeholder in Ruby and in PostgreSQL's format().
+    # Its delivery is the durable trace that the customer confirmed. Takes the appointment id.
     THANKS_KEY = "appointment:%s:attendance_thanks".freeze
 
     module_function

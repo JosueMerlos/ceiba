@@ -47,6 +47,8 @@ module Appointments
     private_constant :CHAIN, :BOOKED_AT, :ORIGIN_SOURCE
 
     def self.booked_online_condition = Arel::Nodes::Grouping.new(Arel.sql(ORIGIN_SOURCE)).eq("public_booking")
+    # The same, for original bookings only (not moved ones): their own channel is the origin, with no chain to walk.
+    def self.originally_online_condition = arel_table[:source].eq("public_booking")
     # A booking still holds or held its time: neither cancelled nor moved away.
     def self.booking_condition = arel_table[:status].not_in(RELEASING_STATUSES)
 

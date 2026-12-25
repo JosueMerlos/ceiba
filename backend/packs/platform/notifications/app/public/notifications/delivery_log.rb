@@ -6,6 +6,9 @@ module Notifications
 
     module_function
 
+    # To correlate a query with the caller's own key.
+    def key_column = Delivery.arel_table[:idempotency_key]
+
     def sent(template:) = recorded(template:).where(status: "sent")
 
     # Whatever happened to them afterwards.
