@@ -73,13 +73,12 @@ module Access
       TeamActivityMark.where(id: ended.map(&:first)).delete_all
     end
 
-    # A day without marks after the first close is a day nobody used it: zero, not "no data".
+    # A day without marks after the first close is a day nobody used it: zero, not "no data". So the first close stores a
+    # day even for a business nobody has opened: from there on its zeros count.
     def days_to_close(counts, yesterday)
       last = TeamActivityDay.maximum(:day)
       return ((last + 1)..yesterday).map { |day| [ day, counts.fetch(day, 0) ] } if last
-      return [] if counts.empty?
-
-      first = counts.keys.min
+      first = [ counts.keys.min, yesterday ].compact.min
       [ [ first, nil ] ] + ((first + 1)..yesterday).map { |day| [ day, counts.fetch(day, 0) ] }
     end
 

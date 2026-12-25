@@ -23,7 +23,8 @@ no necesita.
 - El modo soporte y las claves de API no cuentan.
 - Marcar no puede hacer fallar ni demorar la petición: espera un bloqueo como mucho 200 ms y cualquier error se reporta y se
   ignora. Una entrada en caché evita repetir la consulta durante el resto del día.
-- Los días anteriores al despliegue, y el primer día (incompleto), son «sin dato», no cero.
+- Los días anteriores al despliegue, y el primer día (incompleto), son «sin dato», no cero. El primer cierre de cada negocio deja
+  ese día aunque nadie haya entrado: desde el siguiente, un día sin nadie es cero.
 
 ## Alternativas consideradas
 
