@@ -242,8 +242,8 @@ Definiciones. Semanas completas de lunes a domingo, en la hora del negocio, desd
   terminadas no se compara con el dato inicial.
 - **Citas creadas:** reservas originales por fecha de creación, canceladas incluidas; una reprogramación no suma.
 - **En línea:** las creadas que nacieron en la reserva pública.
-- **Recordatorios:** cada cita cuenta una vez, en la semana de su primer recordatorio enviado por cualquier canal; confirmada si
-  el cliente confirmó.
+- **Recordatorios:** cada cita cuenta una vez, aunque se haya movido (la cadena de la reprogramación es una sola), en la semana de
+  su primer recordatorio enviado por cualquier canal; confirmada si el cliente confirmó en cualquier eslabón.
 - **Equipo activo:** personas por día, promediadas sobre los días con dato.
 
 Un porcentaje o promedio sin nada que dividir es `null`, nunca cero.

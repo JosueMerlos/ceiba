@@ -44,7 +44,19 @@ module Appointments
     # Channel of the original booking: a move has the channel of whoever moved it. The chain is walked only for moved rows.
     ORIGIN_SOURCE = "CASE WHEN appointments.rescheduled_from_id IS NULL THEN appointments.source " \
                     "ELSE (#{CHAIN} SELECT chain.source FROM chain WHERE chain.rescheduled_from_id IS NULL) END".freeze
-    private_constant :CHAIN, :BOOKED_AT, :ORIGIN_SOURCE
+    # The first booking itself, which names the whole chain.
+    ORIGIN_ID = "CASE WHEN appointments.rescheduled_from_id IS NULL THEN appointments.id " \
+                "ELSE (#{CHAIN} SELECT chain.id FROM chain WHERE chain.rescheduled_from_id IS NULL) END".freeze
+    private_constant :CHAIN, :BOOKED_AT, :ORIGIN_SOURCE, :ORIGIN_ID
+
+    def self.origin_id = Arel.sql(ORIGIN_ID)
+
+    # Whether the appointment, or any it was moved from, is among `ids` (a relation that selects appointment ids).
+    def self.in_chain_condition(ids)
+      list = ids.to_sql
+      Arel.sql("CASE WHEN appointments.rescheduled_from_id IS NULL THEN appointments.id IN (#{list}) " \
+               "ELSE EXISTS (#{CHAIN} SELECT 1 FROM chain WHERE chain.id IN (#{list})) END")
+    end
 
     def self.booked_online_condition = Arel::Nodes::Grouping.new(Arel.sql(ORIGIN_SOURCE)).eq("public_booking")
     # The same, for original bookings only (not moved ones): their own channel is the origin, with no chain to walk.

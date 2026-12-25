@@ -46,8 +46,9 @@ module Appointments
               Arel.star.count, Summary::AppointmentCounts.count_where(Appointment.originally_online_condition))
     end
 
-    # An appointment counts once, in the week of its first sent reminder, and as confirmed if its thank-you exists. Counted
-    # by the database in one query, over a subquery named after its table so that the tenant scope applies to it too.
+    # An appointment counts once however often it moved, in the week of the first reminder sent to any link of its chain, and
+    # as confirmed if any link's thank-you exists. Counted by the database in one query, over a subquery named after its table
+    # so that the tenant scope applies to it too.
     def reminders_by_week
       week = Summary::WallClock.bucket(:first_sent, unit: "week", time_zone: @time_zone)
       ReminderDispatch.from(first_reminders, :reminder_dispatches).group(week)
@@ -55,20 +56,26 @@ module Appointments
                       .to_h { |monday, *values| [ monday, values ] }
     end
 
-    # One row per appointment first reminded inside the range. Only the range's deliveries are joined; the appointments
-    # reminded before it are excluded by key.
+    # One row per chain first reminded inside the range. Deliveries are read from the start of the range on, so a confirmation
+    # that came after it still counts; the chains reminded before it are excluded. Only a link and the ones it was moved from
+    # can have been reminded earlier: a moved appointment gets no more reminders.
     def first_reminders
       dispatches = ReminderDispatch.arel_table
+      appointments = Appointment.arel_table
       sent = Notifications::DeliveryLog.sent(template: ScheduleReminders::TEMPLATE).where(company_id: @company.id)
-      in_range = sent.where(sent_at: @range).arel.as("sent")
-      join = dispatches.join(in_range).on(in_range[:idempotency_key].eq(dispatches[:idempotency_key]))
+      since_start = sent.where(sent_at: @range.begin..).arel.as("sent")
+      join = dispatches.join(since_start).on(since_start[:idempotency_key].eq(dispatches[:idempotency_key]))
+                       .join(appointments).on(appointments[:id].eq(dispatches[:appointment_id])
+                         .and(appointments[:organization_id].eq(dispatches[:organization_id])))
       earlier = ReminderDispatch.where(company_id: @company.id, idempotency_key: sent.where(sent_at: ...@range.begin).reselect(:idempotency_key))
 
       ReminderDispatch.where(company_id: @company.id)
-                      .where.not(appointment_id: earlier.select(:appointment_id))
                       .joins(join.join_sources)
-                      .group(:organization_id, :appointment_id)
-                      .select(:organization_id, in_range[:sent_at].minimum.as("first_sent"), thanked.as("confirmed"))
+                      .where.not(Appointment.in_chain_condition(earlier.select(:appointment_id)))
+                      .group(:organization_id, Appointment.origin_id)
+                      .having("MIN(sent.sent_at) < ?", @range.end)
+                      .select(:organization_id, since_start[:sent_at].minimum.as("first_sent"),
+                              Arel::Nodes::NamedFunction.new("bool_or", [ thanked ]).as("confirmed"))
     end
 
     # Correlated, so each appointment is one probe of the key's unique index. Joining on a computed key instead lets the
