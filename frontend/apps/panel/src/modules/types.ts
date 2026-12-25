@@ -31,4 +31,6 @@ export interface ModuleManifest {
   key: string;
   routes: ModuleRoute[];
   navigation: ModuleNavigation[];
+  /** Route paths that can be the start page, best first: the first one /me allows is shown at "/". */
+  home?: readonly string[];
 }

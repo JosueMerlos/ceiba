@@ -97,6 +97,7 @@ hubiera dos.
 | Zona de referencia | La de la **sucursal** (`branches.time_zone`, IANA). Nunca la del servidor ni la del navegador |
 | Fechas "de calendario" | Horarios semanales y ausencias de día completo: `time` / `date` locales a la sucursal, interpretados con su zona |
 | Intervalos | `tstzrange` para los bloqueos de agenda (`blocks_from`, `blocks_to`) |
+| Zona de la empresa | `companies` no guarda zona: un cálculo de toda la empresa usa la de su **sucursal más antigua** (desempate por id), o UTC sin sucursales |
 | DST | Nicaragua no usa DST, pero el motor de disponibilidad se prueba con zonas que sí lo usan |
 | Rails | `config.time_zone = "UTC"` y `config.active_record.default_timezone = :utc`; conversiones explícitas con `ActiveSupport::TimeZone[branch.time_zone]` |
 

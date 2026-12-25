@@ -20,16 +20,14 @@ module Appointments
         expand = ->(slots) { WeeklyExpander.call(slots:, time_zone:, from_date:, to_date:) }
         branch_open = expand.call(branch_slots)
 
-        by_professional = professionals.to_h { |person| [ person[:id], starts_by_epoch(finder, free_time(branch_open.intersect(expand.call(person[:slots])), person)) ] }
+        by_professional = professionals.to_h { |person| [ person[:id], starts_by_epoch(finder, FreeTime.call(branch_open.intersect(expand.call(person[:slots])), person)) ] }
         by_resource = resources.select { it[:kind] == plan.required_kind }.to_h do |resource|
           open = resource[:slots].empty? ? branch_open : branch_open.intersect(expand.call(resource[:slots]))
-          [ resource[:id], starts_by_epoch(finder, free_time(open, resource)) ]
+          [ resource[:id], starts_by_epoch(finder, FreeTime.call(open, resource)) ]
         end
 
         assign(by_professional, by_resource, required: !plan.required_kind.nil?, load_by_day:, zone: TZInfo::Timezone.get(time_zone))
       end
-
-      def free_time(open, owner) = open.subtract(IntervalSet.new(owner[:time_offs])).subtract(IntervalSet.new(owner[:busy]))
 
       # { epoch seconds of the start => slot span }.
       def starts_by_epoch(finder, free) = finder.call(free).index_by { it.starts_at.to_i }
@@ -47,7 +45,7 @@ module Appointments
           Slot.new(starts_at: span.starts_at, ends_at: span.ends_at, professional_id: chosen, resource_id:)
         end
       end
-      private_class_method :free_time, :starts_by_epoch, :assign
+      private_class_method :starts_by_epoch, :assign
     end
   end
 end

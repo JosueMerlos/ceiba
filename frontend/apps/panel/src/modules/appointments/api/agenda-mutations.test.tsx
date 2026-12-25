@@ -38,13 +38,17 @@ describe("escrituras de la agenda", () => {
     const upcoming = customerKeys.history(ids.companyA, ids.branchA, "c1", "upcoming");
     const past = customerKeys.history(ids.companyA, ids.branchA, "c1", "past");
     const one = customerKeys.one(ids.companyA, "c1");
-    for (const key of [stats, upcoming, past, one]) queryClient.setQueryData(key, {});
+    // The business overview counts the same appointments.
+    const summary = ["appointments", "summary", ids.orgA, ids.companyA, "all", "month", null];
+    for (const key of [stats, upcoming, past, one, summary]) queryClient.setQueryData(key, {});
     const { result } = renderHook(() => useStatusAction(ids.branchA), { wrapper });
 
     await act(() => result.current.mutateAsync({ id: "a1", action: "confirm" }));
 
     expect(
-      [stats, upcoming, past, one].map((key) => queryClient.getQueryState(key)?.isInvalidated),
-    ).toEqual([true, true, true, false]);
+      [stats, upcoming, past, one, summary].map(
+        (key) => queryClient.getQueryState(key)?.isInvalidated,
+      ),
+    ).toEqual([true, true, true, false, true]);
   });
 });

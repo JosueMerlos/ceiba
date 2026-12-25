@@ -707,5 +707,84 @@ OpenapiComponents.register(
     },
     required: %i[notes lock_version],
     additionalProperties: false
+  },
+  SummaryFigures: {
+    type: :object,
+    description: "Las cuatro cifras de un tramo. Atendidas son solo las citas completadas; las canceladas y reprogramadas no cuentan en ninguna cifra.",
+    properties: {
+      attended: { type: :integer },
+      no_shows: { type: :integer },
+      no_show_rate: { type: :number, nullable: true, description: "Porcentaje con un decimal: ausencias sobre completadas + ausencias; nulo sin ninguna de las dos" },
+      bookings: { type: :integer, description: "Citas del tramo sin canceladas ni reprogramadas, también las que siguen sin cerrar" },
+      online_bookings: { type: :integer },
+      online_rate: { type: :integer, nullable: true, description: "Porcentaje de `bookings` cuya reserva original fue en línea (una cita movida conserva el origen de la primera); nulo sin citas" },
+      revenue: { allOf: [ { "$ref" => "#/components/schemas/AvailabilityPrice" } ], description: "Suma de los precios copiados en las citas completadas al reservar, en la moneda de la empresa" }
+    },
+    required: %i[attended no_shows no_show_rate bookings online_bookings online_rate revenue],
+    additionalProperties: false
+  },
+  SummaryRankingRow: {
+    type: :object,
+    properties: { id: { type: :string, format: :uuid }, name: { type: :string }, attended: { type: :integer } },
+    required: %i[id name attended],
+    additionalProperties: false
+  },
+  AppointmentsSummary: {
+    type: :object,
+    description: "Resumen del negocio en un periodo. Solo conteos y dinero: ningún dato de cliente. Los límites se calculan en la zona de la empresa (la de su sucursal más antigua).",
+    properties: {
+      period: {
+        type: :object,
+        properties: {
+          unit: { type: :string, enum: %w[month quarter year] }, from: { type: :string, format: :date }, to: { type: :string, format: :date, description: "Inclusivo" },
+          through: { type: :string, format: :date, description: "Hasta dónde se midió: hoy si el periodo está en curso" }, in_progress: { type: :boolean },
+          time_zone: { type: :string }
+        },
+        required: %i[unit from to through in_progress time_zone], additionalProperties: false
+      },
+      scope: {
+        type: :object,
+        properties: {
+          branch: { type: :object, nullable: true, description: "La sucursal cuando las cifras son de una sola", properties: { id: { type: :string, format: :uuid }, name: { type: :string } }, required: %i[id name], additionalProperties: false },
+          branches: {
+            type: :array, description: "Las sucursales que la persona puede elegir",
+            items: { type: :object, properties: { id: { type: :string, format: :uuid }, name: { type: :string }, active: { type: :boolean } }, required: %i[id name active], additionalProperties: false }
+          }
+        },
+        required: %i[branch branches], additionalProperties: false
+      },
+      figures: { "$ref" => "#/components/schemas/SummaryFigures" },
+      comparison: {
+        type: :object,
+        description: "El mismo tramo del periodo anterior si este está en curso; el periodo anterior completo si ya cerró",
+        properties: {
+          from: { type: :string, format: :date }, through: { type: :string, format: :date },
+          first_period: { type: :boolean, description: "No hay ninguna cita anterior al periodo" },
+          figures: { allOf: [ { "$ref" => "#/components/schemas/SummaryFigures" } ], nullable: true, description: "Nulo cuando el tramo comparado no tuvo citas" }
+        },
+        required: %i[from through first_period figures], additionalProperties: false
+      },
+      series: {
+        type: :object,
+        properties: {
+          unit: { type: :string, enum: %w[day week month] },
+          buckets: { type: :array, items: { type: :object, properties: { from: { type: :string, format: :date }, attended: { type: :integer } }, required: %i[from attended], additionalProperties: false } }
+        },
+        required: %i[unit buckets], additionalProperties: false
+      },
+      top_services: { type: :array, items: { "$ref" => "#/components/schemas/SummaryRankingRow" }, maxItems: 5 },
+      top_professionals: { type: :array, items: { "$ref" => "#/components/schemas/SummaryRankingRow" }, maxItems: 4 },
+      branch_ranking: { type: :array, items: { "$ref" => "#/components/schemas/SummaryRankingRow" }, nullable: true, description: "Nulo cuando las cifras son de una sola sucursal" },
+      today: {
+        type: :object, nullable: true, description: "Solo con una sucursal: el día de hoy en su zona, sea cual sea el periodo",
+        properties: {
+          appointments: { type: :integer }, to_confirm: { type: :integer },
+          free_gaps: { type: :integer, description: "Intervalos libres continuos por profesional desde las 12:00, de al menos un paso de reserva" }
+        },
+        required: %i[appointments to_confirm free_gaps], additionalProperties: false
+      }
+    },
+    required: %i[period scope figures comparison series top_services top_professionals branch_ranking today],
+    additionalProperties: false
   }
 )

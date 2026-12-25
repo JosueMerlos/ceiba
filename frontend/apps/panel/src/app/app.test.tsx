@@ -14,6 +14,7 @@ import {
   problem,
 } from "../test/fixtures";
 import { agendaBackend } from "../test/agenda-backend";
+import { summaryBackend } from "../test/summary-backend";
 import { renderApp } from "../test/render-app";
 import { respondWith, server, signedInBackend, signedOutBackend } from "../test/server";
 
@@ -21,9 +22,10 @@ const contextButton = () =>
   screen.queryByRole("button", { name: /Cambiar el contexto de trabajo/ });
 const mainNav = () => screen.findByRole("navigation", { name: "Navegación principal" });
 
-// Several flows land on /agenda, whose page loads its own data.
+// Several flows land on the start page (the agenda or the overview), which loads its own data.
 beforeEach(() => {
   agendaBackend();
+  summaryBackend();
 });
 
 describe("login", () => {
@@ -181,7 +183,8 @@ describe("navegación y módulos", () => {
 
   it("monta la página del módulo (lazy) al navegar y marca el ítem activo", async () => {
     signedInBackend({ me: meFixture({ role: "receptionist" }) });
-    const { user } = await renderApp();
+    // Not from "/", where the agenda is already on screen.
+    const { user } = await renderApp({ route: "/no-existe" });
 
     await user.click(within(await mainNav()).getByRole("link", { name: "Agenda" }));
 

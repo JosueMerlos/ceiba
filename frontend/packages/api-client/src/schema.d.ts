@@ -4647,6 +4647,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/branches/{branch_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+                branch_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Resumen de una sucursal
+         * @description Exige `appointments.appointment.count`. Cifras, serie, rankings y, con una sola sucursal, el día de hoy. `period` es `month` (por defecto), `quarter` o `year`; `date` es cualquier día del periodo (por defecto hoy en la zona de la empresa). Un valor inválido o repetido, un periodo futuro o anterior a 2000 responden 400 `request.bad_request`. Las citas sin cerrar cuentan como reservas pero no como atendidas, así que un periodo en curso puede salir bajo. Límite: 30 por minuto y persona (429 `rate_limit.exceeded`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    period?: "month" | "quarter" | "year";
+                    date?: string;
+                };
+                header?: never;
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                    branch_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description el periodo pedido */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AppointmentsSummary"];
+                        };
+                    };
+                };
+                /** @description un periodo que no existe */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description sin permiso para contar citas */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/professionals": {
         parameters: {
             query?: never;
@@ -5978,6 +6048,74 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/companies/{company_id}/appointments/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Resumen de la empresa: las sucursales donde se puede contar
+         * @description Exige `appointments.appointment.count`. Cifras, serie, rankings y, con una sola sucursal, el día de hoy. `period` es `month` (por defecto), `quarter` o `year`; `date` es cualquier día del periodo (por defecto hoy en la zona de la empresa). Un valor inválido o repetido, un periodo futuro o anterior a 2000 responden 400 `request.bad_request`. Las citas sin cerrar cuentan como reservas pero no como atendidas, así que un periodo en curso puede salir bajo. Límite: 30 por minuto y persona (429 `rate_limit.exceeded`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    period?: "month" | "quarter" | "year";
+                    date?: string;
+                };
+                header?: never;
+                path: {
+                    organization_id: string;
+                    company_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description el periodo pedido */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AppointmentsSummary"];
+                        };
+                    };
+                };
+                /** @description un periodo que no existe */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description sin permiso para contar citas */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -9696,6 +9834,74 @@ export interface components {
             /** Format: uuid */
             service_id: string;
         };
+        /** @description Resumen del negocio en un periodo. Solo conteos y dinero: ningún dato de cliente. Los límites se calculan en la zona de la empresa (la de su sucursal más antigua). */
+        AppointmentsSummary: {
+            /** @description Nulo cuando las cifras son de una sola sucursal */
+            branch_ranking: components["schemas"]["SummaryRankingRow"][] | null;
+            /** @description El mismo tramo del periodo anterior si este está en curso; el periodo anterior completo si ya cerró */
+            comparison: {
+                /** @description Nulo cuando el tramo comparado no tuvo citas */
+                figures: components["schemas"]["SummaryFigures"] | null;
+                /** @description No hay ninguna cita anterior al periodo */
+                first_period: boolean;
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                through: string;
+            };
+            figures: components["schemas"]["SummaryFigures"];
+            period: {
+                /** Format: date */
+                from: string;
+                in_progress: boolean;
+                /**
+                 * Format: date
+                 * @description Hasta dónde se midió: hoy si el periodo está en curso
+                 */
+                through: string;
+                time_zone: string;
+                /**
+                 * Format: date
+                 * @description Inclusivo
+                 */
+                to: string;
+                /** @enum {string} */
+                unit: "month" | "quarter" | "year";
+            };
+            scope: {
+                /** @description La sucursal cuando las cifras son de una sola */
+                branch: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                } | null;
+                /** @description Las sucursales que la persona puede elegir */
+                branches: {
+                    active: boolean;
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                }[];
+            };
+            series: {
+                buckets: {
+                    attended: number;
+                    /** Format: date */
+                    from: string;
+                }[];
+                /** @enum {string} */
+                unit: "day" | "week" | "month";
+            };
+            /** @description Solo con una sucursal: el día de hoy en su zona, sea cual sea el periodo */
+            today: {
+                appointments: number;
+                /** @description Intervalos libres continuos por profesional desde las 12:00, de al menos un paso de reserva */
+                free_gaps: number;
+                to_confirm: number;
+            } | null;
+            top_professionals: components["schemas"]["SummaryRankingRow"][];
+            top_services: components["schemas"]["SummaryRankingRow"][];
+        };
         /** @description Sesión del panel: quién es y el token CSRF que debe enviar en `X-CSRF-Token` en toda mutación */
         AuthSession: {
             /** @description Ligado a esta sesión; cambia cuando la sesión rota (login). Se guarda en memoria, no en almacenamiento persistente */
@@ -10902,6 +11108,26 @@ export interface components {
         /** @description El conjunto completo de tipos de recurso que necesita el servicio; lo que no viene se quita */
         ServiceResourceRequirementsInput: {
             kinds: ("chair" | "room" | "equipment")[];
+        };
+        /** @description Las cuatro cifras de un tramo. Atendidas son solo las citas completadas; las canceladas y reprogramadas no cuentan en ninguna cifra. */
+        SummaryFigures: {
+            attended: number;
+            /** @description Citas del tramo sin canceladas ni reprogramadas, también las que siguen sin cerrar */
+            bookings: number;
+            /** @description Porcentaje con un decimal: ausencias sobre completadas + ausencias; nulo sin ninguna de las dos */
+            no_show_rate: number | null;
+            no_shows: number;
+            online_bookings: number;
+            /** @description Porcentaje de `bookings` cuya reserva original fue en línea (una cita movida conserva el origen de la primera); nulo sin citas */
+            online_rate: number | null;
+            /** @description Suma de los precios copiados en las citas completadas al reservar, en la moneda de la empresa */
+            revenue: components["schemas"]["AvailabilityPrice"];
+        };
+        SummaryRankingRow: {
+            attended: number;
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @description Sesión de soporte de solo lectura en el panel */
         SupportSession: {

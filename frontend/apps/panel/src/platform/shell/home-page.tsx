@@ -1,12 +1,15 @@
 import { useTranslation } from "@ceiba/i18n";
 import { PageHeader, StatusPage } from "@ceiba/ui";
 import { Link } from "react-router";
-import { navigationFor } from "../../modules/registry";
+import { homeFor, navigationFor } from "../../modules/registry";
 import { useMe } from "../me/me-provider";
 
 export function HomePage() {
   const { t } = useTranslation("shell");
   const me = useMe();
+  const home = homeFor(me);
+  // Rendered in place, without redirecting: on a company without the module the same address shows the grid.
+  if (home) return home.element;
   const items = navigationFor(me);
   const { company, branch } = me.context;
 
