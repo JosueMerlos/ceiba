@@ -14,12 +14,13 @@ module Events
 
     def processed(now: Time.current) = delete_in_batches(ProcessedEvent) { ProcessedEvent.older_than(now - RETENTION) }
 
-    # The scope is built INSIDE the privileged block: the tenant filter is applied when the relation is built.
+    # Organization by organization, each batch in its own context and transaction. The scope is built INSIDE the context:
+    # the tenant filter is applied when the relation is built.
     def delete_in_batches(model)
       total = 0
-      CrossTenant.read do
+      Tenancy.each_operating_organization do |organization|
         loop do
-          deleted = model.where(id: yield.limit(BATCH_SIZE).select(:id)).delete_all
+          deleted = Tenancy.with_context(organization:) { model.where(id: yield.limit(BATCH_SIZE).select(:id)).delete_all }
           total += deleted
           break if deleted < BATCH_SIZE
         end

@@ -18,7 +18,7 @@ RSpec.describe "Purgas con seguridad por filas activa" do # rubocop:disable RSpe
   end
 
   before do
-    organizations.each { |org| expect(current_setting).to be_blank, "#{org.id} left a tenant behind" }
+    raise "quedó un tenant fijado en la conexión" if current_setting.present?
   end
 
   def current_setting = ApplicationRecord.connection.select_value("SELECT current_setting('#{Tenancy::SETTING}', true)")

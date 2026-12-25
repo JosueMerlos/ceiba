@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # Purge of expired keys: idempotency_keys stores responses, so it cannot grow forever or keep data beyond its usefulness
-# (24 h). In batches, across all organizations (Idempotency::CrossTenant).
+# (24 h). In batches, across all organizations.
 RSpec.describe "Purga de idempotency_keys" do
   let(:organization) { create(:organization) }
   let(:other) { create(:organization) }

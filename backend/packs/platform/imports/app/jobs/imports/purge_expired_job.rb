@@ -7,7 +7,7 @@ module Imports
     sidekiq_options queue: "low", tenant: false
 
     def perform
-      Purge.due.each do |organization_id, batch_id|
+      Purge.due do |organization_id, batch_id|
         Sidekiq::Client.push("class" => PurgeBatchJob, "queue" => "low", "organization_id" => organization_id, "args" => [ batch_id ])
       end
     end
