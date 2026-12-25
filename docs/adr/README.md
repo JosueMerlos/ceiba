@@ -56,3 +56,4 @@ Cada decisión relevante tiene su ADR ([plantilla](../templates/adr.md)). Un ADR
 | [0050](0050-back-office-como-app-aparte-en-su-propio-subdominio.md) | El back-office es una app aparte en `admin.<dominio>`, y el soporte entra al panel con un código de un solo uso | aceptada |
 | [0051](0051-claves-de-api-por-declaracion-expresa-y-sin-datos-de-clientes.md) | Claves de API: rutas por declaración expresa, respuestas sin datos de clientes y una sola consulta sin tenant | aceptada |
 | [0052](0052-lecturas-entre-organizaciones-con-funciones-security-definer.md) | Lecturas entre organizaciones con funciones `SECURITY DEFINER` y RLS sin `FORCE`, sin rol con bypass | aceptada |
+| [0053](0053-uso-diario-del-equipo-solo-en-conteos.md) | El uso diario del equipo: marca del día y, al cerrarlo, solo el número | aceptada |

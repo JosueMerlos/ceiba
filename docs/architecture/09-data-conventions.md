@@ -10,6 +10,7 @@
 
 - PK `uuid` con default `uuidv7()` (PostgreSQL 18), configurado como default de los generadores de Rails (`config.generators { |g| g.orm :active_record, primary_key_type: :uuid }`, en `config/application.rb`): `rails g model Foo` genera `create_table :foos, id: :uuid` y las referencias como `uuid`.
 - Rails pone `gen_random_uuid()` (UUIDv4) como default de `id: :uuid`; `Database::UuidPrimaryKey` (prepend en `PostgreSQL::TableDefinition#primary_key`) lo cambia a `uuidv7()` salvo que la migración pida otro `default:` explícito. Así la migración generada es correcta sin recordar nada y `db/structure.sql` muestra `id uuid DEFAULT uuidv7() NOT NULL`.
+- Excepción: `team_activity_marks` y `team_activity_days` usan `gen_random_uuid()`, porque un UUIDv7 guardaría la hora, justo el dato que no deben tener.
 - UUIDv7 es ordenado por tiempo: inserciones al final del índice (sin la fragmentación de v4), `ORDER BY id` ≈ orden de creación.
 - Los IDs no son secuenciales ni adivinables: no revelan volumen y no permiten enumerar.
 - Las FKs son `uuid`. Los nombres siguen la convención Rails (`company_id`).
@@ -136,6 +137,8 @@ hubiera dos.
 | Cliente que ejerce el derecho de supresión (Ley 787) | **Anonimización**: se borran o reemplazan los campos personales y se conservan los conteos y el historial anónimo |
 | Organización que se va (offboarding) | Exportación + periodo de retención + borrado físico por `organization_id` (P3) |
 | Auditoría | Append-only por trigger (UPDATE, DELETE y TRUNCATE rechazados); nunca se borra, y por eso una organización con auditoría no se puede eliminar sin un procedimiento privilegiado ([ADR-0022](../adr/0022-auditoria-append-only-e-idempotencia.md), [11](11-security.md#auditoría-append-only-m011)) |
+
+El **uso diario del equipo** es la excepción que se borra cada día: la marca por persona se elimina al cerrar el día y queda solo el número ([ADR-0053](../adr/0053-uso-diario-del-equipo-solo-en-conteos.md)).
 
 No se usa una gema de soft delete global (`paranoia` y similares): esconden filas en todas las consultas y generan bugs sutiles. El archivado es explícito por modelo.
 

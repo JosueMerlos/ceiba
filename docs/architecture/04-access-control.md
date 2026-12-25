@@ -164,6 +164,8 @@ Correcciones respecto a `plans/`: `org_admin` **sí** edita branding (la decisi�
 - **PII enmascarada:** teléfono y correo de los clientes salen enmascarados (`principal.masks_pii?`); revelarlos es un `POST` de `/api/v1/support/*` y queda auditado.
 - **Auditoría global `platform_audit_events`** (append-only): login y 2FA del staff, grants, cada lectura en soporte (`support.viewed`) y cada PII revelada (`support.pii_revealed`, sin el valor). Se escribe en su propia transacción, antes del contexto de solo lectura, y falla cerrado.
 
+**Métricas de los pilotos (M4.06b):** el operador ve, sin grant, conteos y porcentajes de cada organización activa, y cambia o quita las ausencias que el negocio declaró (queda en sus `audit_events`). No hay datos de clientes, nombres del equipo ni ingresos, por eso no exige entrar como soporte. El equipo activo se cuenta sin saber quién ([ADR-0053](../adr/0053-uso-diario-del-equipo-solo-en-conteos.md)).
+
 ### Soporte de solo lectura (`Access::Principal::StaffSupport`, M4.01a2)
 
 El operador que entra como soporte es un principal aparte: tiene todos los permisos `*.read` sobre **una** organización (la del
