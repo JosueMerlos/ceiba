@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 import { business, figures, metricsBackend, metricsList } from "../test/metrics-backend";
 import { problem } from "../test/platform-backend";
+import { ORG_ID, organizationDetail } from "../test/organizations-backend";
 import { renderApp } from "../test/render-app";
 
 const route = "/metricas";
@@ -122,6 +123,34 @@ describe("las métricas de todos los negocios", () => {
     expect(screen.getByRole("table").closest("[aria-busy]")?.getAttribute("aria-busy")).toBe(
       "true",
     );
+  });
+
+  test.each([
+    ["suspender", "active"],
+    ["reactivar", "suspended"],
+  ])("%s una organización vuelve a pedir las métricas", async (action, status) => {
+    const backend = metricsBackend({
+      detail: () => HttpResponse.json({ data: organizationDetail({ status }) }),
+    });
+    const listCalls = () =>
+      backend.calls.filter((call) => call.url.pathname.endsWith("/platform/metrics"));
+    const { user, app } = await renderApp({ route });
+    await row(/Clínica Sonrisas/);
+
+    await act(() => app.router.navigate(`/organizaciones/${ORG_ID}`));
+    if (action === "suspender") {
+      await user.click(await screen.findByRole("button", { name: "Suspender" }));
+      const dialog = await screen.findByRole("alertdialog");
+      await user.type(within(dialog).getByLabelText("Motivo"), "Fin del piloto");
+      await user.click(within(dialog).getByRole("button", { name: "Suspender organización" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    } else {
+      await user.click(await screen.findByRole("button", { name: "Reactivar" }));
+      await waitFor(() => expect(backend.calls.map((call) => call.method)).toContain("DELETE"));
+    }
+    await act(() => app.router.navigate(route));
+
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
   });
 
   test("sin semanas completas lo dice y lleva a las organizaciones", async () => {
