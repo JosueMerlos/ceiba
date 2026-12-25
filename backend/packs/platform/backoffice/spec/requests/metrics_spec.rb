@@ -134,6 +134,38 @@ RSpec.describe "Métricas de los pilotos en el back-office" do
     end
   end
 
+  describe "equipo activo por día" do
+    def use(world, day, people, month: 11)
+      people.each { |user| Access::TeamActivity.record(organization_id: world[:organization].id, user_id: user.id, now: local(day, 10, month:)) }
+    end
+
+    it "promedia los días con dato de cada negocio, sin mezclarlos y sin decir quién", :aggregate_failures do
+      first = business("Primera")
+      second = business("Segunda")
+      users = create_list(:user, 4)
+      # The day recording started (2 November) has no figure; the rest of that week counts, with 0 for a day without use.
+      use(first, 2, users.first(1))
+      use(first, 3, users.first(3))
+      use(first, 4, users.first(2))
+      use(second, 2, users.first(1))
+      use(second, 9, users)
+      Access::TeamActivity.close_days(now: local(16, 1, 20))
+
+      operator_get(list_path)
+
+      expect(row("Primera")["totals"]["team_per_day"]).to eq(0.4)
+      expect(row("Segunda")["totals"]["team_per_day"]).to eq(0.3)
+      expect(response.body).not_to include(users.first.id)
+
+      operator_get(detail_path(first[:organization]))
+
+      weeks = data["weeks"].to_h { [ it["from"], it["team_per_day"] ] }
+      expect(weeks["2026-11-02"]).to eq(0.8)
+      expect(weeks["2026-11-09"]).to eq(0.0)
+      expect(weeks["2026-10-26"]).to be_nil
+    end
+  end
+
   it "no lleva datos personales ni ingresos", :aggregate_failures do # rubocop:disable RSpec/ExampleLength -- one walk over every key of both responses
     world = business("Sin PII", baseline: 10)
     book(world, 2, status: "completed")
