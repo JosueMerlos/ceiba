@@ -32,6 +32,7 @@ module Database
         t.unique_constraint %i[organization_id id], name: unique_name
       end
       create_tenant_policy(table)
+      enable_tenant_rls(table)
     end
 
     # Enables Row Level Security. `force: true` applies it to the table owner too (useful in tests; in production

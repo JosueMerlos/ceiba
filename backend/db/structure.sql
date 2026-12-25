@@ -3785,6 +3785,174 @@ ALTER TABLE ONLY public.weekly_schedules
 
 
 --
+-- Name: api_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.api_keys ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: appointment_services; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.appointment_services ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: appointments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: audit_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: branch_module_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.branch_module_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: branch_service_overrides; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.branch_service_overrides ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: branches; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: companies; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: company_modules; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.company_modules ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: consents; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.consents ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: customers; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: deliveries; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.deliveries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: idempotency_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.idempotency_keys ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: import_batches; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.import_batches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: import_rows; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.import_rows ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: invitations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invitations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: memberships; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: notification_templates; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.notification_templates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: outbox_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.outbox_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: processed_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.processed_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: professional_branch_assignments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.professional_branch_assignments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: professional_services; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.professional_services ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: professionals; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.professionals ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: public_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.public_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reminder_dispatches; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reminder_dispatches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: resources; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.resources ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: service_resource_requirements; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.service_resource_requirements ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: services; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: api_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3995,12 +4163,25 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 
 
 --
+-- Name: time_offs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.time_offs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: weekly_schedules; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.weekly_schedules ENABLE ROW LEVEL SECURITY;
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224220000'),
 ('20261224210200'),
 ('20261224210100'),
 ('20261224210000'),

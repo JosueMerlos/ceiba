@@ -96,10 +96,12 @@ RSpec.describe "Tablas de auditoría" do
     let(:event_id) { SecureRandom.uuid }
 
     before do
-      connection.exec_insert(<<~SQL.squish, "seed", [ organization.id, event_id, SecureRandom.uuid ])
-        INSERT INTO audit_events (id, organization_id, actor_type, action, auditable_type, auditable_id, created_at)
-        VALUES ($2, $1, 'user', 'probe.created', 'Probe', $3, now())
-      SQL
+      with_tenant(organization) do
+        connection.exec_insert(<<~SQL.squish, "seed", [ organization.id, event_id, SecureRandom.uuid ])
+          INSERT INTO audit_events (id, organization_id, actor_type, action, auditable_type, auditable_id, created_at)
+          VALUES ($2, $1, 'user', 'probe.created', 'Probe', $3, now())
+        SQL
+      end
       connection.exec_insert("INSERT INTO auth_audit_events (id, action, created_at) VALUES ($1, 'auth.login_failed', now())", "seed", [ event_id ])
       connection.exec_insert("INSERT INTO platform_audit_events (id, action, created_at) VALUES ($1, 'staff.logout', now())", "seed", [ event_id ])
     end
@@ -128,7 +130,7 @@ RSpec.describe "Tablas de auditoría" do
       end
 
       it "#{table}: el INSERT sí funciona (solo se puede añadir)" do
-        expect(connection.select_value("SELECT count(*) FROM #{table}")).to be >= 1
+        expect(with_tenant(organization) { connection.select_value("SELECT count(*) FROM #{table}") }).to be >= 1
       end
     end
   end

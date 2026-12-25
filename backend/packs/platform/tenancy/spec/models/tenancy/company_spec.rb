@@ -44,10 +44,20 @@ RSpec.describe Tenancy::Company do
 
     it "la base rechaza una organización inexistente aunque se salte la validación" do
       # Raw SQL: insert! would apply the tenant scope and the model's callbacks (guard) would stop it first.
+      missing = SecureRandom.uuid
       sql = "INSERT INTO companies (organization_id, name, slug, business_type, currency, created_at, updated_at) " \
-            "VALUES ('#{SecureRandom.uuid}', 'x', 'sin-organizacion', 'salon', 'NIO', now(), now())"
+            "VALUES ('#{missing}', 'x', 'sin-organizacion', 'salon', 'NIO', now(), now())"
 
-      expect { savepoint { ApplicationRecord.connection.execute(sql) } }.to raise_error(ActiveRecord::InvalidForeignKey, /fk_companies_organization/)
+      connection = ApplicationRecord.connection
+      # The context helper needs a saved organization: the setting is written by hand so the row passes the policy and reaches the FK.
+      insert = lambda do
+        savepoint do
+          connection.execute("SELECT set_config('app.organization_id', #{connection.quote(missing)}, true)")
+          connection.execute(sql)
+        end
+      end
+
+      expect { insert.call }.to raise_error(ActiveRecord::InvalidForeignKey, /fk_companies_organization/)
     end
 
     it "la base impide borrar una organización con empresas (restrict)" do
@@ -100,19 +110,11 @@ RSpec.describe Tenancy::Company do
       expect(described_class::RESERVED_SLUGS).to all(match(/\A[a-z0-9-]+\z/)).and include("api", "admin", "app", "c", "www", "help")
     end
 
-    it "es único globalmente, también entre organizaciones" do
+    it "es único globalmente: entre organizaciones lo decide la base, porque la validación no ve las ajenas" do
       create_company(new_organization, slug: "mi-salon")
       company = build_company(slug: "mi-salon")
 
-      expect(company).not_to be_valid
-      expect(company.errors.details[:slug]).to include(a_hash_including(error: :taken))
-    end
-
-    it "la base impide el duplicado aunque se salte la validación (carrera)" do
-      create_company(new_organization, slug: "mi-salon")
-      company = build_company(slug: "mi-salon")
-
-      expect { savepoint { company.save!(validate: false) } }.to raise_error(ActiveRecord::RecordNotUnique, /uq_companies_slug/)
+      expect { savepoint { company.save! } }.to raise_error(ActiveRecord::RecordNotUnique, /uq_companies_slug/)
     end
 
     it "la base impide un slug reservado o mal formado aunque se salte la validación" do

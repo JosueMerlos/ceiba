@@ -7,6 +7,7 @@ RSpec.describe "enable_tenant_rls", :tenant_schema do
   it "activa RLS en la tabla y es reversible con disable_tenant_rls" do
     with_tenant_schema do |owner|
       create_branches(owner)
+      owner.disable_tenant_rls(:branches)
 
       owner.enable_tenant_rls(:branches)
       expect(rls_flags(owner, :branches)).to eq("enabled" => true, "forced" => false)
@@ -38,6 +39,7 @@ RSpec.describe "enable_tenant_rls", :tenant_schema do
   it "es reversible en una migración (change)" do
     with_tenant_schema do |owner|
       create_branches(owner)
+      owner.disable_tenant_rls(:branches)
       migration = Class.new(ActiveRecord::Migration[8.1]) { def change = enable_tenant_rls(:branches) }.new
 
       migration.exec_migration(owner, :up)

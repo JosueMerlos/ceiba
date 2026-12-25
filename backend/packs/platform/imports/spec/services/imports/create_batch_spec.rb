@@ -44,7 +44,7 @@ RSpec.describe Imports::CreateBatch do
     freeze_time do
       batch = call(csv([ "Ana;8800 0001;ana@ejemplo.com" ]))
 
-      raw = ApplicationRecord.connection.select_value("SELECT payload FROM import_rows WHERE import_batch_id = #{ApplicationRecord.connection.quote(batch.id)}")
+      raw = with_tenant(organization) { ApplicationRecord.connection.select_value("SELECT payload FROM import_rows WHERE import_batch_id = #{ApplicationRecord.connection.quote(batch.id)}") }
       expect(raw).not_to include("ana@ejemplo.com")
       expect(with_tenant(organization) { batch.rows.first.cells }).to eq("nombre" => "Ana", "telefono" => "8800 0001", "correo" => "ana@ejemplo.com")
       expect([ batch.status, batch.expires_at, batch.created_by_id, batch.branch_id ]).to eq([ "previewed", 24.hours.from_now, user_id, branch.id ])
@@ -97,7 +97,7 @@ RSpec.describe Imports::CreateBatch do
     it "cifra cada fila también más allá del primer bloque de 1000" do
       batch = call(csv(people(1000) + [ "Última;8800 9999;ultima@ejemplo.com" ]))
 
-      raw = ApplicationRecord.connection.select_values("SELECT payload FROM import_rows WHERE import_batch_id = #{ApplicationRecord.connection.quote(batch.id)}")
+      raw = with_tenant(organization) { ApplicationRecord.connection.select_values("SELECT payload FROM import_rows WHERE import_batch_id = #{ApplicationRecord.connection.quote(batch.id)}") }
       expect([ raw.size, raw.grep(/ultima@ejemplo|Persona/).size ]).to eq([ 1001, 0 ])
       expect(with_tenant(organization) { batch.rows.last.cells["correo"] }).to eq("ultima@ejemplo.com")
     end

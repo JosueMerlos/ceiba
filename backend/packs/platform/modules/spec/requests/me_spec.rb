@@ -340,7 +340,7 @@ RSpec.describe "GET /api/v1/me" do
     it "no escribe nada en la base (GET en transacción de solo lectura)" do
       sign_in(manager)
 
-      expect { me }.not_to(change { [ Modules::CompanyModule.unscoped.count, Audit::Event.unscoped.count ] })
+      expect { me }.not_to(change { with_tenant(organization) { [ Modules::CompanyModule.unscoped.count, Audit::Event.unscoped.count ] } })
     end
   end
 end

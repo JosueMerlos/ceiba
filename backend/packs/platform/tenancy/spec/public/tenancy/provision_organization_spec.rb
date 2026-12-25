@@ -161,7 +161,7 @@ RSpec.describe Tenancy::ProvisionOrganization do
     it "tampoco queda la empresa" do
       expect { provision(branch: { name: "Centro", time_zone: "Managua" }) }.to raise_error(Tenancy::ProvisioningFailed)
 
-      expect(Tenancy::Company.unscoped.where(slug: "el-guegu")).to be_empty
+      expect(Tenancy::SlugAvailability.call("el-guegu").available).to be(true)
     end
 
     it "el error de dominio indica la sección y el campo" do

@@ -120,7 +120,13 @@ RSpec.describe "Un solo dueño por organización" do
     OwnerConnection.with { |owner| owner.execute("ALTER TABLE memberships DISABLE TRIGGER enforce_single_org_owner") }
     with_tenant(organization) { users.first(2).each { insert_membership(it, owner_role) } }
 
-    expect { EnforceSingleOrgOwner.new.check_existing_owners! }.to raise_error(/#{organization.id}/)
+    # Migrations connect as the owner, which row level security does not limit.
+    OwnerConnection.with do |owner|
+      migration = EnforceSingleOrgOwner.new
+      allow(migration).to receive(:connection).and_return(owner)
+
+      expect { migration.check_existing_owners! }.to raise_error(/#{organization.id}/)
+    end
     expect(owner_count).to eq(2)
   ensure
     OwnerConnection.with { |owner| owner.execute("ALTER TABLE memberships ENABLE TRIGGER enforce_single_org_owner") }

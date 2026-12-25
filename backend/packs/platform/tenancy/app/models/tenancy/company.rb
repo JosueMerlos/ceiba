@@ -22,6 +22,8 @@ module Tenancy
     normalizes :slug, with: ->(slug) { slug.strip.downcase }
 
     validates :name, :business_type, presence: true
+    # Row level security limits the uniqueness check to the organization in context. A slug taken by another one is refused by
+    # uq_companies_slug, which FailureTranslator reports as slug_taken.
     validates :slug, presence: true, format: { with: SLUG_FORMAT }, exclusion: { in: RESERVED_SLUGS },
                      uniqueness: true
     validates :currency, inclusion: { in: CURRENCIES }

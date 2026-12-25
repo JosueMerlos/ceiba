@@ -10,16 +10,18 @@ RSpec.describe "Esquema de platform/modules" do
 
   def quoted(*values) = values.map { |value| connection.quote(value) }.join(", ")
 
+  def with_tenant_savepoint(org, &) = with_tenant(org) { savepoint(&) }
+
   # Inserts WITHOUT validations or callbacks: only the database's verdict counts.
   def insert_company_module(org: organization, company_id: company.id, module_key: "sample", settings: "{}")
-    savepoint do
+    with_tenant_savepoint(org) do
       connection.execute("INSERT INTO company_modules (organization_id, company_id, module_key, enabled_at, settings, created_at, updated_at) " \
                          "VALUES (#{quoted(org.id, company_id, module_key)}, now(), #{quoted(settings)}::jsonb, now(), now())")
     end
   end
 
   def insert_branch_setting(branch_id: branch.id, company_id: company.id, module_key: "sample", org: organization)
-    savepoint do
+    with_tenant_savepoint(org) do
       connection.execute("INSERT INTO branch_module_settings (organization_id, company_id, branch_id, module_key, settings, created_at, updated_at) " \
                          "VALUES (#{quoted(org.id, company_id, branch_id, module_key)}, '{}'::jsonb, now(), now())")
     end
@@ -72,7 +74,7 @@ RSpec.describe "Esquema de platform/modules" do
     it "branch_module_settings rechaza settings de más de 16 KB" do
       insert_company_module
       expect do
-        savepoint do
+        with_tenant_savepoint(organization) do
           connection.execute("INSERT INTO branch_module_settings (organization_id, company_id, branch_id, module_key, settings, created_at, updated_at) " \
                              "VALUES (#{quoted(organization.id, company.id, branch.id, 'sample')}, #{quoted(huge)}::jsonb, now(), now())")
         end
