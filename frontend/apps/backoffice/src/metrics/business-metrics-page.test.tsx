@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 import { business, figures, metricsBackend, metricsDetail } from "../test/metrics-backend";
@@ -143,6 +143,45 @@ describe("las métricas de un negocio", () => {
     ).toBeTruthy();
     // The menu entry and the way back.
     expect(screen.getAllByRole("link", { name: "Métricas" })).toHaveLength(2);
+  });
+});
+
+describe("lo que ya no está", () => {
+  test("una organización suspendida no conserva sus cifras al volver atrás", async () => {
+    let suspended = false;
+    metricsBackend({
+      businessMetrics: () =>
+        suspended
+          ? problem(404, "resource.not_found")
+          : HttpResponse.json({ data: metricsDetail() }),
+    });
+    const { user, app } = await renderApp({ route });
+    await heading();
+
+    await act(() => app.router.navigate(`/organizaciones/${ORG_ID}`));
+    await user.click(await screen.findByRole("button", { name: "Suspender" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.type(within(dialog).getByLabelText("Motivo"), "Fin del piloto");
+    suspended = true;
+    await user.click(within(dialog).getByRole("button", { name: "Suspender organización" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await act(() => app.router.navigate(route));
+
+    expect(
+      await screen.findByRole("heading", { name: "No encontramos esta organización" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cambiar" })).toBeNull();
+  });
+
+  test("sin citas creadas, la barra de origen queda vacía y no llena de un lado", async () => {
+    const nothing = figures({ created: 0, online: 0, online_percent: null });
+    metricsBackend(answer({ organization: business({ totals: nothing }) }));
+
+    await renderApp({ route });
+    await heading();
+
+    const origin = screen.getByRole("region", { name: "De dónde llegan las citas" });
+    expect(origin.querySelector("div[aria-hidden] > .flex-1")).toBeNull();
   });
 });
 
