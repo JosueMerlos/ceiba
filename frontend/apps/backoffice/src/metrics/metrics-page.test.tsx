@@ -104,7 +104,8 @@ describe("las métricas de todos los negocios", () => {
   });
 
   test("sin semanas completas lo dice y lleva a las organizaciones", async () => {
-    metricsBackend(answer([]));
+    const empty = { ...metricsList([]), period: { key: "4_weeks", from: null, to: null } };
+    metricsBackend({ metrics: () => HttpResponse.json({ data: empty }) });
 
     await renderApp({ route });
 
@@ -113,6 +114,12 @@ describe("las métricas de todos los negocios", () => {
       "/organizaciones",
     );
     expect(screen.queryByRole("table")).toBeNull();
+    // With no stretch to name, the introduction names none.
+    expect(
+      screen.getByText(
+        "Cómo les va a los negocios con Ceiba. Solo conteos: aquí no hay datos de clientes.",
+      ),
+    ).toBeTruthy();
   });
 
   test("cambiar el periodo lo pide y lo deja en la dirección", async () => {

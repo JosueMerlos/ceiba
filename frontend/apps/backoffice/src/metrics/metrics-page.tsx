@@ -32,16 +32,21 @@ export function MetricsPage() {
   const query = usePlatformMetricsQuery(period);
   const data = query.data?.data;
   const covered = data?.period;
-  const range =
-    covered && covered.key !== "since_signup" && covered.from && covered.to
-      ? t("range.between", { from: longDay(covered.from), to: longDay(covered.to) })
-      : t("range.sinceSignup");
+  // Without a business to show there is no stretch to name.
+  const intro =
+    covered?.key === "since_signup" || period === "since_signup"
+      ? t("intro", { range: t("range.sinceSignup") })
+      : covered?.from && covered.to
+        ? t("intro", {
+            range: t("range.between", { from: longDay(covered.from), to: longDay(covered.to) }),
+          })
+        : t("introWithoutRange");
 
   return (
     <div className="grid gap-5">
       <PageHeader
         title={t("title")}
-        description={t("intro", { range })}
+        description={intro}
         actions={<PeriodPicker value={period} onChange={setPeriod} />}
       />
       {!data ? (

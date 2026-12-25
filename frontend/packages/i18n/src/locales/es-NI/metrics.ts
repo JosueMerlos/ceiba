@@ -2,6 +2,8 @@ export const metrics = {
   title: "Métricas",
   intro:
     "Cómo les va a los negocios con Ceiba, {{range}}. Solo conteos: aquí no hay datos de clientes.",
+  introWithoutRange:
+    "Cómo les va a los negocios con Ceiba. Solo conteos: aquí no hay datos de clientes.",
   loading: "Contando…",
   errorTitle: "No pudimos cargar las métricas",
   period: {
