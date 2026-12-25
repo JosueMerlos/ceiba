@@ -181,6 +181,43 @@ RSpec.describe "API v1: organizaciones de plataforma" do
     end
   end
 
+  path "/api/v1/platform/metrics" do
+    get "Métricas de todos los negocios activos, sin datos personales" do
+      platform
+      parameter name: :period, in: :query, type: :string, required: false, enum: %w[4_weeks 8_weeks since_signup],
+                description: "Semanas completas; por defecto, 4. Límite: 30 por minuto y persona"
+
+      response "200", "por nombre; las que aún no tienen una semana completa no salen" do
+        schema data("PlatformMetrics")
+        let(:period) { "4_weeks" }
+        before { setup[:organization].update!(created_at: 3.months.ago) }
+        run_test!
+      end
+
+      problem("400", "periodo no válido") { let(:period) { "mes" } }
+    end
+  end
+
+  path "/api/v1/platform/organizations/{organization_id}/metrics" do
+    parameter name: :organization_id, in: :path, type: :string, format: :uuid
+
+    get "Métricas de un negocio, semana a semana" do
+      platform
+      parameter name: :period, in: :query, type: :string, required: false, enum: %w[4_weeks 8_weeks since_signup],
+                description: "Por defecto, 8 semanas"
+
+      response "200", "la fila del negocio y sus semanas, de la más antigua a la más nueva" do
+        schema data("PlatformOrganizationMetrics")
+        let(:period) { "since_signup" }
+        before { setup[:organization].update!(created_at: 3.months.ago) }
+        run_test!
+      end
+
+      problem("400", "periodo no válido") { let(:period) { "mes" } }
+      problem("404", "no existe o está suspendida") { let(:organization_id) { SecureRandom.uuid_v7 } }
+    end
+  end
+
   path "/api/v1/platform/organizations/{organization_id}/no_show_baseline" do
     parameter name: :organization_id, in: :path, type: :string, format: :uuid
 

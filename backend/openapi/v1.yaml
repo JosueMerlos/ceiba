@@ -2082,6 +2082,51 @@ components:
       - csrf_token
       - expires_at
       type: object
+    PlatformBusinessMetrics:
+      additionalProperties: false
+      properties:
+        baseline_no_show_percent:
+          nullable: true
+          type: integer
+        comparison:
+          additionalProperties: false
+          properties:
+            points:
+              nullable: true
+              type: integer
+            result:
+              enum:
+              - few
+              - no_baseline
+              - lower
+              - higher
+              - same
+              type: string
+          required:
+          - result
+          - points
+          type: object
+        created_at:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+        totals:
+          "$ref": "#/components/schemas/PlatformMetricsFigures"
+        weeks_count:
+          type: integer
+      required:
+      - id
+      - name
+      - created_at
+      - weeks_count
+      - baseline_no_show_percent
+      - totals
+      - comparison
+      type: object
     PlatformEnrollment:
       additionalProperties: false
       description: Datos para activar el segundo factor. No se vuelven a mostrar
@@ -2100,6 +2145,169 @@ components:
       - qr_svg
       - secret_key
       - backup_codes
+      type: object
+    PlatformMetrics:
+      additionalProperties: false
+      properties:
+        organizations:
+          items:
+            "$ref": "#/components/schemas/PlatformBusinessMetrics"
+          type: array
+        overall:
+          additionalProperties: false
+          properties:
+            comparable:
+              type: integer
+            confirmed:
+              type: integer
+            confirmed_percent:
+              nullable: true
+              type: integer
+            created:
+              type: integer
+            improved:
+              type: integer
+            online:
+              type: integer
+            online_percent:
+              nullable: true
+              type: integer
+            reminded:
+              type: integer
+          required:
+          - improved
+          - comparable
+          - online
+          - created
+          - online_percent
+          - reminded
+          - confirmed
+          - confirmed_percent
+          type: object
+        period:
+          "$ref": "#/components/schemas/PlatformMetricsPeriod"
+      required:
+      - period
+      - overall
+      - organizations
+      type: object
+    PlatformMetricsFigures:
+      additionalProperties: false
+      properties:
+        confirmed:
+          type: integer
+        confirmed_percent:
+          nullable: true
+          type: integer
+        created:
+          description: Reservas originales por su fecha de creación
+          type: integer
+        created_per_day:
+          nullable: true
+          type: number
+        finished:
+          description: Citas atendidas o con ausencia
+          type: integer
+        no_show_percent:
+          nullable: true
+          type: integer
+        no_shows:
+          type: integer
+        online:
+          type: integer
+        online_percent:
+          nullable: true
+          type: integer
+        reminded:
+          description: Citas con al menos un recordatorio enviado
+          type: integer
+        team_per_day:
+          description: 'Personas del equipo que usaron el panel, en promedio; null: sin dato'
+          nullable: true
+          type: number
+      required:
+      - finished
+      - no_shows
+      - no_show_percent
+      - created
+      - created_per_day
+      - online
+      - online_percent
+      - reminded
+      - confirmed
+      - confirmed_percent
+      - team_per_day
+      type: object
+    PlatformMetricsPeriod:
+      additionalProperties: false
+      description: Tramo cubierto, en fechas de calendario; sin negocios que mostrar, `from` y `to` son null
+      properties:
+        from:
+          format: date
+          nullable: true
+          type: string
+        key:
+          enum:
+          - 4_weeks
+          - 8_weeks
+          - since_signup
+          type: string
+        to:
+          format: date
+          nullable: true
+          type: string
+      required:
+      - key
+      - from
+      - to
+      type: object
+    PlatformMetricsWeek:
+      additionalProperties: false
+      properties:
+        confirmed:
+          type: integer
+        confirmed_percent:
+          nullable: true
+          type: integer
+        created:
+          type: integer
+        created_per_day:
+          nullable: true
+          type: number
+        finished:
+          type: integer
+        from:
+          description: Lunes de la semana
+          format: date
+          type: string
+        no_show_percent:
+          nullable: true
+          type: integer
+        no_shows:
+          type: integer
+        online:
+          type: integer
+        online_percent:
+          nullable: true
+          type: integer
+        reminded:
+          type: integer
+        team_per_day:
+          nullable: true
+          type: number
+      required:
+      - from
+      - finished
+      - no_shows
+      - no_show_percent
+      - created
+      - created_per_day
+      - online
+      - online_percent
+      - reminded
+      - confirmed
+      - confirmed_percent
+      - team_per_day
       type: object
     PlatformOrganization:
       additionalProperties: false
@@ -2188,6 +2396,22 @@ components:
       - status
       - modules
       - branches
+      type: object
+    PlatformOrganizationMetrics:
+      additionalProperties: false
+      properties:
+        organization:
+          "$ref": "#/components/schemas/PlatformBusinessMetrics"
+        period:
+          "$ref": "#/components/schemas/PlatformMetricsPeriod"
+        weeks:
+          items:
+            "$ref": "#/components/schemas/PlatformMetricsWeek"
+          type: array
+      required:
+      - period
+      - organization
+      - weeks
       type: object
     PlatformOrganizationModule:
       additionalProperties: false
@@ -11275,6 +11499,43 @@ paths:
       summary: Sesión de operador actual
       tags:
       - Plataforma
+  "/api/v1/platform/metrics":
+    get:
+      parameters:
+      - description: "Semanas completas; por defecto, 4. Límite: 30 por minuto y persona:\n * `4_weeks` \n * `8_weeks` \n * `since_signup` \n "
+        enum:
+        - 4_weeks
+        - 8_weeks
+        - since_signup
+        in: query
+        name: period
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/PlatformMetrics"
+                required:
+                - data
+                type: object
+          description: por nombre; las que aún no tienen una semana completa no salen
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: periodo no válido
+      security:
+      - platformCookieAuth: []
+      summary: Métricas de todos los negocios activos, sin datos personales
+      tags:
+      - Plataforma
   "/api/v1/platform/organizations":
     get:
       parameters:
@@ -11557,6 +11818,56 @@ paths:
       summary: Activa o desactiva un módulo de una empresa
       tags:
       - Plataforma
+  "/api/v1/platform/organizations/{organization_id}/metrics":
+    get:
+      parameters:
+      - description: "Por defecto, 8 semanas:\n * `4_weeks` \n * `8_weeks` \n * `since_signup` \n "
+        enum:
+        - 4_weeks
+        - 8_weeks
+        - since_signup
+        in: query
+        name: period
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/PlatformOrganizationMetrics"
+                required:
+                - data
+                type: object
+          description: la fila del negocio y sus semanas, de la más antigua a la más nueva
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: periodo no válido
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: no existe o está suspendida
+      security:
+      - platformCookieAuth: []
+      summary: Métricas de un negocio, semana a semana
+      tags:
+      - Plataforma
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
   "/api/v1/platform/organizations/{organization_id}/no_show_baseline":
     delete:
       parameters:

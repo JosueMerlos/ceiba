@@ -106,7 +106,7 @@ RSpec.describe Appointments::WeeklyMetrics do
       other = business
       remind(other, book(other, at: local(3)), at: local(2))
       40.times do |index|
-        appointment = book(world, at: local(3 + (index / 20), 8, index % 20 * 6))
+        appointment = book(world, at: local(3 + (index / 20), 8 + (index % 20 / 2), index % 2 * 30))
         remind(world, appointment, at: local(2))
         thank(world, appointment) if index < 30
       end

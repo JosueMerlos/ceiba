@@ -65,6 +65,9 @@ Modules.define :appointments do
   # Branches that exist when the module is enabled get the default opening hours.
   on_enable "Appointments::Lifecycle::OnEnable"
 
+  # Weekly counts for the platform's pilot report.
+  weekly_metrics "Appointments::WeeklyMetrics"
+
   settings_schema "config/settings.schema.json"
   settings_levels %i[company branch]
 

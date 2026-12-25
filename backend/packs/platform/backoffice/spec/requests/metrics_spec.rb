@@ -134,7 +134,7 @@ RSpec.describe "Métricas de los pilotos en el back-office" do
     end
   end
 
-  it "no lleva datos personales ni ingresos", :aggregate_failures do
+  it "no lleva datos personales ni ingresos", :aggregate_failures do # rubocop:disable RSpec/ExampleLength -- one walk over every key of both responses
     world = business("Sin PII", baseline: 10)
     book(world, 2, status: "completed")
     counts = %w[confirmed confirmed_percent created created_per_day finished no_show_percent no_shows online online_percent reminded team_per_day]
@@ -172,10 +172,32 @@ RSpec.describe "Métricas de los pilotos en el back-office" do
     expect(response).to have_http_status(:bad_request)
   end
 
-  it "limita las consultas como los demás reportes" do
-    31.times { operator_get(list_path) }
+  describe "límite de reportes" do
+    around do |example|
+      Rack::Attack.enabled = true
+      Rack::Attack.reset!
+      example.run
+    ensure
+      Rack::Attack.reset!
+      Rack::Attack.enabled = false
+    end
 
-    expect(response).to have_http_status(:too_many_requests)
+    it "comparte los 30 por minuto entre la lista y el detalle" do
+      world = business("Con límite")
+      Rack::Attack.cache.store.increment("rate-limit:reports:#{staff.id}", RateLimiting.limit(:reports) - 1, expires_in: 1.minute)
+      operator_get(list_path)
+      expect(response).to have_http_status(:ok)
+
+      operator_get(detail_path(world[:organization]))
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+  end
+
+  it "rechaza el periodo repetido" do
+    operator_get("#{list_path}?period=4_weeks&period=8_weeks")
+
+    expect(response).to have_http_status(:bad_request)
   end
 
   it "sin sesión o desde el host del panel responde el 404 uniforme", :aggregate_failures do

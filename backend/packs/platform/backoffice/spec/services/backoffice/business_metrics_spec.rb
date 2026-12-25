@@ -1,8 +1,8 @@
 require "rails_helper"
 
-RSpec.describe "Reglas de las métricas de los pilotos" do
-  describe Backoffice::BusinessMetrics::Comparison do
-    def compare(finished:, no_shows:, baseline:) = described_class.call(finished:, no_shows:, baseline:).to_h
+RSpec.describe Backoffice::BusinessMetrics do
+  describe "comparación con el dato inicial" do
+    def compare(finished:, no_shows:, baseline:) = described_class::Comparison.call(finished:, no_shows:, baseline:).to_h
 
     it "compara puntos enteros con el dato inicial", :aggregate_failures do
       expect(compare(finished: 100, no_shows: 9, baseline: 18)).to eq(result: "lower", points: 9)
@@ -18,12 +18,12 @@ RSpec.describe "Reglas de las métricas de los pilotos" do
     end
   end
 
-  describe Backoffice::BusinessMetrics::CompleteWeeks do
+  describe "semanas completas" do
     let(:zone) { "America/Managua" }
     # Wednesday 18 November 2026 at noon there.
     let(:now) { ActiveSupport::TimeZone[zone].local(2026, 11, 18, 12) }
 
-    def weeks(created_at) = described_class.call(created_at:, time_zone: zone, now:)
+    def weeks(created_at) = described_class::CompleteWeeks.call(created_at:, time_zone: zone, now:)
 
     def local(day, hour = 0, minute = 0) = ActiveSupport::TimeZone[zone].local(2026, 11, day, hour, minute)
 

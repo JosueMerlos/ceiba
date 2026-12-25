@@ -209,7 +209,7 @@ module Modules
     end
 
     def check_hooks
-      { on_enable: declared.on_enable, on_disable: declared.on_disable }.each do |hook, constant_name|
+      { on_enable: declared.on_enable, on_disable: declared.on_disable, weekly_metrics: declared.weekly_metrics }.each do |hook, constant_name|
         next if constant_name.nil? || CONSTANT_FORMAT.match?(constant_name.to_s)
 
         problem("#{hook} debe ser el nombre de una constante (#{constant_name.to_s.inspect})")

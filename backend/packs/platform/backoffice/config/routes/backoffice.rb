@@ -9,6 +9,8 @@ scope path: "auth" do
   post "mfa/enrollment/confirmation", to: "backoffice/mfa_enrollments#confirm"
 end
 
+get "metrics", to: "backoffice/metrics#index"
+get "organizations/:organization_id/metrics", to: "backoffice/metrics#show"
 get "slug_availability", to: "backoffice/slug_availabilities#show"
 get "organizations", to: "backoffice/organizations#index"
 post "organizations", to: "backoffice/organizations#create"

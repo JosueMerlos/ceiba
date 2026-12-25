@@ -12,7 +12,7 @@ module Appointments
     module_function
 
     def call(company:, branches:, unit:, date: nil, now: Time.current)
-      zone = time_zone(company)
+      zone = Tenancy::BusinessTimeZone.for_company(company.id)
       today = now.in_time_zone(zone).to_date
       period = Period.new(unit:, date: date || today, zone:, now:)
       raise PeriodOutOfRange unless period.from <= today && period.from.year >= FIRST_YEAR
@@ -30,11 +30,6 @@ module Appointments
                  top_professionals: Rankings.professionals(completed:, company:),
                  branch_ranking: (Rankings.branches(completed:, branches:) if branches.many?),
                  today: (Today.call(company:, branch: only, now:) if only))
-    end
-
-    # A company has no time zone of its own: its oldest branch gives it, whatever the scope, so branches add up to the total.
-    def time_zone(company)
-      Tenancy::Directory.branches.where(company_id: company.id).order(:created_at, :id).pick(:time_zone) || "UTC"
     end
 
     def comparison(company, branch_ids, period)

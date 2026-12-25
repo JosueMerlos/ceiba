@@ -5,6 +5,8 @@ module Appointments
   module ConfirmAttendance
     REPLY = "confirm_attendance".freeze
     THANKS_TEMPLATE = "appointment_attendance_confirmed".freeze
+    # Its delivery is the durable trace that the customer confirmed. Same placeholder in Ruby and in PostgreSQL's format().
+    THANKS_KEY = "appointment:%s:attendance_thanks".freeze
 
     module_function
 
@@ -17,7 +19,7 @@ module Appointments
 
       confirm(appointment)
       Notifications.deliver(template: THANKS_TEMPLATE, company: Tenancy::Directory.company!(appointment.company_id), customer: appointment.customer_id,
-                            purpose: ScheduleReminders::PURPOSE, idempotency_key: "appointment:#{appointment.id}:attendance_thanks",
+                            purpose: ScheduleReminders::PURPOSE, idempotency_key: format(THANKS_KEY, appointment.id),
                             data: MessageData.call(appointment:, kind: :reminder))
     end
 

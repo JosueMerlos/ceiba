@@ -11,7 +11,7 @@ RSpec.describe "API pública de tenancy" do
     expect(public_files).to contain_exactly(
       "tenancy.rb", "tenancy/context.rb", "tenancy/provision_organization.rb", "tenancy/add_company.rb", "tenancy/add_branch.rb", "tenancy/update_branch.rb",
       "tenancy/change_organization_status.rb", "tenancy/lock_organization.rb", "tenancy/slug_availability.rb", "tenancy/operator_directory.rb", "tenancy/suspension_invalid.rb",
-      "tenancy/change_no_show_baseline.rb", "tenancy/no_show_baseline_invalid.rb",
+      "tenancy/change_no_show_baseline.rb", "tenancy/no_show_baseline_invalid.rb", "tenancy/business_time_zone.rb",
       "tenancy/error.rb", "tenancy/inconsistent_context.rb", "tenancy/provisioning_failed.rb",
       "tenancy/tenant_write_guard.rb", "tenancy/tenant_mismatch.rb", "tenancy/tenant_is_immutable.rb",
       "tenancy/directory.rb", "tenancy/public_directory.rb", "tenancy/branding_file.rb", "tenancy/branding_assets.rb", "tenancy/branding_serializer.rb", "tenancy/message_branding.rb", "tenancy/organization_serializer.rb", "tenancy/organization_summary_serializer.rb", "tenancy/company_serializer.rb", "tenancy/branch_serializer.rb"
