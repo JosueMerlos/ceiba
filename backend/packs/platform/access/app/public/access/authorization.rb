@@ -92,13 +92,29 @@ module Access
       # Only principals with permissions are resolved inside the organization of the route.
       return yield unless principal.is_a?(MembershipChecks) && organization_id.present?
 
-      RouteContextResolver.call(
+      result = RouteContextResolver.call(
         principal:, organization_id:,
         company_id: route[route_context_params.fetch(:company)].presence,
         branch_id: route[route_context_params.fetch(:branch)].presence,
         read_only: request.get? || request.head?,
         &
       )
+      record_team_activity(principal, organization_id)
+      result
+    end
+
+    # Only a person of the business counts (not an API key nor an operator in support mode), only after a request that
+    # worked, and outside its transaction: the GET ones are read-only.
+    def record_team_activity(principal, organization_id)
+      return unless principal.instance_of?(Principal::User)
+
+      keeping_log_context { TeamActivity.record(organization_id:, user_id: principal.id) }
+    end
+
+    # The request's log line names the company and branch of its own context, not the one the mark opens afterwards.
+    def keeping_log_context(&)
+      log = Observability::LogContext
+      log.set(organization_id: log.organization_id, company_id: log.company_id, branch_id: log.branch_id, &)
     end
   end
 end

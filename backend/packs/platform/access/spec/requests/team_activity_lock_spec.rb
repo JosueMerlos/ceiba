@@ -15,7 +15,7 @@ RSpec.describe "Uso diario con la organización bloqueada", type: :request do
     Identity::User.where(id: user.id).delete_all
   end
 
-  it "responde sin esperar y sin marca", :aggregate_failures do
+  it "responde sin esperar y sin marca", :aggregate_failures do # rubocop:disable RSpec/ExampleLength -- a second connection holds the lock
     sign_in(user, password: AuthenticationHelpers::DEFAULT_PASSWORD)
     locked = Queue.new
     release = Queue.new

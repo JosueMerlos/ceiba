@@ -139,7 +139,7 @@ RSpec.describe "Métricas de los pilotos en el back-office" do
       people.each { |user| Access::TeamActivity.record(organization_id: world[:organization].id, user_id: user.id, now: local(day, 10, month:)) }
     end
 
-    it "promedia los días con dato de cada negocio, sin mezclarlos y sin decir quién", :aggregate_failures do
+    it "promedia los días con dato de cada negocio, sin mezclarlos y sin decir quién", :aggregate_failures do # rubocop:disable RSpec/ExampleLength -- two businesses, list and detail
       first = business("Primera")
       second = business("Segunda")
       users = create_list(:user, 4)

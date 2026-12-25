@@ -32,7 +32,7 @@ RSpec.describe "Uso diario del equipo", type: :request do
 
   it "no cuenta en una organización suspendida", :aggregate_failures do
     sign_in(user)
-    organization.update!(status: "suspended", suspended_at: Time.current, suspension_reason: "Impago")
+    Tenancy::ChangeOrganizationStatus.suspend(organization_id: organization.id, reason: "Impago")
 
     get path
 
@@ -62,7 +62,7 @@ RSpec.describe "Uso diario del equipo", type: :request do
     booking = build_bookable_world
     key = issue_api_key(booking.world.organization)
 
-    get "/api/v1/organizations/#{booking.world.organization.id}/companies/#{booking.world.company_a.id}/services", headers: key.headers
+    get "/api/v1/organizations/#{booking.world.organization.id}/companies/#{booking.world.company_a.id}/appointments/services", headers: key.headers
 
     expect(response).to have_http_status(:ok)
     expect(marked(booking.world.organization)).to eq([])
@@ -70,7 +70,7 @@ RSpec.describe "Uso diario del equipo", type: :request do
 
   it "el modo soporte no cuenta", :aggregate_failures do
     target = new_support_organization
-    operator = create(:staff)
+    operator = create(:platform_staff, :enrolled)
     staff_browser = open_session
     csrf = sign_in_staff(operator, browser: staff_browser)
     support = enter_support(staff_browser, csrf, target[:organization].id)

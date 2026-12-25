@@ -1239,6 +1239,31 @@ CREATE TABLE public.sign_in_lockouts (
 
 
 --
+-- Name: team_activity_days; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.team_activity_days (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    day date NOT NULL,
+    people_count integer,
+    CONSTRAINT chk_team_activity_days_people_count CHECK ((people_count >= 0))
+);
+
+
+--
+-- Name: team_activity_marks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.team_activity_marks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    organization_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    day date NOT NULL
+);
+
+
+--
 -- Name: time_offs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1801,6 +1826,22 @@ ALTER TABLE ONLY public.sign_in_lockouts
 
 
 --
+-- Name: team_activity_days team_activity_days_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_activity_days
+    ADD CONSTRAINT team_activity_days_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: team_activity_marks team_activity_marks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_activity_marks
+    ADD CONSTRAINT team_activity_marks_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: time_offs time_offs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2054,6 +2095,22 @@ ALTER TABLE ONLY public.service_resource_requirements
 
 ALTER TABLE ONLY public.services
     ADD CONSTRAINT uq_services_organization_id_id UNIQUE (organization_id, id);
+
+
+--
+-- Name: team_activity_days uq_team_activity_days_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_activity_days
+    ADD CONSTRAINT uq_team_activity_days_organization_id_id UNIQUE (organization_id, id);
+
+
+--
+-- Name: team_activity_marks uq_team_activity_marks_organization_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_activity_marks
+    ADD CONSTRAINT uq_team_activity_marks_organization_id_id UNIQUE (organization_id, id);
 
 
 --
@@ -2898,6 +2955,20 @@ CREATE UNIQUE INDEX uq_srr_service_kind ON public.service_resource_requirements 
 
 
 --
+-- Name: uq_team_activity_days_day; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_team_activity_days_day ON public.team_activity_days USING btree (organization_id, day);
+
+
+--
+-- Name: uq_team_activity_marks_user_day; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_team_activity_marks_user_day ON public.team_activity_marks USING btree (organization_id, user_id, day);
+
+
+--
 -- Name: uq_whatsapp_inbound_events_event_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2944,6 +3015,20 @@ CREATE CONSTRAINT TRIGGER enforce_single_org_owner AFTER INSERT OR UPDATE OF rol
 --
 
 CREATE TRIGGER platform_audit_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.platform_audit_events FOR EACH STATEMENT EXECUTE FUNCTION public.reject_audit_mutation();
+
+
+--
+-- Name: team_activity_days team_activity_days_reject_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER team_activity_days_reject_update BEFORE UPDATE ON public.team_activity_days FOR EACH STATEMENT EXECUTE FUNCTION public.reject_row_update();
+
+
+--
+-- Name: team_activity_marks team_activity_marks_reject_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER team_activity_marks_reject_update BEFORE UPDATE ON public.team_activity_marks FOR EACH STATEMENT EXECUTE FUNCTION public.reject_row_update();
 
 
 --
@@ -3691,6 +3776,30 @@ ALTER TABLE ONLY public.service_resource_requirements
 
 
 --
+-- Name: team_activity_days fk_team_activity_days_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_activity_days
+    ADD CONSTRAINT fk_team_activity_days_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: team_activity_marks fk_team_activity_marks_organization; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_activity_marks
+    ADD CONSTRAINT fk_team_activity_marks_organization FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: team_activity_marks fk_team_activity_marks_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_activity_marks
+    ADD CONSTRAINT fk_team_activity_marks_user FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: time_offs fk_time_offs_company; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3955,6 +4064,18 @@ ALTER TABLE public.service_resource_requirements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: team_activity_days; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.team_activity_days ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: team_activity_marks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.team_activity_marks ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: api_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -4151,6 +4272,20 @@ CREATE POLICY tenant_isolation ON public.services USING ((organization_id = (NUL
 
 
 --
+-- Name: team_activity_days tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.team_activity_days USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: team_activity_marks tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.team_activity_marks USING ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid)) WITH CHECK ((organization_id = (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: time_offs tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -4183,6 +4318,7 @@ ALTER TABLE public.weekly_schedules ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261225100000'),
 ('20261225090100'),
 ('20261225090000'),
 ('20261224220000'),

@@ -134,7 +134,7 @@ RSpec.describe Access::TeamActivity do
     end
 
     it "cierra también una organización suspendida" do
-      organization.update!(status: "suspended", suspended_at: local(18, 12), suspension_reason: "Impago")
+      Tenancy::ChangeOrganizationStatus.suspend(organization_id: organization.id, reason: "Impago")
 
       close(at: local(19, 1, 20))
 

@@ -16,4 +16,16 @@ FactoryBot.define do
     user_id { create(:user).id }
     role { Access::Role.find_by!(key: role_key) }
   end
+
+  factory :team_activity_mark, class: "Access::TeamActivityMark" do
+    organization { ActsAsTenant.current_tenant }
+    user_id { create(:user).id }
+    day { Date.current }
+  end
+
+  factory :team_activity_day, class: "Access::TeamActivityDay" do
+    organization { ActsAsTenant.current_tenant }
+    sequence(:day) { |n| Date.current - n }
+    people_count { 1 }
+  end
 end

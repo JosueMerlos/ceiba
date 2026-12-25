@@ -79,6 +79,7 @@ RSpec.describe "Equipo y sus accesos" do
         ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get "#{base}/members", headers: }
         queries
       end
+      count.call # the first request of the day also records that the person used the panel
       few = count.call
       10.times { user_with_role("receptionist", world, branch: world.branch_a1) }
 

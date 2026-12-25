@@ -30,8 +30,14 @@ module Backoffice
         zone = Tenancy::BusinessTimeZone.for_organization
         mondays = CompleteWeeks.call(created_at: organization.created_at, time_zone: zone, now:)
         mondays = mondays.last(PERIODS.fetch(period)) if PERIODS.fetch(period)
-        Report.new(organization:, mondays:, counts: weekly_counts(mondays, zone))
+        Report.new(organization:, mondays:, counts: weekly_counts(mondays, zone), team: team_counts(mondays))
       end
+    end
+
+    def team_counts(mondays)
+      return {} if mondays.empty?
+
+      Access::TeamActivity.daily_counts(from: mondays.first, to: mondays.last + 6)
     end
 
     # { monday => [WeeklyCounts] } of every company and every module that reports, enabled today or not: history stays.
@@ -50,6 +56,6 @@ module Backoffice
 
       { key:, from: mondays.min.iso8601, to: (mondays.max + 6).iso8601 }
     end
-    private_class_method :active_organizations, :report_for, :weekly_counts, :period_of
+    private_class_method :active_organizations, :report_for, :team_counts, :weekly_counts, :period_of
   end
 end
