@@ -153,12 +153,25 @@ RSpec.describe Access::TeamActivity do
       expect(closed.to_h.fetch(day(18))).to eq(3)
     end
 
-    it "sin ninguna marca no guarda ningún día" do
-      empty = create(:organization)
+    it "un negocio que nadie ha usado cuenta cero desde su primer cierre, no sin dato", :aggregate_failures do
+      unused = create(:organization)
+      create_in(unused, :branch, company: create_in(unused, :company), time_zone: zone)
 
       close(at: local(19, 1, 20))
+      close(at: local(22, 1, 20))
 
-      expect(closed(empty)).to eq([])
+      expect(closed(unused)).to eq([ [ day(18), nil ], [ day(19), 0 ], [ day(20), 0 ], [ day(21), 0 ] ])
+    end
+
+    it "con solo marcas de hoy, el primer cierre empieza en ayer y no pierde lo de hoy", :aggregate_failures do
+      late = create(:organization)
+      create_in(late, :branch, company: create_in(late, :company), time_zone: zone)
+      record(users[0], at: local(19, 10), organization: late)
+
+      close(at: local(19, 23))
+      close(at: local(20, 1, 20))
+
+      expect(closed(late)).to eq([ [ day(18), nil ], [ day(19), 1 ] ])
     end
   end
 
