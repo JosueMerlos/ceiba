@@ -253,3 +253,27 @@ describe("el dueño invitado", () => {
     expect(await within(dialog).findByRole("alert")).toBeTruthy();
   });
 });
+
+describe("el acceso a las métricas de una organización", () => {
+  test("una activa lleva a sus métricas", async () => {
+    organizationsBackend();
+
+    await renderApp({ route });
+    await heading();
+
+    expect(screen.getByRole("link", { name: "Ver métricas" }).getAttribute("href")).toBe(
+      `/metricas/${ORG_ID}`,
+    );
+  });
+
+  test("una suspendida no las ofrece", async () => {
+    organizationsBackend({
+      detail: () => HttpResponse.json({ data: organizationDetail({ status: "suspended" }) }),
+    });
+
+    await renderApp({ route });
+    await heading();
+
+    expect(screen.queryByRole("link", { name: "Ver métricas" })).toBeNull();
+  });
+});
