@@ -91,12 +91,11 @@ RSpec.describe "Un solo dueño por organización" do
   end
 
   it "sigue contando con la seguridad por filas activa" do
-    OwnerConnection.with { |owner| owner.enable_tenant_rls(:memberships) }
-    with_tenant(organization) { insert_membership(users[0], owner_role) }
+    with_row_security(:memberships) do
+      with_tenant(organization) { insert_membership(users[0], owner_role) }
 
-    expect { with_tenant(organization) { insert_membership(users[1], owner_role) } }.to raise_error(ActiveRecord::RecordNotUnique)
-  ensure
-    OwnerConnection.with { |owner| owner.disable_tenant_rls(:memberships) }
+      expect { with_tenant(organization) { insert_membership(users[1], owner_role) } }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
   end
 
   it "un rol que no es el de dueño no espera el bloqueo de la organización" do
