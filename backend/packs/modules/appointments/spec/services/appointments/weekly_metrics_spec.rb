@@ -142,6 +142,54 @@ RSpec.describe Appointments::WeeklyMetrics do
       expect(weeks(world).map(&:reminded)).to eq([ 1, 0 ])
     end
 
+    describe "de una cita movida" do
+      # The appointment the business moved: the old row stays as `rescheduled` and the new one points to it.
+      def move(world, appointment, to:)
+        appointment.update_columns(status: "rescheduled")
+        book(world, at: to, status: "completed", rescheduled_from_id: appointment.id)
+      end
+
+      it "recordada, movida, recordada otra vez y confirmada cuenta 1 enviado y 1 confirmado" do
+        world = business
+        original = book(world, at: local(4))
+        remind(world, original, at: local(3))
+        moved = with_tenant(world[:organization]) { move(world, original, to: local(6)) }
+        remind(world, moved, at: local(5))
+        thank(world, moved)
+
+        expect([ total(world, :reminded), total(world, :confirmed) ]).to eq([ 1, 1 ])
+      end
+
+      it "con el cambio en otra semana cuenta en la del primer recordatorio, confirmada en cualquier eslabón", :aggregate_failures do
+        world = business
+        other = business
+        remind(other, book(other, at: local(3)), at: local(2))
+        original = book(world, at: local(5))
+        remind(world, original, at: local(4))
+        first_move = with_tenant(world[:organization]) { move(world, original, to: local(11)) }
+        remind(world, first_move, at: local(10))
+        thank(world, first_move)
+        second_move = with_tenant(world[:organization]) { move(world, first_move, to: local(13)) }
+        remind(world, second_move, at: local(12))
+
+        expect(weeks(world).map { [ it.reminded, it.confirmed ] }).to eq([ [ 1, 1 ], [ 0, 0 ] ])
+        # The confirmation counts even when it came after the stretch asked.
+        expect(weeks(world, last: from + 6).map { [ it.reminded, it.confirmed ] }).to eq([ [ 1, 1 ] ])
+      end
+
+      it "no cuenta en el tramo una cadena recordada por primera vez antes de él" do
+        world = business
+        original = book(world, at: local(6))
+        remind(world, original, at: local(5))
+        moved = with_tenant(world[:organization]) { move(world, original, to: local(11)) }
+        remind(world, moved, at: local(10))
+        thank(world, moved)
+
+        expect(weeks(world, first: from + 7).sum(&:reminded)).to eq(0)
+        expect(weeks(world).map { [ it.reminded, it.confirmed ] }).to eq([ [ 1, 1 ], [ 0, 0 ] ])
+      end
+    end
+
     %w[failed skipped_no_consent skipped_no_address skipped_obsolete pending].each do |status|
       it "no cuenta un recordatorio #{status}" do
         world = business
