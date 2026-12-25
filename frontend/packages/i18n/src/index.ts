@@ -75,6 +75,7 @@ const loaders: { [N in LazyNamespace]: () => Promise<Catalog[N]> } = {
   customers: () => import("./locales/es-NI/customers").then((file) => file.customers),
   imports: () => import("./locales/es-NI/imports").then((file) => file.imports),
   invitation: () => import("./locales/es-NI/invitation").then((file) => file.invitation),
+  metrics: () => import("./locales/es-NI/metrics").then((file) => file.metrics),
   signIn: () => import("./locales/es-NI/sign-in").then((file) => file.signIn),
   support: () => import("./locales/es-NI/support").then((file) => file.support),
   team: () => import("./locales/es-NI/team").then((file) => file.team),

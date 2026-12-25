@@ -1,4 +1,5 @@
 import type { NewOrganization } from "@ceiba/api-client";
+import { parsePercent } from "../baseline";
 
 export const STEPS = ["organization", "company", "branch", "owner", "review"] as const;
 export type Step = (typeof STEPS)[number];
@@ -18,6 +19,7 @@ const PHONE_PREFIX = "+505";
 export const EMPTY_DRAFT = {
   name: "",
   legal_name: "",
+  baseline: "",
   companyName: "",
   slug: "",
   business_type: "dental",
@@ -36,6 +38,7 @@ export type Errors = Partial<Record<keyof Draft, string>>;
 export const FIELD_OF: Record<string, { field: keyof Draft; step: Step }> = {
   "organization.name": { field: "name", step: "organization" },
   "organization.legal_name": { field: "legal_name", step: "organization" },
+  "organization.baseline_no_show_percent": { field: "baseline", step: "organization" },
   "company.name": { field: "companyName", step: "company" },
   "company.slug": { field: "slug", step: "company" },
   "company.business_type": { field: "business_type", step: "company" },
@@ -60,8 +63,13 @@ export function toBody(draft: Draft): NewOrganization {
   const phone = draft.phone.replace(/[\s-]/g, "");
   const legal = draft.legal_name.trim();
   const address = draft.address.trim();
+  const baseline = parsePercent(draft.baseline);
   return {
-    organization: { name: draft.name.trim(), ...(legal && { legal_name: legal }) },
+    organization: {
+      name: draft.name.trim(),
+      ...(legal && { legal_name: legal }),
+      ...(baseline !== null && { baseline_no_show_percent: baseline }),
+    },
     company: {
       name: draft.companyName.trim(),
       slug: draft.slug,

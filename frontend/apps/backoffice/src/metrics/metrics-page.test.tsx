@@ -25,13 +25,15 @@ describe("las métricas de todos los negocios", () => {
     expect(screen.getByText("90 de 150 enviados, entre todos")).toBeTruthy();
     const cells = within(sonrisas);
     expect(cells.getByText("10 semanas completas")).toBeTruthy();
-    expect(cells.getByRole("img", { name: "Antes 18 por ciento, ahora 9 por ciento" })).toBeTruthy();
+    expect(
+      cells.getByRole("img", { name: "Antes 18 por ciento, ahora 9 por ciento" }),
+    ).toBeTruthy();
     expect(cells.getByText("18 % a 9 %")).toBeTruthy();
     expect(cells.getByText("115 de 230 citas")).toBeTruthy();
-    expect(cells.getByText("8,2")).toBeTruthy();
+    expect(cells.getByText("8.2")).toBeTruthy();
     expect(cells.getByText("230 en total")).toBeTruthy();
     expect(cells.getByText("90 de 150 enviados")).toBeTruthy();
-    expect(cells.getByText("4,5")).toBeTruthy();
+    expect(cells.getByText("4.5")).toBeTruthy();
     expect(cells.getByRole("link", { name: /Clínica Sonrisas/ }).getAttribute("href")).toContain(
       "/metricas/",
     );
@@ -68,7 +70,9 @@ describe("las métricas de todos los negocios", () => {
     ).toBeTruthy();
     const unknown = within(await row(/Bbb/));
     expect(unknown.getByText("Falta el dato de antes")).toBeTruthy();
-    expect(unknown.getByRole("img", { name: "Sin dato de antes, ahora 9 por ciento" })).toBeTruthy();
+    expect(
+      unknown.getByRole("img", { name: "Sin dato de antes, ahora 9 por ciento" }),
+    ).toBeTruthy();
     expect(within(await row(/Ccc/)).getByText("Bajó 1 punto")).toBeTruthy();
     expect(within(await row(/Ddd/)).getByText("Subió 3 puntos")).toBeTruthy();
     expect(within(await row(/Eee/)).getByText("Igual que antes")).toBeTruthy();
@@ -144,9 +148,7 @@ describe("las métricas de todos los negocios", () => {
     let limited = true;
     metricsBackend({
       metrics: () =>
-        limited
-          ? problem(429, "rate_limit.exceeded")
-          : HttpResponse.json({ data: metricsList() }),
+        limited ? problem(429, "rate_limit.exceeded") : HttpResponse.json({ data: metricsList() }),
     });
 
     const { user } = await renderApp({ route });

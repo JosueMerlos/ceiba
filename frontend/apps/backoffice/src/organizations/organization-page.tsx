@@ -60,7 +60,7 @@ function Organization({ organization }: { organization: PlatformOrganization }) 
   return (
     <div className="grid gap-8">
       <div>
-        <BackLink />
+        <BackLink to="/organizaciones" label={t("backoffice:organization.back")} />
         <PageHeader
           title={
             <span className="flex flex-wrap items-center gap-3">
@@ -71,6 +71,11 @@ function Organization({ organization }: { organization: PlatformOrganization }) 
           description={[legalName, signedUp].filter(Boolean).join(". ")}
           actions={
             <div className="flex flex-wrap gap-2">
+              {suspended ? null : (
+                <Button asChild variant="outline">
+                  <Link to={`/metricas/${organization.id}`}>{t("organization.viewMetrics")}</Link>
+                </Button>
+              )}
               {suspended ? (
                 <Button
                   variant="outline"

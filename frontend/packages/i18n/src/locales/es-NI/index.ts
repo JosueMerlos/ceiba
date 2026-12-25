@@ -9,6 +9,7 @@ import { customers } from "./customers";
 import { errors } from "./errors";
 import { imports } from "./imports";
 import { invitation } from "./invitation";
+import { metrics } from "./metrics";
 import { shell } from "./shell";
 import { signIn } from "./sign-in";
 import { support } from "./support";
@@ -27,6 +28,7 @@ export const esNI = {
   customers,
   imports,
   invitation,
+  metrics,
   signIn,
   support,
   team,

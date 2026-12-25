@@ -42,7 +42,9 @@ describe("las métricas de un negocio", () => {
       }),
     ).toBeTruthy();
     expect(region("De dónde llegan las citas").getByText("50 %")).toBeTruthy();
-    expect(region("De dónde llegan las citas").getByText("115", { selector: "strong" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "De dónde llegan las citas" }).textContent).toContain(
+      "Reserva en línea 115Desde el panel 115",
+    );
     expect(region("Recordatorios").getByText("60 %")).toBeTruthy();
   });
 
@@ -136,9 +138,11 @@ describe("las métricas de un negocio", () => {
 
     await renderApp({ route });
 
-    expect(await screen.findByRole("heading", { name: "No encontramos esa organización" }))
-      .toBeTruthy();
-    expect(screen.getByRole("link", { name: "Métricas" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "No encontramos esta organización" }),
+    ).toBeTruthy();
+    // The menu entry and the way back.
+    expect(screen.getAllByRole("link", { name: "Métricas" })).toHaveLength(2);
   });
 });
 
