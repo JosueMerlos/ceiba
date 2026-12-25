@@ -16,7 +16,7 @@ RSpec.describe "Dato inicial de ausencias en el back-office" do
     public_send(verb, url, params: body, headers: staff_headers(token), as: :json)
   end
 
-  it "lo guarda, lo cambia y lo quita" do
+  it "lo guarda, lo cambia y lo quita", :aggregate_failures do
     operator_write(:put, path, { percent: 18 })
     expect(data).to eq("percent" => 18, "changed" => true)
 

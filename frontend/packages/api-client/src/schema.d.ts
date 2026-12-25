@@ -8718,6 +8718,7 @@ export interface paths {
                             slug?: string;
                         };
                         organization: {
+                            baseline_no_show_percent?: number;
                             legal_name?: string;
                             name: string;
                         };
@@ -8897,6 +8898,131 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{organization_id}/no_show_baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Guarda o cambia las ausencias que declaró el negocio antes de Ceiba */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        percent: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description valor resultante (repetir no cambia nada) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                changed: boolean;
+                                percent: number | null;
+                            };
+                        };
+                    };
+                };
+                /** @description `percent` no es un entero */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description no existe o está suspendida */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description fuera de rango (`tenancy.no_show_baseline_invalid`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Quita el dato */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description sin dato */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                changed: boolean;
+                                percent: number | null;
+                            };
+                        };
+                    };
+                };
+                /** @description no existe o está suspendida */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;

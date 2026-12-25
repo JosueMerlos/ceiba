@@ -819,6 +819,8 @@ CREATE TABLE public.organizations (
     status character varying DEFAULT 'active'::character varying NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    baseline_no_show_percent smallint,
+    CONSTRAINT chk_organizations_baseline_no_show_percent CHECK (((baseline_no_show_percent IS NULL) OR ((baseline_no_show_percent >= 0) AND (baseline_no_show_percent <= 100)))),
     CONSTRAINT chk_organizations_country_code CHECK (((country_code)::text ~ '^[A-Z]{2}$'::text)),
     CONSTRAINT chk_organizations_status CHECK ((((status)::text = 'active'::text) OR ((status)::text = 'suspended'::text)))
 );
@@ -4181,6 +4183,8 @@ ALTER TABLE public.weekly_schedules ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261225090100'),
+('20261225090000'),
 ('20261224220000'),
 ('20261224210200'),
 ('20261224210100'),

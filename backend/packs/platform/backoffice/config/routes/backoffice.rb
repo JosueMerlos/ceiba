@@ -15,6 +15,8 @@ post "organizations", to: "backoffice/organizations#create"
 get "organizations/:id", to: "backoffice/organizations#show"
 scope path: "organizations/:organization_id" do
   put "companies/:company_id/modules/:key", to: "backoffice/organization_modules#update"
+  put "no_show_baseline", to: "backoffice/no_show_baselines#update"
+  delete "no_show_baseline", to: "backoffice/no_show_baselines#destroy"
   post "suspension", to: "backoffice/suspensions#create"
   delete "suspension", to: "backoffice/suspensions#destroy"
   post "owner_invitation/resend", to: "backoffice/owner_invitations#resend"

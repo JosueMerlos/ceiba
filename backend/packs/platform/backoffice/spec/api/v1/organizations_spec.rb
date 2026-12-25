@@ -85,7 +85,8 @@ RSpec.describe "API v1: organizaciones de plataforma" do
       parameter name: :signup, in: :body, required: true, schema: {
         type: :object,
         properties: {
-          organization: { type: :object, properties: { name: { type: :string }, legal_name: { type: :string } }, required: %w[name] },
+          organization: { type: :object, properties: { name: { type: :string }, legal_name: { type: :string },
+                                                       baseline_no_show_percent: { type: :integer, minimum: 0, maximum: 100 } }, required: %w[name] },
           company: { type: :object, properties: { name: { type: :string }, slug: { type: :string }, business_type: { type: :string },
                                                   currency: { type: :string } }, required: %w[name] },
           branch: { type: :object, properties: { name: { type: :string }, address: { type: :string }, phone_e164: { type: :string },
@@ -177,6 +178,43 @@ RSpec.describe "API v1: organizaciones de plataforma" do
 
       problem("400", "`enabled` no es true ni false") { let(:body) { { enabled: "no" } } }
       problem("404", "la empresa no es de la organización") { let(:company_id) { SecureRandom.uuid_v7 } }
+    end
+  end
+
+  path "/api/v1/platform/organizations/{organization_id}/no_show_baseline" do
+    parameter name: :organization_id, in: :path, type: :string, format: :uuid
+
+    baseline_result = { type: :object, required: %w[data], additionalProperties: false, properties: {
+      data: { type: :object, required: %w[percent changed], additionalProperties: false,
+              properties: { percent: { type: :integer, nullable: true }, changed: { type: :boolean } } }
+    } }
+
+    put "Guarda o cambia las ausencias que declaró el negocio antes de Ceiba" do
+      platform(csrf: true)
+      consumes "application/json"
+      parameter name: :body, in: :body, required: true,
+                schema: { type: :object, properties: { percent: { type: :integer, minimum: 0, maximum: 100 } }, required: %w[percent] }
+      let(:body) { { percent: 18 } }
+
+      response "200", "valor resultante (repetir no cambia nada)" do
+        schema baseline_result
+        run_test!
+      end
+
+      problem("400", "`percent` no es un entero") { let(:body) { { percent: "18" } } }
+      problem("404", "no existe o está suspendida") { let(:organization_id) { SecureRandom.uuid_v7 } }
+      problem("422", "fuera de rango (`tenancy.no_show_baseline_invalid`)", component: "ValidationProblem") { let(:body) { { percent: 101 } } }
+    end
+
+    delete "Quita el dato" do
+      platform(csrf: true)
+
+      response "200", "sin dato" do
+        schema baseline_result
+        run_test!
+      end
+
+      problem("404", "no existe o está suspendida") { let(:organization_id) { SecureRandom.uuid_v7 } }
     end
   end
 

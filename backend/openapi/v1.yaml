@@ -11381,6 +11381,10 @@ paths:
                   type: object
                 organization:
                   properties:
+                    baseline_no_show_percent:
+                      maximum: 100
+                      minimum: 0
+                      type: integer
                     legal_name:
                       type: string
                     name:
@@ -11551,6 +11555,133 @@ paths:
       security:
       - platformCookieAuth: []
       summary: Activa o desactiva un módulo de una empresa
+      tags:
+      - Plataforma
+  "/api/v1/platform/organizations/{organization_id}/no_show_baseline":
+    delete:
+      parameters:
+      - description: Debe ser el origen del back-office
+        in: header
+        name: Origin
+        required: false
+        schema:
+          type: string
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    additionalProperties: false
+                    properties:
+                      changed:
+                        type: boolean
+                      percent:
+                        nullable: true
+                        type: integer
+                    required:
+                    - percent
+                    - changed
+                    type: object
+                required:
+                - data
+                type: object
+          description: sin dato
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: no existe o está suspendida
+      security:
+      - platformCookieAuth: []
+      summary: Quita el dato
+      tags:
+      - Plataforma
+    parameters:
+    - format: uuid
+      in: path
+      name: organization_id
+      required: true
+      schema:
+        type: string
+    put:
+      parameters:
+      - description: Debe ser el origen del back-office
+        in: header
+        name: Origin
+        required: false
+        schema:
+          type: string
+      - in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                percent:
+                  maximum: 100
+                  minimum: 0
+                  type: integer
+              required:
+              - percent
+              type: object
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    additionalProperties: false
+                    properties:
+                      changed:
+                        type: boolean
+                      percent:
+                        nullable: true
+                        type: integer
+                    required:
+                    - percent
+                    - changed
+                    type: object
+                required:
+                - data
+                type: object
+          description: valor resultante (repetir no cambia nada)
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: "`percent` no es un entero"
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+          description: no existe o está suspendida
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/ValidationProblem"
+          description: fuera de rango (`tenancy.no_show_baseline_invalid`)
+      security:
+      - platformCookieAuth: []
+      summary: Guarda o cambia las ausencias que declaró el negocio antes de Ceiba
       tags:
       - Plataforma
   "/api/v1/platform/organizations/{organization_id}/owner_invitation":
