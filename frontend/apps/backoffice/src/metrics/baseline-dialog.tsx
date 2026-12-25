@@ -1,8 +1,9 @@
 import { describeError, useNoShowBaselineMutation } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
-import { ActionDialog, Button, Input, Label } from "@ceiba/ui";
+import { ActionDialog, Button } from "@ceiba/ui";
 import { useRef, useState } from "react";
 import { parsePercent } from "../organizations/baseline";
+import { Field } from "../organizations/field";
 
 /** Mounted while open, so each opening starts from the saved figure. */
 export function BaselineDialog({
@@ -54,37 +55,19 @@ export function BaselineDialog({
             submit();
           }}
         >
-          <div className="grid gap-1.5">
-            <Label htmlFor="baseline-percent" className="font-semibold">
-              {t("metrics:baseline.label")}
-            </Label>
-            <div className="flex h-(--input-height) w-32 items-center rounded-(--input-radius) border border-(--input-border) bg-card focus-within:ring-3 focus-within:ring-ring/30">
-              <Input
-                id="baseline-percent"
-                type="number"
-                min={0}
-                max={100}
-                step={1}
-                value={text}
-                aria-invalid={invalid}
-                aria-describedby="baseline-help"
-                className="h-full min-w-0 flex-1 border-0 bg-transparent font-semibold shadow-none focus-visible:ring-0"
-                onChange={(event) => {
-                  setText(event.target.value);
-                  setInvalid(false);
-                }}
-              />
-              <span className="pr-3.5 text-muted-foreground">%</span>
-            </div>
-            <p id="baseline-help" className="text-xs text-muted-foreground">
-              {t("metrics:baseline.help")}
-            </p>
-            {invalid ? (
-              <p role="alert" className="text-sm font-semibold text-destructive">
-                {t("metrics:baseline.invalid")}
-              </p>
-            ) : null}
-          </div>
+          <Field
+            label={t("metrics:baseline.label")}
+            help={t("metrics:baseline.help")}
+            error={invalid ? t("metrics:baseline.invalid") : undefined}
+            suffix="%"
+            className="w-32"
+            inputMode="numeric"
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setInvalid(false);
+            }}
+          />
           <p className="rounded-xl bg-muted px-3.5 py-3 text-muted-foreground">
             {t("metrics:baseline.note")}
           </p>

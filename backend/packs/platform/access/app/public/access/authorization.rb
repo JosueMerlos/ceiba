@@ -108,13 +108,7 @@ module Access
     def record_team_activity(principal, organization_id)
       return unless principal.instance_of?(Principal::User)
 
-      keeping_log_context { TeamActivity.record(organization_id:, user_id: principal.id) }
-    end
-
-    # The request's log line names the company and branch of its own context, not the one the mark opens afterwards.
-    def keeping_log_context(&)
-      log = Observability::LogContext
-      log.set(organization_id: log.organization_id, company_id: log.company_id, branch_id: log.branch_id, &)
+      TeamActivity.record(organization_id:, user_id: principal.id)
     end
   end
 end

@@ -10,7 +10,7 @@ module Backoffice
     def index(period:, now: Time.current)
       reports = active_organizations.order(:name, :id).filter_map do |organization|
         report = report_for(organization, period:, now:)
-        report if report.weeks.any?
+        report if report.mondays.any?
       end
 
       { period: period_of(period, reports.flat_map(&:mondays)), overall: Overall.call(reports.map(&:row)), organizations: reports.map(&:row) }

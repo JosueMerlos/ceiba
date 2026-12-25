@@ -153,7 +153,7 @@ describe("el dato de antes de Ceiba", () => {
     await heading();
     await view.user.click(screen.getByRole("button", { name: "Cambiar" }));
     const dialog = within(await screen.findByRole("alertdialog"));
-    const field = dialog.getByRole("spinbutton", {
+    const field = dialog.getByRole("textbox", {
       name: "De cada 100 citas, a cuántas no llegaba el cliente",
     });
     const sent = () => backend.calls.filter((call) => call.method !== "GET");

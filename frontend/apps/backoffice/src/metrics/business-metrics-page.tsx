@@ -48,7 +48,10 @@ export function BusinessMetricsPage() {
 
   const { organization, weeks, period: covered } = query.data.data;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4.5">
+    <div
+      aria-busy={query.isPlaceholderData}
+      className="grid grid-cols-[minmax(0,1fr)] gap-4.5 aria-busy:opacity-60"
+    >
       <div>
         {back}
         <PageHeader

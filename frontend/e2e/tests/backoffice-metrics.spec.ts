@@ -27,7 +27,7 @@ test("ausencias antes de Ceiba: en el alta, en sus métricas y al cambiarlas", a
 
   const dialog = page.getByRole("alertdialog");
   await absences.getByRole("button", { name: "Cambiar" }).click();
-  await dialog.getByRole("spinbutton").fill("20");
+  await dialog.getByRole("textbox").fill("20");
   await dialog.getByRole("button", { name: "Guardar" }).click();
   await expect(absences.getByText("20 %", { exact: true })).toBeVisible();
 

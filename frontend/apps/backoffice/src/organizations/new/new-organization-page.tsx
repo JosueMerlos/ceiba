@@ -23,7 +23,7 @@ import {
   type Errors,
   type Step,
 } from "./draft";
-import { Choice, Field } from "./field";
+import { Choice, Field } from "../field";
 import { SignUpDone } from "./sign-up-done";
 import { SlugField, useSlugCheck } from "./slug-field";
 import { StepList } from "./step-list";

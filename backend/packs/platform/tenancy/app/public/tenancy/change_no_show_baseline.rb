@@ -5,19 +5,13 @@ module Tenancy
     Result = Data.define(:organization, :changed)
     Change = Data.define(:organization, :from, :to)
 
-    # Kept in the application config for the same reason as the provisioning hooks: the class reloads in development.
-    STORE = Rails.application.config.x.tenancy
+    extend ChangeHooks
 
     class << self
+      def hooks_key = :baseline_change_hooks
+
       # `percent: nil` removes it.
       def call(organization_id:, percent:) = new(organization_id:, percent:).call
-
-      # Registering again under the same key replaces the hook.
-      def after_change(callable, key:)
-        STORE.baseline_change_hooks = (STORE.baseline_change_hooks || {}).merge(key => callable).freeze
-      end
-
-      def hooks = (STORE.baseline_change_hooks || {}).values
     end
 
     def initialize(organization_id:, percent:)

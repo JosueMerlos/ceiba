@@ -33,8 +33,9 @@ export function MetricsPage() {
   const data = query.data?.data;
   const covered = data?.period;
   // Without a business to show there is no stretch to name.
+  // While another period loads, the figures on screen keep the name of their own.
   const intro =
-    covered?.key === "since_signup" || period === "since_signup"
+    (covered?.key ?? period) === "since_signup"
       ? t("intro", { range: t("range.sinceSignup") })
       : covered?.from && covered.to
         ? t("intro", {
@@ -64,11 +65,14 @@ export function MetricsPage() {
           }
         />
       ) : (
-        <>
+        <div
+          aria-busy={query.isPlaceholderData}
+          className="grid grid-cols-[minmax(0,1fr)] gap-5 aria-busy:opacity-60"
+        >
           <Cards overall={data.overall} />
           <Businesses organizations={data.organizations} />
           <p className="max-w-[90ch] text-xs text-muted-foreground">{t("footnote")}</p>
-        </>
+        </div>
       )}
     </div>
   );

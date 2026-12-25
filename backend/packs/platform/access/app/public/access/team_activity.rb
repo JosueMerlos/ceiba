@@ -14,9 +14,11 @@ module Access
 
       organization = Tenancy::Directory.organization!(organization_id)
       zone = nil
-      Tenancy.with_context(organization:) do
-        zone = Tenancy::BusinessTimeZone.for_organization
-        mark(user_id, now.in_time_zone(zone).to_date)
+      keeping_log_context do
+        Tenancy.with_context(organization:) do
+          zone = Tenancy::BusinessTimeZone.for_organization
+          mark(user_id, now.in_time_zone(zone).to_date)
+        end
       end
       # Written only after the mark is stored; it expires when the business's day ends.
       Rails.cache.write(key, true, expires_in: now.in_time_zone(zone).tomorrow.beginning_of_day - now)
@@ -40,6 +42,12 @@ module Access
         counts[first] = nil if counts.key?(first)
       end
       counts.merge(TeamActivityDay.where(day: from..to).pluck(:day, :people_count).to_h)
+    end
+
+    # The request's log line names the company and branch of its own context, not the one opened here for the mark.
+    def keeping_log_context(&)
+      log = Observability::LogContext
+      log.set(organization_id: log.organization_id, company_id: log.company_id, branch_id: log.branch_id, &)
     end
 
     def mark(user_id, day)
@@ -75,6 +83,6 @@ module Access
       [ [ first, nil ] ] + ((first + 1)..yesterday).map { |day| [ day, counts.fetch(day, 0) ] }
     end
 
-    private_class_method :mark, :close, :days_to_close
+    private_class_method :keeping_log_context, :mark, :close, :days_to_close
   end
 end

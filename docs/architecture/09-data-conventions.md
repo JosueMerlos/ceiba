@@ -10,7 +10,7 @@
 
 - PK `uuid` con default `uuidv7()` (PostgreSQL 18), configurado como default de los generadores de Rails (`config.generators { |g| g.orm :active_record, primary_key_type: :uuid }`, en `config/application.rb`): `rails g model Foo` genera `create_table :foos, id: :uuid` y las referencias como `uuid`.
 - Rails pone `gen_random_uuid()` (UUIDv4) como default de `id: :uuid`; `Database::UuidPrimaryKey` (prepend en `PostgreSQL::TableDefinition#primary_key`) lo cambia a `uuidv7()` salvo que la migración pida otro `default:` explícito. Así la migración generada es correcta sin recordar nada y `db/structure.sql` muestra `id uuid DEFAULT uuidv7() NOT NULL`.
-- Excepción: `team_activity_marks` y `team_activity_days` usan `gen_random_uuid()`, porque un UUIDv7 guardaría la hora, justo el dato que no deben tener.
+- Excepción: `team_activity_marks` usa `gen_random_uuid()`, porque un UUIDv7 guardaría la hora en que la persona usó el panel, justo el dato que no debe tener.
 - UUIDv7 es ordenado por tiempo: inserciones al final del índice (sin la fragmentación de v4), `ORDER BY id` ≈ orden de creación.
 - Los IDs no son secuenciales ni adivinables: no revelan volumen y no permiten enumerar.
 - Las FKs son `uuid`. Los nombres siguen la convención Rails (`company_id`).

@@ -103,6 +103,27 @@ describe("las métricas de todos los negocios", () => {
     expect(cells.queryByText("0 %")).toBeNull();
   });
 
+  test("mientras llega otro periodo, las cifras de antes no toman su nombre", async () => {
+    let calls = 0;
+    metricsBackend({
+      metrics: async () => {
+        calls += 1;
+        if (calls > 1) await new Promise(() => {});
+        return HttpResponse.json({ data: metricsList([business()]) });
+      },
+    });
+
+    const { user } = await renderApp({ route });
+    await row(/Clínica Sonrisas/);
+    await user.click(screen.getByRole("radio", { name: "Desde el alta" }));
+
+    await waitFor(() => expect(calls).toBe(2));
+    expect(screen.getByText(/del 18 de enero al 14 de febrero/)).toBeTruthy();
+    expect(screen.getByRole("table").closest("[aria-busy]")?.getAttribute("aria-busy")).toBe(
+      "true",
+    );
+  });
+
   test("sin semanas completas lo dice y lleva a las organizaciones", async () => {
     const empty = { ...metricsList([]), period: { key: "4_weeks", from: null, to: null } };
     metricsBackend({ metrics: () => HttpResponse.json({ data: empty }) });
