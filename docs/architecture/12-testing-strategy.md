@@ -29,6 +29,8 @@ Son las que hacen que la extensibilidad sea **segura**: cubren automáticamente 
 
 - Con `acts_as_tenant` desactivado a propósito y `SET LOCAL app.organization_id = A`, una consulta SQL cruda sobre cada tabla tenant devuelve **solo** filas de A.
 - Sin `app.organization_id` definido, devuelve **cero** filas.
+- Guardianes: la conexión de la suite no es dueña ni tiene `BYPASSRLS`, cada tabla tenant tiene RLS habilitado, y la lista de funciones `SECURITY DEFINER`, sus columnas y quién las llama es cerrada ([ADR-0052](../adr/0052-lecturas-entre-organizaciones-con-funciones-security-definer.md)).
+- Un spec que lea o inserte con SQL crudo en una tabla tenant fija el contexto (`with_tenant`): sin él no ve filas, y una expectativa de "vacío" pasaría sin probar nada.
 
 ### 3. Matriz de autorización (M0.08)
 

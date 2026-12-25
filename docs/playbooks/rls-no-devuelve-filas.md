@@ -1,0 +1,33 @@
+# Runbook: una consulta no devuelve filas (Row Level Security)
+
+Toda tabla tenant tiene RLS habilitado. `app_user` solo ve las filas de la organización fijada en `app.organization_id`; sin ella ve **cero filas, sin error**. Escribir fuera de contexto sí falla: `new row violates row-level security policy`.
+
+## Diagnóstico
+
+1. **¿Hay contexto?** En la misma transacción: `SELECT current_user, current_setting('app.organization_id', true);`. Vacío o `NULL` explica las cero filas.
+2. **En la consola o en un script**, envuelve en `Tenancy.with_context(organization:) { ... }`. Abre la transacción y fija el valor con alcance local; fuera de una transacción no se conserva. En `psql`: `BEGIN; SELECT set_config('app.organization_id', '<uuid>', true); ...; ROLLBACK;`.
+3. **En un job:** el `organization_id` viaja en el payload; un job del sistema (`tenant: false`) recorre las organizaciones y fija el contexto de cada una.
+4. **¿Es una lectura antes o a través de las organizaciones?** Solo se puede con las funciones `cross_tenant_*` ([ADR-0052](../adr/0052-lecturas-entre-organizaciones-con-funciones-security-definer.md)). No se desactiva RLS ni se conecta la aplicación como dueño.
+5. **¿La política está donde se espera?** `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = '<tabla>';` debe dar `t`, `f`.
+
+## Síntomas conocidos
+
+| Síntoma | Causa |
+| --- | --- |
+| Lista vacía en la consola o en un script | Falta el contexto |
+| Un enlace duplicado llega como error de la base y no como validación | La validación solo ve la organización actual; decide `uq_companies_slug` |
+| Una consulta con `lower()`, `LIKE` o `&&` deja de usar su índice | El operador no es *leakproof*: PostgreSQL aplica la política antes |
+
+## Despliegue y reversión
+
+El orden importa: el código anterior a las funciones lee cero filas con RLS activo.
+
+1. Migraciones que crean las funciones `cross_tenant_*`.
+2. Código nuevo en web y worker.
+3. Migración que habilita RLS.
+
+Para revertir, primero se revierte la migración de activación y después el código. En una base de desarrollo ya existente: `make migrate` y `docker compose restart api worker`.
+
+## Qué no protege
+
+**RLS no protege contra inyección SQL:** quien ejecute SQL arbitrario como `app_user` puede fijar él mismo `app.organization_id`. Contiene errores de la aplicación; contra la inyección protegen los parámetros enlazados y la revisión del código.

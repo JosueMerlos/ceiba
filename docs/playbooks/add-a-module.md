@@ -71,6 +71,7 @@ Genera `package.yml` (capa `modules`, privacidad activa, `visible_to: []`), un `
 
 ## 8. Verificación final
 
+- [ ] Las tablas nuevas salen de `create_tenant_table` (nacen con RLS habilitado) y ningún camino del módulo lee entre organizaciones; si lo necesita, es una función nueva y una decisión ([ADR-0052](../adr/0052-lecturas-entre-organizaciones-con-funciones-security-definer.md)).
 - [ ] Las 6 suites de plataforma en verde (aislamiento, RLS, autorización, cobertura de módulos, contrato, eventos).
 - [ ] Con el módulo **inactivo**: no aparece en `/me` (ni sus permisos ni su navegación), sus rutas dan `404` (suite de cobertura de módulos) y sus permisos no aplican en `can?`. (Que no reciba eventos: ver el pendiente de la sección 5.)
 - [ ] Al **activarlo** en una empresa de seeds (`PUT …/modules/loyalty` con `{ "enabled": true }` o `Modules::Enable.call`): `on_enable` deja datos por defecto coherentes, queda el evento `platform.module_enabled.v1` y la auditoría `module.enabled`; repetirlo no cambia nada. Desactivar y reactivar conserva los datos.
