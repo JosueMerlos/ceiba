@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Estado | aceptada |
+| Estado | aceptada (precisada el 2026-12-24 por [ADR-0052](0052-lecturas-entre-organizaciones-con-funciones-security-definer.md): sin rol de bypass; las lecturas entre organizaciones van por funciones) |
 | Fecha | 2026-11-07 |
 | Origen | Inconsistencia en `plans/`: "opcional" en citas §3 vs "descartado" en pendientes §4 |
 

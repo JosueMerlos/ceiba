@@ -45,7 +45,7 @@ Ambas son tablas tenant: todo evento pertenece a una organización, el suscripto
 
 ### El relay es un camino privilegiado
 
-El relay, las purgas y la medición del lag leen `outbox_events` de **todas** las organizaciones. Esa lectura vive en **un único archivo**, `Events::CrossTenant` (`app/services/events/cross_tenant.rb`), el único con `ActsAsTenant.without_tenant`, y está en `AllowedFiles` del cop `Ceiba/TenantBypass` (revisión de CODEOWNERS). Solo **lee o borra** del propio outbox: las escrituras de estado (`published_at`, `attempts`, `last_error`) se hacen **organización por organización dentro de `Tenancy.with_context`**, así pasan por el guard de escritura. Con RLS (M4.03) estas lecturas necesitarán el rol de plataforma con `BYPASSRLS` (queda como tarea de M4.03).
+El relay y la medición del lag leen `outbox_events` de **todas** las organizaciones con las funciones `cross_tenant_outbox_claim` y `cross_tenant_outbox_lag` ([ADR-0052](../adr/0052-lecturas-entre-organizaciones-con-funciones-security-definer.md)): la primera bloquea las filas (`FOR UPDATE SKIP LOCKED`) y ninguna devuelve el payload. Las purgas recorren cada organización en su contexto. `Events::CrossTenant` (`app/services/events/cross_tenant.rb`) sigue siendo el único archivo del pack en `AllowedFiles` de `Ceiba/TenantBypass`. Las escrituras de estado (`published_at`, `attempts`, `last_error`) se hacen **organización por organización dentro de `Tenancy.with_context`**, así pasan por el guard de escritura.
 
 ### Suscriptores
 
@@ -160,7 +160,7 @@ Se registran en `Events::Schedule` al arrancar Sidekiq (`config/initializers/sid
 
 | Job | Cuándo | Cola | Qué hace |
 | --- | --- | --- | --- |
-| `Imports::PurgeExpiredJob` | minuto 23 de cada hora | low | Sin tenant: lee con `Imports::CrossTenant` qué lotes están vencidos o atascados y encola un `Imports::PurgeBatchJob` por lote, en el tenant de su organización y en su propia transacción. Ese job bloquea el lote, vuelve a comprobar que sigue vencido y marca `expired` el que nadie confirmó en 24 h (borrando sus filas y conservando sus conteos) o `failed` el que lleva más de 24 h corriendo (borrando su contenido). Ver [ADR-0042](../adr/0042-importacion-csv.md) |
+| `Imports::PurgeExpiredJob` | minuto 23 de cada hora | low | Sin tenant: recorre las organizaciones y, en el contexto de cada una, lee qué lotes están vencidos o atascados y encola un `Imports::PurgeBatchJob` por lote, en el tenant de su organización y en su propia transacción. Ese job bloquea el lote, vuelve a comprobar que sigue vencido y marca `expired` el que nadie confirmó en 24 h (borrando sus filas y conservando sus conteos) o `failed` el que lleva más de 24 h corriendo (borrando su contenido). Ver [ADR-0042](../adr/0042-importacion-csv.md) |
 
 ### Tareas del módulo `appointments` (M3.03)
 

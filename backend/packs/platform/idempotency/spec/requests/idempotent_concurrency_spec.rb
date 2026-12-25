@@ -129,14 +129,14 @@ RSpec.describe "Idempotencia: peticiones concurrentes" do
     locked = Queue.new
     thread = Thread.new do
       ApplicationRecord.connection_pool.with_connection do |connection|
-        connection.transaction do
-          connection.execute("SELECT 1 FROM idempotency_keys WHERE key = #{connection.quote(key)} FOR UPDATE")
-          locked << true
+        with_tenant(organization) do
+          rows = connection.select_values("SELECT 1 FROM idempotency_keys WHERE key = #{connection.quote(key)} FOR UPDATE")
+          locked << rows.size
           sleep seconds
         end
       end
     end
-    locked.pop
+    locked.pop == 1 or raise "no se bloqueó la fila"
     thread
   end
 

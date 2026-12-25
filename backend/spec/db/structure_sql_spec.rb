@@ -38,9 +38,15 @@ RSpec.describe "db/structure.sql" do
     expect(structure).to include("FOREIGN KEY (organization_id, company_id) REFERENCES public.companies(organization_id, id)", "UNIQUE (organization_id, id)")
   end
 
-  it "usa uuidv7() como default de las PK y no deja RLS activado" do
+  it "usa uuidv7() como default de las PK" do
     expect(structure).to include("id uuid DEFAULT uuidv7() NOT NULL")
-    expect(structure).not_to include("ENABLE ROW LEVEL SECURITY")
+  end
+
+  it "conserva RLS habilitado en cada tabla con política, sin FORCE" do
+    tables = structure.scan(/CREATE POLICY tenant_isolation ON public\.(\w+)/).flatten
+
+    expect(tables.reject { structure.include?("ALTER TABLE public.#{it} ENABLE ROW LEVEL SECURITY;") }).to be_empty
+    expect(structure).not_to include("FORCE ROW LEVEL SECURITY")
   end
 
   it "no depende del entorno: sin propietarios, privilegios, tokens aleatorios ni extensiones de diagnóstico" do

@@ -31,6 +31,20 @@ module Tenancy
     end
   end
 
+  # For system jobs that must work in every organization: yields each active or suspended one, without context, so the
+  # caller opens `with_context` around each of its own transactions. One organization failing does not leave the others
+  # unattended: the first error is raised once all have been tried, and any later one is reported.
+  def self.each_operating_organization
+    failure = nil
+    Directory.organizations_for(Directory.operating_organization_ids).find_each do |organization|
+      yield organization
+    rescue StandardError => error
+      Rails.error.report(error, handled: true, context: { organization_id: organization.id }) if failure
+      failure ||= error
+    end
+    raise failure if failure
+  end
+
   # Restores the setting on non-local exits too (return, break, throw): the savepoint is released and the setting does NOT
   # revert on its own. On an exception it is NOT restored: the savepoint rollback already reverts it, and on an aborted
   # transaction any statement would fail and mask the original error.

@@ -75,7 +75,7 @@ Internet → kamal-proxy (TLS) → contenedores
 - **Secretos:** `kamal secrets` (desde un gestor de contraseñas), Rails credentials por entorno. Nada en el repo.
 - **Variables obligatorias en producción y staging:** `APP_ORIGINS` (orígenes permitidos para la validación de `Origin` en mutaciones, separados por comas; sin ella toda mutación con `Origin` se rechaza — falla cerrado, ver [11 §CSRF](11-security.md)) y, desde M4.01a1, `BACKOFFICE_ORIGIN` (el único origen de `/api/v1/platform/*`). Además `AR_ENCRYPTION_PRIMARY_KEY`, `AR_ENCRYPTION_DETERMINISTIC_KEY` y `AR_ENCRYPTION_KEY_DERIVATION_SALT` (Active Record Encryption; sin ellas `encrypts` falla cerrado, ver [09](09-data-conventions.md#datos-personales-pii)). La lista completa se consolida en M4.04.
 - **Back-office en desarrollo (M4.01a1):** servicio `backoffice` (Vite, puerto 5175); el proxy lo sirve en `http://admin.localhost:8080` y manda a Rails `/api`, `/sidekiq` y `/flipper` de ambos hosts. `BACKOFFICE_ORIGIN` sale de `PUBLIC_PORT` en desarrollo. El contenedor `proxy` resuelve `admin.localhost` con `extra_hosts` para Playwright.
-- **Migraciones en deploy:** ejecutadas por Kamal antes de cambiar el tráfico; deben ser compatibles hacia atrás (expand/contract) para permitir rollback.
+- **Migraciones en deploy:** ejecutadas por Kamal antes de cambiar el tráfico; deben ser compatibles hacia atrás (expand/contract) para permitir rollback. **Excepción:** la activación de RLS (`20261224220000`) no lo es, porque el código anterior lee cero filas sin error: va después del código nuevo y se revierte antes que él ([runbook](../playbooks/rls-no-devuelve-filas.md#despliegue-y-reversión)).
 
 ### Base de datos: gestionada vs autogestionada (decisión pendiente para M4.04)
 
@@ -94,6 +94,7 @@ Se decide en M4.04 con costos reales. El código no cambia en ningún caso. La p
 - **WAL-G** (si es autogestionada): backup base diario + archivado continuo de WAL a object storage (S3/R2) → **PITR** (restauración a un punto en el tiempo).
 - Cifrado en reposo en el bucket; credenciales de solo escritura para el servidor.
 - Retención: 30 días de PITR y 12 backups mensuales.
+- **Volcados lógicos (`pg_dump`):** no pueden hacerse como `app_user`, porque RLS le oculta las filas; se usa el dueño de las tablas.
 - **Simulacro de restauración trimestral**, documentado con tiempos. Un backup que nunca se restauró no es un backup.
 - ActiveStorage en el mismo proveedor de objetos, con versionado del bucket.
 

@@ -63,11 +63,11 @@ RSpec.describe "create_tenant_table", :tenant_schema do
     end
   end
 
-  it "deja RLS deshabilitado en la tabla (se activa en M4.03)" do
+  it "nace con RLS habilitado, sin FORCE: el dueño queda exento" do
     with_tenant_schema do |owner|
       create_branches(owner)
 
-      expect(rls_flags(owner, :branches)).to eq("enabled" => false, "forced" => false)
+      expect(rls_flags(owner, :branches)).to eq("enabled" => true, "forced" => false)
     end
   end
 
@@ -76,7 +76,7 @@ RSpec.describe "create_tenant_table", :tenant_schema do
       create_branches(owner)
 
       expect(Database::TenantTables.names(owner)).to eq([ "branches" ])
-      expect(Database::TenantTables.rls_enabled(owner)).to be_empty
+      expect(Database::TenantTables.rls_enabled(owner)).to eq([ "branches" ])
     end
   end
 

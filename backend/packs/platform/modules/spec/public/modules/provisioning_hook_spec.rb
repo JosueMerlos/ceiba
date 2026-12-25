@@ -47,6 +47,6 @@ RSpec.describe "Activación de los módulos por defecto al provisionar" do
     slug = "revierte-#{SecureRandom.hex(3)}"
 
     expect { provision(slug:) }.to raise_error(Modules::UnknownModule)
-    expect(Tenancy::Company.unscoped.exists?(slug:)).to be(false)
+    expect(Tenancy::SlugAvailability.call(slug).available).to be(true)
   end
 end

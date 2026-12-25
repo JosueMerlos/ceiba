@@ -26,15 +26,25 @@ module TenancyHelpers
     purge_append_only_rows(ids, user_ids)
     pending = Database::TenantTables.names - TenantIsolation::APPEND_ONLY_TABLES
     pending.size.times do
-      pending = pending.reject do |table|
-        savepoint { ApplicationRecord.connection.delete("DELETE FROM #{ApplicationRecord.connection.quote_table_name(table)} WHERE organization_id IN (#{ids.map { |id| ApplicationRecord.connection.quote(id) }.join(',')})") }
-        true
-      rescue ActiveRecord::StatementInvalid
-        false
-      end
+      pending = pending.reject { |table| delete_tenant_rows(table, ids) }
       break if pending.empty?
     end
     Tenancy::Organization.where(id: ids).delete_all
+  end
+
+  # Row level security only lets a session delete the rows of the organization it declares, so each one is deleted under
+  # its own setting. False when a child table still holds rows, to retry on the next pass.
+  def delete_tenant_rows(table, organization_ids)
+    connection = ApplicationRecord.connection
+    organization_ids.each do |id|
+      savepoint do
+        connection.execute("SELECT set_config('#{Tenancy::SETTING}', #{connection.quote(id)}, true)")
+        connection.delete("DELETE FROM #{connection.quote_table_name(table)} WHERE organization_id = #{connection.quote(id)}")
+      end
+    end
+    true
+  rescue ActiveRecord::StatementInvalid
+    false
   end
 
   # Append-only tables (audit_events) reject the application role's DELETE by design. A real-COMMIT spec that audits

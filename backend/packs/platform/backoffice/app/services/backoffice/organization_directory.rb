@@ -1,7 +1,7 @@
 module Backoffice
-  # What the operator sees of the organizations. It is the pack's only cross-tenant reader (listed in AllowedFiles of
-  # Ceiba/TenantBypass; with RLS enforced it needs a SECURITY DEFINER function or the privileged role). Grouped queries:
-  # their number does not grow with the page.
+  # What the operator sees of the organizations. It is the pack's only cross-tenant reader: row level security hides other
+  # organizations' rows, so it asks functions that return only slugs and counts. Grouped queries: their number does not grow
+  # with the page.
   module OrganizationDirectory
     PAGE_SIZE = 25
     STATUSES = %w[active suspended].freeze
@@ -34,18 +34,18 @@ module Backoffice
     def matching_ids(query)
       pattern = "%#{ActiveRecord::Base.sanitize_sql_like(query)}%"
       by_name = Tenancy::OperatorDirectory.organizations.where("name ILIKE ?", pattern).ids
-      by_slug = ActsAsTenant.without_tenant { Tenancy::Directory.companies.where("slug ILIKE ?", pattern).pluck(:organization_id) }
+      by_slug = query_rows("SELECT * FROM cross_tenant_organization_ids_by_slug(?)", pattern).map(&:first)
       by_owner = Access::OrganizationOwners.organization_ids_owned_by(Identity::UserDirectory.ids_by_email_fragment(query))
 
       by_name | by_slug | by_owner
     end
 
+    def query_rows(sql, *binds) = ApplicationRecord.connection.select_rows(ApplicationRecord.sanitize_sql([ sql, *binds ]))
+
     def rows(organizations)
       ids = organizations.map(&:id)
-      slugs, branches = ActsAsTenant.without_tenant do
-        [ Tenancy::Directory.companies.where(organization_id: ids).order(:created_at).pluck(:organization_id, :slug).group_by(&:first),
-          Tenancy::Directory.branches.where(organization_id: ids).group(:organization_id).count ]
-      end
+      slugs = query_rows("SELECT organization_id, slug FROM cross_tenant_company_slugs(ARRAY[?]::uuid[]) ORDER BY created_at", ids).group_by(&:first)
+      branches = query_rows("SELECT organization_id, branches_count FROM cross_tenant_branch_counts(ARRAY[?]::uuid[])", ids).to_h
       owners = owners(ids)
       invitations = owner_invitations(ids)
 
@@ -94,6 +94,6 @@ module Backoffice
         )
       end
     end
-    private_class_method :matching_ids, :rows, :owners, :owner_detail, :owner_invitations, :provisioned_by, :companies_of_current_tenant
+    private_class_method :matching_ids, :query_rows, :rows, :owners, :owner_detail, :owner_invitations, :provisioned_by, :companies_of_current_tenant
   end
 end

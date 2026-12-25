@@ -5,16 +5,21 @@ module Imports
   #   of the rows it did not apply are erased.
   # Batches and their counts stay: they hold no personal data.
   #
-  # Finding WHICH batches are due is the only cross-tenant step, and it only reads. Each batch is then purged by its own
-  # tenant job, in its own transaction, so one batch that fails never holds back the others' personal data.
+  # Which batches are due is read organization by organization. Each batch is then purged by its own tenant job, in its
+  # own transaction, so one batch that fails never holds back the others' personal data.
   module Purge
     STUCK_AFTER = 24.hours
 
     module_function
 
-    # [organization_id, batch_id] of every batch due, across organizations.
+    # Yields [organization_id, batch_id] of every batch due, as each organization is read, so one that fails does not
+    # discard what the others already gave.
     def due(now: Time.current)
-      CrossTenant.run { due_scope(now).pluck(:organization_id, :id) }
+      return enum_for(:due, now:) unless block_given?
+
+      Tenancy.each_operating_organization do |organization|
+        Tenancy.with_context(organization:) { due_scope(now).pluck(:id) }.each { |batch_id| yield organization.id, batch_id }
+      end
     end
 
     # Must run inside the batch's tenant context. The batch is locked and its state read again: it may have been

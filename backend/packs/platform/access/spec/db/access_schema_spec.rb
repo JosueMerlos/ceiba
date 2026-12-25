@@ -21,7 +21,7 @@ RSpec.describe "Esquema de platform/access" do
       INSERT INTO memberships (organization_id, user_id, role_id, scope_level, company_id, branch_id, created_at, updated_at)
       VALUES (#{[ org.id, user_id, role.id, scope_level, company_id, branch_id ].map { |value| connection.quote(value) }.join(', ')}, now(), now())
     SQL
-    savepoint { connection.execute(sql) }
+    with_tenant(org) { savepoint { connection.execute(sql) } }
   end
 
   describe "qué tablas son globales y cuáles tenant" do
@@ -67,7 +67,8 @@ RSpec.describe "Esquema de platform/access" do
       insert_membership(role_key: "company_manager", scope_level: "company", company_id: company.id)
       insert_membership(role_key: "receptionist", scope_level: "branch", company_id: company.id, branch_id: branch.id)
 
-      expect(connection.select_value("SELECT count(*) FROM memberships WHERE organization_id = #{connection.quote(organization.id)}")).to eq(3)
+      count = with_tenant(organization) { connection.select_value("SELECT count(*) FROM memberships WHERE organization_id = #{connection.quote(organization.id)}") }
+      expect(count).to eq(3)
     end
   end
 
@@ -97,7 +98,7 @@ RSpec.describe "Esquema de platform/access" do
       role = ensure_role("org_admin")
       sql = "INSERT INTO memberships (organization_id, user_id, role_id, scope_level, created_at, updated_at) VALUES (#{[ organization.id, user_id_missing, role.id, 'organization' ].map { |v| connection.quote(v) }.join(', ')}, now(), now())"
 
-      expect { savepoint { connection.execute(sql) } }.to raise_error(ActiveRecord::InvalidForeignKey, /fk_memberships_user/)
+      expect { with_tenant(organization) { savepoint { connection.execute(sql) } } }.to raise_error(ActiveRecord::InvalidForeignKey, /fk_memberships_user/)
     end
 
     it "no se repite el mismo rol del mismo usuario en el mismo alcance (también con NULL)" do

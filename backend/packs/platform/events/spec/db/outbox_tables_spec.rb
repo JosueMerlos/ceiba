@@ -45,10 +45,12 @@ RSpec.describe "Tablas del outbox" do
       organization = new_organization
 
       expect do
-        savepoint { connection.execute(<<~SQL) }
-          INSERT INTO outbox_events (organization_id, name, occurred_at, created_at, updated_at)
-          VALUES ('#{organization.id}', 'no es un evento', now(), now(), now())
-        SQL
+        with_tenant(organization) do
+          savepoint { connection.execute(<<~SQL) }
+            INSERT INTO outbox_events (organization_id, name, occurred_at, created_at, updated_at)
+            VALUES ('#{organization.id}', 'no es un evento', now(), now(), now())
+          SQL
+        end
       end.to raise_error(ActiveRecord::StatementInvalid, /chk_outbox_events_name_format/)
     end
   end

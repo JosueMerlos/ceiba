@@ -9,6 +9,8 @@ RSpec.describe Imports::ProcessChunk do
   let(:user_id) { SecureRandom.uuid_v7 }
   let(:confirmer_id) { SecureRandom.uuid_v7 }
 
+  def reloaded(batch) = with_tenant(organization) { batch.reload }
+
   def csv(count, offset: 0)
     ([ "nombre;telefono" ] + Array.new(count) { |index| format("Persona %d;8800 %04d", index, index + offset + 1) }).join("\n")
   end
@@ -43,7 +45,7 @@ RSpec.describe Imports::ProcessChunk do
 
       confirm(batch)
 
-      expect([ batch.reload.status, batch.duplicate_mode, batch.confirmed_at.present? ]).to eq([ "queued", "skip", true ])
+      expect([ reloaded(batch).status, batch.duplicate_mode, batch.confirmed_at.present? ]).to eq([ "queued", "skip", true ])
       expect(chunk_events(batch)).to eq(1)
       expect(with_tenant(organization) { Audit::Event.where(action: "import.confirmed", auditable_id: batch.id).pluck(:metadata) })
         .to eq([ { "kind" => "customers", "duplicate_mode" => "skip", "ready_count" => 3, "consent_declared" => false } ])
@@ -55,7 +57,7 @@ RSpec.describe Imports::ProcessChunk do
       declared_at = Time.utc(2026, 12, 9, 15, 30)
       travel_to(declared_at) { confirm(batch, consent_declared: true) }
 
-      expect(batch.reload.consent_declared_at).to eq(declared_at)
+      expect(reloaded(batch).consent_declared_at).to eq(declared_at)
       expect(with_tenant(organization) { Audit::Event.find_by(action: "import.confirmed", auditable_id: batch.id).metadata["consent_declared"] }).to be(true)
     end
 
@@ -64,7 +66,7 @@ RSpec.describe Imports::ProcessChunk do
 
       confirm(batch, consent_declared: true)
 
-      expect([ batch.reload.consent_declared_at, batch.importer.consent ]).to eq([ nil, nil ])
+      expect([ reloaded(batch).consent_declared_at, batch.importer.consent ]).to eq([ nil, nil ])
     end
 
     it "no se confirma dos veces" do
@@ -96,7 +98,7 @@ RSpec.describe Imports::ProcessChunk do
       second = upload(csv(1, offset: 10))
 
       expect { confirm(second) }.to raise_error(Imports::AlreadyRunning)
-      expect(second.reload.status).to eq("previewed")
+      expect(reloaded(second).status).to eq("previewed")
     end
   end
 
@@ -107,7 +109,7 @@ RSpec.describe Imports::ProcessChunk do
 
     process(batch)
 
-    expect([ batch.reload.status, batch.created_count, batch.ready_count ]).to eq([ "processing", 2, 3 ])
+    expect([ reloaded(batch).status, batch.created_count, batch.ready_count ]).to eq([ "processing", 2, 3 ])
     expect(chunk_events(batch)).to eq(2)
   end
 
@@ -162,7 +164,7 @@ RSpec.describe Imports::ProcessChunk do
 
     process(batch)
 
-    expect([ customers_count, done.reload.created_count, done.status ]).to eq([ 3, 3, "completed" ])
+    expect([ customers_count, reloaded(done).created_count, done.status ]).to eq([ 3, 3, "completed" ])
   end
 
   it "ignora un lote que no está en curso o que no existe" do
@@ -171,6 +173,6 @@ RSpec.describe Imports::ProcessChunk do
     process(batch)
     with_tenant(organization) { described_class.call(batch_id: SecureRandom.uuid_v7) }
 
-    expect([ batch.reload.status, customers_count ]).to eq([ "previewed", 0 ])
+    expect([ reloaded(batch).status, customers_count ]).to eq([ "previewed", 0 ])
   end
 end

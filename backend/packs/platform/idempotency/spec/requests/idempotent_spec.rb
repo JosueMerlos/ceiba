@@ -52,7 +52,7 @@ RSpec.describe "Idempotencia de escrituras (Idempotency-Key)" do
     it "guarda el cuerpo de la respuesta CIFRADO: el valor en la columna no contiene el texto" do
       create_company
 
-      raw = ApplicationRecord.connection.select_value("SELECT response_body FROM idempotency_keys WHERE key = '#{key}'")
+      raw = with_tenant(organization) { ApplicationRecord.connection.select_value("SELECT response_body FROM idempotency_keys WHERE key = '#{key}'") }
       expect(raw).to be_present
       expect(raw).not_to include("Sucursal Uno")
       expect(with_tenant(organization) { Idempotency::Key.find_by!(key:).response_body }).to include("Sucursal Uno")

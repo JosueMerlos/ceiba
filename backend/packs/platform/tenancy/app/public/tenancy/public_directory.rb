@@ -4,7 +4,7 @@ module Tenancy
   # AllowedFiles of Ceiba/TenantBypass (CODEOWNERS review). It reads one company and its organization, both readonly, and
   # nothing else; every other read stays inside Tenancy.with_context.
   #
-  # Once RLS is enforced this lookup needs a SECURITY DEFINER function or the privileged role.
+  # Row level security hides every company until an organization is set, so the lookup goes through a function.
   module PublicDirectory
     module_function
 
@@ -15,7 +15,8 @@ module Tenancy
       slug = Company.normalize_value_for(:slug, slug) if slug.is_a?(String)
       return unless possible_slug?(slug)
 
-      company = ActsAsTenant.without_tenant { Company.readonly.find_by(slug:) }
+      source = Company.sanitize_sql([ "cross_tenant_company_by_slug(?) AS companies", slug ])
+      company = ActsAsTenant.without_tenant { Company.readonly.from(source).take }
       return unless company
 
       organization = Organization.readonly.find(company.organization_id)

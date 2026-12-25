@@ -22,6 +22,24 @@ RSpec.describe "Roles de base de datos" do
     expect(owned).to eq(0)
   end
 
+  it "app_user no puede asumir un rol que se salte la seguridad por filas: superusuario, BYPASSRLS o dueño de tablas" do
+    exempt = ActiveRecord::Base.connection.select_values(<<~SQL)
+      SELECT rolname FROM pg_roles r
+      WHERE pg_has_role(current_user, r.oid, 'MEMBER')
+        AND (r.rolsuper OR r.rolbypassrls OR EXISTS (SELECT 1 FROM pg_tables t WHERE t.tableowner = r.rolname AND t.schemaname = 'public'))
+    SQL
+
+    expect(exempt).to be_empty
+  end
+
+  it "la conexión de la suite está sujeta a la seguridad por filas en cada tabla tenant" do
+    unrestricted = Database::TenantTables.names.reject do |table|
+      select_value("SELECT row_security_active(#{ActiveRecord::Base.connection.quote(table)})")
+    end
+
+    expect(unrestricted).to be_empty
+  end
+
   it "las tablas del esquema pertenecen a app_owner" do
     owners = ActiveRecord::Base.connection.select_values(<<~SQL)
       SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'public'

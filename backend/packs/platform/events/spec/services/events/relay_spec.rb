@@ -81,14 +81,14 @@ RSpec.describe Events::Relay do
       expect(sizes).to eq([ 2, 2, 1 ])
     end
 
-    it "pide las filas con FOR UPDATE SKIP LOCKED" do
+    it "toma los eventos con la función que los bloquea" do
       pending_event
       queries = []
       callback = ->(*, payload) { queries << payload[:sql] }
 
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { described_class.call }
 
-      expect(queries.grep(/FOR UPDATE SKIP LOCKED/)).not_to be_empty
+      expect(queries.grep(/cross_tenant_outbox_claim/)).not_to be_empty
     end
   end
 

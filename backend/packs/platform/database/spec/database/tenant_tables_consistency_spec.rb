@@ -16,6 +16,19 @@ RSpec.describe Database::TenantTables, :tenant_schema do
     expect(problems).to eq(unregistered: [], without_organization_id: [])
   end
 
+  it "el esquema real tiene la seguridad por filas activa en cada tabla tenant" do
+    expect(described_class.rls_enabled).to eq(described_class.names)
+  end
+
+  it "detecta una tabla tenant con la seguridad por filas desactivada" do
+    with_tenant_schema do |owner|
+      owner.create_tenant_table(:branches)
+      owner.disable_tenant_rls(:branches)
+
+      expect(described_class.names(owner) - described_class.rls_enabled(owner)).to eq([ "branches" ])
+    end
+  end
+
   it "detecta una tabla con organization_id creada con create_table normal" do
     with_tenant_schema do |owner|
       owner.create_table(:sneaky) { |t| t.uuid :organization_id }

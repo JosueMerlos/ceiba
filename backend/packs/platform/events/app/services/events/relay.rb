@@ -2,7 +2,7 @@ module Events
   # Publishes pending outbox events to Sidekiq.
   #
   # Per batch, in ONE transaction:
-  #   1. SELECT ... ORDER BY id LIMIT n FOR UPDATE SKIP LOCKED: concurrent relays take different batches and never the
+  #   1. the claim function (ORDER BY id LIMIT n FOR UPDATE SKIP LOCKED): concurrent relays take different batches and never the
   #      same event; rows locked by another relay are skipped, not waited on.
   #   2. enqueue one DeliverJob per (event, subscriber), grouped by organization and queue (push_bulk);
   #   3. mark published_at.
@@ -11,12 +11,14 @@ module Events
   # retry enqueues them again: delivery is at-least-once and subscribers are idempotent (processed_events).
   class Relay
     DEFAULT_BATCH_SIZE = 100
+    # What the claim function hands out at most; a larger batch would look like the last one and stop the loop early.
+    MAX_BATCH_SIZE = 1_000
     MAX_ERROR_LENGTH = 1_000
 
     def self.call(batch_size: DEFAULT_BATCH_SIZE) = new(batch_size:).call
 
     def initialize(batch_size: DEFAULT_BATCH_SIZE)
-      @batch_size = batch_size
+      @batch_size = [ batch_size, MAX_BATCH_SIZE ].min
     end
 
     def call
@@ -43,9 +45,12 @@ module Events
       raise
     end
 
+    # The function locks the rows (FOR UPDATE SKIP LOCKED) in this transaction. The order is repeated because a function's
+    # own order is not guaranteed outside it, and the query cache is skipped because a cached answer would lock nothing.
     def claim
+      source = OutboxEvent.sanitize_sql([ "cross_tenant_outbox_claim(?) AS outbox_events", @batch_size ])
       CrossTenant.read do
-        OutboxEvent.pending.in_publication_order.limit(@batch_size).lock("FOR UPDATE SKIP LOCKED").preload(:organization).to_a
+        OutboxEvent.uncached { OutboxEvent.from(source).pending.in_publication_order.preload(:organization).to_a }
       end
     end
 

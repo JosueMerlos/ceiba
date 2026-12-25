@@ -10,5 +10,7 @@
 /backend/spec/lib/ci/pack_contract_spec.rb      @JosueMerlos
 /backend/.rubocop.yml                           @JosueMerlos
 /backend/lib/rubocop/                           @JosueMerlos
+# The approved cross-organization reads: functions, columns and callers.
+/backend/spec/db/cross_tenant_functions_spec.rb @JosueMerlos
 /infra/scripts/check-package-todo-growth*.sh    @JosueMerlos
 /.github/CODEOWNERS                             @JosueMerlos

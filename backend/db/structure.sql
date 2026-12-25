@@ -39,6 +39,216 @@ COMMENT ON EXTENSION citext IS 'data type for case-insensitive character strings
 
 
 --
+-- Name: cross_tenant_active_api_key(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_active_api_key(p_token_digest text) RETURNS TABLE(id uuid, organization_id uuid, scopes text[], last_used_at timestamp without time zone, expires_at timestamp without time zone, revoked_at timestamp without time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT k.id, k.organization_id, k.scopes, k.last_used_at, k.expires_at, k.revoked_at
+FROM public.api_keys k WHERE k.token_digest = p_token_digest AND k.revoked_at IS NULL
+LIMIT 1
+ $$;
+
+
+--
+-- Name: cross_tenant_branch_counts(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_branch_counts(p_organization_ids uuid[]) RETURNS TABLE(organization_id uuid, branches_count bigint)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT b.organization_id, count(*) FROM public.branches b
+WHERE b.organization_id = ANY (p_organization_ids) GROUP BY b.organization_id
+ $$;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: companies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.companies (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    organization_id uuid NOT NULL,
+    name character varying NOT NULL,
+    slug character varying NOT NULL,
+    business_type character varying NOT NULL,
+    currency character varying(3) NOT NULL,
+    locale character varying DEFAULT 'es-NI'::character varying NOT NULL,
+    status character varying DEFAULT 'active'::character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    brand_name character varying(80),
+    tagline character varying(140),
+    primary_color character varying(7),
+    secondary_color character varying(7),
+    accent_color character varying(7),
+    font_choice character varying,
+    CONSTRAINT chk_companies_accent_color_format CHECK (((accent_color IS NULL) OR ((accent_color)::text ~ '^#[0-9A-F]{6}$'::text))),
+    CONSTRAINT chk_companies_currency CHECK ((((currency)::text = 'NIO'::text) OR ((currency)::text = 'USD'::text))),
+    CONSTRAINT chk_companies_font_choice CHECK (((font_choice IS NULL) OR ((font_choice)::text = 'figtree'::text) OR ((font_choice)::text = 'lora'::text) OR ((font_choice)::text = 'nunito'::text))),
+    CONSTRAINT chk_companies_primary_color_format CHECK (((primary_color IS NULL) OR ((primary_color)::text ~ '^#[0-9A-F]{6}$'::text))),
+    CONSTRAINT chk_companies_secondary_color_format CHECK (((secondary_color IS NULL) OR ((secondary_color)::text ~ '^#[0-9A-F]{6}$'::text))),
+    CONSTRAINT chk_companies_slug_format CHECK (((slug)::text ~ '^[a-z0-9-]{3,40}$'::text)),
+    CONSTRAINT chk_companies_status CHECK ((((status)::text = 'active'::text) OR ((status)::text = 'inactive'::text)))
+);
+
+
+--
+-- Name: cross_tenant_company_by_slug(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_company_by_slug(p_slug text) RETURNS SETOF public.companies
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT c.* FROM public.companies c WHERE c.slug = p_slug LIMIT 1
+ $$;
+
+
+--
+-- Name: cross_tenant_company_slugs(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_company_slugs(p_organization_ids uuid[]) RETURNS TABLE(organization_id uuid, slug character varying, created_at timestamp without time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT c.organization_id, c.slug, c.created_at FROM public.companies c WHERE c.organization_id = ANY (p_organization_ids)
+ $$;
+
+
+--
+-- Name: cross_tenant_organization_ids_awaiting_owner(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_organization_ids_awaiting_owner() RETURNS SETOF uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT i.organization_id FROM public.invitations i JOIN public.roles r ON r.id = i.role_id
+WHERE r.key = 'org_owner' AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+ $$;
+
+
+--
+-- Name: cross_tenant_organization_ids_by_slug(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_organization_ids_by_slug(p_pattern text) RETURNS SETOF uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT c.organization_id FROM public.companies c WHERE c.slug ILIKE p_pattern
+ $$;
+
+
+--
+-- Name: cross_tenant_organization_ids_owned_by(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_organization_ids_owned_by(p_user_ids uuid[]) RETURNS SETOF uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT DISTINCT m.organization_id
+FROM public.memberships m JOIN public.roles r ON r.id = m.role_id
+WHERE r.key = 'org_owner' AND m.user_id = ANY (p_user_ids)
+ $$;
+
+
+--
+-- Name: cross_tenant_organization_owners(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_organization_owners(p_organization_ids uuid[]) RETURNS TABLE(organization_id uuid, user_id uuid, created_at timestamp without time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT m.organization_id, m.user_id, m.created_at
+FROM public.memberships m JOIN public.roles r ON r.id = m.role_id
+WHERE r.key = 'org_owner' AND m.organization_id = ANY (p_organization_ids)
+ $$;
+
+
+--
+-- Name: cross_tenant_outbox_claim(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_outbox_claim(p_limit integer) RETURNS TABLE(id uuid, organization_id uuid, name character varying, published_at timestamp without time zone)
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT e.id, e.organization_id, e.name, e.published_at FROM public.outbox_events e
+  WHERE e.published_at IS NULL
+  ORDER BY e.id
+  LIMIT LEAST(p_limit, 1000)
+  FOR UPDATE SKIP LOCKED
+$$;
+
+
+--
+-- Name: cross_tenant_outbox_lag(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_outbox_lag() RETURNS TABLE(pending bigint, oldest_occurred_at timestamp without time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT (SELECT count(*) FROM public.outbox_events e WHERE e.published_at IS NULL),
+         (SELECT e.occurred_at FROM public.outbox_events e WHERE e.published_at IS NULL ORDER BY e.id LIMIT 1)
+$$;
+
+
+--
+-- Name: cross_tenant_owner_invitations(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_owner_invitations(p_organization_ids uuid[]) RETURNS TABLE(id uuid, organization_id uuid, role_id uuid, email character varying, full_name character varying, expires_at timestamp without time zone, accepted_at timestamp without time zone, revoked_at timestamp without time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT i.id, i.organization_id, i.role_id, i.email, i.full_name, i.expires_at, i.accepted_at, i.revoked_at
+FROM public.invitations i JOIN public.roles r ON r.id = i.role_id
+WHERE r.key = 'org_owner' AND i.organization_id = ANY (p_organization_ids)
+  AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+ $$;
+
+
+--
+-- Name: cross_tenant_taken_slugs(text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_taken_slugs(p_slugs text[]) RETURNS SETOF character varying
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT c.slug FROM public.companies c WHERE c.slug = ANY (p_slugs)
+ $$;
+
+
+--
+-- Name: cross_tenant_user_holds_role(uuid, text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_user_holds_role(p_user_id uuid, p_role_keys text[]) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT EXISTS (
+  SELECT 1 FROM public.memberships m JOIN public.roles r ON r.id = m.role_id
+  WHERE m.user_id = p_user_id AND r.key = ANY (p_role_keys)
+)
+ $$;
+
+
+--
+-- Name: cross_tenant_user_organization_ids(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.cross_tenant_user_organization_ids(p_user_id uuid) RETURNS SETOF uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT DISTINCT m.organization_id FROM public.memberships m WHERE m.user_id = p_user_id
+ $$;
+
+
+--
 -- Name: enforce_single_org_owner(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -94,10 +304,6 @@ BEGIN
 END
 $$;
 
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
 
 --
 -- Name: active_storage_attachments; Type: TABLE; Schema: public; Owner: -
@@ -330,37 +536,6 @@ CREATE TABLE public.branches (
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT chk_branches_phone_e164 CHECK (((phone_e164 IS NULL) OR ((phone_e164)::text ~ '^\+[1-9][0-9]{6,14}$'::text))),
     CONSTRAINT chk_branches_status CHECK ((((status)::text = 'active'::text) OR ((status)::text = 'inactive'::text)))
-);
-
-
---
--- Name: companies; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.companies (
-    id uuid DEFAULT uuidv7() NOT NULL,
-    organization_id uuid NOT NULL,
-    name character varying NOT NULL,
-    slug character varying NOT NULL,
-    business_type character varying NOT NULL,
-    currency character varying(3) NOT NULL,
-    locale character varying DEFAULT 'es-NI'::character varying NOT NULL,
-    status character varying DEFAULT 'active'::character varying NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
-    brand_name character varying(80),
-    tagline character varying(140),
-    primary_color character varying(7),
-    secondary_color character varying(7),
-    accent_color character varying(7),
-    font_choice character varying,
-    CONSTRAINT chk_companies_accent_color_format CHECK (((accent_color IS NULL) OR ((accent_color)::text ~ '^#[0-9A-F]{6}$'::text))),
-    CONSTRAINT chk_companies_currency CHECK ((((currency)::text = 'NIO'::text) OR ((currency)::text = 'USD'::text))),
-    CONSTRAINT chk_companies_font_choice CHECK (((font_choice IS NULL) OR ((font_choice)::text = 'figtree'::text) OR ((font_choice)::text = 'lora'::text) OR ((font_choice)::text = 'nunito'::text))),
-    CONSTRAINT chk_companies_primary_color_format CHECK (((primary_color IS NULL) OR ((primary_color)::text ~ '^#[0-9A-F]{6}$'::text))),
-    CONSTRAINT chk_companies_secondary_color_format CHECK (((secondary_color IS NULL) OR ((secondary_color)::text ~ '^#[0-9A-F]{6}$'::text))),
-    CONSTRAINT chk_companies_slug_format CHECK (((slug)::text ~ '^[a-z0-9-]{3,40}$'::text)),
-    CONSTRAINT chk_companies_status CHECK ((((status)::text = 'active'::text) OR ((status)::text = 'inactive'::text)))
 );
 
 
@@ -3610,6 +3785,174 @@ ALTER TABLE ONLY public.weekly_schedules
 
 
 --
+-- Name: api_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.api_keys ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: appointment_services; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.appointment_services ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: appointments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: audit_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: branch_module_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.branch_module_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: branch_service_overrides; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.branch_service_overrides ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: branches; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: companies; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: company_modules; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.company_modules ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: consents; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.consents ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: customers; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: deliveries; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.deliveries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: idempotency_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.idempotency_keys ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: import_batches; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.import_batches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: import_rows; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.import_rows ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: invitations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invitations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: memberships; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: notification_templates; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.notification_templates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: outbox_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.outbox_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: processed_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.processed_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: professional_branch_assignments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.professional_branch_assignments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: professional_services; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.professional_services ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: professionals; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.professionals ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: public_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.public_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reminder_dispatches; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reminder_dispatches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: resources; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.resources ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: service_resource_requirements; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.service_resource_requirements ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: services; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: api_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3820,12 +4163,28 @@ CREATE POLICY tenant_isolation ON public.weekly_schedules USING ((organization_i
 
 
 --
+-- Name: time_offs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.time_offs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: weekly_schedules; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.weekly_schedules ENABLE ROW LEVEL SECURITY;
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224220000'),
+('20261224210200'),
+('20261224210100'),
+('20261224210000'),
 ('20261224204205'),
 ('20261224142536'),
 ('20261224131208'),
