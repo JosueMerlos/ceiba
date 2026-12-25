@@ -8,7 +8,10 @@ Toda tabla tenant tiene RLS habilitado. `app_user` solo ve las filas de la organ
 2. **En la consola o en un script**, envuelve en `Tenancy.with_context(organization:) { ... }`. Abre la transacción y fija el valor con alcance local; fuera de una transacción no se conserva. En `psql`: `BEGIN; SELECT set_config('app.organization_id', '<uuid>', true); ...; ROLLBACK;`.
 3. **En un job:** el `organization_id` viaja en el payload; un job del sistema (`tenant: false`) recorre las organizaciones y fija el contexto de cada una.
 4. **¿Es una lectura antes o a través de las organizaciones?** Solo se puede con las funciones `cross_tenant_*` ([ADR-0052](../adr/0052-lecturas-entre-organizaciones-con-funciones-security-definer.md)). No se desactiva RLS ni se conecta la aplicación como dueño.
-5. **¿La política está donde se espera?** `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = '<tabla>';` debe dar `t`, `f`.
+5. **¿El contexto se pierde a mitad de camino?** Una relación perezosa que se evalúa fuera del bloque, o un `reload` o un `lock!` después de él, leen sin contexto.
+6. **¿La política está donde se espera?** `SELECT row_security_active('<tabla>');` debe dar `t` como `app_user`, y `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = '<tabla>';` debe dar `t`, `f`. Una tabla con RLS y sin política también devuelve cero filas.
+
+**Qué no hacer:** conectar la aplicación como `app_owner`, deshabilitar RLS o crear una función que cruce organizaciones sin revisión.
 
 ## Síntomas conocidos
 

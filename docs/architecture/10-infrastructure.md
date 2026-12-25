@@ -94,6 +94,7 @@ Se decide en M4.04 con costos reales. El código no cambia en ningún caso. La p
 - **WAL-G** (si es autogestionada): backup base diario + archivado continuo de WAL a object storage (S3/R2) → **PITR** (restauración a un punto en el tiempo).
 - Cifrado en reposo en el bucket; credenciales de solo escritura para el servidor.
 - Retención: 30 días de PITR y 12 backups mensuales.
+- **Volcados lógicos (`pg_dump`):** no pueden hacerse como `app_user`, porque RLS le oculta las filas; se usa el dueño de las tablas.
 - **Simulacro de restauración trimestral**, documentado con tiempos. Un backup que nunca se restauró no es un backup.
 - ActiveStorage en el mismo proveedor de objetos, con versionado del bucket.
 
