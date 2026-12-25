@@ -135,6 +135,10 @@ RSpec.describe Modules::Registry do
       expect_invalid(/"loyalty\.card".*<modulo>\.<recurso>\.<accion>/m) { permissions { permission "loyalty.card", description: "Corto" } }
     end
 
+    it "rechaza un `weekly_metrics` que no es el nombre de una constante" do
+      expect_invalid(/weekly_metrics.*nombre de una constante.*"loyalty metrics"/m) { weekly_metrics "loyalty metrics" }
+    end
+
     it "rechaza un permiso sin descripción" do
       expect_invalid(/loyalty\.card\.read.*descripción/m) { permissions { permission "loyalty.card.read" } }
     end
