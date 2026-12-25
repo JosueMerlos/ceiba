@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -7,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { unwrap } from "./client";
 import { CSRF, platformCall } from "./platform-call";
+import { platformMetricsKeys, platformOrganizationKeys } from "./platform-keys";
 import { useApiClient } from "./query";
 import type { components, paths } from "./schema";
 
@@ -15,14 +17,9 @@ export type PlatformOrganizationSummary = components["schemas"]["PlatformOrganiz
 export type NewOrganization =
   paths["/api/v1/platform/organizations"]["post"]["requestBody"]["content"]["application/json"];
 export type OrganizationStatus = "active" | "suspended";
+export { platformOrganizationKeys };
 
-const organizations = ["platform", "organizations"] as const;
-export const platformOrganizationKeys = {
-  all: organizations,
-  list: (q: string, status: OrganizationStatus | undefined, unacceptedOwner: boolean) =>
-    [...organizations, "list", q, status ?? "all", unacceptedOwner] as const,
-  detail: (id: string) => [...organizations, "detail", id] as const,
-};
+const organizations = platformOrganizationKeys.all;
 
 export function usePlatformOrganizationsQuery({
   q,
@@ -142,6 +139,13 @@ export function useSetModuleMutation(organizationId: string) {
   });
 }
 
+/** Only active businesses have metrics, so a change of status changes them too. */
+const invalidateStatus = (queryClient: QueryClient) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: organizations }),
+    queryClient.invalidateQueries({ queryKey: platformMetricsKeys.all }),
+  ]);
+
 export function useSuspendMutation(organizationId: string) {
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -157,7 +161,7 @@ export function useSuspendMutation(organizationId: string) {
         ),
       ),
     meta: { silent: true },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: organizations }),
+    onSuccess: () => invalidateStatus(queryClient),
   });
 }
 
@@ -174,7 +178,7 @@ export function useReactivateMutation(organizationId: string) {
           }),
         ),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: organizations }),
+    onSuccess: () => invalidateStatus(queryClient),
   });
 }
 

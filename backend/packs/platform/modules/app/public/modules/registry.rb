@@ -56,7 +56,8 @@ module Modules
         settings_schema: deep_freeze(validated.settings_schema), settings_levels: declared.settings_levels.map(&:to_s).freeze,
         publishes: declared.publishes.map(&:to_s).freeze, subscribes: declared.subscribes.to_h { |event, subscriber| [ event.to_s, subscriber.to_s ] }.freeze,
         navigation: declared.navigation.map { |item| navigation_item(item) }.freeze,
-        on_enable: declared.on_enable&.to_s, on_disable: declared.on_disable&.to_s, schemer: validated.schemer
+        on_enable: declared.on_enable&.to_s, on_disable: declared.on_disable&.to_s,
+        weekly_metrics: declared.weekly_metrics&.to_s, schemer: validated.schemer
       )
     end
 

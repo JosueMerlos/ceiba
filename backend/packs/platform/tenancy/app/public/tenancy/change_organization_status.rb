@@ -8,10 +8,11 @@ module Tenancy
     Result = Data.define(:organization, :changed)
     Change = Data.define(:organization, :from, :to, :reason)
 
-    # Kept in the application config for the same reason as the provisioning hooks: the class reloads in development.
-    STORE = Rails.application.config.x.tenancy
+    extend ChangeHooks
 
     class << self
+      def hooks_key = :status_change_hooks
+
       def suspend(organization_id:, reason:)
         reason = reason.to_s.strip
         raise SuspensionInvalid unless reason.length.between?(1, MAX_REASON_LENGTH)
@@ -20,13 +21,6 @@ module Tenancy
       end
 
       def reactivate(organization_id:) = new(organization_id:, to: "active", reason: nil).call
-
-      # Registering again under the same key replaces the hook.
-      def after_change(callable, key:)
-        STORE.status_change_hooks = (STORE.status_change_hooks || {}).merge(key => callable).freeze
-      end
-
-      def hooks = (STORE.status_change_hooks || {}).values
     end
 
     def initialize(organization_id:, to:, reason:)

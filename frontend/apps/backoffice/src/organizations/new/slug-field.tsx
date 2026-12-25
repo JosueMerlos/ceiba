@@ -3,7 +3,7 @@ import { useTranslation } from "@ceiba/i18n";
 import { Button } from "@ceiba/ui";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Field } from "./field";
+import { Field } from "../field";
 
 const DELAY = 300;
 

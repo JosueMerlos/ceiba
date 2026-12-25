@@ -156,6 +156,7 @@ RSpec.describe "Gestión de claves de API" do
   it "el listado de dos claves hace las mismas consultas que el de una" do
     session_for(owner)
     create_in(organization, :api_key)
+    get root # the first request of the day also records that the person used the panel
     one = queries_of { get root }
     create_in(organization, :api_key)
 

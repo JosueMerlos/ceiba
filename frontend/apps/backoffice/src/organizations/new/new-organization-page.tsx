@@ -9,6 +9,7 @@ import { Button, PageHeader } from "@ceiba/ui";
 import { Mail } from "lucide-react";
 import { useRef, useState } from "react";
 import { BackLink } from "../back-link";
+import { parsePercent } from "../baseline";
 import {
   BUSINESS_TYPES,
   CURRENCIES,
@@ -22,7 +23,7 @@ import {
   type Errors,
   type Step,
 } from "./draft";
-import { Choice, Field } from "./field";
+import { Choice, Field } from "../field";
 import { SignUpDone } from "./sign-up-done";
 import { SlugField, useSlugCheck } from "./slug-field";
 import { StepList } from "./step-list";
@@ -58,6 +59,7 @@ function SignUp({ onAnother }: { onAnother(): void }) {
 
   const nameProps = typed("name");
   const legalNameProps = typed("legal_name");
+  const baselineProps = typed("baseline");
   const companyNameProps = typed("companyName");
   const branchNameProps = typed("branchName");
   const addressProps = typed("address");
@@ -71,8 +73,15 @@ function SignUp({ onAnother }: { onAnother(): void }) {
     t(`backoffice:organization.currency.${draft.currency as "NIO"}`),
   ].join(", ");
   const phone = toBody(draft).branch.phone_e164;
+  const baseline = parsePercent(draft.baseline);
+  const organizationDetail = [
+    draft.legal_name.trim().replace(/\.$/, ""),
+    baseline === null ? "" : t("backoffice:signUp.baselineReview", { value: baseline }),
+  ]
+    .filter(Boolean)
+    .join(". ");
   const review = [
-    ["organization", draft.name, draft.legal_name],
+    ["organization", draft.name, organizationDetail],
     ["company", draft.companyName, companyDetail],
     ["branch", draft.branchName, [draft.time_zone, phone].filter(Boolean).join(", ")],
     ["owner", draft.ownerName, draft.ownerEmail],
@@ -83,12 +92,16 @@ function SignUp({ onAnother }: { onAnother(): void }) {
     setReached((current) => Math.max(current, STEPS.indexOf(target)));
   };
 
-  const missing = (target: Step): Errors =>
-    Object.fromEntries(
+  const invalid = (target: Step): Errors => {
+    const found: Errors = Object.fromEntries(
       REQUIRED[target]
         .filter((name) => !draft[name].trim())
         .map((name) => [name, t("backoffice:signUp.required")]),
     );
+    if (target === "organization" && draft.baseline.trim() && baseline === null)
+      found.baseline = t("backoffice:signUp.baselineInvalid");
+    return found;
+  };
 
   const send = () => {
     // The mutation's state lags behind a double click.
@@ -106,12 +119,12 @@ function SignUp({ onAnother }: { onAnother(): void }) {
           setErrors({ slug: t("backoffice:signUp.slugTaken") });
           return goTo("company");
         }
-        const invalid = isApiError(error)
+        const rejected = isApiError(error)
           ? error.errors.find((item) => FIELD_OF[item.field])
           : undefined;
-        if (invalid) {
-          const target = FIELD_OF[invalid.field]!;
-          setErrors({ [target.field]: invalid.message });
+        if (rejected) {
+          const target = FIELD_OF[rejected.field]!;
+          setErrors({ [target.field]: rejected.message });
           return goTo(target.step);
         }
         setFailure(describeError(error, t));
@@ -122,9 +135,9 @@ function SignUp({ onAnother }: { onAnother(): void }) {
   const submit = () => {
     // The step pills go back and forth without validating, so the review checks every step again.
     for (const target of step === "review" ? STEPS : [step]) {
-      const empty = missing(target);
-      if (Object.keys(empty).length) {
-        setErrors(empty);
+      const found = invalid(target);
+      if (Object.keys(found).length) {
+        setErrors(found);
         return goTo(target);
       }
     }
@@ -139,7 +152,7 @@ function SignUp({ onAnother }: { onAnother(): void }) {
 
   return (
     <>
-      <BackLink />
+      <BackLink to="/organizaciones" label={t("backoffice:organization.back")} />
       <PageHeader title={t("backoffice:signUp.title")} description={t("backoffice:signUp.intro")} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[12.5rem_minmax(0,35rem)_minmax(15rem,18.75rem)]">
@@ -169,6 +182,15 @@ function SignUp({ onAnother }: { onAnother(): void }) {
                 help={t("backoffice:signUp.legalNameHelp")}
                 optional
                 {...legalNameProps}
+              />
+              <Field
+                label={t("backoffice:signUp.baseline")}
+                help={t("backoffice:signUp.baselineHelp")}
+                optional
+                inputMode="numeric"
+                suffix="%"
+                className="w-32"
+                {...baselineProps}
               />
             </>
           ) : null}

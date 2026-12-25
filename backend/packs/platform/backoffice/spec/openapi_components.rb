@@ -120,6 +120,74 @@ OpenapiComponents.register(
     required: %i[available reason suggestions],
     additionalProperties: false
   },
+  PlatformMetricsPeriod: {
+    type: :object, required: %w[key from to], additionalProperties: false,
+    description: "Tramo cubierto, en fechas de calendario; sin negocios que mostrar, `from` y `to` son null",
+    properties: {
+      key: { type: :string, enum: %w[4_weeks 8_weeks since_signup] },
+      from: { type: :string, format: :date, nullable: true }, to: { type: :string, format: :date, nullable: true }
+    }
+  },
+  PlatformMetricsFigures: {
+    type: :object, additionalProperties: false,
+    required: %w[finished no_shows no_show_percent created created_per_day online online_percent reminded confirmed confirmed_percent team_per_day],
+    properties: {
+      finished: { type: :integer, description: "Citas atendidas o con ausencia" }, no_shows: { type: :integer },
+      no_show_percent: { type: :integer, nullable: true }, created: { type: :integer, description: "Reservas originales por su fecha de creación" },
+      created_per_day: { type: :number, nullable: true }, online: { type: :integer }, online_percent: { type: :integer, nullable: true },
+      reminded: { type: :integer, description: "Citas con al menos un recordatorio enviado" }, confirmed: { type: :integer },
+      confirmed_percent: { type: :integer, nullable: true },
+      team_per_day: { type: :number, nullable: true, description: "Personas del equipo que usaron el panel, en promedio; null: sin dato" }
+    }
+  },
+  PlatformMetricsWeek: {
+    type: :object, additionalProperties: false,
+    required: %w[from finished no_shows no_show_percent created created_per_day online online_percent reminded confirmed confirmed_percent team_per_day],
+    properties: {
+      from: { type: :string, format: :date, description: "Lunes de la semana" },
+      finished: { type: :integer }, no_shows: { type: :integer }, no_show_percent: { type: :integer, nullable: true },
+      created: { type: :integer }, created_per_day: { type: :number, nullable: true }, online: { type: :integer },
+      online_percent: { type: :integer, nullable: true }, reminded: { type: :integer }, confirmed: { type: :integer },
+      confirmed_percent: { type: :integer, nullable: true }, team_per_day: { type: :number, nullable: true }
+    }
+  },
+  PlatformBusinessMetrics: {
+    type: :object, additionalProperties: false,
+    required: %w[id name created_at weeks_count baseline_no_show_percent totals comparison],
+    properties: {
+      id: { type: :string, format: :uuid }, name: { type: :string }, created_at: { type: :string, format: "date-time" },
+      weeks_count: { type: :integer }, baseline_no_show_percent: { type: :integer, nullable: true },
+      totals: { "$ref" => "#/components/schemas/PlatformMetricsFigures" },
+      comparison: {
+        type: :object, required: %w[result points], additionalProperties: false,
+        properties: { result: { type: :string, enum: %w[few no_baseline lower higher same] }, points: { type: :integer, nullable: true } }
+      }
+    }
+  },
+  PlatformMetrics: {
+    type: :object, required: %w[period overall organizations], additionalProperties: false,
+    properties: {
+      period: { "$ref" => "#/components/schemas/PlatformMetricsPeriod" },
+      overall: {
+        type: :object, additionalProperties: false,
+        required: %w[improved comparable online created online_percent reminded confirmed confirmed_percent],
+        properties: {
+          improved: { type: :integer }, comparable: { type: :integer }, online: { type: :integer }, created: { type: :integer },
+          online_percent: { type: :integer, nullable: true }, reminded: { type: :integer }, confirmed: { type: :integer },
+          confirmed_percent: { type: :integer, nullable: true }
+        }
+      },
+      organizations: { type: :array, items: { "$ref" => "#/components/schemas/PlatformBusinessMetrics" } }
+    }
+  },
+  PlatformOrganizationMetrics: {
+    type: :object, required: %w[period organization weeks], additionalProperties: false,
+    properties: {
+      period: { "$ref" => "#/components/schemas/PlatformMetricsPeriod" },
+      organization: { "$ref" => "#/components/schemas/PlatformBusinessMetrics" },
+      weeks: { type: :array, items: { "$ref" => "#/components/schemas/PlatformMetricsWeek" } }
+    }
+  },
   PlatformSupportGrant: {
     type: :object,
     description: "Acceso de soporte de un operador a una organización",

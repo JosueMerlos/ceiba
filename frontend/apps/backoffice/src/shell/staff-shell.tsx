@@ -1,7 +1,7 @@
 import { usePlatformLogoutMutation, usePlatformSessionQuery } from "@ceiba/api-client";
 import { useTranslation } from "@ceiba/i18n";
 import { AppLayout, Button, initials, NavItem } from "@ceiba/ui";
-import { Building2, LogOut } from "lucide-react";
+import { Building2, ChartColumn, LogOut } from "lucide-react";
 import { useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { Brand } from "../auth/brand";
@@ -11,7 +11,8 @@ export function StaffShell() {
   const { t } = useTranslation("backoffice");
   const staff = usePlatformSessionQuery().data?.data.staff;
   const [collapsed, setCollapsed] = useState(false);
-  const inOrganizations = useLocation().pathname.startsWith("/organizaciones");
+  const { pathname } = useLocation();
+  const inOrganizations = pathname.startsWith("/organizaciones");
 
   return (
     <AppLayout
@@ -39,6 +40,14 @@ export function StaffShell() {
             aria-current={inOrganizations ? "page" : undefined}
           >
             <Link to="/organizaciones" />
+          </NavItem>
+          <NavItem
+            asChild
+            label={t("metricsNav")}
+            icon={<ChartColumn aria-hidden="true" />}
+            aria-current={pathname.startsWith("/metricas") ? "page" : undefined}
+          >
+            <Link to="/metricas" />
           </NavItem>
           <p className="self-center px-2.5 text-xs text-muted-foreground md:self-auto md:group-data-[collapsed=true]/frame:sr-only">
             {t("shell.section")}

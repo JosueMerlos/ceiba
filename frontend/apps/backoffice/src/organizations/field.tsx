@@ -33,7 +33,8 @@ function FieldLabel({ id, label, optional }: { id: string; label: string; option
 
 /**
  * A labelled control with its error, its state (children) and its help, in that order, wired for screen
- * readers. `inset` puts fixed text inside the control's border; `prefix`, in a box beside it.
+ * readers. `inset` and `suffix` put fixed text inside the control's border, before or after it; `prefix`,
+ * in a box beside it.
  */
 export function Field({
   label,
@@ -41,6 +42,7 @@ export function Field({
   error,
   prefix,
   inset,
+  suffix,
   optional,
   children,
   className,
@@ -51,6 +53,7 @@ export function Field({
   error?: string;
   prefix?: string;
   inset?: string;
+  suffix?: string;
   optional?: boolean;
   children?: ReactNode;
 }) {
@@ -61,9 +64,10 @@ export function Field({
       aria-invalid={!!error}
       aria-describedby={describedBy(id, help, error)}
       className={cn(
-        inset &&
-          "h-full flex-1 border-0 bg-transparent pl-1 font-semibold shadow-none focus-visible:ring-0",
-        className,
+        (inset || suffix) &&
+          "h-full min-w-0 flex-1 border-0 bg-transparent font-semibold shadow-none focus-visible:ring-0",
+        inset && "pl-1",
+        !suffix && className,
       )}
       {...input}
     />
@@ -71,15 +75,17 @@ export function Field({
   return (
     <div className="grid content-start gap-1.5">
       <FieldLabel id={id} label={label} optional={optional} />
-      {inset ? (
+      {inset || suffix ? (
         <div
           className={cn(
             "flex h-(--input-height) items-center rounded-(--input-radius) border border-(--input-border) bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30",
             error && "border-2 border-destructive",
+            suffix && className,
           )}
         >
-          <span className="pl-3.5 text-muted-foreground">{inset}</span>
+          {inset ? <span className="pl-3.5 text-muted-foreground">{inset}</span> : null}
           {control}
+          {suffix ? <span className="pr-3.5 text-muted-foreground">{suffix}</span> : null}
         </div>
       ) : prefix ? (
         <div className="flex gap-2">

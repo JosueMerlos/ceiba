@@ -15,7 +15,7 @@ module TenantIsolation
   # Tables whose rows are never updated once saved: a trigger rejects every UPDATE, so the foreign UPDATE examples do not apply. Unlike
   # the append-only ones they CAN lose rows (a cascade, a `delete`), so the foreign DELETE examples still run, and they are not in
   # APPEND_ONLY_TABLES (that list is exactly the tables with the audit trigger).
-  IMMUTABLE_TABLES = %w[appointment_services].freeze
+  IMMUTABLE_TABLES = %w[appointment_services team_activity_days team_activity_marks].freeze
 
   # table => reason. Tables with organization_id that are NOT tenant tables (no tenant_isolation policy): the same exemption,
   # with the same reason, as in the tenant-table guard.

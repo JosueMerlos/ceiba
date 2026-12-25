@@ -226,6 +226,28 @@ Códigos nuevos: `platform.support_grant_expired` (403), `platform.support_read_
 `platform.organization_suspended` (409), `platform.support_fields_invalid` (422) y `appointments.organization_suspended`
 (422, al reprogramar desde «Mi cita»).
 
+## Métricas de los pilotos (M4.06b)
+
+En el host del back-office, con el límite de reportes compartido (30 por minuto y persona):
+
+| Método y ruta | Para qué |
+| --- | --- |
+| `GET /platform/metrics?period=4_weeks\|8_weeks\|since_signup` | Totales y una fila por negocio activo con al menos una semana completa |
+| `GET /platform/organizations/{organization_id}/metrics?period=…` | Un negocio, semana a semana (404 si está suspendido) |
+| `PUT` / `DELETE /platform/organizations/{organization_id}/no_show_baseline` | Guardar o quitar el % de ausencias antes de Ceiba (0 a 100); el alta lo acepta en `organization.baseline_no_show_percent` |
+
+Definiciones. Semanas completas de lunes a domingo, en la hora del negocio, desde su alta.
+
+- **Ausencias:** `no_show` sobre citas terminadas (`completed` y `no_show`), por la semana en que empezaban. Con menos de 20
+  terminadas no se compara con el dato inicial.
+- **Citas creadas:** reservas originales por fecha de creación, canceladas incluidas; una reprogramación no suma.
+- **En línea:** las creadas que nacieron en la reserva pública.
+- **Recordatorios:** cada cita cuenta una vez, aunque se haya movido (la cadena de la reprogramación es una sola), en la semana de
+  su primer recordatorio enviado por cualquier canal; confirmada si el cliente confirmó en cualquier eslabón.
+- **Equipo activo:** personas por día, promediadas sobre los días con dato.
+
+Un porcentaje o promedio sin nada que dividir es `null`, nunca cero.
+
 ## Invitaciones y equipo (M4.01b)
 
 | Método y ruta | Para qué |

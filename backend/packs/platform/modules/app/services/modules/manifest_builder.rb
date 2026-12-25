@@ -4,13 +4,13 @@ module Modules
   class ManifestBuilder
     FIELDS = %i[
       name version requires platform permissions role_grants api_scopes settings_schema settings_levels publishes subscribes
-      navigation on_enable on_disable
+      navigation on_enable on_disable weekly_metrics
     ].freeze
 
     # Raw declared values, read by ManifestValidator.
     Declared = Data.define(
       :key, :root, :name, :version, :requires, :platform, :permissions, :role_grants, :api_scopes, :settings_source,
-      :settings_levels, :publishes, :subscribes, :navigation, :on_enable, :on_disable
+      :settings_levels, :publishes, :subscribes, :navigation, :on_enable, :on_disable, :weekly_metrics
     )
 
     def self.build(key, root:, &block) = new(key, root:).tap { |builder| builder.instance_eval(&block) if block }.declared
@@ -43,6 +43,7 @@ module Modules
     def navigation(items) = @navigation = Array(items)
     def on_enable(constant_name) = @on_enable = constant_name
     def on_disable(constant_name) = @on_disable = constant_name
+    def weekly_metrics(constant_name) = @weekly_metrics = constant_name
 
     def permissions(&block)
       return @permissions unless block
@@ -61,7 +62,7 @@ module Modules
         key: @key, root: @root, name: @name, version: @version, requires: @requires, platform: @platform,
         permissions: @permissions, role_grants: @role_grants, api_scopes: @api_scopes, settings_source: @settings_source,
         settings_levels: @settings_levels, publishes: @publishes, subscribes: @subscribes, navigation: @navigation,
-        on_enable: @on_enable, on_disable: @on_disable
+        on_enable: @on_enable, on_disable: @on_disable, weekly_metrics: @weekly_metrics
       )
     end
 

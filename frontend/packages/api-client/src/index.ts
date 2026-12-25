@@ -41,6 +41,18 @@ export {
 export type { MeContext, PendingSignIn } from "./query";
 export type { components, paths } from "./schema";
 export {
+  platformMetricsKeys,
+  useNoShowBaselineMutation,
+  usePlatformMetricsQuery,
+  usePlatformOrganizationMetricsQuery,
+  type MetricsPeriod,
+  type PlatformBusinessMetrics,
+  type PlatformMetrics,
+  type PlatformMetricsFigures,
+  type PlatformMetricsWeek,
+  type PlatformOrganizationMetrics,
+} from "./platform-metrics";
+export {
   platformOrganizationKeys,
   useCreateOrganizationMutation,
   usePlatformOrganizationQuery,

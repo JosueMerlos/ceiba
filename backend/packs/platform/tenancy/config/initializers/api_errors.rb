@@ -6,6 +6,7 @@
 # - InconsistentContext: the route mixes entities that do not fit (company from another organization...). It is 404 and NOT
 #   403, so it does not reveal the other entity exists. The message is not exposed: it names entities.
 # - SuspensionInvalid: a suspension without a valid reason (422).
+# - NoShowBaselineInvalid: a declared no-show percentage out of range (422).
 # - TenantMismatch / TenantIsImmutable are deliberately NOT registered: they only happen if the server tried to write to
 #   another tenant, i.e. a BUG. They answer a generic 500 (500s mean bugs only) and are investigated through the log.
 Rails.application.config.to_prepare do
@@ -25,6 +26,11 @@ Rails.application.config.to_prepare do
     Tenancy::SuspensionInvalid,
     status: :unprocessable_content, code: "tenancy.suspension_invalid",
     errors: ->(error) { [ { field: "reason", code: "invalid", message: error.message } ] }
+  )
+  Api::ErrorRegistry.register(
+    Tenancy::NoShowBaselineInvalid,
+    status: :unprocessable_content, code: "tenancy.no_show_baseline_invalid",
+    errors: ->(error) { [ { field: "percent", code: "invalid", message: error.message } ] }
   )
   Api::ErrorRegistry.register(Tenancy::InconsistentContext, status: :not_found, code: "tenancy.inconsistent_context")
 end

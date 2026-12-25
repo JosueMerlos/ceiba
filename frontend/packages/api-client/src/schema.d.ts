@@ -8633,6 +8633,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Métricas de todos los negocios activos, sin datos personales */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description Semanas completas; por defecto, 4. Límite: 30 por minuto y persona:
+                     *      * `4_weeks`
+                     *      * `8_weeks`
+                     *      * `since_signup`
+                     * @enum {unknown}
+                     */
+                    period?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description por nombre; las que aún no tienen una semana completa no salen */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformMetrics"];
+                        };
+                    };
+                };
+                /** @description periodo no válido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/organizations": {
         parameters: {
             query?: never;
@@ -8718,6 +8774,7 @@ export interface paths {
                             slug?: string;
                         };
                         organization: {
+                            baseline_no_show_percent?: number;
                             legal_name?: string;
                             name: string;
                         };
@@ -8897,6 +8954,202 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{organization_id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        /** Métricas de un negocio, semana a semana */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description Por defecto, 8 semanas:
+                     *      * `4_weeks`
+                     *      * `8_weeks`
+                     *      * `since_signup`
+                     * @enum {unknown}
+                     */
+                    period?: string;
+                };
+                header?: never;
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description la fila del negocio y sus semanas, de la más antigua a la más nueva */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PlatformOrganizationMetrics"];
+                        };
+                    };
+                };
+                /** @description periodo no válido */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description no existe o está suspendida */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations/{organization_id}/no_show_baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Guarda o cambia las ausencias que declaró el negocio antes de Ceiba */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        percent: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description valor resultante (repetir no cambia nada) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                changed: boolean;
+                                percent: number | null;
+                            };
+                        };
+                    };
+                };
+                /** @description `percent` no es un entero */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description no existe o está suspendida */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description fuera de rango (`tenancy.no_show_baseline_invalid`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Quita el dato */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Debe ser el origen del back-office */
+                    Origin?: string;
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    /** Format: uuid */
+                    organization_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description sin dato */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                changed: boolean;
+                                percent: number | null;
+                            };
+                        };
+                    };
+                };
+                /** @description no existe o está suspendida */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -10546,11 +10799,84 @@ export interface components {
              */
             step: "verify" | "enroll";
         };
+        PlatformBusinessMetrics: {
+            baseline_no_show_percent: number | null;
+            comparison: {
+                points: number | null;
+                /** @enum {string} */
+                result: "few" | "no_baseline" | "lower" | "higher" | "same";
+            };
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            totals: components["schemas"]["PlatformMetricsFigures"];
+            weeks_count: number;
+        };
         /** @description Datos para activar el segundo factor. No se vuelven a mostrar */
         PlatformEnrollment: {
             backup_codes: string[];
             qr_svg: string;
             secret_key: string;
+        };
+        PlatformMetrics: {
+            organizations: components["schemas"]["PlatformBusinessMetrics"][];
+            overall: {
+                comparable: number;
+                confirmed: number;
+                confirmed_percent: number | null;
+                created: number;
+                improved: number;
+                online: number;
+                online_percent: number | null;
+                reminded: number;
+            };
+            period: components["schemas"]["PlatformMetricsPeriod"];
+        };
+        PlatformMetricsFigures: {
+            confirmed: number;
+            confirmed_percent: number | null;
+            /** @description Reservas originales por su fecha de creación */
+            created: number;
+            created_per_day: number | null;
+            /** @description Citas atendidas o con ausencia */
+            finished: number;
+            no_show_percent: number | null;
+            no_shows: number;
+            online: number;
+            online_percent: number | null;
+            /** @description Citas con al menos un recordatorio enviado */
+            reminded: number;
+            /** @description Personas del equipo que usaron el panel, en promedio; null: sin dato */
+            team_per_day: number | null;
+        };
+        /** @description Tramo cubierto, en fechas de calendario; sin negocios que mostrar, `from` y `to` son null */
+        PlatformMetricsPeriod: {
+            /** Format: date */
+            from: string | null;
+            /** @enum {string} */
+            key: "4_weeks" | "8_weeks" | "since_signup";
+            /** Format: date */
+            to: string | null;
+        };
+        PlatformMetricsWeek: {
+            confirmed: number;
+            confirmed_percent: number | null;
+            created: number;
+            created_per_day: number | null;
+            finished: number;
+            /**
+             * Format: date
+             * @description Lunes de la semana
+             */
+            from: string;
+            no_show_percent: number | null;
+            no_shows: number;
+            online: number;
+            online_percent: number | null;
+            reminded: number;
+            team_per_day: number | null;
         };
         /** @description Detalle de una organización para el operador */
         PlatformOrganization: {
@@ -10581,6 +10907,11 @@ export interface components {
             name: string;
             slug: string;
             status: string;
+        };
+        PlatformOrganizationMetrics: {
+            organization: components["schemas"]["PlatformBusinessMetrics"];
+            period: components["schemas"]["PlatformMetricsPeriod"];
+            weeks: components["schemas"]["PlatformMetricsWeek"][];
         };
         PlatformOrganizationModule: {
             enabled: boolean;

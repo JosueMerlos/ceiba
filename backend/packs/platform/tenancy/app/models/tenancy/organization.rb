@@ -11,5 +11,6 @@ module Tenancy
 
     validates :name, presence: true
     validates :country_code, format: { with: /\A[A-Z]{2}\z/ }
+    validates :baseline_no_show_percent, numericality: { only_integer: true, in: 0..100 }, allow_nil: true
   end
 end

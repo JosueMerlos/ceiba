@@ -73,6 +73,7 @@ export const backoffice = {
     collapse: "Contraer la barra lateral",
     expand: "Expandir la barra lateral",
   },
+  metricsNav: "Métricas",
   organizations: {
     nav: "Organizaciones",
     title: "Organizaciones",
@@ -115,6 +116,7 @@ export const backoffice = {
     createdBy: "Alta el {{date}} por {{operator}}.",
     suspend: "Suspender",
     reactivate: "Reactivar",
+    viewMetrics: "Ver métricas",
     enterSupport: "Entrar como soporte",
     supportSuspended: "No se puede entrar como soporte a una organización suspendida.",
     companies: "Empresas y módulos",
@@ -224,6 +226,11 @@ export const backoffice = {
     organizationNameHelp: "Como la conocen sus clientes. Agrupa a todas sus empresas.",
     legalName: "Razón social",
     legalNameHelp: "La del contrato y el acuerdo de tratamiento de datos.",
+    baseline: "Ausencias antes de Ceiba",
+    baselineHelp:
+      "De cada 100 citas, a cuántas no llegaba el cliente. Basta un aproximado: sirve para saber si bajan con Ceiba. Puede agregarlo después.",
+    baselineReview: "Ausencias antes de Ceiba: {{value}} %",
+    baselineInvalid: "Escriba un número entero entre 0 y 100.",
     companyName: "Nombre de la empresa",
     slug: "Enlace de reserva",
     slugHelp:

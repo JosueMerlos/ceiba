@@ -3,12 +3,14 @@ module Api
     module Backoffice
       class OrganizationsController < ::Api::Platform::BaseController
         SIGNUP_FIELDS = {
-          "organization" => %w[name legal_name],
+          "organization" => %w[name legal_name baseline_no_show_percent],
           "company" => %w[name slug business_type currency],
           "branch" => %w[name address phone_e164 time_zone]
         }.freeze
 
         OWNER_FIELDS = %w[full_name email].freeze
+        # The only signup field that is not text.
+        INTEGER_FIELDS = %w[baseline_no_show_percent].freeze
 
         def index
           status = text_filter(:status)
@@ -66,10 +68,16 @@ module Api
           return unless values.is_a?(Hash)
 
           unknown = values.keys - fields
-          invalid = values.reject { |_, value| value.nil? || (value.is_a?(String) && value.valid_encoding? && value.exclude?("\u0000")) }.keys
+          invalid = values.reject { |name, value| value.nil? || signup_value?(name, value) }.keys
           raise ActionController::BadRequest, "Campos inválidos en #{section}: #{(unknown | invalid).join(', ')}" if unknown.any? || invalid.any?
 
           values.symbolize_keys
+        end
+
+        def signup_value?(name, value)
+          return value.is_a?(Integer) if INTEGER_FIELDS.include?(name)
+
+          value.is_a?(String) && value.valid_encoding? && value.exclude?("\u0000")
         end
       end
     end

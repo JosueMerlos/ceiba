@@ -342,3 +342,53 @@ describe("alta de una organización", () => {
     ).toBeTruthy();
   });
 });
+
+describe("el alta con las ausencias de antes de Ceiba", () => {
+  const field = "Ausencias antes de Ceiba (opcional)";
+  const create = "Crear organización y enviar invitación";
+
+  async function withBaseline(user: UserEvent, value: string) {
+    await title("La organización");
+    await user.type(screen.getByLabelText(field), value);
+    await fillUntilReview(user);
+  }
+
+  test("la envía como número y la muestra en la revisión", async () => {
+    const backend = organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await withBaseline(user, "18");
+
+    expect(screen.getByText("Ausencias antes de Ceiba: 18 %", { exact: false })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: create }));
+
+    await waitFor(() => expect(backend.of("POST", "/organizations")).toHaveLength(1));
+    expect(backend.of("POST", "/organizations")[0]!.body).toMatchObject({
+      organization: { name: "Clínica Sonrisas", baseline_no_show_percent: 18 },
+    });
+  });
+
+  test.each(["101", "9.5"])("con «%s» no avanza", async (value) => {
+    organizationsBackend();
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await title("La organización");
+    await user.type(screen.getByLabelText("Nombre de la organización"), "Clínica Sonrisas");
+    await user.type(screen.getByLabelText(field), value);
+    await next(user);
+
+    expect(screen.getByText("Escriba un número entero entre 0 y 100.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Su primera empresa" })).toBeNull();
+  });
+
+  test("un rechazo del servidor vuelve al primer paso", async () => {
+    organizationsBackend({
+      create: () => rejected("organization.baseline_no_show_percent", "No es un porcentaje"),
+    });
+    const { user } = await renderApp({ route: "/organizaciones/nueva" });
+    await withBaseline(user, "18");
+
+    await user.click(screen.getByRole("button", { name: create }));
+
+    expect(await title("La organización")).toBeTruthy();
+    expect(screen.getByText("No es un porcentaje")).toBeTruthy();
+  });
+});

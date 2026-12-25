@@ -38,6 +38,19 @@ const routes: RouteObject[] = [
               Component: (await import("../organizations/support-history-page")).SupportHistoryPage,
             }),
           },
+          {
+            path: "/metricas",
+            // Charts and their texts travel only with these two screens.
+            lazy: async () => ({
+              Component: (await import("../metrics/metrics-page")).MetricsPage,
+            }),
+          },
+          {
+            path: "/metricas/:id",
+            lazy: async () => ({
+              Component: (await import("../metrics/business-metrics-page")).BusinessMetricsPage,
+            }),
+          },
           { path: "*", element: <NotFoundPage /> },
         ],
       },

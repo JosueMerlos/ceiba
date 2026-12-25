@@ -234,6 +234,7 @@ RSpec.describe "Agenda de la sucursal: peticiones" do
 
     it "el número de consultas no crece con el número de citas", :aggregate_failures do
       fill_week(20)
+      agenda # The person's first request of the day also records that they used the panel.
       few = queries_for_agenda
       expect(response.parsed_body["data"].size).to eq(20)
 
