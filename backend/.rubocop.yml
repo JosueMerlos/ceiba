@@ -182,7 +182,7 @@ Ceiba/TenantBypass:
     - "lib/rubocop/**/*"
   AllowedFiles:
     - "packs/platform/tenancy/app/public/tenancy.rb"
-    # Outbox reads across all organizations (relay, lag).
+    # Outbox events of all organizations, built by the relay.
     - "packs/platform/events/app/services/events/cross_tenant.rb"
     # Context selector: reads a user's memberships across all organizations; the operator's listing also reads who owns each
     # one and which owner invitations are still open.
