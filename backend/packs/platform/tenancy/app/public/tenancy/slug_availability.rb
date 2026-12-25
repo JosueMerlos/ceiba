@@ -1,7 +1,6 @@
 module Tenancy
   # Whether a public slug can be taken, for the operator's signup form, with free alternatives when it cannot. Slugs are
-  # unique across all organizations, so this is a privileged path listed in AllowedFiles of Ceiba/TenantBypass; it reads
-  # slugs only. The database still decides at signup time.
+  # unique across all organizations, so it reads them through a cross_tenant_* function, which returns slugs only. The database still decides at signup time.
   module SlugAvailability
     Result = Data.define(:available, :reason, :suggestions)
     SUGGESTIONS = 2

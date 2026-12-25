@@ -14,7 +14,7 @@ RSpec.describe "Lecturas entre organizaciones con seguridad por filas activa" do
   let(:user) { create(:user) }
 
   around do |example|
-    with_row_security(:outbox_events, :memberships, :invitations, :api_keys, :companies, :branches) { example.run }
+    example.run
   ensure
     purge_organizations(organizations, user_ids: [ user.id ])
     delete_committed_identity_rows

@@ -126,7 +126,7 @@ Tenancy.with_context(organization: org, company: co) { |context| ... }
 | --- | --- | --- |
 | Reportes consolidados de la organización | Dentro del tenant: no cruzan organizaciones, solo empresas | Solo conteos agregados, nunca datos personales |
 | Back-office de plataforma: soporte | `Principal::StaffSupport` + `Tenancy.with_context(organization:, read_only: true)` como `app_user`, **sin** bypass ([ADR-0049](../adr/0049-back-office-en-el-panel-soporte-de-solo-lectura-e-invitaciones.md)) | Grant just-in-time con motivo y caducidad; entra al panel con una sesión propia de ese grant ([ADR-0050](../adr/0050-back-office-como-app-aparte-en-su-propio-subdominio.md)); solo lectura; cada lectura y cada PII revelada se auditan en `platform_audit_events` |
-| Back-office de plataforma: listado de organizaciones | `Backoffice::OrganizationDirectory`, lector cross-tenant en `AllowedFiles` de `Ceiba/TenantBypass` | Solo estructura (conteos, enlaces, dueño, invitación), nunca datos de clientes; lee con las funciones `cross_tenant_*` |
+| Back-office de plataforma: listado de organizaciones | `Backoffice::OrganizationDirectory`, lector cross-tenant aprobado en `spec/db/cross_tenant_functions_spec.rb` | Solo estructura (conteos, enlaces, dueño, invitación), nunca datos de clientes; lee con las funciones `cross_tenant_*` |
 | Claves de API: a qué organización pertenece la que llega | `Access::ApiKeyLookup`, en `AllowedFiles` de `Ceiba/TenantBypass` | Solo por la huella SHA-256; devuelve la clave o nada, por `cross_tenant_active_api_key` |
 | Seeds, consola, migraciones de datos | `Tenancy.with_context` explícito por organización | Prohibido `ActsAsTenant.without_tenant` fuera de una allowlist revisada en CI |
 

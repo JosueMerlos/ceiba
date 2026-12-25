@@ -22,9 +22,9 @@ Toda tabla tenant tiene RLS habilitado. `app_user` solo ve las filas de la organ
 
 El orden importa: el código anterior a las funciones lee cero filas con RLS activo.
 
-1. Migraciones que crean las funciones `cross_tenant_*`.
+1. Migraciones que crean las funciones `cross_tenant_*`: `DB_ROLE=owner bin/rails db:migrate VERSION=20261224210200`.
 2. Código nuevo en web y worker.
-3. Migración que habilita RLS.
+3. Migración que habilita RLS: `DB_ROLE=owner bin/rails db:migrate`.
 
 Para revertir, primero se revierte la migración de activación y después el código. En una base de desarrollo ya existente: `make migrate` y `docker compose restart api worker`.
 

@@ -9,8 +9,8 @@ module Database
     #
     # Creates the table with a uuidv7() id, organization_id NOT NULL with an FK to organizations, a UNIQUE
     # (organization_id, id) so other tables can reference it with a composite FK (it also serves as the per-organization
-    # index), and the `tenant_isolation` RLS policy (RLS stays DISABLED until enable_tenant_rls). Accepts create_table's
-    # options except `id:`.
+    # index), and the `tenant_isolation` RLS policy with row level security enabled, without FORCE: the owner stays exempt.
+    # Accepts create_table's options except `id:`.
     #
     # `on_delete:` governs the FK to organizations; :nullify is rejected (organization_id is NOT NULL). Deleting an
     # organization with data must be an explicit operation, not a side effect, hence the :restrict default.

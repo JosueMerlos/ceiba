@@ -30,7 +30,7 @@ module Access
     # The unaccepted (possibly expired) owner invitations of the given organizations, for the operator's listing.
     def owner_invitations_of(organization_ids)
       source = Invitation.sanitize_sql([ "cross_tenant_owner_invitations(ARRAY[?]::uuid[]) AS invitations", organization_ids ])
-      ActsAsTenant.without_tenant { Invitation.from(source).pending_or_expired.includes(:role).readonly.to_a }
+      ActsAsTenant.without_tenant { Invitation.from(source).pending_or_expired.readonly.to_a }
     end
 
     def organization_ids_awaiting_their_owner

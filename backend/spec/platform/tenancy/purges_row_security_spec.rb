@@ -12,7 +12,7 @@ RSpec.describe "Purgas con seguridad por filas activa" do # rubocop:disable RSpe
   let(:organizations) { [ organization, suspended ] }
 
   around do |example|
-    with_row_security(:outbox_events, :processed_events, :idempotency_keys, :import_batches, :import_rows) { example.run }
+    example.run
   ensure
     purge_organizations(organizations)
   end

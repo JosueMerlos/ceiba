@@ -217,7 +217,7 @@ Pack `platform/access` (depende de `tenancy` e `identity`). Lo que existe y cóm
 - Cobertura jerárquica: org ⊃ empresa ⊃ sucursal. Un permiso de **organización** solo lo cubre un membership de organización (uno de empresa no cubre "la organización").
 - **Solo cuenta la organización activa** (criterio 4): un scope de otra organización, o un principal sin activar, niega.
 - `Principal::User#reach(key)` (`Access::Reach`: toda la organización / empresas / sucursales) alimenta los `Scope` de las policies con una condición SQL en vez de preguntar fila por fila.
-- `Principal::User#organization_ids` (selector de contexto, `GET /organizations`) cruza tenants a propósito: vive en `Access::MembershipDirectory`, único archivo con `ActsAsTenant.without_tenant` en este pack, en `AllowedFiles` del cop `Ceiba/TenantBypass`. **Con RLS (M4.03)** necesitará una política por usuario o el rol de plataforma (tarea de M4.03).
+- `Principal::User#organization_ids` (selector de contexto, `GET /organizations`) cruza tenants a propósito: vive en `Access::MembershipDirectory`, que lee con funciones `cross_tenant_*` `SECURITY DEFINER` porque RLS no deja ver otras organizaciones ([ADR-0052](../adr/0052-lecturas-entre-organizaciones-con-funciones-security-definer.md)).
 
 ### Del request al recurso
 
