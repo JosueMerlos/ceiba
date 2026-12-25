@@ -28,21 +28,22 @@ export function BusinessMetricsPage() {
   const [asTable, setAsTable] = useState(false);
   const back = <BackLink to="/metricas" label={t("metrics:title")} />;
 
+  // Checked before the figures: a refetch that finds the business gone keeps the ones it had.
+  if (isApiError(query.error) && query.error.status === 404) {
+    return (
+      <StatusPage
+        title={t("backoffice:organization.notFound")}
+        description={t("backoffice:notFoundDescription")}
+        action={
+          <Button asChild>
+            <Link to="/metricas">{t("metrics:title")}</Link>
+          </Button>
+        }
+      />
+    );
+  }
   if (!query.data) {
     if (!query.isError) return <LoadingState label={t("metrics:loading")} />;
-    if (isApiError(query.error) && query.error.status === 404) {
-      return (
-        <StatusPage
-          title={t("backoffice:organization.notFound")}
-          description={t("backoffice:notFoundDescription")}
-          action={
-            <Button asChild>
-              <Link to="/metricas">{t("metrics:title")}</Link>
-            </Button>
-          }
-        />
-      );
-    }
     return <MetricsError error={query.error} onRetry={() => void query.refetch()} />;
   }
 

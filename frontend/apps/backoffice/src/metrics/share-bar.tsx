@@ -9,11 +9,13 @@ export function ShareBar({
   parts: [{ label: string; count: number }, { label: string; count: number; outlined?: boolean }];
 }) {
   const [filled, rest] = parts;
+  // With nothing to share out, neither side is painted: a full bar would read as all of one.
+  const drawRest = !rest.outlined && filled.count + rest.count > 0;
   return (
     <>
       <div aria-hidden="true" className="flex h-4 gap-0.5 overflow-hidden rounded bg-muted">
         <span className="bg-primary" style={{ width: `${share}%` }} />
-        {rest.outlined ? null : <span className="flex-1 bg-primary/40" />}
+        {drawRest ? <span className="flex-1 bg-primary/40" /> : null}
       </div>
       <div className="flex flex-wrap gap-4 text-sm">
         {[filled, rest].map((part, index) => (
