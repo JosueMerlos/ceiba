@@ -30,6 +30,15 @@ RSpec.describe "Panel en modo soporte" do
     expect(event["metadata"]["route"]).to eq("/api/v1/organizations/:organization_id/companies/:company_id/branches/:branch_id/customers")
   end
 
+  it "con el grant, la seguridad por filas deja leer los clientes de esa organización y solo de esa" do
+    other = new_support_organization
+    create_in(other[:organization], :customer, company: other[:company])
+
+    support_get
+
+    expect(support.browser.response.parsed_body["data"].pluck("id")).to eq([ customer.id ])
+  end
+
   it "no devuelve el motivo de una ausencia, por sucursal ni por empresa", :aggregate_failures do
     professional = create_in(organization, :professional, company:)
     create_in(organization, :professional_branch_assignment, professional:, branch: setup[:branch])
