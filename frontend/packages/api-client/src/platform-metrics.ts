@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "./client";
 import { CSRF, platformCall } from "./platform-call";
-import { platformOrganizationKeys } from "./platform-organizations";
+import { platformMetricsKeys, platformOrganizationKeys } from "./platform-keys";
 import { useApiClient } from "./query";
 import type { components } from "./schema";
 
@@ -12,12 +12,7 @@ export type PlatformMetricsWeek = components["schemas"]["PlatformMetricsWeek"];
 export type PlatformOrganizationMetrics = components["schemas"]["PlatformOrganizationMetrics"];
 export type MetricsPeriod = components["schemas"]["PlatformMetricsPeriod"]["key"];
 
-const metrics = ["platform", "metrics"] as const;
-export const platformMetricsKeys = {
-  all: metrics,
-  list: (period: MetricsPeriod) => [...metrics, "list", period] as const,
-  detail: (id: string, period: MetricsPeriod) => [...metrics, "detail", id, period] as const,
-};
+export { platformMetricsKeys };
 
 export function usePlatformMetricsQuery(period: MetricsPeriod) {
   const client = useApiClient();
@@ -79,7 +74,7 @@ export function useNoShowBaselineMutation(organizationId: string) {
     meta: { silent: true },
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: metrics }),
+        queryClient.invalidateQueries({ queryKey: platformMetricsKeys.all }),
         queryClient.invalidateQueries({
           queryKey: platformOrganizationKeys.detail(organizationId),
         }),

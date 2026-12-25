@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { unwrap } from "./client";
 import { CSRF, platformCall } from "./platform-call";
-import { platformMetricsKeys } from "./platform-metrics";
+import { platformMetricsKeys, platformOrganizationKeys } from "./platform-keys";
 import { useApiClient } from "./query";
 import type { components, paths } from "./schema";
 
@@ -17,14 +17,9 @@ export type PlatformOrganizationSummary = components["schemas"]["PlatformOrganiz
 export type NewOrganization =
   paths["/api/v1/platform/organizations"]["post"]["requestBody"]["content"]["application/json"];
 export type OrganizationStatus = "active" | "suspended";
+export { platformOrganizationKeys };
 
-const organizations = ["platform", "organizations"] as const;
-export const platformOrganizationKeys = {
-  all: organizations,
-  list: (q: string, status: OrganizationStatus | undefined, unacceptedOwner: boolean) =>
-    [...organizations, "list", q, status ?? "all", unacceptedOwner] as const,
-  detail: (id: string) => [...organizations, "detail", id] as const,
-};
+const organizations = platformOrganizationKeys.all;
 
 export function usePlatformOrganizationsQuery({
   q,

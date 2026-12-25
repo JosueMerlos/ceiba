@@ -24,7 +24,8 @@ no necesita.
 - Marcar no puede hacer fallar ni demorar la petición: espera un bloqueo como mucho 200 ms y cualquier error se reporta y se
   ignora. Una entrada en caché evita repetir la consulta durante el resto del día.
 - Los días anteriores al despliegue, y el primer día (incompleto), son «sin dato», no cero. El primer cierre de cada negocio deja
-  ese día aunque nadie haya entrado: desde el siguiente, un día sin nadie es cero.
+  ese día aunque nadie haya entrado: desde el siguiente, un día sin nadie es cero. Si el despliegue o el alta ocurren entre la medianoche y el primer
+  cierre de ese mismo día, el día «sin dato» es el anterior y el primero cuenta aunque esté incompleto.
 
 ## Alternativas consideradas
 
