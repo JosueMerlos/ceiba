@@ -19,12 +19,12 @@
 | **F1 — Citas: dominio** | Modelo de citas y motor de disponibilidad, solo backend | 6 | ~77 | 7 | Se puede reservar, reprogramar y cancelar vía API sin dobles reservas |
 | **F2 — Agenda interna** | El staff opera su agenda desde el panel | 12 | ~154 | 12–13 | Piloto interno con datos de prueba; panel rediseñado tras probarlo con datos reales ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)) |
 | **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios; se paga la deuda de F2 y el panel se usa desde el celular | 8 | ~97 | 6 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
-| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787; pulir la UI antes de los pilotos | 11 | ~144 | 8 | Producción y staging listos para 2–3 negocios reales |
+| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787; pulir la UI antes de los pilotos | 12 | ~156 | 8 | Producción y staging listos para 2–3 negocios reales |
 | F5 — Pilotos | 2–3 negocios en Nicaragua, 3 meses | — | operativo | 12 | Uso diario medido, feedback priorizado |
 | F6 — Producto vendible | Planes, entitlements y cobro | — | por definir | — | Primer cliente pagando |
 | F7 — Segundo módulo | Validar el playbook de módulos de punta a punta | — | por definir | — | Un módulo nuevo sin tocar `platform/` (o con cambios justificados) |
 
-**Total F0–F4: ~618 h, unos 10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
+**Total F0–F4: ~630 h, unos 10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
 
 > F5–F7 se detallan en hitos **cuando F4 cierre**. Planificarlos hoy sería planificar sobre suposiciones que los pilotos van a corregir.
 
@@ -108,6 +108,7 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md) | Resumen del negocio en el panel | 9 | [M1.06](../milestones/F1-citas-dominio/M1.06-ciclo-de-vida-de-la-cita.md) | ✅ |
 | [M4.06b](../milestones/F4-preparacion-pilotos/M4.06b-metricas-de-pilotos.md) | Métricas de los pilotos en el back-office | 8 | [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md), [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md) | ✅ |
 | [M4.07](../milestones/F4-preparacion-pilotos/M4.07-mejoras-de-ui.md) | Mejoras de UI: Mi cita en la computadora, alta de sucursal en modal y archivado seguro | 17 | [M3.06](../milestones/F3-reserva-publica/M3.06-reserva-en-la-computadora.md), [M3.07](../milestones/F3-reserva-publica/M3.07-catalogos-y-sucursales-en-el-celular.md) | ✅ |
+| [M4.08](../milestones/F4-preparacion-pilotos/M4.08-ajustes-de-catalogo-y-ausencias.md) | Ficha de catálogo en modal, formulario de servicio alineado y ausencias de día completo | 12 | [M4.07](../milestones/F4-preparacion-pilotos/M4.07-mejoras-de-ui.md) | ⬜ _siguiente_ |
 
 **Recomendación:** adelantar **M4.04** (staging) al cierre de F2. Tener una URL real para enseñar la agenda ayuda a conseguir los pilotos, y desplegar temprano saca a la luz problemas de infraestructura cuando todavía son baratos.
 
@@ -195,6 +196,7 @@ flowchart LR
     M406[M4.06 Resumen]
     M406b[M4.06b Métricas de pilotos]
     M407[M4.07 Mejoras de UI]
+    M408[M4.08 Fichas y ausencias]
   end
   M008 --> M401a1
   M013 --> M401a1
@@ -213,6 +215,7 @@ flowchart LR
   M403 --> M406b
   M306 --> M407
   M307 --> M407
+  M407 --> M408
 ```
 
 ## Hitos de F5–F7 (solo objetivos)

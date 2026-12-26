@@ -57,3 +57,4 @@ Cada decisión relevante tiene su ADR ([plantilla](../templates/adr.md)). Un ADR
 | [0051](0051-claves-de-api-por-declaracion-expresa-y-sin-datos-de-clientes.md) | Claves de API: rutas por declaración expresa, respuestas sin datos de clientes y una sola consulta sin tenant | aceptada |
 | [0052](0052-lecturas-entre-organizaciones-con-funciones-security-definer.md) | Lecturas entre organizaciones con funciones `SECURITY DEFINER` y RLS sin `FORCE`, sin rol con bypass | aceptada |
 | [0053](0053-uso-diario-del-equipo-solo-en-conteos.md) | El uso diario del equipo: marca del día y, al cerrarlo, solo el número | aceptada |
+| [0054](0054-ficha-de-catalogo-en-modal-y-ausencias-por-dia-completo.md) | La ficha de catálogo es un modal centrado, y las ausencias se registran por día completo o dentro del horario | aceptada |
