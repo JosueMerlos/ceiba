@@ -411,7 +411,8 @@ test("AC2-AC9: el editor limita las horas a la sucursal, avisa, ajusta y deshace
 
   // Undo puts the week back as it was: closing does not ask to discard anything.
   await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  // Back on the record the form was opened from.
+  await expect(dialog.getByRole("button", { name: "Editar profesional" })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

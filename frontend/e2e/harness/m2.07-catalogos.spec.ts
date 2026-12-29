@@ -140,7 +140,8 @@ test("AC1-AC4 company_manager: crea el profesional en pasos, omite el resto y ed
   await edit.getByRole("tab", { name: "Perfil" }).click();
   await shot(page, testInfo, "m2.07-03-empresa-editar-perfil-e164");
   await edit.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await expect(edit).toHaveCount(0);
+  // Back on the record the form was opened from.
+  await expect(edit.getByRole("button", { name: "Editar profesional" })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

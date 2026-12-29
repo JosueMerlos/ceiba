@@ -555,9 +555,10 @@ test("AC16/AC12/AC13/AC1: crea el profesional, usa el horario de la sucursal y s
     await expect(card.locator('[data-slot="schedule-timeline"]')).toHaveCount(0);
     await expect(card.getByText(/^Activo · /)).toBeVisible();
     await expect(card.getByRole("button", { name: "Editar profesional" })).toBeVisible();
+    // The record is a modal: the table behind it is hidden from the accessibility tree, not from the page.
     const row = page
-      .getByRole("row")
-      .filter({ has: page.getByRole("button", { name: `Ver ${professionalName}` }) });
+      .locator("tr")
+      .filter({ has: page.locator(`[aria-label="Ver ${professionalName}"]`) });
     await expect(row).toHaveAttribute("aria-current", "true");
     // Measured once the absences have loaded: their placeholder is taller than the empty list.
     await expect(card.getByText("No hay ausencias registradas.")).toBeVisible();
@@ -582,8 +583,8 @@ test("AC3 y regresión: el detalle del servicio resalta su fila; el modal de ser
   await expect(page.getByRole("heading", { level: 1, name: "Servicios" })).toBeVisible();
 
   const row = page
-    .getByRole("row")
-    .filter({ has: page.getByRole("button", { name: "Ver Limpieza dental" }) });
+    .locator("tr")
+    .filter({ has: page.locator('[aria-label="Ver Limpieza dental"]') });
   await expect(row).not.toHaveAttribute("aria-current", "true");
   await page.getByRole("button", { name: "Ver Limpieza dental" }).click();
   const card = page.getByRole("dialog", { name: "Limpieza dental" });
@@ -645,6 +646,9 @@ test("AC2/AC15: un recurso sin franjas sigue el horario de la sucursal y su moda
     await expect(dialog.locator('[data-slot="schedule-timeline"]')).toHaveCount(0);
     await settledShot(page, testInfo, "m2.10-15-recurso-modal-horario");
     await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
+    // Back on the record the form was opened from.
+    await expect(dialog.getByRole("button", { name: "Editar recurso" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
     await expect(dialog).toHaveCount(0);
   } finally {
     await switchBranch(page, ALL_BRANCHES);
@@ -667,7 +671,7 @@ test("AC18/AC17: la ficha del cliente nuevo y, con citas, la ficha completa", as
   await page.getByRole("button", { name: "Nuevo cliente" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo cliente" });
   await expect(dialog.getByLabel("Nombre completo")).toBeVisible();
-  await expect(dialog.locator('[data-slot="form-dialog-avatar"]')).toHaveCount(1);
+  await expect(dialog.locator('[data-slot="form-dialog-avatar"]')).toHaveCount(0);
   await settledShot(page, testInfo, "m2.10-91-regresion-modal-cliente");
 
   await dialog.getByLabel("Nombre completo").fill(customerName);

@@ -240,6 +240,8 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
   );
   await own.getByRole("button", { name: "Guardar para esta sucursal" }).click();
   expect((await put).status()).toBe(200);
+  // The button stays busy until the saved value is back on screen; closing before that would ask to discard it.
+  await expect(own.getByRole("button", { name: "Guardar para esta sucursal" })).toBeEnabled();
   await page
     .getByRole("dialog", { name: "Limpieza dental" })
     .getByRole("button", { name: "Cerrar", exact: true })
@@ -282,6 +284,10 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
     await expect(
       page.getByText("La sucursal vuelve a usar los valores del servicio."),
     ).toBeVisible();
+    await page
+      .getByRole("dialog", { name: "Limpieza dental" })
+      .getByRole("button", { name: "Cerrar", exact: true })
+      .click();
     await switchBranch(page, ALL_BRANCHES);
     if (before === 0) await expect(variationTag(page)).toHaveCount(0);
     else await expect(variationTag(page)).toHaveAccessibleName(variationLabel(before));

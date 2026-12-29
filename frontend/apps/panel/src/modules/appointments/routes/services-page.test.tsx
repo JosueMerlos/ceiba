@@ -457,6 +457,28 @@ describe("Servicios", () => {
       expect(within(override).queryByRole("button", { name: /Quitar personalización/ })).toBeNull();
     });
 
+    it("tras guardar el valor de la sucursal, cerrar la ficha no pide descartar cambios", async () => {
+      asManager();
+      const backend = servicesBackend({ services: [corte] });
+      const { user } = await openServices();
+
+      await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+      const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
+      const override = await within(panel).findByRole("region", { name: "En Sucursal Centro" });
+      await user.clear(within(override).getByLabelText("Precio (C$)"));
+      await user.type(within(override).getByLabelText("Precio (C$)"), "55");
+      await user.click(
+        within(override).getByRole("button", { name: "Guardar para esta sucursal" }),
+      );
+      await waitFor(() => expect(backend.overridePuts).toHaveLength(1));
+      await within(panel).findByText("Aquí dura y cuesta distinto que en el resto de la empresa.");
+
+      await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
     it("si la API responde 403 al guardar el override, el error se muestra", async () => {
       asBranchManager();
       servicesBackend({ services: [corte], overrideForbidden: true });
