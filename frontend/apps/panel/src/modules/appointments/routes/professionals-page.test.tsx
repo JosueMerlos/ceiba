@@ -70,7 +70,7 @@ async function openProfessionals() {
 /** Row -> floating detail -> "Editar profesional": the edit modal. */
 async function openEdit(user: User, name: string) {
   await user.click(await screen.findByRole("button", { name: `Ver ${name}` }));
-  const panel = await screen.findByRole("complementary", { name });
+  const panel = await screen.findByRole("dialog", { name });
   await user.click(within(panel).getByRole("button", { name: "Editar profesional" }));
   return screen.findByRole("dialog", { name });
 }
@@ -172,7 +172,7 @@ describe("Profesionales: lista y gates", () => {
     expect(screen.queryByRole("button", { name: /Archivar/ })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     expect(panel.closest("[data-variant=floating]")).not.toBeNull();
     expect(await within(panel).findByText("Corte clásico")).toBeTruthy();
     expect(within(panel).getByText("Sucursal Centro")).toBeTruthy();
@@ -631,7 +631,7 @@ describe("Profesionales: edición en pestañas", () => {
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     expect(within(panel).queryByRole("button", { name: "Editar profesional" })).toBeNull();
   });
 });
@@ -1058,7 +1058,7 @@ describe("Profesionales: detalle compacto", () => {
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
 
     const terms = await within(schedule).findAllByRole("term");
@@ -1089,11 +1089,11 @@ describe("Profesionales: detalle compacto", () => {
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     expect(panel.getAttribute("data-variant")).toBe("floating");
     // The status reads as the card's subtitle, not as a labelled pair.
     expect(
-      within(panel).getByText("Activo").closest("[data-slot=context-panel-subtitle]"),
+      within(panel).getByText("Activo").closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
 
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
@@ -1125,12 +1125,12 @@ describe("Profesionales: detalle compacto", () => {
     expect(row.getAttribute("aria-current")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(other.getAttribute("aria-current")).toBeNull();
 
-    await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
-    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(row.getAttribute("aria-current")).toBeNull();
   });
 
@@ -1141,7 +1141,7 @@ describe("Profesionales: detalle compacto", () => {
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     expect(within(panel).getByRole("button", { name: "Editar profesional" }).className).toMatch(
       /\bw-full\b/,
     );
@@ -1315,7 +1315,7 @@ describe("Profesionales: activos, pausados y archivados", () => {
 
     await user.click(await screen.findByRole("button", { name: "Archivados" }));
     await user.click(await screen.findByRole("button", { name: "Ver Lesbia Martínez" }));
-    const panel = await screen.findByRole("complementary", { name: "Lesbia Martínez" });
+    const panel = await screen.findByRole("dialog", { name: "Lesbia Martínez" });
     expect(within(panel).queryByRole("button", { name: "Editar profesional" })).toBeNull();
     await user.click(within(panel).getByRole("button", { name: "Restaurar" }));
     await waitFor(() => expect(backend.restoredProfessionals).toEqual(["p4"]));
@@ -1745,7 +1745,7 @@ describe("Profesionales: el detalle sigue al registro entre filtros", () => {
     staffBackend({ professionals: [efrain, professional("p3", "Julio Pérez", { active: false })] });
     await renderApp({ route: "/professionals/p3" });
 
-    expect(await screen.findByRole("complementary", { name: "Julio Pérez" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Julio Pérez" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
       "true",
     );

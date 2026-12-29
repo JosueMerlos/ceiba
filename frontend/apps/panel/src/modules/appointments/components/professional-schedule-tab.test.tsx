@@ -46,7 +46,7 @@ type User = Awaited<ReturnType<typeof openProfessionals>>["user"];
 
 async function openEditSchedule(user: User) {
   await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-  const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+  const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
   await user.click(within(panel).getByRole("button", { name: "Editar profesional" }));
   const dialog = await screen.findByRole("dialog", { name: "Don Efraín" });
   const tabs = within(dialog).getByRole("tablist", { name: "Secciones" });
@@ -159,7 +159,7 @@ describe("Sucursal y horario: «Usar horario de la sucursal»", () => {
     // The read-only detail card reads the branch's week to show the effective hours. With that answer marked stale
     // (the card, already mounted, does not ask again), any use of it by the dialog would be a new read.
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     await within(panel).findByRole("region", { name: "Horario semanal" });
     await waitFor(() => expect(backend.branchScheduleReads).toEqual([ids.branchA]));
     await app.queryClient.invalidateQueries({

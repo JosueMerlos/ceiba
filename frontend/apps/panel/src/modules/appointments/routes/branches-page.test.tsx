@@ -139,7 +139,7 @@ describe("Sucursales", () => {
     await user.click(await screen.findByRole("button", { name: "Nueva sucursal" }));
     const form = await screen.findByRole("dialog", { name: "Nueva sucursal" });
     expect(form.getAttribute("data-slot")).not.toBe("form-screen");
-    expect(screen.queryByRole("complementary", { name: "Nueva sucursal" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Nueva sucursal" })).toBeNull();
     expect(within(form).getByRole("list", { name: "Pasos" })).toBeTruthy();
     // The footer says what is missing before it says where the flow stands.
     expect(within(form).getByText("Falta: el nombre.")).toBeTruthy();
@@ -507,7 +507,7 @@ describe("Sucursales en el celular (360 px)", () => {
     const still = await screen.findByRole("dialog", { name: "Nueva sucursal" });
     expect(within(still).getByText("Paso 2 de 2")).toBeTruthy();
     expect(within(still).getByText("5 días · 45 h por semana")).toBeTruthy();
-    expect(screen.queryByRole("complementary", { name: "Nueva sucursal" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Nueva sucursal" })).toBeNull();
     expect(backend.created).toHaveLength(1);
   });
 
@@ -601,12 +601,12 @@ describe("Sucursales en la computadora (1280 px)", () => {
     editorBackend();
     const { user, app } = await renderApp({ route: `/branches/${ids.branchA}` });
 
-    await screen.findByRole("complementary", { name: "Sucursal Centro" });
+    await screen.findByRole("dialog", { name: "Sucursal Centro" });
     await user.click(screen.getByRole("button", { name: "Nueva sucursal" }));
 
     expect(await screen.findByRole("dialog", { name: "Nueva sucursal" })).toBeTruthy();
-    expect(screen.queryByRole("complementary", { name: "Nueva sucursal" })).toBeNull();
-    expect(screen.queryByRole("complementary", { name: "Sucursal Centro" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Nueva sucursal" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Sucursal Centro" })).toBeNull();
     expect(app.router.state.location.pathname).toBe("/branches");
   });
 
@@ -638,7 +638,7 @@ describe("Sucursales en la computadora (1280 px)", () => {
 
     const row = await screen.findByRole("row", { name: /Sucursal Centro/ });
     await user.click(within(row).getByRole("button", { name: "Ver Sucursal Centro" }));
-    const card = await screen.findByRole("complementary", { name: "Sucursal Centro" });
+    const card = await screen.findByRole("dialog", { name: "Sucursal Centro" });
     expect(app.router.state.location.pathname).toBe(`/branches/${ids.branchA}`);
     expect(within(card).getByRole("region", { name: "Contacto" })).toBeTruthy();
 

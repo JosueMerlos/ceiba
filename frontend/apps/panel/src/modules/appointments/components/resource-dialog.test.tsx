@@ -67,7 +67,7 @@ describe("Modal de recurso: horario en lista (AC15)", () => {
     const { user } = await renderApp({ route: "/resources" });
 
     await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
-    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
     await user.click(within(panel).getByRole("button", { name: "Editar recurso" }));
     const dialog = await screen.findByRole("dialog", { name: "Sillón 1" });
     const tabs = within(dialog).getByRole("tablist", { name: "Secciones" });
@@ -92,7 +92,7 @@ describe("Modal de recurso al editar: pie como el del profesional", () => {
     const { user } = await renderApp({ route: "/resources" });
 
     await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
-    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
     await user.click(within(panel).getByRole("button", { name: "Editar recurso" }));
     const dialog = await screen.findByRole("dialog", { name: "Sillón 1" });
     const tabs = within(dialog).getByRole("tablist", { name: "Secciones" });
@@ -114,7 +114,7 @@ describe("Modal de recurso al editar: pie como el del profesional", () => {
     const { user } = await renderApp({ route: "/resources" });
 
     await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
-    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
     await user.click(within(panel).getByRole("button", { name: "Editar recurso" }));
     const dialog = await screen.findByRole("dialog", { name: "Sillón 1" });
     const tabs = within(dialog).getByRole("tablist", { name: "Secciones" });

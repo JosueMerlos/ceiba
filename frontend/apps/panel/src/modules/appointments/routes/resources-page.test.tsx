@@ -164,7 +164,7 @@ describe("Recursos", () => {
   describe("modal de edición en pestañas", () => {
     async function openEdit(user: Awaited<ReturnType<typeof openResources>>["user"]) {
       await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
-      const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+      const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
       await user.click(within(panel).getByRole("button", { name: "Editar recurso" }));
       return screen.findByRole("dialog", { name: "Sillón 1" });
     }
@@ -408,7 +408,7 @@ describe("Recursos", () => {
     expect(screen.queryByRole("button", { name: /Archivar/ })).toBeNull();
 
     await user.click(row);
-    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
     expect(panel.closest("[data-variant=floating]")).not.toBeNull();
     expect(within(panel).getByText("Sillón")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
@@ -453,7 +453,7 @@ describe("Recursos", () => {
       const { user } = await openResources();
 
       await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
-      await screen.findByRole("complementary", { name: "Sillón 1" });
+      await screen.findByRole("dialog", { name: "Sillón 1" });
       await new Promise((resolve) => setTimeout(resolve, 100));
       server.events.removeAllListeners();
 
@@ -479,7 +479,7 @@ describe("Recursos: detalle compacto", () => {
     const { user } = await openResources();
 
     await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
-    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
 
     const terms = await within(schedule).findAllByRole("term");
@@ -495,10 +495,10 @@ describe("Recursos: detalle compacto", () => {
     const { user } = await openResources();
 
     await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
-    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
     // The kind reads as the card's subtitle.
     expect(
-      within(panel).getByText("Sillón").closest("[data-slot=context-panel-subtitle]"),
+      within(panel).getByText("Sillón").closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
     expect(await within(schedule).findByText("Sin horario")).toBeTruthy();
@@ -517,12 +517,12 @@ describe("Recursos: detalle compacto", () => {
     expect(row.getAttribute("aria-current")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Ver Sillón 1" }));
-    const panel = await screen.findByRole("complementary", { name: "Sillón 1" });
+    const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(other.getAttribute("aria-current")).toBeNull();
 
-    await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
-    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(row.getAttribute("aria-current")).toBeNull();
   });
 });
@@ -888,7 +888,7 @@ describe("Recursos: el detalle sigue al registro entre filtros", () => {
     staffBackend({ resources: [sillon, sala] });
     await renderApp({ route: "/resources/r2" });
 
-    expect(await screen.findByRole("complementary", { name: "Sala de color" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Sala de color" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
