@@ -57,9 +57,28 @@ describe("shortcuts", () => {
   });
 
   it.each([
-    ["dos franjas de la tarde", [[840, 960], [1080, 1200]]],
-    ["dos franjas contiguas, sin pausa", [[540, 780], [780, 1080]]],
-    ["tres franjas", [[480, 660], [720, 900], [960, 1080]]],
+    [
+      "dos franjas de la tarde",
+      [
+        [840, 960],
+        [1080, 1200],
+      ],
+    ],
+    [
+      "dos franjas contiguas, sin pausa",
+      [
+        [540, 780],
+        [780, 1080],
+      ],
+    ],
+    [
+      "tres franjas",
+      [
+        [480, 660],
+        [720, 900],
+        [960, 1080],
+      ],
+    ],
   ] as const)("con %s no ofrece «mañana» ni «tarde»", (_, ranges) => {
     expect(shortcuts(ranges)).toBeNull();
   });

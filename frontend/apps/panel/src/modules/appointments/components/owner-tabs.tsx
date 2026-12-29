@@ -129,7 +129,6 @@ export function OwnerTimeOffsTab({
     <TimeOffsSection
       timeOffs={timeOffs}
       timeZone={branch.time_zone}
-      canManage
       formId={formId}
       ownerKind={ownerKind}
       hours={hours}

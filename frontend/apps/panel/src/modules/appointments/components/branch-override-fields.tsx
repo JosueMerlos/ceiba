@@ -138,7 +138,9 @@ export function BranchOverrideFields({
                 rules={{ validate: durationValid }}
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("catalog.override.duration")}</FormLabel>
+                    <FormLabel className="text-[0.8125rem] font-semibold">
+                      {t("catalog.override.duration")}
+                    </FormLabel>
                     <FormControl>
                       <Input {...field} inputMode="numeric" autoComplete="off" />
                     </FormControl>
@@ -160,7 +162,7 @@ export function BranchOverrideFields({
                 rules={{ validate: priceValid }}
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>
+                    <FormLabel className="text-[0.8125rem] font-semibold">
                       {t("catalog.override.price", { currency: currencySymbol(service.currency) })}
                     </FormLabel>
                     <FormControl>
@@ -201,7 +203,7 @@ export function BranchOverrideFields({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-11 rounded-[10px] text-muted-foreground"
+                  className="h-11 rounded-[10px] font-semibold text-muted-foreground"
                   onClick={reset}
                 >
                   {t("catalog.override.reset")}

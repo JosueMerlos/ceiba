@@ -1,10 +1,20 @@
 import { useTranslation } from "@ceiba/i18n";
-import { Button, Dialog, DialogClose, DialogContent, DialogTitle, cn, initials } from "@ceiba/ui";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  RecordAvatar,
+  cn,
+  initials,
+} from "@ceiba/ui";
 import { X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import type { RecordActions } from "../lib/catalog-record-actions";
 import { CatalogDetailScreen } from "./catalog-detail-screen";
+import { CatalogFacts } from "./catalog-facts";
 
 export interface CatalogDetail {
   label: string;
@@ -96,15 +106,9 @@ export function CatalogRecordDetail({
       >
         <div className="flex items-center gap-3 px-6 pt-5 pb-1">
           {avatar !== undefined ? (
-            <span
-              aria-hidden="true"
-              className={cn(
-                "grid size-11 shrink-0 place-items-center bg-accent text-sm font-bold text-accent-foreground",
-                round ? "rounded-full" : "rounded-xl",
-              )}
-            >
+            <RecordAvatar shape={round ? "round" : "square"} large>
               {avatar}
-            </span>
+            </RecordAvatar>
           ) : null}
           <div className="min-w-0 flex-1">
             <DialogTitle
@@ -134,22 +138,7 @@ export function CatalogRecordDetail({
           </DialogClose>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pt-4 pb-[22px] text-sm">
-          {details.length > 0 ? (
-            <dl className="grid grid-cols-2 gap-2.5">
-              {details.map((detail) => (
-                <div
-                  key={detail.label}
-                  className={cn(
-                    "min-w-0 rounded-[10px] bg-sidebar px-3 py-2.5",
-                    detail.wide && "col-span-2",
-                  )}
-                >
-                  <dt className="text-xs text-muted-foreground">{detail.label}</dt>
-                  <dd className="mt-0.5 font-bold tabular-nums">{detail.value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
+          <CatalogFacts details={details} />
           {children}
         </div>
         {primary || secondary ? (

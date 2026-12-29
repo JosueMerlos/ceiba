@@ -165,6 +165,17 @@ export function formatPlainDate(day: string): string {
 }
 
 /** "45 min", "1 h", "1 h 30 min": how long a service or a gap lasts. */
+/** A date or a month that opens a line or a field starts in capitals. */
+export const capitalizeFirst = (text: string) =>
+  text.charAt(0).toLocaleUpperCase("es-NI") + text.slice(1);
+
+/** For a narrow control: "1 h 30" instead of "1 h 30 min". */
+export function formatShortDuration(minutes: number): string {
+  return minutes >= 60 && minutes % 60 !== 0
+    ? formatDuration(minutes).replace(/ min$/, "")
+    : formatDuration(minutes);
+}
+
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;

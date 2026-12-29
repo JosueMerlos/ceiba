@@ -456,7 +456,6 @@ export const appointments = {
         bufferBefore: "Preparación antes",
         bufferAfter: "Tiempo libre después",
         price: "Precio",
-        status: "Estado",
         providers: "Lo prestan",
       },
     },

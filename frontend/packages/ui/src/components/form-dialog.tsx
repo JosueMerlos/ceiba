@@ -3,6 +3,7 @@ import { Tabs as TabsPrimitive } from "radix-ui";
 import { TabsList, TabsTrigger } from "./tabs";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "../lib/cn";
+import { RecordAvatar } from "./record-avatar";
 import { PortalContainerContext } from "../lib/portal-container";
 import { ConfirmDialog } from "./alert-dialog";
 import { Button } from "./button";
@@ -115,6 +116,9 @@ interface ShellProps extends Omit<FormDialogBaseProps, "children"> {
 
 type Layout = "plain" | "record" | "catalog";
 
+const SAVE_BLOCKED =
+  "aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:hover:bg-muted";
+
 // Every layout-dependent class lives here, so the record-modal look is one decision instead of a check per element.
 const RECORD_LAYOUTS = {
   plain: {
@@ -145,7 +149,7 @@ const CATALOG = {
   close:
     "top-[24px] right-6 grid size-9 place-items-center rounded-[10px] bg-sidebar p-0 text-foreground",
   footer:
-    "flex flex-col-reverse gap-2.5 border-t border-muted px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end [&>button]:h-11 [&>button]:rounded-[10px] [&>button]:font-semibold",
+    "flex flex-col-reverse gap-2.5 border-t border-muted px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end [&>button]:h-11 [&>button]:rounded-[10px] [&>button]:font-bold",
   body: "pt-5",
 } as const;
 
@@ -228,24 +232,16 @@ function FormDialogShell({
 /** A record's header: its avatar, then the title with the description as its subtitle, in one row. */
 function RecordHeader({
   leading,
-  leadingShape = "round",
+  leadingShape,
   roomy,
   title,
   description,
 }: Pick<FormDialogBaseProps, "leading" | "leadingShape" | "roomy" | "title" | "description">) {
   return (
     <div data-slot="form-dialog-header" className="flex items-center gap-3 px-6 pt-5 pr-16">
-      <span
-        aria-hidden="true"
-        data-slot="form-dialog-avatar"
-        className={cn(
-          "grid shrink-0 place-items-center bg-accent font-bold text-accent-foreground [&_svg]:size-4",
-          roomy ? "size-11" : "size-10",
-          leadingShape === "square" ? "rounded-xl" : "rounded-full",
-        )}
-      >
+      <RecordAvatar data-slot="form-dialog-avatar" shape={leadingShape} large={roomy}>
         {leading}
-      </span>
+      </RecordAvatar>
       <div className="min-w-0 flex-1">
         <DialogTitle className={cn("truncate", roomy ? "text-[1.3125rem]" : "text-xl")}>
           {title}
@@ -302,7 +298,7 @@ function TabsDialog(props: FormDialogTabsProps) {
               form={props.formId}
               loading={props.pending}
               aria-disabled={props.saveBlocked || undefined}
-              className="aria-disabled:opacity-50"
+              className={SAVE_BLOCKED}
             >
               {props.saveLabel}
             </Button>

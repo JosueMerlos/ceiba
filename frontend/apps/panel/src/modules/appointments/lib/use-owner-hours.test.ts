@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { useOwnerHours } from "./use-owner-hours";
 
 vi.mock("../api/catalog", () => ({
-  useBranchWeek: () => ({ status: "ready", slots: [{ weekday: 1, opens: "09:00", closes: "17:00" }] }),
+  useBranchWeek: () => ({
+    status: "ready",
+    slots: [{ weekday: 1, opens: "09:00", closes: "17:00" }],
+  }),
 }));
 
 const hoursWith = (schedule: object) =>

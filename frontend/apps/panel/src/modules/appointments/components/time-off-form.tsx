@@ -247,10 +247,10 @@ export function TimeOffForm({
         onSubmit={submit}
         noValidate
         aria-label={t("catalog.timeOffForm.title")}
-        className="grid gap-3.5 rounded-xl bg-sidebar p-4"
+        className="grid gap-3.5 rounded-xl bg-sidebar p-4 max-sm:[--input-height:3rem]"
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <h3 className="text-[0.9375rem] font-bold">{t("catalog.timeOffForm.title")}</h3>
+          <h3 className="font-sans text-[0.9375rem] font-bold">{t("catalog.timeOffForm.title")}</h3>
           <WholeDaySwitch ref={switchRef} checked={allDay} onChange={changeAllDay} />
         </div>
         <div className="grid items-start gap-x-5 gap-y-3.5 sm:grid-cols-2">
@@ -347,11 +347,15 @@ export function TimeOffForm({
           name="reason"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t("catalog.timeOffForm.reason")}</FormLabel>
+              <FormLabel className="text-[0.8125rem] font-semibold">
+                {t("catalog.timeOffForm.reason")}
+              </FormLabel>
               <FormControl>
                 <Input {...field} autoComplete="off" />
               </FormControl>
-              <FormDescription>{t("catalog.timeOffForm.reasonHint")}</FormDescription>
+              <FormDescription className="text-[0.78125rem]">
+                {t("catalog.timeOffForm.reasonHint")}
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

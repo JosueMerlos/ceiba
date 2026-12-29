@@ -35,6 +35,8 @@ export {
   formatTime,
   formatZoneLabel,
   formatZoneName,
+  capitalizeFirst,
+  formatShortDuration,
   dateBlock,
   dayTile,
 } from "./formats";

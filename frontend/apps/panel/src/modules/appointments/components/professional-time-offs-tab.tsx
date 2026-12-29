@@ -52,8 +52,7 @@ export function ProfessionalTimeOffsTab({
           <TimeOffsList
             timeOffs={orphan.timeOffs}
             timeZone={orphanZone}
-            canManage={orphan.canRemove}
-            onDelete={orphan.remove}
+            onDelete={orphan.canRemove ? orphan.remove : undefined}
           />
           <p className="text-xs text-muted-foreground">
             {t("catalog.timeOffs.pendingZone", { zone: orphanZone })}

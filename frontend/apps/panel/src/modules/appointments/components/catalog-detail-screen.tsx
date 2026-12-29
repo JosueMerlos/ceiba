@@ -1,3 +1,4 @@
+import { CatalogFacts } from "./catalog-facts";
 import { useTranslation } from "@ceiba/i18n";
 import { Button, cn } from "@ceiba/ui";
 import { ChevronLeft, Lock } from "lucide-react";
@@ -101,23 +102,7 @@ export function CatalogDetailScreen({
             {t("catalog.mobile.readOnlyNotice")}
           </p>
         ) : null}
-        {details.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-2">
-            {details.map((detail, index) => (
-              <div
-                key={detail.label}
-                className={cn(
-                  "min-w-0 rounded-[10px] bg-sidebar px-3 py-2.5",
-                  (detail.wide || (details.length % 2 === 1 && index === details.length - 1)) &&
-                    "col-span-2",
-                )}
-              >
-                <dt className="text-xs text-muted-foreground">{detail.label}</dt>
-                <dd className="mt-0.5 font-semibold tabular-nums">{detail.value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
+        <CatalogFacts details={details} />
         {children}
       </div>
       {primary ? (

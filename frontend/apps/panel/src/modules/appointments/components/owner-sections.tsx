@@ -1,4 +1,4 @@
-import { useTranslation } from "@ceiba/i18n";
+import { formatZoneName, useTranslation } from "@ceiba/i18n";
 import { toast } from "@ceiba/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
@@ -81,72 +81,60 @@ export function ScheduleSection({ slots, save, ...layout }: ScheduleSectionProps
   );
 }
 
-type TimeOffsSectionProps = {
+interface TimeOffsSectionProps {
   timeOffs: UseQueryResult<{ data: TimeOff[] }>;
   timeZone: string;
-} & (
-  | { canManage: false }
-  | {
-      canManage: true;
-      onCreate(values: TimeOffInput): Promise<unknown>;
-      onDelete(timeOff: TimeOff, options: { onSuccess(): void }): void;
-      /** The modal's form: the footer adds the absence. */
-      formId: string;
-      ownerKind: OwnerKind;
-      hours: OwnerHours;
-      initialDay: string | null;
-      /** Which branch's absences these are, next to the zone they are kept in. */
-      switcher: ReactNode;
-      onBlockedChange?(blocked: boolean): void;
-      onDirtyChange?(dirty: boolean): void;
-    }
-);
-
-/** "Managua" out of "America/Managua": how people name the time they live in. */
-const cityOf = (timeZone: string) => timeZone.split("/").at(-1)!.replaceAll("_", " ");
+  onCreate(values: TimeOffInput): Promise<unknown>;
+  onDelete(timeOff: TimeOff, options: { onSuccess(): void }): void;
+  /** The modal's form: the footer adds the absence. */
+  formId: string;
+  ownerKind: OwnerKind;
+  hours: OwnerHours;
+  initialDay: string | null;
+  /** Which branch's absences these are, next to the zone they are kept in. */
+  switcher: ReactNode;
+  onBlockedChange?(blocked: boolean): void;
+  onDirtyChange?(dirty: boolean): void;
+}
 
 /** Absences of one owner in one branch: list, add and remove, always in the branch's zone. */
-export function TimeOffsSection(props: TimeOffsSectionProps) {
+export function TimeOffsSection({
+  timeOffs,
+  timeZone,
+  onCreate,
+  onDelete,
+  switcher,
+  ...form
+}: TimeOffsSectionProps) {
   const { t } = useTranslation("appointments");
-  const write = props.canManage ? props : null;
 
   return (
-    <QueryBoundary query={props.timeOffs}>
+    <QueryBoundary query={timeOffs}>
       {({ data: list }) => (
         <div className="grid gap-4">
-          {write ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {write.switcher}
-              <p className="text-[0.8125rem] text-muted-foreground">
-                {t("catalog.timeOffs.branchHint", { city: cityOf(props.timeZone) })}
-              </p>
-            </div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {switcher}
+            <p className="text-[0.8125rem] text-muted-foreground">
+              {t("catalog.timeOffs.branchHint", { city: formatZoneName(timeZone) })}
+            </p>
+          </div>
           <TimeOffsList
             timeOffs={list}
-            timeZone={props.timeZone}
-            canManage={write !== null}
+            timeZone={timeZone}
             onDelete={(timeOff) =>
-              write?.onDelete(timeOff, {
+              onDelete(timeOff, {
                 onSuccess: () => toast.success(t("catalog.timeOffs.removed")),
               })
             }
           />
-          {write ? (
-            <TimeOffForm
-              timeZone={props.timeZone}
-              formId={write.formId}
-              ownerKind={write.ownerKind}
-              hours={write.hours}
-              initialDay={write.initialDay}
-              onDirtyChange={write.onDirtyChange}
-              onBlockedChange={write.onBlockedChange}
-              onSubmit={async (values) => {
-                await write.onCreate(values);
-                toast.success(t("catalog.timeOffs.added"));
-              }}
-            />
-          ) : null}
+          <TimeOffForm
+            {...form}
+            timeZone={timeZone}
+            onSubmit={async (values) => {
+              await onCreate(values);
+              toast.success(t("catalog.timeOffs.added"));
+            }}
+          />
         </div>
       )}
     </QueryBoundary>
@@ -198,13 +186,7 @@ export function OwnerBranchReadSections({
         <RecordSection title={t("catalog.timeOffs.upcomingTitle")}>
           <QueryBoundary query={timeOffs}>
             {({ data: list }) => (
-              <TimeOffsList
-                timeOffs={upcoming(list)}
-                timeZone={branch.time_zone}
-                canManage={false}
-                onDelete={() => {}}
-                plain
-              />
+              <TimeOffsList timeOffs={upcoming(list)} timeZone={branch.time_zone} plain />
             )}
           </QueryBoundary>
         </RecordSection>

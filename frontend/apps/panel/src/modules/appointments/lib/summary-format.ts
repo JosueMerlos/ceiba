@@ -1,4 +1,10 @@
-import { formatMinor, formatMonthHeading, formatNumber, type Translate } from "@ceiba/i18n";
+import {
+  capitalizeFirst,
+  formatMinor,
+  formatMonthHeading,
+  formatNumber,
+  type Translate,
+} from "@ceiba/i18n";
 import type { components } from "@ceiba/api-client";
 
 export type Summary = components["schemas"]["AppointmentsSummary"];
@@ -15,7 +21,6 @@ const monthName = (day: string, style: "long" | "short") => {
   const name = longMonth.format(noon(day));
   return style === "long" ? name : name.slice(0, 3);
 };
-const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase("es-NI") + text.slice(1);
 const dayNumber = (day: string) => Number(day.slice(8));
 const year = (day: string) => day.slice(0, 4);
 const threeMonths = (from: string) => {
@@ -28,7 +33,7 @@ const threeMonths = (from: string) => {
 export function periodLabel({ unit, from }: Pick<SummaryPeriod, "unit" | "from">): string {
   if (unit === "month") return formatMonthHeading(noon(from), "UTC");
   if (unit === "year") return year(from);
-  return `${capitalize(threeMonths(from))} ${year(from)}`;
+  return `${capitalizeFirst(threeMonths(from))} ${year(from)}`;
 }
 
 /** How far the series goes: "del 1 al 15 de diciembre". */

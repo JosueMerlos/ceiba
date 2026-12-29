@@ -1,5 +1,6 @@
-import { formatClock, formatPlainDate, useTranslation } from "@ceiba/i18n";
+import { capitalizeFirst, formatClock, formatPlainDate, useTranslation } from "@ceiba/i18n";
 import { Button, Input, Switch, useFormField } from "@ceiba/ui";
+import { Clock } from "lucide-react";
 import { useId, type ReactNode, type Ref } from "react";
 import { BranchDatePicker, BranchTimeField } from "../../../platform/forms/branch-fields";
 import type { ClockChoices, shortcuts } from "../lib/time-off-hours";
@@ -27,10 +28,7 @@ export function WholeDaySwitch({
 }
 
 /** The date as a field's own text, not mid-sentence: "Vie 25 dic 2026". */
-const capitalizedDate = (day: string) => {
-  const text = formatPlainDate(day);
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
+const capitalizedDate = (day: string) => capitalizeFirst(formatPlainDate(day));
 
 /** One end of an absence: its date and, when it is by hours, its time. The group shows one message for both. */
 export function DayTimeGroup({
@@ -81,12 +79,19 @@ export function DayTimeGroup({
         {time ? (
           <div className="w-34 shrink-0">
             {time.closed ? (
-              <Input
-                aria-label={t("common:fields.time")}
-                value={t("catalog.schedule.closedDay")}
-                disabled
-                readOnly
-              />
+              <div className="relative">
+                <Clock
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  aria-label={t("common:fields.time")}
+                  value={t("catalog.schedule.closedDay")}
+                  disabled
+                  readOnly
+                  className="bg-muted pl-9 text-muted-foreground disabled:opacity-100"
+                />
+              </div>
             ) : (
               <BranchTimeField
                 aria-label={t("common:fields.time")}
@@ -94,6 +99,7 @@ export function DayTimeGroup({
                 aria-describedby={describedBy}
                 value={time.value}
                 onChange={time.onChange}
+                compactList
                 options={time.choices?.options}
                 allows={time.choices?.allows}
                 disabled={!time.choices}
@@ -164,7 +170,12 @@ export function ClosedDayWarning({
       className="flex flex-wrap items-center gap-3 rounded-[10px] bg-warning px-3 py-2.5 text-warning-foreground"
     >
       <span className="flex-[1_1_220px] text-sm">{children}</span>
-      <Button type="button" variant="outline" size="sm" onClick={onUseWholeDay}>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onUseWholeDay}
+        className="h-9 rounded-lg border-warning-foreground/30 px-3 font-bold"
+      >
         {t("catalog.timeOffForm.useWholeDay")}
       </Button>
     </div>

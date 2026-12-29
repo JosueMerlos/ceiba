@@ -25,7 +25,6 @@ describe("TimeOffsList", () => {
       <TimeOffsList
         timeOffs={[vacation, noReason]}
         timeZone="America/Managua"
-        canManage
         onDelete={vi.fn()}
       />,
     );
@@ -40,12 +39,7 @@ describe("TimeOffsList", () => {
   it("en soporte cada ausencia dice que el motivo no se muestra", async () => {
     await renderWithI18n(
       <SupportModeContext value={{ grantId: "g1" }}>
-        <TimeOffsList
-          timeOffs={[noReason]}
-          timeZone="America/Managua"
-          canManage={false}
-          onDelete={vi.fn()}
-        />
+        <TimeOffsList timeOffs={[noReason]} timeZone="America/Managua" />
       </SupportModeContext>,
     );
 
@@ -54,7 +48,7 @@ describe("TimeOffsList", () => {
 
   it("sin ausencias dice que no hay ninguna registrada", async () => {
     await renderWithI18n(
-      <TimeOffsList timeOffs={[]} timeZone="America/Managua" canManage onDelete={vi.fn()} />,
+      <TimeOffsList timeOffs={[]} timeZone="America/Managua" onDelete={vi.fn()} />,
     );
     expect(screen.getByText("No hay ausencias registradas.")).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
@@ -66,7 +60,6 @@ describe("TimeOffsList", () => {
       <TimeOffsList
         timeOffs={[vacation, noReason]}
         timeZone="America/Managua"
-        canManage
         onDelete={onDelete}
       />,
     );
@@ -76,14 +69,7 @@ describe("TimeOffsList", () => {
   });
 
   it("sin permiso no hay botones de quitar (gate)", async () => {
-    await renderWithI18n(
-      <TimeOffsList
-        timeOffs={[vacation]}
-        timeZone="America/Managua"
-        canManage={false}
-        onDelete={vi.fn()}
-      />,
-    );
+    await renderWithI18n(<TimeOffsList timeOffs={[vacation]} timeZone="America/Managua" />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("Vacaciones")).toBeTruthy();
   });

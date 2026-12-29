@@ -4,32 +4,25 @@ import { Trash2 } from "lucide-react";
 import { useSupportMode } from "../../../platform/support-mode";
 import type { TimeOff } from "../api/shared";
 import { timeOffLabel } from "../lib/time-off-label";
-import { utcToLocalInput } from "../lib/zoned-time";
+import { todayInZone } from "../lib/agenda-time";
 
 interface TimeOffsListProps {
   timeOffs: readonly TimeOff[];
   /** IANA zone the ranges are shown in: the branch's, not the browser's. */
   timeZone: string;
-  /** Removing needs `appointments.time_off.manage`; the caller decides. */
-  canManage: boolean;
-  onDelete(timeOff: TimeOff): void;
+  /** Absent for whoever cannot remove (`appointments.time_off.manage`): there is no button then. */
+  onDelete?(timeOff: TimeOff): void;
   /** Lines of text for a record that is only read; otherwise a box of rows. */
   plain?: boolean;
 }
 
-export function TimeOffsList({
-  timeOffs,
-  timeZone,
-  canManage,
-  onDelete,
-  plain = false,
-}: TimeOffsListProps) {
+export function TimeOffsList({ timeOffs, timeZone, onDelete, plain = false }: TimeOffsListProps) {
   const { t } = useTranslation("appointments");
   const support = useSupportMode();
   if (timeOffs.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("catalog.timeOffs.empty")}</p>;
   }
-  const today = utcToLocalInput(new Date().toISOString(), timeZone).slice(0, 10);
+  const today = todayInZone(timeZone);
   return (
     <ul
       aria-label={t("catalog.timeOffs.listLabel")}
@@ -49,7 +42,7 @@ export function TimeOffsList({
               <p className="font-semibold tabular-nums">{when}</p>
               {reason ? <p className="text-[0.8125rem] text-muted-foreground">{reason}</p> : null}
             </div>
-            {canManage ? (
+            {onDelete ? (
               <Button
                 type="button"
                 variant="ghost"
