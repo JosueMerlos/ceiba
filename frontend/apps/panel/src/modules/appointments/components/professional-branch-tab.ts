@@ -22,7 +22,8 @@ export function useProfessionalBranchTab(
   const ownerId = professional?.id ?? "";
   const ready = active !== null && professional !== null;
   const reads = useOwnerReads(professionalOwnerApi, branchId, ownerId, {
-    schedule: ready && shown === "schedule" && access.scheduleRead,
+    // Absences read the hours too: they limit the times that can be picked.
+    schedule: ready && shown !== null && access.scheduleRead,
     timeOffs: ready && shown === "timeOffs",
   });
   const writes = useOwnerWrites(professionalOwnerApi, branchId, ownerId);

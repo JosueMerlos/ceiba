@@ -1,3 +1,4 @@
+export { RecordAvatar } from "./components/record-avatar";
 export { cn } from "./lib/cn";
 export { initials } from "./lib/initials";
 export { Button, buttonVariants } from "./components/button";

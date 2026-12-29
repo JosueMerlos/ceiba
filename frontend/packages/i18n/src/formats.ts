@@ -20,6 +20,14 @@ export function formatCurrency(amount: number, currency: "NIO" | "USD"): string 
   return parts.map((part) => (part.type === "currency" && symbol ? symbol : part.value)).join("");
 }
 
+/** "C$", "US$": the symbol alone, for the label of an amount's field. */
+export function currencySymbol(currency: "NIO" | "USD"): string {
+  const parts = new Intl.NumberFormat(defaultLocale, { style: "currency", currency }).formatToParts(
+    0,
+  );
+  return CURRENCY_SYMBOLS[currency] ?? parts.find((part) => part.type === "currency")!.value;
+}
+
 /** An amount stored in minor units (cents), as the API sends prices. */
 export function formatMinor(amountMinor: number, currency: "NIO" | "USD"): string {
   return formatCurrency(amountMinor / 100, currency);
@@ -157,6 +165,17 @@ export function formatPlainDate(day: string): string {
 }
 
 /** "45 min", "1 h", "1 h 30 min": how long a service or a gap lasts. */
+/** A date or a month that opens a line or a field starts in capitals. */
+export const capitalizeFirst = (text: string) =>
+  text.charAt(0).toLocaleUpperCase("es-NI") + text.slice(1);
+
+/** For a narrow control: "1 h 30" instead of "1 h 30 min". */
+export function formatShortDuration(minutes: number): string {
+  return minutes >= 60 && minutes % 60 !== 0
+    ? formatDuration(minutes).replace(/ min$/, "")
+    : formatDuration(minutes);
+}
+
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
@@ -237,6 +256,18 @@ export function dayTile(day: string): { weekday: string; day: string } {
   return {
     weekday: shortWeekdayFormat("UTC").format(noon).replace(/\.$/, ""),
     day: partsOf(noon, "UTC").day,
+  };
+}
+
+/** The pieces of a calendar day, for sentences that order them their own way: "lun", "11", "ene", "2027". */
+export function plainDateParts(day: string) {
+  const noon = noonOf(day);
+  const { day: number, short, year } = partsOf(noon, "UTC");
+  return {
+    weekday: shortWeekdayFormat("UTC").format(noon).replace(/\.$/, ""),
+    day: number,
+    month: short,
+    year,
   };
 }
 

@@ -116,3 +116,35 @@ describe("DurationField", () => {
     );
   });
 });
+
+describe("DurationField: presentación", () => {
+  const field = (props: Partial<Parameters<typeof DurationField>[0]>) =>
+    render(
+      <DurationField
+        aria-label="Duración"
+        value={90}
+        onChange={() => {}}
+        formatDuration={formatDuration}
+        decreaseLabel="Quitar 5 minutos"
+        increaseLabel="Agregar 5 minutos"
+        presetsLabel="Duraciones frecuentes"
+        {...props}
+      />,
+    );
+
+  it("los atajos van al lado del control salvo que se pidan debajo", () => {
+    const beside = field({});
+    expect(group().getAttribute("data-presets")).toBe("beside");
+    beside.unmount();
+
+    field({ presetsPlacement: "below" });
+    expect(group().getAttribute("data-presets")).toBe("below");
+  });
+
+  it("un atajo puede verse más corto sin cambiar su nombre accesible", () => {
+    field({ formatPreset: (minutes) => (minutes === 90 ? "1 h 30" : `${minutes} min`) });
+
+    expect(screen.getByRole("button", { name: "1 h 30 min" }).textContent).toBe("1 h 30");
+    expect(shown()).toBe("1 h 30 min");
+  });
+});

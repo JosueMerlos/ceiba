@@ -1,10 +1,10 @@
 import { useTranslation } from "@ceiba/i18n";
-import type { ReactNode } from "react";
 import { useServicesQuery, type Branch } from "../api/catalog";
 import { professionalOwnerApi } from "../api/owners";
 import type { Professional } from "../api/professionals";
 import { catalogStatusOf } from "../api/shared";
-import { CatalogDetailPanel } from "./catalog-detail-panel";
+import type { RecordActions } from "../lib/catalog-record-actions";
+import { CatalogRecordDetail } from "./catalog-record-detail";
 import { OwnerBranchReadSections } from "./owner-sections";
 
 interface ProfessionalDetailProps {
@@ -14,17 +14,19 @@ interface ProfessionalDetailProps {
   /** The context's branch: its hours and absences are shown when the professional works there. */
   workingBranch: Branch | null;
   onClose(): void;
-  /** "Edit" for whoever can write some section of the professional; absent for whoever only reads. */
-  footer?: ReactNode;
+  onReturnFocus(): void;
+  /** "Edit" for whoever can write some section of the professional; empty for whoever only reads. */
+  actions: RecordActions;
 }
 
-/** Floating read view of a professional; changes are made in the professional's modal, never here. */
+/** Read view of a professional; changes are made in the professional's modal, never here. */
 export function ProfessionalDetail({
   professional,
   branchNames,
   workingBranch,
   onClose,
-  footer,
+  onReturnFocus,
+  actions,
 }: ProfessionalDetailProps) {
   const { t } = useTranslation("appointments");
   const services = useServicesQuery("active");
@@ -32,17 +34,21 @@ export function ProfessionalDetail({
     .filter((service) => professional.service_ids.includes(service.id))
     .map((service) => service.name);
   const branches = professional.branch_ids.flatMap((id) => branchNames.get(id) ?? []);
+  const worksHere = workingBranch !== null && professional.branch_ids.includes(workingBranch.id);
   const none = <span className="text-muted-foreground">—</span>;
 
   return (
-    <CatalogDetailPanel
-      id="professional-panel"
+    <CatalogRecordDetail
       title={professional.display_name}
       listTitle={t("catalog.professionals.title")}
       round
       onClose={onClose}
-      footer={footer}
-      subtitle={t(`catalog.professionals.status.${catalogStatusOf(professional)}`)}
+      actions={actions}
+      onReturnFocus={onReturnFocus}
+      subtitle={[
+        t(`catalog.professionals.status.${catalogStatusOf(professional)}`),
+        ...(worksHere ? [workingBranch.name] : []),
+      ].join(" · ")}
       details={[
         {
           label: t("catalog.professionals.columns.branches"),
@@ -56,7 +62,7 @@ export function ProfessionalDetail({
         },
       ]}
     >
-      {workingBranch && professional.branch_ids.includes(workingBranch.id) ? (
+      {worksHere ? (
         <OwnerBranchReadSections
           api={professionalOwnerApi}
           ownerId={professional.id}
@@ -64,6 +70,6 @@ export function ProfessionalDetail({
           ownerKind="professional"
         />
       ) : null}
-    </CatalogDetailPanel>
+    </CatalogRecordDetail>
   );
 }

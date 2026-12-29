@@ -23,7 +23,7 @@ async function createService(page: Page, name: string) {
   await page.getByRole("button", { name: "Nuevo servicio" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo servicio" });
   await dialog.getByLabel("Nombre").fill(name);
-  await dialog.getByLabel("Precio (USD)").fill("99");
+  await dialog.getByLabel("Precio (US$)").fill("99");
   await dialog.getByRole("button", { name: "Crear servicio" }).click();
   await expect(page.getByRole("button", { name: `Ver ${name}` })).toBeVisible();
 }
@@ -179,16 +179,14 @@ test("shell: menú lateral contraíble y ContextPanel con aria-expanded/aria-con
     "true",
   );
 
-  // ContextPanel: a row opens its read-only detail.
+  // A row opens its read-only record.
   const row = page.getByRole("button", { name: /^Ver / }).first();
   const rowName = ((await row.getAttribute("aria-label")) ?? "").replace(/^Ver /, "");
   await row.click();
-  const panel = page.getByRole("complementary", { name: rowName });
+  const panel = page.getByRole("dialog", { name: rowName });
   await expect(panel).toBeVisible();
-  const close = panel.getByRole("button", { name: "Cerrar el panel" });
-  await expect(close).toHaveAttribute("aria-expanded", "true");
-  await expect(close).toHaveAttribute("aria-controls", (await panel.getAttribute("id")) ?? "");
-  await shot(page, testInfo, "25-shell-context-panel-abierto");
+  const close = panel.getByRole("button", { name: "Cerrar", exact: true });
+  await shot(page, testInfo, "25-shell-ficha-abierta");
   await close.click();
   await expect(panel).toHaveCount(0);
   expect(problems).toEqual([]);

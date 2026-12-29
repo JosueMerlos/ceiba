@@ -40,6 +40,9 @@ const money = (amount: number) => formatCurrency(amount, "NIO");
 const asManager = () =>
   signedInBackend({ me: meFixture({ role: "company_manager", permissions: MANAGER_PERMISSIONS }) });
 
+const tile = (panel: HTMLElement, label: string) =>
+  within(panel).getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+
 async function openServices() {
   const view = await renderApp({ route: "/services" });
   await screen.findByRole("heading", { level: 1, name: "Servicios" });
@@ -110,7 +113,7 @@ describe("Servicios", () => {
 
     await user.click(await screen.findByRole("button", { name: "Archivados" }));
     await user.click(await screen.findByRole("button", { name: "Ver Peinado antiguo" }));
-    const panel = await screen.findByRole("complementary", { name: "Peinado antiguo" });
+    const panel = await screen.findByRole("dialog", { name: "Peinado antiguo" });
 
     expect(within(panel).queryByRole("textbox")).toBeNull();
     expect(within(panel).queryByRole("button", { name: "Editar servicio" })).toBeNull();
@@ -118,7 +121,7 @@ describe("Servicios", () => {
 
     await user.click(within(panel).getByRole("button", { name: "Restaurar" }));
     await waitFor(() => expect(backend.restored).toEqual(["s3"]));
-    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("el Restaurar del panel se deshabilita mientras la restauración está en curso", async () => {
@@ -140,7 +143,7 @@ describe("Servicios", () => {
 
     await user.click(await screen.findByRole("button", { name: "Archivados" }));
     await user.click(await screen.findByRole("button", { name: "Ver Peinado antiguo" }));
-    const panel = await screen.findByRole("complementary", { name: "Peinado antiguo" });
+    const panel = await screen.findByRole("dialog", { name: "Peinado antiguo" });
     await user.click(within(panel).getByRole("button", { name: "Restaurar" }));
 
     await waitFor(() =>
@@ -268,43 +271,17 @@ describe("Servicios", () => {
     await waitFor(() => expect(backend.archived).toEqual(["s1"]));
   });
 
-  it("la tarjeta de detalle empieza bajo el encabezado de la página, sin tapar «Nuevo servicio»", async () => {
-    // jsdom has no layout: the sheet starts 8 px down and the page header ends 104 px down.
-    const rect = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockImplementation(function (this: HTMLElement) {
-        return this.dataset.slot === "page-header"
-          ? new DOMRect(0, 40, 900, 64)
-          : new DOMRect(0, 8, 1000, 800);
-      });
-    try {
-      asManager();
-      servicesBackend({ services: [corte] });
-      const { user } = await openServices();
-      // Nor does it apply Tailwind: the sheet's area is the panel's positioned frame through its `relative` class.
-      document.querySelector("main")!.parentElement!.style.position = "relative";
-
-      await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-      const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
-
-      expect(panel.style.getPropertyValue("--context-panel-top")).toBe("96px");
-    } finally {
-      rect.mockRestore();
-    }
-  });
-
   it("una fila abre su detalle; 'Editar servicio' abre el modal precargado y guarda por PATCH", async () => {
     asManager();
     const backend = servicesBackend({ services: [corte] });
     const { user } = await openServices();
 
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
-    expect(panel.closest("[data-variant=floating]")).not.toBeNull();
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
     await user.click(within(panel).getByRole("button", { name: "Editar servicio" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Editar servicio" });
-    expect(within(dialog).getByLabelText("Precio (NIO)")).toHaveProperty("value", "200.00");
+    expect(within(dialog).getByLabelText("Precio (C$)")).toHaveProperty("value", "200.00");
     const name = within(dialog).getByLabelText("Nombre");
     await user.clear(name);
     await user.type(name, "Corte premium");
@@ -324,7 +301,10 @@ describe("Servicios", () => {
         active: true,
       },
     });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // The form gives way to the record again.
+    await waitFor(() =>
+      expect(screen.getByRole("dialog").getAttribute("data-slot")).toBe("catalog-record"),
+    );
   });
 
   it("crea un servicio en el modal con su categoría y la duración elegida con los botones", async () => {
@@ -342,7 +322,7 @@ describe("Servicios", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "Restar 5 minutos a la duración" }),
     );
-    await user.type(within(dialog).getByLabelText("Precio (NIO)"), "120.5");
+    await user.type(within(dialog).getByLabelText("Precio (C$)"), "120.5");
     await user.click(within(dialog).getByRole("button", { name: "Crear servicio" }));
 
     await waitFor(() => expect(backend.created).toHaveLength(1));
@@ -387,7 +367,7 @@ describe("Servicios", () => {
     const asReception = () =>
       signedInBackend({ me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS }) });
 
-    it("sin crear, sin acciones por fila, con aviso de solo lectura; la fila abre el detalle flotante y no un modal", async () => {
+    it("sin crear, sin acciones por fila, con aviso de solo lectura; la fila abre la ficha de lectura", async () => {
       asReception();
       servicesBackend({ services: [{ ...corte, category: "Cortes" }] });
       const { user } = await openServices();
@@ -400,10 +380,9 @@ describe("Servicios", () => {
       expect(screen.queryByRole("button", { name: /Archivar/ })).toBeNull();
 
       await user.click(row);
-      const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+      const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-      expect(panel.closest("[data-variant=floating]")).not.toBeNull();
-      expect(within(panel).getByText("Cortes")).toBeTruthy();
+      expect(within(panel).getByText("Cortes · Activo")).toBeTruthy();
       expect(within(panel).getAllByText("30 min").length).toBeGreaterThan(0);
       expect(within(panel).queryByRole("textbox")).toBeNull();
       expect(
@@ -413,7 +392,6 @@ describe("Servicios", () => {
       ).toBeNull();
       expect(within(panel).queryByRole("button", { name: /Editar|Guardar/ })).toBeNull();
       expect(document.querySelectorAll("[data-slot=form-description]")).toHaveLength(0);
-      expect(screen.queryByRole("dialog")).toBeNull();
     });
   });
 
@@ -432,7 +410,7 @@ describe("Servicios", () => {
       const { user } = await openServices();
 
       await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-      const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+      const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
       const override = await within(panel).findByRole("region", { name: "En Sucursal Centro" });
 
       expect(within(override).queryByRole("textbox", { name: /Precio/ })).toBeNull();
@@ -440,7 +418,9 @@ describe("Servicios", () => {
       // The service itself is read-only for this role.
       expect(within(panel).queryByRole("button", { name: "Editar servicio" })).toBeNull();
 
-      await user.type(within(override).getByLabelText("Duración en esta sucursal (minutos)"), "45");
+      await user.clear(within(override).getByLabelText("Duración (min)"));
+
+      await user.type(within(override).getByLabelText("Duración (min)"), "45");
       await user.click(
         within(override).getByRole("button", { name: "Guardar para esta sucursal" }),
       );
@@ -469,12 +449,34 @@ describe("Servicios", () => {
       const { user } = await openServices();
 
       await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-      const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+      const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
       const override = await within(panel).findByRole("region", { name: "En Sucursal Centro" });
 
-      expect(within(override).queryByLabelText(/Duración en esta sucursal/)).toBeNull();
-      expect(within(override).queryByLabelText(/Precio en esta sucursal/)).toBeNull();
+      expect(within(override).queryByLabelText(/Duración \(min\)/)).toBeNull();
+      expect(within(override).queryByLabelText(/Precio \(C\$\)/)).toBeNull();
       expect(within(override).queryByRole("button", { name: /Quitar personalización/ })).toBeNull();
+    });
+
+    it("tras guardar el valor de la sucursal, cerrar la ficha no pide descartar cambios", async () => {
+      asManager();
+      const backend = servicesBackend({ services: [corte] });
+      const { user } = await openServices();
+
+      await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+      const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
+      const override = await within(panel).findByRole("region", { name: "En Sucursal Centro" });
+      await user.clear(within(override).getByLabelText("Precio (C$)"));
+      await user.type(within(override).getByLabelText("Precio (C$)"), "55");
+      await user.click(
+        within(override).getByRole("button", { name: "Guardar para esta sucursal" }),
+      );
+      await waitFor(() => expect(backend.overridePuts).toHaveLength(1));
+      await within(panel).findByText("Aquí dura y cuesta distinto que en el resto de la empresa.");
+
+      await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.queryByRole("alertdialog")).toBeNull();
     });
 
     it("si la API responde 403 al guardar el override, el error se muestra", async () => {
@@ -484,7 +486,8 @@ describe("Servicios", () => {
 
       await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
       const override = await screen.findByRole("region", { name: "En Sucursal Centro" });
-      await user.type(within(override).getByLabelText("Duración en esta sucursal (minutos)"), "45");
+      await user.clear(within(override).getByLabelText("Duración (min)"));
+      await user.type(within(override).getByLabelText("Duración (min)"), "45");
       await user.click(
         within(override).getByRole("button", { name: "Guardar para esta sucursal" }),
       );
@@ -505,7 +508,7 @@ describe("Servicios", () => {
       await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
       const override = await screen.findByRole("region", { name: "En Sucursal Centro" });
 
-      expect(within(override).getByLabelText("Precio en esta sucursal (NIO)")).toBeTruthy();
+      expect(within(override).getByLabelText("Precio (C$)")).toBeTruthy();
       await user.click(within(override).getByRole("button", { name: "Quitar personalización" }));
 
       await waitFor(() => expect(backend.overrideDeletes).toEqual(["s1"]));
@@ -530,7 +533,7 @@ describe("Servicios", () => {
       expect(screen.queryByRole("combobox")).toBeNull();
 
       await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
-      await screen.findByRole("complementary", { name: "Corte clásico" });
+      await screen.findByRole("dialog", { name: "Corte clásico" });
       expect(screen.queryByRole("region", { name: /^En / })).toBeNull();
     });
   });
@@ -627,10 +630,10 @@ describe("Servicios: enlaces a un servicio", () => {
     servicesBackend({ services: [corte, tinte, viejo] });
     await renderApp({ route: "/services/s2" });
 
-    expect(await screen.findByRole("complementary", { name: "Tinte" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(await screen.findByRole("dialog", { name: "Tinte" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Pausados", hidden: true }).getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 
   it("un servicio archivado no se edita por enlace: ?form=edit solo abre su detalle", async () => {
@@ -638,7 +641,7 @@ describe("Servicios: enlaces a un servicio", () => {
     servicesBackend({ services: [corte, tinte, viejo] });
     await renderApp({ route: "/services/s3?form=edit" });
 
-    expect(await screen.findByRole("complementary", { name: "Peinado antiguo" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Peinado antiguo" })).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Editar servicio" })).toBeNull();
   });
 });
@@ -659,19 +662,16 @@ describe("Servicios: detalle compacto", () => {
   });
   const otro = professional("p4", "Luis Pérez", { branch_ids: [ids.branchA], service_ids: ["s2"] });
 
-  const tile = (panel: HTMLElement, label: string) =>
-    within(panel).getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
-
   it("pinta la categoría como subtítulo, Duración y Precio en baldosas y el pie «Editar servicio» de ancho completo", async () => {
     asManager();
     servicesBackend({ services: [{ ...corte, category: "Cortes" }] });
     const { user } = await openServices();
 
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
     expect(
-      within(panel).getByText("Cortes").closest("[data-slot=context-panel-subtitle]"),
+      within(panel).getByText("Cortes · Activo").closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
     expect(
       within(panel)
@@ -687,12 +687,9 @@ describe("Servicios: detalle compacto", () => {
     expect(within(panel).queryByText("Preparación antes")).toBeNull();
     expect(within(panel).queryByText("Tiempo libre después")).toBeNull();
     expect(within(panel).queryByText("Estado")).toBeNull();
-    expect(within(panel).getByRole("button", { name: "Editar servicio" }).className).toMatch(
-      /\bw-full\b/,
-    );
   });
 
-  it("sin categoría el subtítulo dice «Sin categoría»; preparación, tiempo libre y un estado no activo sí se muestran", async () => {
+  it("sin categoría el subtítulo dice «Sin categoría»; la preparación y el tiempo libre sí se muestran", async () => {
     asManager();
     const paused = service("s5", "Tinte largo", {
       active: false,
@@ -704,14 +701,17 @@ describe("Servicios: detalle compacto", () => {
 
     await user.click(await screen.findByRole("button", { name: "Pausados" }));
     await user.click(await screen.findByRole("button", { name: "Ver Tinte largo" }));
-    const panel = await screen.findByRole("complementary", { name: "Tinte largo" });
+    const panel = await screen.findByRole("dialog", { name: "Tinte largo" });
 
     expect(
-      within(panel).getByText("Sin categoría").closest("[data-slot=context-panel-subtitle]"),
+      within(panel)
+        .getByText("Sin categoría · Pausado")
+        .closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
     expect(tile(panel, "Preparación antes")).toBe("10 min");
     expect(tile(panel, "Tiempo libre después")).toBe("15 min");
-    expect(tile(panel, "Estado")).toBe("Pausado");
+    // The status is already in the subtitle.
+    expect(within(panel).queryByText("Estado")).toBeNull();
   });
 
   it("«Lo prestan» nombra solo a los profesionales de la sucursal del contexto que prestan el servicio", async () => {
@@ -721,9 +721,9 @@ describe("Servicios: detalle compacto", () => {
     const { user } = await openServices();
 
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-    expect(await within(panel).findByText("Lo prestan: Don Efraín y Ana García")).toBeTruthy();
+    await waitFor(() => expect(tile(panel, "Lo prestan")).toBe("Don Efraín y Ana García"));
     expect(within(panel).queryByText(/Rosa Molina|Luis Pérez/)).toBeNull();
   });
 
@@ -749,9 +749,9 @@ describe("Servicios: detalle compacto", () => {
     expect(lists).toEqual([]);
 
     await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-    expect(await within(panel).findByText("Lo prestan: Don Efraín y Ana García")).toBeTruthy();
+    await waitFor(() => expect(tile(panel, "Lo prestan")).toBe("Don Efraín y Ana García"));
     expect(lists).toEqual([null, "p2"]);
   });
 
@@ -767,9 +767,9 @@ describe("Servicios: detalle compacto", () => {
     const { user } = await openServices();
 
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-    expect(await within(panel).findByText("Lo prestan: Don Efraín")).toBeTruthy();
+    await waitFor(() => expect(tile(panel, "Lo prestan")).toBe("Don Efraín"));
     expect(within(panel).queryByText(/Marta Ruiz/)).toBeNull();
   });
 
@@ -784,7 +784,7 @@ describe("Servicios: detalle compacto", () => {
     const { user } = await openServices();
 
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
     await new Promise((resolve) => setTimeout(resolve, 100));
     server.events.removeAllListeners();
 
@@ -799,7 +799,7 @@ describe("Servicios: detalle compacto", () => {
     const { user } = await openServices();
 
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
     await waitFor(() => expect(backend.professionalLists).toBeGreaterThan(0));
 
     expect(within(panel).queryByText(/Lo prestan/)).toBeNull();
@@ -811,10 +811,10 @@ describe("Servicios: detalle compacto", () => {
     const { user } = await openServices();
 
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
     expect(within(panel).queryByRole("button", { name: "Editar servicio" })).toBeNull();
-    expect(panel.querySelector("[data-slot=context-panel-footer]")).toBeNull();
+    expect(panel.querySelector("[data-slot=catalog-record-footer]")).toBeNull();
   });
 
   it("la fila queda marcada con aria-current mientras el detalle está abierto y deja de estarlo al cerrar", async () => {
@@ -827,13 +827,120 @@ describe("Servicios: detalle compacto", () => {
     expect(row.getAttribute("aria-current")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
-    const panel = await screen.findByRole("complementary", { name: "Corte clásico" });
+    const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(other.getAttribute("aria-current")).toBeNull();
 
-    await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
-    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(row.getAttribute("aria-current")).toBeNull();
+  });
+  it("la ficha se abre en un modal con «Archivar» y «Editar servicio», con el foco en su nombre", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    const record = await screen.findByRole("dialog", { name: "Corte clásico" });
+
+    expect(record.getAttribute("data-slot")).toBe("catalog-record");
+    expect(within(record).getByRole("button", { name: "Archivar" })).toBeTruthy();
+    expect(within(record).getByRole("button", { name: "Editar servicio" })).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(record).getByRole("heading", { name: "Corte clásico" }),
+      ),
+    );
+  });
+
+  it("«Editar servicio» reemplaza la ficha, sin dos modales, y al cerrar vuelve a ella", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    const { user, app } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
+    const form = await screen.findByRole("dialog", { name: "Editar servicio" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await user.type(within(form).getByLabelText("Nombre"), " nuevo");
+    expect(within(form).getByLabelText("Nombre")).toHaveProperty("value", "Corte clásico nuevo");
+
+    await user.click(within(form).getByRole("button", { name: "Cerrar" }));
+
+    expect(await screen.findByRole("dialog", { name: "Corte clásico" })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe("/services/s1");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("al editar dice qué pasa con las sucursales y «Cancelar» vuelve a la ficha; al crear no hay esa nota", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+    const note = "Si una sucursal tiene su propia duración o precio, los conserva.";
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
+    const edit = await screen.findByRole("dialog", { name: "Editar servicio" });
+    expect(within(edit).getByText(note)).toBeTruthy();
+    await user.click(within(edit).getByRole("button", { name: "Cancelar" }));
+    const record = await screen.findByRole("dialog", { name: "Corte clásico" });
+    await user.click(within(record).getByRole("button", { name: "Cerrar" }));
+
+    await user.click(await screen.findByRole("button", { name: "Nuevo servicio" }));
+    const create = await screen.findByRole("dialog", { name: "Nuevo servicio" });
+    expect(within(create).queryByText(note)).toBeNull();
+    expect(within(create).getByRole("button", { name: "Cancelar" })).toBeTruthy();
+  });
+
+  it("Escape cierra la ficha, vuelve a la lista y deja el foco en la fila, también después de editar", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    const { user, app } = await openServices();
+    const row = await screen.findByRole("button", { name: "Ver Corte clásico" });
+
+    await user.click(row);
+    await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
+    const form = await screen.findByRole("dialog", { name: "Editar servicio" });
+    await user.click(within(form).getByRole("button", { name: "Cerrar" }));
+    await screen.findByRole("dialog", { name: "Corte clásico" });
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(app.router.state.location.pathname).toBe("/services");
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  it("«Archivar» confirma encima de la ficha: cancelar la deja abierta y confirmar cierra las dos", async () => {
+    asManager();
+    const backend = servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    await user.click(await screen.findByRole("button", { name: "Archivar" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Archivar Corte clásico?" });
+    await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+    expect(await screen.findByRole("dialog", { name: "Corte clásico" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Archivar" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Archivar servicio",
+      }),
+    );
+    await waitFor(() => expect(backend.archived).toEqual(["s1"]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("un enlace ?form=edit de quien no puede editar muestra la ficha sin acciones", async () => {
+    signedInBackend({ me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS }) });
+    servicesBackend({ services: [corte] });
+    renderApp({ route: "/services/s1?form=edit" });
+
+    const record = await screen.findByRole("dialog", { name: "Corte clásico" });
+    expect(within(record).queryByRole("button", { name: "Editar servicio" })).toBeNull();
+    expect(within(record).queryByRole("button", { name: "Archivar" })).toBeNull();
+    expect(record.querySelector("[data-slot=catalog-record-footer]")).toBeNull();
   });
 });
 
@@ -894,7 +1001,7 @@ describe("Servicios en el celular (360 px)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Tinte" })).toBeTruthy();
     expect(app.router.state.location.pathname).toBe("/services/s2");
     expect(screen.queryByRole("list", { name: "Servicios" })).toBeNull();
-    expect(screen.queryByRole("complementary", { name: "Tinte" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Tinte" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Volver a la lista" }));
     expect(await screen.findByRole("list", { name: "Servicios" })).toBeTruthy();
@@ -923,7 +1030,7 @@ describe("Servicios en el celular (360 px)", () => {
     expect(await screen.findByRole("list", { name: "Servicios" })).toBeTruthy();
   });
 
-  it("AC3: editar a pantalla completa marca «Sin guardar»; «Cerrar» pide confirmar y «Seguir editando» conserva el cambio", async () => {
+  it("AC3: editar a pantalla completa no lleva insignia ni «Cancelar»; «Cerrar» pide confirmar y «Seguir editando» conserva el cambio", async () => {
     phoneScreen();
     asManager();
     const backend = servicesBackend({ services: [corte] });
@@ -936,24 +1043,23 @@ describe("Servicios en el celular (360 px)", () => {
     expect(app.router.state.location.search).toBe("?form=edit");
     expect(within(form).queryByText("Sin guardar")).toBeNull();
 
-    const price = within(form).getByLabelText("Precio (NIO)");
+    const price = within(form).getByLabelText("Precio (C$)");
     await user.clear(price);
     await user.type(price, "250");
-    expect(within(form).getByText("Sin guardar")).toBeTruthy();
+    expect(within(form).queryByText("Sin guardar")).toBeNull();
+    expect(within(form).queryByRole("button", { name: "Cancelar" })).toBeNull();
 
     await user.click(within(form).getByRole("button", { name: "Cerrar" }));
     const confirm = await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" });
     await user.click(within(confirm).getByRole("button", { name: "Seguir editando" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(
-      within(screen.getByRole("dialog", { name: "Editar servicio" })).getByLabelText(
-        "Precio (NIO)",
-      ),
+      within(screen.getByRole("dialog", { name: "Editar servicio" })).getByLabelText("Precio (C$)"),
     ).toHaveProperty("value", "250");
 
     await user.click(
       within(screen.getByRole("dialog", { name: "Editar servicio" })).getByRole("button", {
-        name: "Cancelar",
+        name: "Cerrar",
       }),
     );
     await user.click(
@@ -977,7 +1083,7 @@ describe("Servicios en el celular (360 px)", () => {
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
     await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
     const form = await screen.findByRole("dialog", { name: "Editar servicio" });
-    const price = within(form).getByLabelText("Precio (NIO)");
+    const price = within(form).getByLabelText("Precio (C$)");
     await user.clear(price);
     await user.type(price, "250");
     await user.click(within(form).getByRole("button", { name: "Guardar cambios" }));
@@ -1061,7 +1167,7 @@ describe("Servicios en el celular (360 px)", () => {
       screen.getByRole("button", { name: "Nuevo servicio" }).getAttribute("data-slot"),
     ).not.toBe("catalog-fab");
     await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
-    expect(await screen.findByRole("complementary", { name: "Corte clásico" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Corte clásico" })).toBeTruthy();
     expect(app.router.state.location.pathname).toBe("/services/s1");
   });
 });

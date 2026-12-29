@@ -1,7 +1,9 @@
 import { useTranslation } from "@ceiba/i18n";
-import { Button, toast } from "@ceiba/ui";
+import { Button, initials, toast } from "@ceiba/ui";
+import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { ResponsiveFormDialog } from "../../../platform/ui/responsive-form-dialog";
+import { useCompactScreenWhileOpen } from "../../../platform/ui/use-compact-screen";
 import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";
 import { useCreateService, useUpdateService, type Service } from "../api/catalog";
 import { ServiceForm, type ServiceFormValues } from "./service-form";
@@ -26,7 +28,8 @@ export function ServiceDialog({
   categories,
   onDirtyChange,
 }: ServiceDialogProps) {
-  const { t } = useTranslation("appointments");
+  const { t } = useTranslation(["appointments", "common"]);
+  const compact = useCompactScreenWhileOpen(open);
   const labels = useFormDialogLabels();
   const formId = useId();
   const create = useCreateService();
@@ -52,10 +55,24 @@ export function ServiceDialog({
       title={service ? t("catalog.services.edit") : t("catalog.services.panelNewTitle")}
       description={service?.name}
       dirty={dirty}
+      leading={service ? initials(service.name) : <Plus />}
+      leadingShape="square"
+      roomy
+      recordChrome
+      className={compact ? undefined : "sm:max-w-[860px]"}
+      note={service && !compact ? t("catalog.serviceForm.branchValuesKept") : undefined}
       footer={
-        <Button type="submit" form={formId} loading={create.isPending || update.isPending}>
-          {service ? t("catalog.serviceForm.save") : t("catalog.serviceForm.create")}
-        </Button>
+        <>
+          {/* The phone's header already leaves the form. */}
+          {compact ? null : (
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t("common:cancel")}
+            </Button>
+          )}
+          <Button type="submit" form={formId} loading={create.isPending || update.isPending}>
+            {service ? t("catalog.serviceForm.save") : t("catalog.serviceForm.create")}
+          </Button>
+        </>
       }
     >
       <ServiceForm

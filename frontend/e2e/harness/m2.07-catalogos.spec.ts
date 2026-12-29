@@ -123,7 +123,7 @@ test("AC1-AC4 company_manager: crea el profesional en pasos, omite el resto y ed
   // branch yet, the branch and absence tabs have nothing to save, so their footer offers no button.
   await page.getByRole("button", { name: `Ver ${professionalName}` }).click();
   await page
-    .getByRole("complementary", { name: professionalName })
+    .getByRole("dialog", { name: professionalName })
     .getByRole("button", { name: "Editar profesional" })
     .click();
   const edit = page.getByRole("dialog", { name: professionalName });
@@ -140,7 +140,8 @@ test("AC1-AC4 company_manager: crea el profesional en pasos, omite el resto y ed
   await edit.getByRole("tab", { name: "Perfil" }).click();
   await shot(page, testInfo, "m2.07-03-empresa-editar-perfil-e164");
   await edit.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await expect(edit).toHaveCount(0);
+  // Back on the record the form was opened from.
+  await expect(edit.getByRole("button", { name: "Editar profesional" })).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -177,7 +178,7 @@ test("AC10 company_manager: el formulario de ausencias no usa inputs nativos de 
   await nav(page).getByRole("link", { name: "Profesionales" }).click();
   await page.getByRole("button", { name: `Ver ${DON_EFRAIN}` }).click();
   await page
-    .getByRole("complementary", { name: DON_EFRAIN })
+    .getByRole("dialog", { name: DON_EFRAIN })
     .getByRole("button", { name: "Editar profesional" })
     .click();
   const edit = page.getByRole("dialog", { name: DON_EFRAIN });
@@ -199,7 +200,7 @@ test("AC2 branch_manager: edita al profesional sin ver su teléfono ni su correo
   await expect(page.getByRole("button", { name: "Nuevo profesional" })).toHaveCount(0);
   await page.getByRole("button", { name: `Ver ${DON_EFRAIN}` }).click();
   await page
-    .getByRole("complementary", { name: DON_EFRAIN })
+    .getByRole("dialog", { name: DON_EFRAIN })
     .getByRole("button", { name: "Editar profesional" })
     .click();
   const edit = page.getByRole("dialog", { name: DON_EFRAIN });
@@ -222,7 +223,7 @@ for (const section of [
   { name: "Profesionales", create: "Nuevo profesional", file: "profesionales" },
   { name: "Recursos", create: "Nuevo recurso", file: "recursos" },
 ]) {
-  test(`AC8 receptionist: ${section.name} en solo lectura con detalle flotante`, async ({
+  test(`AC8 receptionist: ${section.name} en solo lectura con la ficha en un modal`, async ({
     page,
   }, testInfo) => {
     const problems = watch(page, { requestFailures: false });
@@ -240,9 +241,8 @@ for (const section of [
     const row = page.getByRole("button", { name: /^Ver / }).first();
     const name = ((await row.getAttribute("aria-label")) ?? "").replace(/^Ver /, "");
     await row.click();
-    const detail = page.getByRole("complementary", { name });
+    const detail = page.getByRole("dialog", { name });
     await expect(detail).toBeVisible();
-    await expect(detail).toHaveAttribute("data-variant", "floating");
     await expect(detail.getByText("Cargando…")).toHaveCount(0);
     await expect(detail.getByRole("button", { name: /^Editar/ })).toHaveCount(0);
     await expect(detail.getByRole("textbox")).toHaveCount(0);

@@ -15,6 +15,10 @@ interface DurationFieldProps {
   max?: number;
   step?: number;
   presets?: readonly number[];
+  /** Where the shortcuts go: in the same row when they fit, or always under the control. */
+  presetsPlacement?: "beside" | "below";
+  /** A shorter text for a shortcut where space is tight; its accessible name stays the full one. */
+  formatPreset?(minutes: number): string;
   disabled?: boolean;
   id?: string;
   "aria-label"?: string;
@@ -39,6 +43,8 @@ function DurationField({
   max = 480,
   step = 5,
   presets = DEFAULT_PRESETS,
+  presetsPlacement = "beside",
+  formatPreset,
   disabled,
   className,
   ref,
@@ -50,7 +56,7 @@ function DurationField({
     if (next !== value) onChange(next);
   };
   const stepper =
-    "grid size-9 place-items-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4";
+    "grid size-10 place-items-center rounded-lg text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4";
 
   return (
     <div
@@ -58,10 +64,16 @@ function DurationField({
       role="group"
       data-slot="duration-field"
       aria-invalid={ariaInvalid || undefined}
-      className={cn("flex flex-wrap items-center gap-3", className)}
+      data-presets={presetsPlacement}
+      className={cn(
+        "flex gap-3 max-sm:flex-col max-sm:gap-2",
+        presetsPlacement === "below" ? "flex-col items-start gap-2" : "flex-wrap items-center",
+        "max-sm:items-stretch",
+        className,
+      )}
       {...aria}
     >
-      <div className="flex h-(--input-height) items-center gap-1 rounded-full border border-(--input-border) bg-card px-1 shadow-xs">
+      <div className="flex h-11 w-42 shrink-0 items-center rounded-[10px] border border-(--input-border) bg-card px-0.5 max-sm:w-full">
         <button
           type="button"
           className={stepper}
@@ -73,7 +85,7 @@ function DurationField({
         </button>
         <output
           role="status"
-          className="min-w-20 text-center text-sm font-semibold tabular-nums"
+          className="min-w-0 flex-1 text-center text-sm font-bold tabular-nums"
           aria-live="polite"
         >
           {formatDuration(value)}
@@ -88,7 +100,11 @@ function DurationField({
           <Plus aria-hidden="true" />
         </button>
       </div>
-      <div role="group" aria-label={presetsLabel} className="flex flex-wrap gap-1.5">
+      <div
+        role="group"
+        aria-label={presetsLabel}
+        className="flex gap-1.5 max-sm:grid max-sm:grid-cols-5"
+      >
         {presets
           .filter((minutes) => minutes >= min && minutes <= max)
           .map((minutes) => {
@@ -98,16 +114,17 @@ function DurationField({
                 key={minutes}
                 type="button"
                 aria-pressed={pressed}
+                aria-label={formatPreset ? formatDuration(minutes) : undefined}
                 disabled={disabled}
                 onClick={() => change(minutes)}
                 className={cn(
-                  "h-8 rounded-full border px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50",
+                  "h-9 rounded-full border px-3 text-[0.8125rem] font-semibold whitespace-nowrap tabular-nums max-sm:px-0 transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50",
                   pressed
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >
-                {formatDuration(minutes)}
+                {(formatPreset ?? formatDuration)(minutes)}
               </button>
             );
           })}

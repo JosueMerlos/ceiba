@@ -333,15 +333,19 @@ export function useProfessionalTimeOffsQuery(
   const { organizationId, companyId, path } = useCatalogScope();
   return useQuery({
     queryKey: professionalKeys.timeOffs(organizationId, companyId, branchId, professionalId),
-    queryFn: () =>
-      unwrap(
-        client.GET(`${BASE}/branches/{branch_id}/professionals/{professional_id}/time_offs`, {
-          params: {
-            path: { ...path, branch_id: branchId, professional_id: professionalId },
-            query: LIST_PAGE,
-          },
-        }),
+    queryFn: async () => ({
+      // Every page: the next absence may not be on the first one.
+      data: await allPages((query) =>
+        unwrap(
+          client.GET(`${BASE}/branches/{branch_id}/professionals/{professional_id}/time_offs`, {
+            params: {
+              path: { ...path, branch_id: branchId, professional_id: professionalId },
+              query,
+            },
+          }),
+        ),
       ),
+    }),
     enabled,
     throwOnError: false,
   });

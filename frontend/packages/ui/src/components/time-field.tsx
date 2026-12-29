@@ -33,6 +33,12 @@ interface TimeFieldProps extends Pick<
   max?: string;
   /** Minutes between the listed times; anything in range can still be typed. */
   step?: number;
+  /** The listed times, instead of every `step` minutes. */
+  options?: readonly string[];
+  /** Which typed times are taken, on top of `min` and `max`; the rest are marked as out of range. */
+  allows?(clock: string): boolean;
+  /** A list as wide as the field with taller rows, for a form used with the finger. */
+  compactList?: boolean;
   "aria-invalid"?: boolean | "true" | "false";
   className?: string;
   /** `inline`: the time reads as bold text inside a pill (a schedule row), with no box or clock; it opens the same list. */
@@ -55,6 +61,9 @@ function TimeField({
   min = "00:00",
   max = "23:59",
   step = 15,
+  options: given,
+  allows,
+  compactList = false,
   id,
   className,
   disabled,
@@ -66,7 +75,8 @@ function TimeField({
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
   const listId = `${inputId}-list`;
-  const options = useMemo(() => clockOptions(min, max, step), [min, max, step]);
+  const every = useMemo(() => clockOptions(min, max, step), [min, max, step]);
+  const options = given ?? every;
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [open, setOpen] = useState(false);
@@ -129,7 +139,8 @@ function TimeField({
     const inRange =
       clock !== null &&
       clockToMinutes(clock) >= clockToMinutes(min) &&
-      clockToMinutes(clock) <= clockToMinutes(max);
+      clockToMinutes(clock) <= clockToMinutes(max) &&
+      (allows?.(clock) ?? true);
     if (!inRange) {
       // The text stays on screen to be fixed, but the form must not keep the previous time while the field shows
       // something else: an empty value fails its validation and blocks the save.
@@ -281,7 +292,10 @@ function TimeField({
             role="listbox"
             aria-label={listLabel}
             data-slot="time-field-list"
-            className="z-50 grid max-h-64 w-(--radix-popover-trigger-width) min-w-40 gap-0.5 overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg outline-none"
+            className={cn(
+              "z-50 grid w-(--radix-popover-trigger-width) gap-0.5 overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg outline-none",
+              compactList ? "max-h-52 sm:max-h-54" : "max-h-64 min-w-40",
+            )}
           >
             {options.map((clock, index) => {
               const selected = clock === value;
@@ -296,16 +310,19 @@ function TimeField({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose(clock)}
                   className={cn(
-                    "flex h-8 cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 text-sm tabular-nums",
+                    "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 text-sm tabular-nums",
+                    compactList ? "h-10" : "h-8",
                     "data-active:bg-accent data-active:text-accent-foreground",
                     selected && "font-semibold text-primary",
                   )}
                 >
                   {formatClock(clock)}
-                  <Check
-                    aria-hidden="true"
-                    className={cn("size-4", selected ? "visible" : "invisible")}
-                  />
+                  {compactList ? null : (
+                    <Check
+                      aria-hidden="true"
+                      className={cn("size-4", selected ? "visible" : "invisible")}
+                    />
+                  )}
                 </li>
               );
             })}

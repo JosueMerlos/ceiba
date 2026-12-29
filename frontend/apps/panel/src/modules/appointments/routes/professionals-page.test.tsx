@@ -19,7 +19,7 @@ import {
 import { renderApp } from "../../../test/render-app";
 import { newToastAction, toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
-import { fillWallClock } from "../../../test/date-time-fields";
+import { fillWallClock, pickDate } from "../../../test/date-time-fields";
 import { rangeName } from "../../../test/schedule-blocks";
 import { server, signedInBackend } from "../../../test/server";
 import {
@@ -70,7 +70,7 @@ async function openProfessionals() {
 /** Row -> floating detail -> "Editar profesional": the edit modal. */
 async function openEdit(user: User, name: string) {
   await user.click(await screen.findByRole("button", { name: `Ver ${name}` }));
-  const panel = await screen.findByRole("complementary", { name });
+  const panel = await screen.findByRole("dialog", { name });
   await user.click(within(panel).getByRole("button", { name: "Editar profesional" }));
   return screen.findByRole("dialog", { name });
 }
@@ -149,7 +149,7 @@ describe("Profesionales: lista y gates", () => {
     await waitFor(() => expect(screen.queryByText("Don Efraín")).toBeNull());
   });
 
-  it("recepción (AC8): sin crear ni acciones; la fila abre el detalle flotante de lectura, sin editar ni modal", async () => {
+  it("recepción (AC8): sin crear ni acciones; la fila abre la ficha de lectura, sin editar ni formularios", async () => {
     signedInBackend({
       me: meFixture({
         role: "receptionist",
@@ -172,8 +172,7 @@ describe("Profesionales: lista y gates", () => {
     expect(screen.queryByRole("button", { name: /Archivar/ })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
-    expect(panel.closest("[data-variant=floating]")).not.toBeNull();
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     expect(await within(panel).findByText("Corte clásico")).toBeTruthy();
     expect(within(panel).getByText("Sucursal Centro")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
@@ -188,7 +187,6 @@ describe("Profesionales: lista y gates", () => {
     expect(within(panel).queryByRole("button", { name: /Guardar|Agregar|Editar/ })).toBeNull();
     expect(document.querySelectorAll("[data-slot=form-description]")).toHaveLength(0);
     expect(within(panel).queryByText(/Todo se guarda en la hora/)).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
@@ -314,8 +312,14 @@ describe("Profesionales: alta por pasos", () => {
     expect(backend.schedulePuts).toHaveLength(0);
 
     await within(created).findByRole("group", { name: "Desde" });
-    await fillWallClock(user, created, "Desde", "2026-12-01T09:00");
-    await fillWallClock(user, created, "Hasta", "2026-12-01T12:00");
+    // Whole days, the form's default: picking the first day takes the last one along.
+    await pickDate(
+      user,
+      within(within(created).getByRole("group", { name: "Desde" })).getByRole("button", {
+        name: "Fecha",
+      }),
+      "2026-12-01",
+    );
     await user.click(within(created).getByRole("button", { name: "Terminar" }));
 
     await waitFor(() => expect(backend.createdTimeOffs).toHaveLength(1));
@@ -323,8 +327,8 @@ describe("Profesionales: alta por pasos", () => {
       owner: "p-new-1",
       branchId: ids.branchA,
       body: {
-        starts_at: "2026-12-01T15:00:00.000Z",
-        ends_at: "2026-12-01T18:00:00.000Z",
+        starts_at: "2026-12-01T06:00:00.000Z",
+        ends_at: "2026-12-02T06:00:00.000Z",
         reason: null,
       },
     });
@@ -608,6 +612,8 @@ describe("Profesionales: edición en pestañas", () => {
     await within(dialog).findByRole("button", { name: "Sucursal Centro" });
     expect(within(dialog).queryByRole("button", { name: /guardar/i })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+    const record = await screen.findByRole("dialog", { name: "Don Efraín" });
+    await user.click(within(record).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     // With no branch there is nowhere to add an absence.
@@ -631,7 +637,7 @@ describe("Profesionales: edición en pestañas", () => {
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     expect(within(panel).queryByRole("button", { name: "Editar profesional" })).toBeNull();
   });
 });
@@ -754,6 +760,37 @@ describe("Profesionales: servicios agrupados por categoría (AC5)", () => {
 
 describe("Profesionales: sucursal y horario", () => {
   const bothBranches = { ...efrain, branch_ids: [ids.branchA, ids.branchA2] };
+
+  it("si las ausencias de una sucursal fallan, el selector sigue ahí y permite pasar a la otra", async () => {
+    signedInBackend({
+      me: meFixture({
+        role: "company_manager",
+        permissions: STAFF_MANAGER_PERMISSIONS,
+        branch: norte,
+      }),
+      branches: [centro, norte],
+    });
+    servicesBackend();
+    staffBackend({ professionals: [bothBranches] });
+    server.use(
+      http.get(
+        `${CATALOG}/appointments/branches/${ids.branchA2}/professionals/:ownerId/time_offs`,
+        () => HttpResponse.json(problem(500, "internal"), { status: 500 }),
+      ),
+    );
+    const { user } = await openProfessionals();
+
+    const dialog = await openEdit(user, "Don Efraín");
+    await openTab(user, dialog, "Ausencias");
+    expect(await within(dialog).findByRole("button", { name: "Reintentar" })).toBeTruthy();
+
+    const other = within(dialog).getByRole("button", { name: "Sucursal Centro" });
+    await user.click(other);
+
+    expect(await within(dialog).findByRole("button", { name: "Agregar ausencia" })).toBeTruthy();
+    // The chip that was pressed stays on screen, so the keyboard is not sent back to the start.
+    expect(document.activeElement).toBe(other);
+  });
 
   it("una sub-pestaña por sucursal asignada; abre en la del contexto y cambiar con cambios pide confirmar", async () => {
     signedInBackend({
@@ -909,7 +946,13 @@ describe("Profesionales: ausencias", () => {
   it("el pie «Agregar ausencia» la crea en la hora de la sucursal; borrar es inmediato; sin inputs nativos (AC10)", async () => {
     asCompanyManager();
     servicesBackend();
-    const backend = staffBackend({ professionals: [efrain], timeOffs: { p1: [vacation] } });
+    const tuesdays = [scheduleSlot("sl1", 2, "09:00", "17:00")];
+    const backend = staffBackend({
+      professionals: [efrain],
+      timeOffs: { p1: [vacation] },
+      schedules: { p1: tuesdays },
+      branchSchedules: { [ids.branchA]: tuesdays },
+    });
     const { user } = await openProfessionals();
 
     const dialog = await openEdit(user, "Don Efraín");
@@ -938,7 +981,7 @@ describe("Profesionales: ausencias", () => {
     });
     expect(await within(dialog).findByText("Capacitación")).toBeTruthy();
 
-    await user.click(within(dialog).getAllByRole("button", { name: /^Quitar ausencia/ })[0]!);
+    await user.click(within(dialog).getAllByRole("button", { name: /^Quitar la ausencia: / })[0]!);
     await waitFor(() => expect(backend.deletedTimeOffs).toEqual([{ owner: "p1", id: "t1" }]));
   });
 });
@@ -973,7 +1016,7 @@ describe("Profesionales: sin sucursales (ausencias pendientes y aviso al asignar
     expect(await within(section).findByText("Cita médica")).toBeTruthy();
     expect(within(section).getByText(/America\/Managua/)).toBeTruthy();
 
-    await user.click(within(section).getAllByRole("button", { name: /^Quitar ausencia/ })[0]!);
+    await user.click(within(section).getAllByRole("button", { name: /^Quitar la ausencia: / })[0]!);
     await waitFor(() =>
       expect(backend.deletedCompanyTimeOffs).toEqual([{ owner: "p2", id: "c1" }]),
     );
@@ -1058,16 +1101,16 @@ describe("Profesionales: detalle compacto", () => {
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
 
     const terms = await within(schedule).findAllByRole("term");
     expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
       [
-        "Lun–Vie:",
-        `${formatClock("09:00")} – ${formatClock("12:00")}, ${formatClock("14:00")} – ${formatClock("18:00")}`,
+        "Lun a vie",
+        `${formatClock("09:00")} a ${formatClock("12:00")}${formatClock("14:00")} a ${formatClock("18:00")}`,
       ],
-      ["Sáb–Dom:", "Cerrado"],
+      ["Sáb y dom", "No atiende"],
     ]);
     expect(screen.getByText(/^Declarado:/).textContent).toContain(
       `${formatClock("08:00")} – ${formatClock("12:00")}`,
@@ -1078,7 +1121,7 @@ describe("Profesionales: detalle compacto", () => {
     expect(within(panel).getByText("Horas fuera de la sucursal")).toBeTruthy();
   });
 
-  it("la recepción ve la tarjeta flotante con el horario resumido en tres líneas, sin grilla ni scroll", async () => {
+  it("la recepción ve la ficha con el horario resumido en tres líneas, sin grilla ni scroll", async () => {
     asReception();
     servicesBackend({ services: [corte] });
     staffBackend({
@@ -1089,22 +1132,23 @@ describe("Profesionales: detalle compacto", () => {
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
-    expect(panel.getAttribute("data-variant")).toBe("floating");
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     // The status reads as the card's subtitle, not as a labelled pair.
     expect(
-      within(panel).getByText("Activo").closest("[data-slot=context-panel-subtitle]"),
+      within(panel)
+        .getByText("Activo · Sucursal Centro")
+        .closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
 
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
     const terms = await within(schedule).findAllByRole("term");
     expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
       [
-        "Lun–Vie:",
-        `${formatClock("08:00")} – ${formatClock("12:00")}, ${formatClock("13:00")} – ${formatClock("18:00")}`,
+        "Lun a vie",
+        `${formatClock("08:00")} a ${formatClock("12:00")}${formatClock("13:00")} a ${formatClock("18:00")}`,
       ],
-      ["Sáb:", `${formatClock("08:00")} – ${formatClock("13:00")}`],
-      ["Dom:", "Cerrado"],
+      ["Sáb", `${formatClock("08:00")} a ${formatClock("13:00")}`],
+      ["Dom", "No atiende"],
     ]);
     expect(panel.querySelector(".ec")).toBeNull();
     expect(panel.querySelector("[data-slot=schedule-timeline]")).toBeNull();
@@ -1125,26 +1169,24 @@ describe("Profesionales: detalle compacto", () => {
     expect(row.getAttribute("aria-current")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(other.getAttribute("aria-current")).toBeNull();
 
-    await user.click(within(panel).getByRole("button", { name: "Cerrar el panel" }));
-    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(row.getAttribute("aria-current")).toBeNull();
   });
 
-  it("el pie «Editar profesional» ocupa el ancho de la tarjeta y solo lo ve quien gestiona", async () => {
+  it("el pie «Editar profesional» solo lo ve quien gestiona", async () => {
     asCompanyManager();
     servicesBackend({ services: [corte] });
     staffBackend({ professionals: [efrain] });
     const { user } = await openProfessionals();
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
-    const panel = await screen.findByRole("complementary", { name: "Don Efraín" });
-    expect(within(panel).getByRole("button", { name: "Editar profesional" }).className).toMatch(
-      /\bw-full\b/,
-    );
+    const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
+    expect(within(panel).getByRole("button", { name: "Editar profesional" })).toBeTruthy();
   });
 });
 
@@ -1315,7 +1357,7 @@ describe("Profesionales: activos, pausados y archivados", () => {
 
     await user.click(await screen.findByRole("button", { name: "Archivados" }));
     await user.click(await screen.findByRole("button", { name: "Ver Lesbia Martínez" }));
-    const panel = await screen.findByRole("complementary", { name: "Lesbia Martínez" });
+    const panel = await screen.findByRole("dialog", { name: "Lesbia Martínez" });
     expect(within(panel).queryByRole("button", { name: "Editar profesional" })).toBeNull();
     await user.click(within(panel).getByRole("button", { name: "Restaurar" }));
     await waitFor(() => expect(backend.restoredProfessionals).toEqual(["p4"]));
@@ -1745,10 +1787,10 @@ describe("Profesionales: el detalle sigue al registro entre filtros", () => {
     staffBackend({ professionals: [efrain, professional("p3", "Julio Pérez", { active: false })] });
     await renderApp({ route: "/professionals/p3" });
 
-    expect(await screen.findByRole("complementary", { name: "Julio Pérez" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(await screen.findByRole("dialog", { name: "Julio Pérez" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Pausados", hidden: true }).getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 
   it("en el celular, «Pausar ahora» desde el detalle deja el detalle abierto, ya pausado", async () => {
@@ -1785,6 +1827,6 @@ describe("Profesionales: el detalle sigue al registro entre filtros", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(await screen.findByRole("heading", { level: 1, name: "Don Efraín" })).toBeTruthy();
     expect(app.router.state.location.pathname).toBe("/professionals/p1");
-    await waitFor(() => expect(screen.getByText("Pausado")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^Pausado/)).toBeTruthy());
   });
 });

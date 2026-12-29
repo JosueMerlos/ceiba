@@ -1,4 +1,4 @@
-import { useTranslation } from "@ceiba/i18n";
+import { formatZoneName, useTranslation } from "@ceiba/i18n";
 import { toast } from "@ceiba/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
@@ -8,6 +8,7 @@ import { useBranchWeek, type Branch } from "../api/catalog";
 import type { OwnerApi, SaveSchedule } from "../api/owners";
 import type { TimeOff, TimeOffInput, WeeklyScheduleSlot } from "../api/shared";
 import type { OwnerKind } from "../lib/effective-schedule";
+import type { OwnerHours } from "../lib/use-owner-hours";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { TimeOffForm } from "./time-off-form";
 import { TimeOffsList } from "./time-offs-list";
@@ -80,54 +81,69 @@ export function ScheduleSection({ slots, save, ...layout }: ScheduleSectionProps
   );
 }
 
-type TimeOffsSectionProps = {
+interface TimeOffsSectionProps {
   timeOffs: UseQueryResult<{ data: TimeOff[] }>;
   timeZone: string;
-} & (
-  | { canManage: false }
-  | {
-      canManage: true;
-      onCreate(values: TimeOffInput): Promise<unknown>;
-      onDelete(timeOff: TimeOff, options: { onSuccess(): void }): void;
-      /** The modal's form: the footer adds the absence. */
-      formId: string;
-      onDirtyChange?(dirty: boolean): void;
-    }
-);
+  onCreate(values: TimeOffInput): Promise<unknown>;
+  onDelete(timeOff: TimeOff, options: { onSuccess(): void }): void;
+  /** The modal's form: the footer adds the absence. */
+  formId: string;
+  ownerKind: OwnerKind;
+  hours: OwnerHours;
+  initialDay: string | null;
+  /** Which branch's absences these are, next to the zone they are kept in. */
+  switcher: ReactNode;
+  /** The branch the list and the form are of: another one starts them over, the switcher stays. */
+  branchId: string;
+  onBlockedChange?(blocked: boolean): void;
+  onDirtyChange?(dirty: boolean): void;
+}
 
 /** Absences of one owner in one branch: list, add and remove, always in the branch's zone. */
-export function TimeOffsSection(props: TimeOffsSectionProps) {
+export function TimeOffsSection({
+  timeOffs,
+  timeZone,
+  onCreate,
+  onDelete,
+  switcher,
+  branchId,
+  ...form
+}: TimeOffsSectionProps) {
   const { t } = useTranslation("appointments");
-  const write = props.canManage ? props : null;
 
   return (
-    <QueryBoundary query={props.timeOffs}>
-      {({ data: list }) => (
-        <div className="grid gap-4">
-          <TimeOffsList
-            timeOffs={list}
-            timeZone={props.timeZone}
-            canManage={write !== null}
-            onDelete={(timeOff) =>
-              write?.onDelete(timeOff, {
-                onSuccess: () => toast.success(t("catalog.timeOffs.removed")),
-              })
-            }
-          />
-          {write ? (
+    <div className="grid gap-4">
+      {/* Outside the query: with a branch still loading or failing, the others stay one press away. */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        {switcher}
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {t("catalog.timeOffs.branchHint", { city: formatZoneName(timeZone) })}
+        </p>
+      </div>
+      <QueryBoundary key={branchId} query={timeOffs}>
+        {({ data: list }) => (
+          <div className="grid gap-4">
+            <TimeOffsList
+              timeOffs={list}
+              timeZone={timeZone}
+              onDelete={(timeOff) =>
+                onDelete(timeOff, {
+                  onSuccess: () => toast.success(t("catalog.timeOffs.removed")),
+                })
+              }
+            />
             <TimeOffForm
-              timeZone={props.timeZone}
-              formId={write.formId}
-              onDirtyChange={write.onDirtyChange}
+              {...form}
+              timeZone={timeZone}
               onSubmit={async (values) => {
-                await write.onCreate(values);
+                await onCreate(values);
                 toast.success(t("catalog.timeOffs.added"));
               }}
             />
-          ) : null}
-        </div>
-      )}
-    </QueryBoundary>
+          </div>
+        )}
+      </QueryBoundary>
+    </div>
   );
 }
 
@@ -161,22 +177,46 @@ export function OwnerBranchReadSections({
   const branchWeek = useBranchWeek(branch.id, { enabled: scheduleRead });
   const timeOffs = api.useTimeOffs(branch.id, ownerId, { enabled: timeOffRead });
   return (
-    <>
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] items-start gap-x-6 gap-y-4">
       {scheduleRead ? (
-        <PanelSection title={t("catalog.schedule.title")}>
-          {/* The card is too narrow for the hour grid: the week reads as a summary by day. */}
+        <RecordSection title={t("catalog.schedule.title")}>
+          {/* The record is too narrow for the hour grid: the week reads as a summary by day. */}
           <QueryBoundary query={schedule}>
             {({ data: slots }) => (
               <ScheduleSummary slots={slots} branchWeek={branchWeek} ownerKind={ownerKind} />
             )}
           </QueryBoundary>
-        </PanelSection>
+        </RecordSection>
       ) : null}
       {timeOffRead ? (
-        <PanelSection title={t("catalog.timeOffs.title")}>
-          <TimeOffsSection timeOffs={timeOffs} timeZone={branch.time_zone} canManage={false} />
-        </PanelSection>
+        <RecordSection title={t("catalog.timeOffs.upcomingTitle")}>
+          <QueryBoundary query={timeOffs}>
+            {({ data: list }) => (
+              <TimeOffsList timeOffs={upcoming(list)} timeZone={branch.time_zone} plain />
+            )}
+          </QueryBoundary>
+        </RecordSection>
       ) : null}
-    </>
+    </div>
+  );
+}
+
+/** The absences that are not over yet, the next one first. */
+const upcoming = (timeOffs: readonly TimeOff[]) => {
+  const now = Date.now();
+  return timeOffs
+    .filter((timeOff) => Date.parse(timeOff.ends_at) > now)
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+};
+
+function RecordSection({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="grid content-start gap-2">
+      <h3 id={headingId} className="font-display text-base font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }

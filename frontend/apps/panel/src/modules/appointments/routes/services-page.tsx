@@ -21,7 +21,7 @@ import {
 } from "../api/catalog";
 import { catalogStatusOf, useCatalogScope, type CatalogFilter } from "../api/shared";
 import { useEveryProfessionalQuery } from "../api/professionals";
-import { CatalogDetailPanel } from "../components/catalog-detail-panel";
+import { CatalogRecordDetail } from "../components/catalog-record-detail";
 import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { ServiceDialog } from "../components/service-dialog";
 import { ServiceVariationDialog } from "../components/service-variation-dialog";
@@ -168,27 +168,27 @@ export function ServicesPage() {
         />
       ) : null}
 
-      {selected ? (
-        <CatalogDetailPanel
-          id="service-panel"
+      {selected && !route.edited ? (
+        <CatalogRecordDetail
           title={selected.name}
-          subtitle={selected.category ?? t("catalog.services.detail.noCategory")}
+          subtitle={[
+            selected.category ?? t("catalog.services.detail.noCategory"),
+            t(`catalog.services.status.${catalogStatusOf(selected)}`),
+          ].join(" · ")}
           onClose={route.close}
           listTitle={t("catalog.services.title")}
-          details={serviceDetails(selected, t)}
-          footer={catalog.footerFor(selected)}
+          details={serviceDetails(selected, providers, t)}
+          actions={catalog.actionsFor(selected)}
+          onReturnFocus={route.returnFocus}
         >
-          {providers.length > 0 ? (
-            <p className="text-[0.8125rem] text-muted-foreground">
-              {t("catalog.services.detail.servedBy", { names: formatList(providers) })}
-            </p>
-          ) : null}
           {!archivedSelected && branch && canRead ? (
-            <div className="border-t pt-4">
-              <ServiceOverrideSection service={selected} branch={branch} />
-            </div>
+            <ServiceOverrideSection
+              service={selected}
+              branch={branch}
+              onDirtyChange={route.setFormDirty}
+            />
           ) : null}
-        </CatalogDetailPanel>
+        </CatalogRecordDetail>
       ) : null}
 
       {canManage ? (
@@ -207,9 +207,12 @@ export function ServicesPage() {
   );
 }
 
-/** Duration and price always; buffers only when there are some, and the status only when it is not the usual one. */
-function serviceDetails(service: Service, t: TFunction<["appointments", "common"]>) {
-  const status = catalogStatusOf(service);
+/** Duration and price always; who provides it and the buffers only when there are some. */
+function serviceDetails(
+  service: Service,
+  providers: readonly string[],
+  t: TFunction<["appointments", "common"]>,
+) {
   return [
     {
       label: t("catalog.services.detail.duration"),
@@ -219,6 +222,15 @@ function serviceDetails(service: Service, t: TFunction<["appointments", "common"
       label: t("catalog.services.detail.price"),
       value: formatMinor(service.price_minor, service.currency),
     },
+    ...(providers.length > 0
+      ? [
+          {
+            label: t("catalog.services.detail.providers"),
+            value: formatList(providers),
+            wide: true,
+          },
+        ]
+      : []),
     ...(service.buffer_before_minutes > 0
       ? [
           {
@@ -235,13 +247,5 @@ function serviceDetails(service: Service, t: TFunction<["appointments", "common"
           },
         ]
       : []),
-    ...(status === "active"
-      ? []
-      : [
-          {
-            label: t("catalog.services.detail.status"),
-            value: t(`catalog.services.status.${status}`),
-          },
-        ]),
   ];
 }

@@ -11,7 +11,15 @@ import {
 import { BranchOverrideFields } from "../components/branch-override-fields";
 
 /** Container of the per-branch override of one service: reads the branch's overrides and wires the two writes. */
-export function ServiceOverrideSection({ service, branch }: { service: Service; branch: Branch }) {
+export function ServiceOverrideSection({
+  service,
+  branch,
+  onDirtyChange,
+}: {
+  service: Service;
+  branch: Branch;
+  onDirtyChange(dirty: boolean): void;
+}) {
   const { t } = useTranslation("appointments");
   const can = useCan();
   const overrides = useServiceOverridesQuery(branch.id);
@@ -32,6 +40,7 @@ export function ServiceOverrideSection({ service, branch }: { service: Service; 
       service={service}
       override={override}
       branchName={branch.name}
+      onDirtyChange={onDirtyChange}
       canEditDuration={canEditDuration}
       canEditPrice={canEditPrice}
       onSubmit={(change) => put.mutateAsync({ serviceId: service.id, body: change })}

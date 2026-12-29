@@ -134,13 +134,14 @@ export function ProfessionalsPage() {
         )}
       />
 
-      {selected ? (
+      {selected && !route.edited ? (
         <ProfessionalDetail
           professional={selected}
           branchNames={branchNames}
           workingBranch={workingBranch}
           onClose={route.close}
-          footer={catalog.footerFor(selected)}
+          actions={catalog.actionsFor(selected)}
+          onReturnFocus={route.returnFocus}
         />
       ) : null}
 

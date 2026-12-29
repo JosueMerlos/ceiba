@@ -148,9 +148,16 @@ export function servicesBackend({
         }
         const body = (await request.json()) as Record<string, number | null>;
         state.overridePuts.push({ serviceId: String(params.serviceId), body });
-        return HttpResponse.json({
-          data: serviceOverride("o-new", String(params.serviceId), String(params.branchId), body),
-        });
+        const saved = serviceOverride(
+          "o-new",
+          String(params.serviceId),
+          String(params.branchId),
+          body,
+        );
+        // Like the API, later reads return what was just saved.
+        const at = overrides.findIndex((item) => item.service_id === saved.service_id);
+        overrides.splice(at < 0 ? overrides.length : at, 1, saved);
+        return HttpResponse.json({ data: saved });
       },
     ),
     http.delete(

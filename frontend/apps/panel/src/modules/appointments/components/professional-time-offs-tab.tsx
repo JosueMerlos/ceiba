@@ -20,6 +20,7 @@ interface ProfessionalTimeOffsTabProps {
   /** The modal footer's form: it adds the absence typed in for the branch on screen. */
   formId: string;
   onDirtyChange(dirty: boolean): void;
+  onBlockedChange?(blocked: boolean): void;
   onAdded?(): void;
 }
 
@@ -31,6 +32,7 @@ export function ProfessionalTimeOffsTab({
   dirty,
   formId,
   onDirtyChange,
+  onBlockedChange,
   onAdded,
 }: ProfessionalTimeOffsTabProps) {
   const { t } = useTranslation("appointments");
@@ -50,8 +52,7 @@ export function ProfessionalTimeOffsTab({
           <TimeOffsList
             timeOffs={orphan.timeOffs}
             timeZone={orphanZone}
-            canManage={orphan.canRemove}
-            onDelete={orphan.remove}
+            onDelete={orphan.canRemove ? orphan.remove : undefined}
           />
           <p className="text-xs text-muted-foreground">
             {t("catalog.timeOffs.pendingZone", { zone: orphanZone })}
@@ -61,22 +62,25 @@ export function ProfessionalTimeOffsTab({
 
       {active ? (
         <div className="grid gap-4">
-          <BranchSwitcher
-            label={t("catalog.timeOffs.title")}
-            branches={assigned}
-            value={active.id}
-            dirty={dirty}
-            onChange={(branchId) => {
-              branchTab.choose(branchId);
-              onDirtyChange(false);
-            }}
-          />
-          <p className="text-sm text-muted-foreground">
-            {t("catalog.timeOffs.branchHint", { branch: active.name, timeZone: active.time_zone })}
-          </p>
           <OwnerTimeOffsTab
-            key={active.id}
+            switcher={
+              <BranchSwitcher
+                label={t("catalog.timeOffs.title")}
+                branches={assigned}
+                value={active.id}
+                dirty={dirty}
+                onChange={(branchId) => {
+                  branchTab.choose(branchId);
+                  onDirtyChange(false);
+                }}
+              />
+            }
             timeOffs={branchTab.reads.timeOffs}
+            schedule={branchTab.reads.schedule}
+            ownerKind="professional"
+            // In the creation wizard, "finish" without touching anything must record nothing.
+            initialDay={onAdded ? null : undefined}
+            onBlockedChange={onBlockedChange}
             branch={active}
             writes={branchTab.writes}
             formId={formId}

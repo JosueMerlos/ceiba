@@ -14,7 +14,7 @@ import {
 import { catalogStatusOf, useCatalogScope, type CatalogFilter } from "../api/shared";
 import { useState } from "react";
 import { useParams } from "react-router";
-import { CatalogDetailPanel } from "../components/catalog-detail-panel";
+import { CatalogRecordDetail } from "../components/catalog-record-detail";
 import { OwnerBranchReadSections } from "../components/owner-sections";
 import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { CatalogRowList } from "../components/catalog-row-list";
@@ -140,24 +140,18 @@ function BranchResources({ branch }: { branch: Branch }) {
         )}
       />
 
-      {selected ? (
-        <CatalogDetailPanel
-          id="resource-panel"
+      {selected && !route.edited ? (
+        <CatalogRecordDetail
           title={selected.name}
           listTitle={t("catalog.resources.title")}
           onClose={route.close}
-          subtitle={t(`catalog.resources.kinds.${selected.kind}`)}
-          details={
-            catalogStatusOf(selected) === "active"
-              ? []
-              : [
-                  {
-                    label: t("catalog.resources.columns.status"),
-                    value: t(`catalog.resources.status.${catalogStatusOf(selected)}`),
-                  },
-                ]
-          }
-          footer={catalog.footerFor(selected)}
+          subtitle={[
+            t(`catalog.resources.kinds.${selected.kind}`),
+            t(`catalog.resources.status.${catalogStatusOf(selected)}`),
+          ].join(" · ")}
+          details={[]}
+          actions={catalog.actionsFor(selected)}
+          onReturnFocus={route.returnFocus}
         >
           <OwnerBranchReadSections
             key={selected.id}
@@ -166,7 +160,7 @@ function BranchResources({ branch }: { branch: Branch }) {
             branch={branch}
             ownerKind="resource"
           />
-        </CatalogDetailPanel>
+        </CatalogRecordDetail>
       ) : null}
 
       {route.creating ? (

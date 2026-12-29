@@ -1,5 +1,6 @@
 import { ApiError } from "@ceiba/api-client";
 import { screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ids, service, serviceOverride } from "../../../test/fixtures";
 import { renderWithI18n } from "../../../test/render-with-i18n";
@@ -33,11 +34,12 @@ describe("BranchOverrideFields", () => {
       override: serviceOverride("o1", "s1", ids.branchA, { price_minor: 25000 }),
     });
 
-    expect(screen.queryByLabelText(/Precio en esta sucursal/)).toBeNull();
+    expect(screen.queryByLabelText(/Precio \(C\$\)/)).toBeNull();
     expect(screen.queryByRole("textbox", { name: /Precio/ })).toBeNull();
     expect(screen.getByText(/250\.00/)).toBeTruthy();
 
-    await user.type(screen.getByLabelText("Duración en esta sucursal (minutos)"), "45");
+    await user.clear(screen.getByLabelText("Duración (min)"));
+    await user.type(screen.getByLabelText("Duración (min)"), "45");
     await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
@@ -52,12 +54,43 @@ describe("BranchOverrideFields", () => {
       }),
     });
 
-    await user.clear(screen.getByLabelText("Precio en esta sucursal (NIO)"));
-    await user.type(screen.getByLabelText("Precio en esta sucursal (NIO)"), "260");
+    await user.clear(screen.getByLabelText("Precio (C$)"));
+    await user.type(screen.getByLabelText("Precio (C$)"), "260");
     await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(onSubmit).toHaveBeenCalledWith({ price_minor: 26000 });
+  });
+
+  it("si el precio del servicio cambia con la ficha abierta, guardar la duración no lo fija como propio", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    /** A refetch of the list brings a new price while the fields stay mounted. */
+    function Refetched() {
+      const [price, setPrice] = useState(20000);
+      return (
+        <>
+          <button type="button" onClick={() => setPrice(22000)}>
+            refetch
+          </button>
+          <BranchOverrideFields
+            service={service("s1", "Corte", { duration_minutes: 30, price_minor: price })}
+            branchName="Sucursal Centro"
+            canEditDuration
+            canEditPrice
+            onSubmit={onSubmit}
+          />
+        </>
+      );
+    }
+    const { user } = await renderWithI18n(<Refetched />);
+    await user.click(screen.getByRole("button", { name: "refetch" }));
+
+    await user.clear(screen.getByLabelText("Duración (min)"));
+    await user.type(screen.getByLabelText("Duración (min)"), "45");
+    await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit).toHaveBeenCalledWith({ duration_minutes: 45 });
   });
 
   it("vaciar un valor existente envía null explícito para quitarlo", async () => {
@@ -68,7 +101,7 @@ describe("BranchOverrideFields", () => {
       }),
     });
 
-    await user.clear(screen.getByLabelText("Duración en esta sucursal (minutos)"));
+    await user.clear(screen.getByLabelText("Duración (min)"));
     await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ duration_minutes: null }));
@@ -87,7 +120,8 @@ describe("BranchOverrideFields", () => {
     const onSubmit = vi.fn().mockRejectedValue(new ApiError(403, "authz.forbidden", "Prohibido"));
     const { user } = await renderFields({ onSubmit });
 
-    await user.type(screen.getByLabelText("Duración en esta sucursal (minutos)"), "45");
+    await user.clear(screen.getByLabelText("Duración (min)"));
+    await user.type(screen.getByLabelText("Duración (min)"), "45");
     await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
@@ -98,7 +132,8 @@ describe("BranchOverrideFields", () => {
   it("rechaza una duración inválida sin llamar a la API", async () => {
     const { user, onSubmit } = await renderFields();
 
-    await user.type(screen.getByLabelText("Duración en esta sucursal (minutos)"), "0");
+    await user.clear(screen.getByLabelText("Duración (min)"));
+    await user.type(screen.getByLabelText("Duración (min)"), "0");
     await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
 
     expect(
@@ -142,5 +177,51 @@ describe("BranchOverrideFields", () => {
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("30 min")).toBeTruthy();
+  });
+
+  it("los campos arrancan con el valor en vigor y la nota dice si es propio", async () => {
+    const own = await renderFields({
+      override: serviceOverride("o1", "s1", ids.branchA, {
+        duration_minutes: 40,
+        price_minor: 25000,
+      }),
+    });
+    expect(screen.getByLabelText("Duración (min)")).toHaveProperty("value", "40");
+    expect(screen.getByLabelText("Precio (C$)")).toHaveProperty("value", "250.00");
+    expect(
+      screen.getByText("Aquí dura y cuesta distinto que en el resto de la empresa."),
+    ).toBeTruthy();
+    own.unmount();
+
+    await renderFields();
+    expect(screen.getByLabelText("Duración (min)")).toHaveProperty("value", "30");
+    expect(screen.getByLabelText("Precio (C$)")).toHaveProperty("value", "200.00");
+    expect(
+      screen.getByText("Usa los valores del servicio. Escriba otros si aquí cambian."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Quitar personalización" })).toBeNull();
+  });
+
+  it("cambiar solo la duración no crea un precio propio, y vaciar un valor heredado no cambia nada", async () => {
+    const { user, onSubmit } = await renderFields();
+
+    await user.clear(screen.getByLabelText("Precio (C$)"));
+    await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText("Duración (min)"));
+    await user.type(screen.getByLabelText("Duración (min)"), "45");
+    await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ duration_minutes: 45 }));
+  });
+
+  it("avisa de cambios sin guardar y los retira al desmontarse", async () => {
+    const onDirtyChange = vi.fn();
+    const { user, unmount } = await renderFields({ onDirtyChange });
+
+    await user.type(screen.getByLabelText("Duración (min)"), "5");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 });

@@ -458,6 +458,11 @@ test.describe("panel a 1280 px", () => {
     expect(posts).toEqual([]);
 
     await expect(dialog).toHaveCount(0);
+    // The new branch's record opens over the table.
+    await page
+      .getByRole("dialog", { name: branchName })
+      .getByRole("button", { name: "Cerrar", exact: true })
+      .click();
     const row = page.getByRole("row", { name: new RegExp(branchName) });
     await expect(row.getByText("Con horario")).toBeVisible();
     await expect(row.getByText("Del semáforo de la Rotonda 2 c. al sur")).toBeVisible();

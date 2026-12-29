@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
 import { useRef, useState, type ComponentProps } from "react";
 import { cn } from "../lib/cn";
@@ -25,6 +25,8 @@ type FormScreenProps = FormDialogProps & {
   screenLabels: FormScreenLabels;
   /** A one-step form with unsaved changes: closing asks first. Tabs and steps carry their own `dirty`. */
   dirty?: boolean;
+  /** A catalog record's forms: a back arrow, and the save button alone, with no "unsaved" badge or cancel. */
+  recordChrome?: boolean;
 };
 
 type Pending = { kind: "close" } | { kind: "tab"; tab: string } | null;
@@ -43,6 +45,7 @@ function FormScreen(props: FormScreenProps) {
   const [content, setContent] = useState<HTMLElement | null>(null);
   const { screenLabels: labels } = props;
   const dirty = props.dirty === true;
+  const CloseIcon = props.recordChrome ? ChevronLeft : X;
 
   function requestClose() {
     if (dirty) setPending({ kind: "close" });
@@ -95,7 +98,7 @@ function FormScreen(props: FormScreenProps) {
                 onClick={requestClose}
                 className="grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
               >
-                <X className="size-[22px]" aria-hidden="true" />
+                <CloseIcon className="size-[22px]" aria-hidden="true" />
               </button>
               <DialogPrimitive.Title
                 ref={titleRef}
@@ -108,7 +111,7 @@ function FormScreen(props: FormScreenProps) {
                 <span className="text-[0.8125rem] text-muted-foreground">
                   {labels.stepCounter(stepIndex + 1, props.steps.length)}
                 </span>
-              ) : dirty ? (
+              ) : dirty && !props.recordChrome ? (
                 <span className="rounded-full bg-warning px-2 py-1 text-xs text-warning-foreground">
                   {labels.unsavedLabel}
                 </span>
@@ -249,8 +252,9 @@ function Footer(props: FormScreenProps & { onCancel(): void }) {
         <Button
           type="submit"
           form={props.formId}
-          className="flex-1 font-bold"
+          className="flex-1 font-bold aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:hover:bg-muted"
           loading={props.pending}
+          aria-disabled={props.saveBlocked || undefined}
         >
           {props.saveLabel}
         </Button>
@@ -264,9 +268,11 @@ function Footer(props: FormScreenProps & { onCancel(): void }) {
       data-slot="form-screen-footer"
       className={cn(BAR, "[&>button:last-child]:flex-1 [&>button:last-child]:font-bold")}
     >
-      <Button type="button" variant="outline" className="font-semibold" onClick={props.onCancel}>
-        {labels.cancelLabel}
-      </Button>
+      {props.recordChrome ? null : (
+        <Button type="button" variant="outline" className="font-semibold" onClick={props.onCancel}>
+          {labels.cancelLabel}
+        </Button>
+      )}
       {save}
     </div>
   );

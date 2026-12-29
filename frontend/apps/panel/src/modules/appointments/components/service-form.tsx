@@ -1,4 +1,4 @@
-import { formatDuration, useTranslation } from "@ceiba/i18n";
+import { currencySymbol, formatDuration, formatShortDuration, useTranslation } from "@ceiba/i18n";
 import {
   DurationField,
   Form,
@@ -17,6 +17,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Service } from "../api/catalog";
 import { minorToInput, parsePriceToMinor } from "../lib/money";
+import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import { reportSubmitError } from "../../../platform/forms/report-submit-error";
 import { FormAlert } from "./form-alert";
 import { ServiceCategoryField } from "./service-category-field";
@@ -129,13 +130,15 @@ export function ServiceForm({
   return (
     <Form {...form}>
       <form id={id} onSubmit={submit} noValidate className="grid gap-5">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-x-5 gap-y-4 sm:grid-cols-2">
           <FormField
             control={form.control}
             name="name"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t("catalog.serviceForm.name")}</FormLabel>
+                <FormLabel className="text-[0.8125rem] leading-none font-semibold">
+                  {t("catalog.serviceForm.name")}
+                </FormLabel>
                 <FormControl>
                   <Input {...field} autoComplete="off" />
                 </FormControl>
@@ -148,7 +151,9 @@ export function ServiceForm({
             name="category"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t("catalog.serviceForm.category")}</FormLabel>
+                <FormLabel className="text-[0.8125rem] leading-none font-semibold">
+                  {t("catalog.serviceForm.category")}
+                </FormLabel>
                 <FormControl>
                   <ServiceCategoryField
                     ref={field.ref}
@@ -159,7 +164,9 @@ export function ServiceForm({
                     listLabel={t("catalog.serviceForm.categorySuggestions")}
                   />
                 </FormControl>
-                <FormDescription>{t("catalog.serviceForm.categoryHint")}</FormDescription>
+                <FormDescription className="text-[0.78125rem]">
+                  {t("catalog.serviceForm.categoryHint")}
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -179,7 +186,7 @@ export function ServiceForm({
           )}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-x-5 gap-y-4 sm:grid-cols-2">
           <FormField
             control={form.control}
             name="buffer_before_minutes"
@@ -210,13 +217,15 @@ export function ServiceForm({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-x-5 gap-y-4 sm:grid-cols-2">
           <FormField
             control={form.control}
             name="price"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t("catalog.serviceForm.price", { currency })}</FormLabel>
+                <FormLabel className="text-[0.8125rem] leading-none font-semibold">
+                  {t("catalog.serviceForm.price", { currency: currencySymbol(currency) })}
+                </FormLabel>
                 <FormControl>
                   <Input {...field} inputMode="decimal" autoComplete="off" />
                 </FormControl>
@@ -228,14 +237,18 @@ export function ServiceForm({
             control={form.control}
             name="active"
             render={({ field }) => (
-              <FormItem className="content-start sm:pt-6">
-                <div className="flex items-center justify-between gap-3">
-                  <FormLabel>{t("catalog.serviceForm.active")}</FormLabel>
+              <FormItem className="content-start sm:pt-[21px]">
+                <div className="flex min-h-11 items-center justify-between gap-3">
+                  <FormLabel className="text-[0.8125rem] leading-none font-semibold">
+                    {t("catalog.serviceForm.active")}
+                  </FormLabel>
                   <FormControl>
                     <Switch checked={field.value} onCheckedChange={field.onChange} />
                   </FormControl>
                 </div>
-                <FormDescription>{t("catalog.serviceForm.activeHint")}</FormDescription>
+                <FormDescription className="text-[0.78125rem]">
+                  {t("catalog.serviceForm.activeHint")}
+                </FormDescription>
               </FormItem>
             )}
           />
@@ -264,20 +277,23 @@ function MinutesField({
   onChange(minutes: number): void;
 }) {
   const { t } = useTranslation("appointments");
+  const compact = useCompactScreen();
   return (
     <div className="grid content-start gap-2">
-      <p className="text-sm leading-none font-medium">{label}</p>
+      <p className="text-[0.8125rem] leading-none font-semibold">{label}</p>
       <DurationField
         aria-label={label}
         value={value}
         onChange={onChange}
         formatDuration={formatDuration}
+        presetsPlacement={buffer ? "below" : "beside"}
+        {...(compact ? { formatPreset: formatShortDuration } : {})}
         {...(buffer ? { min: 0, max: BUFFER_MAX, presets: BUFFER_PRESETS } : {})}
         decreaseLabel={t(`catalog.serviceForm.${controls}.decrease`)}
         increaseLabel={t(`catalog.serviceForm.${controls}.increase`)}
         presetsLabel={t(`catalog.serviceForm.${controls}.presets`)}
       />
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-[0.78125rem] text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
