@@ -10,6 +10,7 @@ import {
   formatShortClock,
   formatZoneLabel,
   formatZoneName,
+  currencySymbol,
   formatCurrency,
   formatMinor,
   formatDate,
@@ -38,6 +39,11 @@ describe("formatos es-NI", () => {
   it("corre con una zona de proceso distinta de la de la sucursal", () => {
     // Madrid is UTC+1 in December; Managua is UTC-6.
     expect(new Date("2026-12-14T15:00:00Z").getTimezoneOffset()).toBe(-60);
+  });
+
+  it("el símbolo solo de una moneda, para la etiqueta de un importe", () => {
+    expect(currencySymbol("NIO")).toBe("C$");
+    expect(currencySymbol("USD")).toBe("US$");
   });
 
   it("formatea córdobas y dólares con su símbolo", () => {

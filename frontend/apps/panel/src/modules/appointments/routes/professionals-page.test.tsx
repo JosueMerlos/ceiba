@@ -1092,7 +1092,9 @@ describe("Profesionales: detalle compacto", () => {
     const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
     // The status reads as the card's subtitle, not as a labelled pair.
     expect(
-      within(panel).getByText("Activo").closest("[data-slot=catalog-record-subtitle]"),
+      within(panel)
+        .getByText("Activo · Sucursal Centro")
+        .closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
 
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });

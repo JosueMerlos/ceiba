@@ -40,6 +40,9 @@ const money = (amount: number) => formatCurrency(amount, "NIO");
 const asManager = () =>
   signedInBackend({ me: meFixture({ role: "company_manager", permissions: MANAGER_PERMISSIONS }) });
 
+const tile = (panel: HTMLElement, label: string) =>
+  within(panel).getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+
 async function openServices() {
   const view = await renderApp({ route: "/services" });
   await screen.findByRole("heading", { level: 1, name: "Servicios" });
@@ -415,7 +418,9 @@ describe("Servicios", () => {
       // The service itself is read-only for this role.
       expect(within(panel).queryByRole("button", { name: "Editar servicio" })).toBeNull();
 
-      await user.type(within(override).getByLabelText("Duración en esta sucursal (minutos)"), "45");
+      await user.clear(within(override).getByLabelText("Duración (min)"));
+
+      await user.type(within(override).getByLabelText("Duración (min)"), "45");
       await user.click(
         within(override).getByRole("button", { name: "Guardar para esta sucursal" }),
       );
@@ -447,8 +452,8 @@ describe("Servicios", () => {
       const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
       const override = await within(panel).findByRole("region", { name: "En Sucursal Centro" });
 
-      expect(within(override).queryByLabelText(/Duración en esta sucursal/)).toBeNull();
-      expect(within(override).queryByLabelText(/Precio en esta sucursal/)).toBeNull();
+      expect(within(override).queryByLabelText(/Duración \(min\)/)).toBeNull();
+      expect(within(override).queryByLabelText(/Precio \(C\$\)/)).toBeNull();
       expect(within(override).queryByRole("button", { name: /Quitar personalización/ })).toBeNull();
     });
 
@@ -459,7 +464,8 @@ describe("Servicios", () => {
 
       await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
       const override = await screen.findByRole("region", { name: "En Sucursal Centro" });
-      await user.type(within(override).getByLabelText("Duración en esta sucursal (minutos)"), "45");
+      await user.clear(within(override).getByLabelText("Duración (min)"));
+      await user.type(within(override).getByLabelText("Duración (min)"), "45");
       await user.click(
         within(override).getByRole("button", { name: "Guardar para esta sucursal" }),
       );
@@ -480,7 +486,7 @@ describe("Servicios", () => {
       await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
       const override = await screen.findByRole("region", { name: "En Sucursal Centro" });
 
-      expect(within(override).getByLabelText("Precio en esta sucursal (NIO)")).toBeTruthy();
+      expect(within(override).getByLabelText("Precio (C$)")).toBeTruthy();
       await user.click(within(override).getByRole("button", { name: "Quitar personalización" }));
 
       await waitFor(() => expect(backend.overrideDeletes).toEqual(["s1"]));
@@ -634,8 +640,6 @@ describe("Servicios: detalle compacto", () => {
   });
   const otro = professional("p4", "Luis Pérez", { branch_ids: [ids.branchA], service_ids: ["s2"] });
 
-  const tile = (panel: HTMLElement, label: string) =>
-    within(panel).getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
 
   it("pinta la categoría como subtítulo, Duración y Precio en baldosas y el pie «Editar servicio» de ancho completo", async () => {
     asManager();
@@ -646,7 +650,7 @@ describe("Servicios: detalle compacto", () => {
     const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
     expect(
-      within(panel).getByText("Cortes").closest("[data-slot=catalog-record-subtitle]"),
+      within(panel).getByText("Cortes · Activo").closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
     expect(
       within(panel)
@@ -679,7 +683,7 @@ describe("Servicios: detalle compacto", () => {
     const panel = await screen.findByRole("dialog", { name: "Tinte largo" });
 
     expect(
-      within(panel).getByText("Sin categoría").closest("[data-slot=catalog-record-subtitle]"),
+      within(panel).getByText("Sin categoría · Pausado").closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
     expect(tile(panel, "Preparación antes")).toBe("10 min");
     expect(tile(panel, "Tiempo libre después")).toBe("15 min");
@@ -695,7 +699,7 @@ describe("Servicios: detalle compacto", () => {
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
     const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-    expect(await within(panel).findByText("Lo prestan: Don Efraín y Ana García")).toBeTruthy();
+    await waitFor(() => expect(tile(panel, "Lo prestan")).toBe("Don Efraín y Ana García"));
     expect(within(panel).queryByText(/Rosa Molina|Luis Pérez/)).toBeNull();
   });
 
@@ -723,7 +727,7 @@ describe("Servicios: detalle compacto", () => {
     await user.click(screen.getByRole("button", { name: "Ver Corte clásico" }));
     const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-    expect(await within(panel).findByText("Lo prestan: Don Efraín y Ana García")).toBeTruthy();
+    await waitFor(() => expect(tile(panel, "Lo prestan")).toBe("Don Efraín y Ana García"));
     expect(lists).toEqual([null, "p2"]);
   });
 
@@ -741,7 +745,7 @@ describe("Servicios: detalle compacto", () => {
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
     const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-    expect(await within(panel).findByText("Lo prestan: Don Efraín")).toBeTruthy();
+    await waitFor(() => expect(tile(panel, "Lo prestan")).toBe("Don Efraín"));
     expect(within(panel).queryByText(/Marta Ruiz/)).toBeNull();
   });
 

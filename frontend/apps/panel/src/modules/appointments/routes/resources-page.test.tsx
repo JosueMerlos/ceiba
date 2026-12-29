@@ -413,7 +413,7 @@ describe("Recursos", () => {
 
     await user.click(row);
     const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
-    expect(within(panel).getByText("Sillón")).toBeTruthy();
+    expect(within(panel).getByText("Sillón · Activo")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
     // The times carry non-breaking spaces: compare them as they are, not collapsed.
     expect(
@@ -421,10 +421,48 @@ describe("Recursos", () => {
         normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
       }),
     ).toBeTruthy();
-    const absences = await within(panel).findByRole("region", { name: "Ausencias" });
+    const absences = await within(panel).findByRole("region", { name: "Próximas ausencias" });
     expect(within(absences).queryByRole("group", { name: "Desde" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: /Editar|Guardar|Agregar/ })).toBeNull();
     expect(within(panel).queryByText(/Todo se guarda en la hora/)).toBeNull();
+  });
+
+  it("la ficha muestra las ausencias que no han terminado, por fecha, aunque vengan en otra página", async () => {
+    asManager(STAFF_READER_PERMISSIONS);
+    staffBackend({ resources: [sillon] });
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const off = (id: string, from: number, to: number, reason: string) =>
+      timeOff(id, { resourceId: "r1" }, `${day(from)}T15:00:00Z`, `${day(to)}T16:00:00Z`, reason);
+    server.use(
+      http.get(
+        `${CATALOG}/appointments/branches/:branchId/resources/r1/time_offs`,
+        ({ request }) => {
+          const second = new URL(request.url).searchParams.get("after") === "p2";
+          return HttpResponse.json(
+            second
+              ? { data: [off("t3", 2, 2, "Próxima")], page: { has_more: false, next_cursor: null } }
+              : {
+                  data: [off("t1", -9, -8, "Terminada"), off("t2", 20, 21, "Lejana")],
+                  page: { has_more: true, next_cursor: "p2" },
+                },
+          );
+        },
+      ),
+    );
+    const { user } = await openResources();
+
+    await user.click(await screen.findByRole("button", { name: "Ver Sillón 1" }));
+    const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
+    const upcoming = await within(panel).findByRole("region", { name: "Próximas ausencias" });
+
+    expect(await within(upcoming).findByText("Próxima")).toBeTruthy();
+    expect(within(upcoming).queryByText("Terminada")).toBeNull();
+    expect(
+      within(upcoming)
+        .getAllByRole("listitem")
+        .map((item) => item.lastElementChild!.textContent!.match(/Próxima|Lejana/)![0]),
+    ).toEqual(["Próxima", "Lejana"]);
   });
 
   it.each([
@@ -500,7 +538,7 @@ describe("Recursos: detalle compacto", () => {
     const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
     // The kind reads as the card's subtitle.
     expect(
-      within(panel).getByText("Sillón").closest("[data-slot=catalog-record-subtitle]"),
+      within(panel).getByText("Sillón · Activo").closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
     expect(await within(schedule).findByText("Sin horario")).toBeTruthy();
