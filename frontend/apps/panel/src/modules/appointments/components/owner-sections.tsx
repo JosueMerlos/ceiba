@@ -8,6 +8,7 @@ import { useBranchWeek, type Branch } from "../api/catalog";
 import type { OwnerApi, SaveSchedule } from "../api/owners";
 import type { TimeOff, TimeOffInput, WeeklyScheduleSlot } from "../api/shared";
 import type { OwnerKind } from "../lib/effective-schedule";
+import type { OwnerHours } from "../lib/use-owner-hours";
 import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { TimeOffForm } from "./time-off-form";
 import { TimeOffsList } from "./time-offs-list";
@@ -91,9 +92,16 @@ type TimeOffsSectionProps = {
       onDelete(timeOff: TimeOff, options: { onSuccess(): void }): void;
       /** The modal's form: the footer adds the absence. */
       formId: string;
+      ownerKind: OwnerKind;
+      hours: OwnerHours;
+      initialDay: string | null;
+      onBlockedChange?(blocked: boolean): void;
       onDirtyChange?(dirty: boolean): void;
     }
 );
+
+/** "Managua" out of "America/Managua": how people name the time they live in. */
+const cityOf = (timeZone: string) => timeZone.split("/").at(-1)!.replaceAll("_", " ");
 
 /** Absences of one owner in one branch: list, add and remove, always in the branch's zone. */
 export function TimeOffsSection(props: TimeOffsSectionProps) {
@@ -104,6 +112,11 @@ export function TimeOffsSection(props: TimeOffsSectionProps) {
     <QueryBoundary query={props.timeOffs}>
       {({ data: list }) => (
         <div className="grid gap-4">
+          {write ? (
+            <p className="text-[0.8125rem] text-muted-foreground">
+              {t("catalog.timeOffs.branchHint", { city: cityOf(props.timeZone) })}
+            </p>
+          ) : null}
           <TimeOffsList
             timeOffs={list}
             timeZone={props.timeZone}
@@ -118,7 +131,11 @@ export function TimeOffsSection(props: TimeOffsSectionProps) {
             <TimeOffForm
               timeZone={props.timeZone}
               formId={write.formId}
+              ownerKind={write.ownerKind}
+              hours={write.hours}
+              initialDay={write.initialDay}
               onDirtyChange={write.onDirtyChange}
+              onBlockedChange={write.onBlockedChange}
               onSubmit={async (values) => {
                 await write.onCreate(values);
                 toast.success(t("catalog.timeOffs.added"));

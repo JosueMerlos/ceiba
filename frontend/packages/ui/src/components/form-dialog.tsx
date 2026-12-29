@@ -58,6 +58,8 @@ interface FormDialogTabsProps extends FormDialogBaseProps {
   formId?: string;
   saveLabel: string;
   pending?: boolean;
+  /** The save button reads as unavailable; the form still says why when it is pressed. */
+  saveBlocked?: boolean;
   confirmTitle: string;
   confirmDescription: string;
   discardLabel: string;
@@ -295,7 +297,13 @@ function TabsDialog(props: FormDialogTabsProps) {
         note={props.formId ? props.note : undefined}
         footer={
           props.formId ? (
-            <Button type="submit" form={props.formId} loading={props.pending}>
+            <Button
+              type="submit"
+              form={props.formId}
+              loading={props.pending}
+              aria-disabled={props.saveBlocked || undefined}
+              className="aria-disabled:opacity-50"
+            >
               {props.saveLabel}
             </Button>
           ) : null

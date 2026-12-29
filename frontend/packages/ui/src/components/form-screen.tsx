@@ -252,8 +252,9 @@ function Footer(props: FormScreenProps & { onCancel(): void }) {
         <Button
           type="submit"
           form={props.formId}
-          className="flex-1 font-bold"
+          className="flex-1 font-bold aria-disabled:opacity-50"
           loading={props.pending}
+          aria-disabled={props.saveBlocked || undefined}
         >
           {props.saveLabel}
         </Button>

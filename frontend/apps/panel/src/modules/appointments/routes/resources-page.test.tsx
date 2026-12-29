@@ -301,7 +301,12 @@ describe("Recursos", () => {
         "2026-11-20T18:00:00.000Z",
         "Mantenimiento",
       );
-      const backend = staffBackend({ resources: [sillon], timeOffs: { r1: [maintenance] } });
+      const backend = staffBackend({
+        resources: [sillon],
+        timeOffs: { r1: [maintenance] },
+        // Without hours of its own the chair follows the branch.
+        branchSchedules: { [ids.branchA]: [scheduleSlot("sl1", 3, "08:00", "17:00")] },
+      });
       const { user } = await openResources();
 
       const dialog = await openEdit(user);

@@ -6,6 +6,9 @@ import { QueryBoundary } from "../../../platform/ui/query-boundary";
 import { useBranchWeek, useFetchBranchSchedule, type Branch } from "../api/catalog";
 import type { OwnerReads, OwnerWrites } from "../api/owners";
 import type { OwnerKind } from "../lib/effective-schedule";
+import { todayInZone } from "../lib/agenda-time";
+import { useOwnerHours } from "../lib/use-owner-hours";
+import { useOwnerAccess } from "./owner-sections";
 import { scheduleErrorsByDay, type ScheduleErrors } from "../lib/schedule";
 import { TimeOffsSection } from "./owner-sections";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
@@ -93,6 +96,10 @@ export function OwnerScheduleTab({
 /** The absences of a professional or a resource in one branch: the footer adds the one typed in, removing is immediate. */
 export function OwnerTimeOffsTab({
   timeOffs,
+  schedule,
+  ownerKind,
+  initialDay,
+  onBlockedChange,
   branch,
   writes,
   formId,
@@ -100,17 +107,33 @@ export function OwnerTimeOffsTab({
   onAdded,
 }: OwnerTabProps & {
   timeOffs: OwnerReads["timeOffs"];
+  /** The owner's hours, which limit the ones an absence can be picked from. */
+  schedule: OwnerReads["schedule"];
+  ownerKind: OwnerKind;
+  /** Null when nothing should read as about to be recorded; absent, today in the branch. */
+  initialDay?: null;
+  onBlockedChange?(blocked: boolean): void;
   branch: Branch;
   formId: string;
   onAdded?(): void;
 }) {
+  const hours = useOwnerHours({
+    schedule,
+    branchId: branch.id,
+    ownerKind,
+    enabled: useOwnerAccess().scheduleRead,
+  });
   return (
     <TimeOffsSection
       timeOffs={timeOffs}
       timeZone={branch.time_zone}
       canManage
       formId={formId}
+      ownerKind={ownerKind}
+      hours={hours}
+      initialDay={initialDay === null ? null : todayInZone(branch.time_zone)}
       onDirtyChange={onDirtyChange}
+      onBlockedChange={onBlockedChange}
       onCreate={async (values) => {
         await writes.createTimeOff.mutateAsync(values);
         onAdded?.();

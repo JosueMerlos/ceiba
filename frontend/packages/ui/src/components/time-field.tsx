@@ -33,6 +33,10 @@ interface TimeFieldProps extends Pick<
   max?: string;
   /** Minutes between the listed times; anything in range can still be typed. */
   step?: number;
+  /** The listed times, instead of every `step` minutes. */
+  options?: readonly string[];
+  /** Which typed times are taken, on top of `min` and `max`; the rest are marked as out of range. */
+  allows?(clock: string): boolean;
   "aria-invalid"?: boolean | "true" | "false";
   className?: string;
   /** `inline`: the time reads as bold text inside a pill (a schedule row), with no box or clock; it opens the same list. */
@@ -55,6 +59,8 @@ function TimeField({
   min = "00:00",
   max = "23:59",
   step = 15,
+  options: given,
+  allows,
   id,
   className,
   disabled,
@@ -66,7 +72,8 @@ function TimeField({
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
   const listId = `${inputId}-list`;
-  const options = useMemo(() => clockOptions(min, max, step), [min, max, step]);
+  const every = useMemo(() => clockOptions(min, max, step), [min, max, step]);
+  const options = given ?? every;
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [open, setOpen] = useState(false);
@@ -129,7 +136,8 @@ function TimeField({
     const inRange =
       clock !== null &&
       clockToMinutes(clock) >= clockToMinutes(min) &&
-      clockToMinutes(clock) <= clockToMinutes(max);
+      clockToMinutes(clock) <= clockToMinutes(max) &&
+      (allows?.(clock) ?? true);
     if (!inRange) {
       // The text stays on screen to be fixed, but the form must not keep the previous time while the field shows
       // something else: an empty value fails its validation and blocks the save.

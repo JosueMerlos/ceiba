@@ -9,6 +9,7 @@ import type { Branch } from "../api/catalog";
 import { resourceOwnerApi, useOwnerReads, useOwnerWrites } from "../api/owners";
 import { useCreateResource, useUpdateResource, type Resource } from "../api/resources";
 import { createOrUpdate, useCreationSteps } from "../lib/use-creation-steps";
+import { catalogStatusOf } from "../api/shared";
 import { useOwnerAccess } from "./owner-sections";
 import { OwnerScheduleTab, OwnerTimeOffsTab } from "./owner-tabs";
 import { ResourceForm, type ResourceFormValues } from "./resource-form";
@@ -118,6 +119,8 @@ export function EditResourceDialog({
   const { t } = useTranslation(["appointments", "common"]);
   const labels = useFormDialogLabels();
   const sections = useResourceSections();
+  const access = useOwnerAccess();
+  const [blocked, setBlocked] = useState(false);
   const formId = useId();
   const [tab, setTab] = useState<Section>(sections[0] ?? "data");
   const [dirty, setDirty] = useState(false);
@@ -125,7 +128,7 @@ export function EditResourceDialog({
 
   const update = useUpdateResource(branch.id);
   const reads = useOwnerReads(resourceOwnerApi, branch.id, resource.id, {
-    schedule: tab === "schedule",
+    schedule: tab === "schedule" || (tab === "timeOffs" && access.scheduleRead),
     timeOffs: tab === "timeOffs",
   });
   const writes = useOwnerWrites(resourceOwnerApi, branch.id, resource.id);
@@ -150,7 +153,15 @@ export function EditResourceDialog({
       {...labels.tabs}
       className="sm:max-w-[800px]"
       leading={initials(resource.name)}
+      leadingShape="square"
+      roomy
+      recordChrome={tab === "timeOffs"}
       title={resource.name}
+      description={[
+        t(`catalog.resources.kinds.${resource.kind}`),
+        t(`catalog.resources.status.${catalogStatusOf(resource)}`),
+      ].join(" · ")}
+      saveBlocked={tab === "timeOffs" && blocked}
       tabs={sections.map((id) => ({ id, label: label(id) }))}
       tab={tab}
       onTabChange={(next) => {
@@ -184,6 +195,9 @@ export function EditResourceDialog({
       {tab === "timeOffs" ? (
         <OwnerTimeOffsTab
           timeOffs={reads.timeOffs}
+          schedule={reads.schedule}
+          ownerKind="resource"
+          onBlockedChange={setBlocked}
           branch={branch}
           writes={writes}
           formId={formId}

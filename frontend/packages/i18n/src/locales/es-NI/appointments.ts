@@ -928,20 +928,39 @@ export const appointments = {
       removeLabel: "Quitar la ausencia: {{when}}",
       removed: "Ausencia quitada.",
       added: "Ausencia agregada.",
-      branchHint: "Todo se guarda en la hora de {{branch}} ({{timeZone}}).",
+      branchHint: "Todo se guarda en la hora de {{city}}.",
     },
     timeOffForm: {
       start: "Desde",
       end: "Hasta",
       reason: "Motivo (opcional)",
-      reasonHint: 'No registre datos de salud. Basta con un texto corto, como "Vacaciones".',
-      zoneHint: "Hora de la sucursal ({{timeZone}}).",
+      reasonHint: "No registre datos de salud. Basta con un texto corto, como «Vacaciones».",
+      title: "Nueva ausencia",
+      wholeDay: "Todo el día",
+      useWholeDay: "Usar todo el día",
+      shortcuts: {
+        label: "Atajos de horario",
+        morning: "Solo la mañana, {{start}} a {{end}}",
+        afternoon: "Solo la tarde, {{start}} a {{end}}",
+      },
+      closed: {
+        professional:
+          "El {{day}} no atiende, así que no hay horas que elegir. Cambie la fecha o registre el día completo.",
+        resource:
+          "El {{day}} no está disponible, así que no hay horas que elegir. Cambie la fecha o registre el día completo.",
+      },
+      effect: {
+        professional:
+          "No se le podrán reservar citas en ese tiempo. Las citas que ya existen no se cancelan.",
+        resource: "No se podrá reservar en ese tiempo. Las citas que ya existen no se cancelan.",
+      },
       create: "Agregar ausencia",
       errors: {
         startRequired: "Escriba cuándo empieza.",
         endRequired: "Escriba cuándo termina.",
         endBeforeStart: "El fin debe ser posterior al inicio.",
         reasonTooLong: "El motivo admite hasta 200 caracteres.",
+        tooLong: "Una ausencia admite hasta 366 días.",
       },
     },
     branchSchedule: {

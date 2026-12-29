@@ -30,10 +30,7 @@ const officeHours: TimeOffFormProps["hours"] = {
         ],
 };
 
-async function renderForm(
-  timeZone = "America/Managua",
-  props: Partial<TimeOffFormProps> = {},
-) {
+async function renderForm(timeZone = "America/Managua", props: Partial<TimeOffFormProps> = {}) {
   const onSubmit = props.onSubmit ?? vi.fn().mockResolvedValue(undefined);
   const view = await renderWithI18n(
     inModal(
@@ -92,7 +89,7 @@ describe("TimeOffForm", () => {
       ends_at: "2026-11-20T15:00:00.000Z",
       reason: null,
     });
-      });
+  });
 
   it("avisa de no registrar datos de salud en el motivo", async () => {
     await renderForm();

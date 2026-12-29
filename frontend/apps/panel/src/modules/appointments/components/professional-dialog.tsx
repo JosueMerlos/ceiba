@@ -18,6 +18,7 @@ import {
   type ProfessionalDetail,
 } from "../api/professionals";
 import { createOrUpdate, useCreationSteps } from "../lib/use-creation-steps";
+import { catalogStatusOf } from "../api/shared";
 import { useOwnerAccess } from "./owner-sections";
 import { useProfessionalBranchTab } from "./professional-branch-tab";
 import { ProfessionalForm, type ProfessionalFormValues } from "./professional-form";
@@ -178,6 +179,7 @@ export function EditProfessionalDialog({
   const formId = useId();
   const [tab, setTab] = useState<Section>(sections[0] ?? "branches");
   const [dirty, setDirty] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   // The profile tab exists only for whoever manages professionals: the only ones who read or send the contact.
   const withContact = sections.includes("profile");
@@ -220,7 +222,14 @@ export function EditProfessionalDialog({
       {...labels.tabs}
       className="sm:max-w-[800px]"
       leading={initials(professional.display_name)}
+      roomy
+      recordChrome={tab === "timeOffs"}
       title={professional.display_name}
+      description={[
+        t(`catalog.professionals.status.${catalogStatusOf(professional)}`),
+        ...(branchTab.active ? [branchTab.active.name] : []),
+      ].join(" · ")}
+      saveBlocked={tab === "timeOffs" && blocked}
       tabs={sections.map((id) => ({ id, label: label(id) }))}
       tab={tab}
       onTabChange={(next) => {
@@ -256,7 +265,9 @@ export function EditProfessionalDialog({
         />
       ) : null}
       {tab === "branches" ? <ProfessionalScheduleTab {...tabProps} /> : null}
-      {tab === "timeOffs" ? <ProfessionalTimeOffsTab {...tabProps} /> : null}
+      {tab === "timeOffs" ? (
+        <ProfessionalTimeOffsTab {...tabProps} onBlockedChange={setBlocked} />
+      ) : null}
     </ResponsiveFormDialog>
   );
 }

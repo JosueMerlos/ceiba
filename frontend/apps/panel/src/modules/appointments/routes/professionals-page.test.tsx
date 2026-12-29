@@ -19,7 +19,7 @@ import {
 import { renderApp } from "../../../test/render-app";
 import { newToastAction, toastAction } from "../../../test/toasts";
 import { phoneScreen } from "../../../test/screen-size";
-import { fillWallClock } from "../../../test/date-time-fields";
+import { fillWallClock, pickDate } from "../../../test/date-time-fields";
 import { rangeName } from "../../../test/schedule-blocks";
 import { server, signedInBackend } from "../../../test/server";
 import {
@@ -312,8 +312,14 @@ describe("Profesionales: alta por pasos", () => {
     expect(backend.schedulePuts).toHaveLength(0);
 
     await within(created).findByRole("group", { name: "Desde" });
-    await fillWallClock(user, created, "Desde", "2026-12-01T09:00");
-    await fillWallClock(user, created, "Hasta", "2026-12-01T12:00");
+    // Whole days, the form's default: picking the first day takes the last one along.
+    await pickDate(
+      user,
+      within(within(created).getByRole("group", { name: "Desde" })).getByRole("button", {
+        name: "Fecha",
+      }),
+      "2026-12-01",
+    );
     await user.click(within(created).getByRole("button", { name: "Terminar" }));
 
     await waitFor(() => expect(backend.createdTimeOffs).toHaveLength(1));
@@ -321,8 +327,8 @@ describe("Profesionales: alta por pasos", () => {
       owner: "p-new-1",
       branchId: ids.branchA,
       body: {
-        starts_at: "2026-12-01T15:00:00.000Z",
-        ends_at: "2026-12-01T18:00:00.000Z",
+        starts_at: "2026-12-01T06:00:00.000Z",
+        ends_at: "2026-12-02T06:00:00.000Z",
         reason: null,
       },
     });
@@ -909,7 +915,13 @@ describe("Profesionales: ausencias", () => {
   it("el pie «Agregar ausencia» la crea en la hora de la sucursal; borrar es inmediato; sin inputs nativos (AC10)", async () => {
     asCompanyManager();
     servicesBackend();
-    const backend = staffBackend({ professionals: [efrain], timeOffs: { p1: [vacation] } });
+    const tuesdays = [scheduleSlot("sl1", 2, "09:00", "17:00")];
+    const backend = staffBackend({
+      professionals: [efrain],
+      timeOffs: { p1: [vacation] },
+      schedules: { p1: tuesdays },
+      branchSchedules: { [ids.branchA]: tuesdays },
+    });
     const { user } = await openProfessionals();
 
     const dialog = await openEdit(user, "Don Efraín");
