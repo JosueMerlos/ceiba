@@ -155,9 +155,10 @@ describe("TimeOffForm", () => {
 
     expect(await screen.findByText("Dura más de 366 días")).toBeTruthy();
     const start = screen.getByRole("group", { name: "Desde" });
-    expect(within(start).getByRole("button", { name: "Fecha" }).textContent).toContain(
-      formatPlainDate("2026-11-20"),
-    );
+    // The field's own text starts with a capital.
+    expect(
+      within(start).getByRole("button", { name: "Fecha" }).textContent!.toLowerCase(),
+    ).toContain(formatPlainDate("2026-11-20").toLowerCase());
     expect(within(start).getByRole("combobox", { name: "Hora" })).toHaveProperty(
       "value",
       formatClock("09:00"),

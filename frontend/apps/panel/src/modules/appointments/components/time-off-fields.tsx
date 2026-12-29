@@ -1,4 +1,4 @@
-import { formatClock, useTranslation } from "@ceiba/i18n";
+import { formatClock, formatPlainDate, useTranslation } from "@ceiba/i18n";
 import { Button, Input, Switch, useFormField } from "@ceiba/ui";
 import { useId, type ReactNode, type Ref } from "react";
 import { BranchDatePicker, BranchTimeField } from "../../../platform/forms/branch-fields";
@@ -25,6 +25,12 @@ export function WholeDaySwitch({
     </div>
   );
 }
+
+/** The date as a field's own text, not mid-sentence: "Vie 25 dic 2026". */
+const capitalizedDate = (day: string) => {
+  const text = formatPlainDate(day);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 
 /** One end of an absence: its date and, when it is by hours, its time. The group shows one message for both. */
 export function DayTimeGroup({
@@ -68,6 +74,7 @@ export function DayTimeGroup({
             value={day}
             onChange={onDayChange}
             min={minDay}
+            formatDate={capitalizedDate}
             timeZone={timeZone}
           />
         </div>

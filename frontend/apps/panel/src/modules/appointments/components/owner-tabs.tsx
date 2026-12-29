@@ -100,6 +100,7 @@ export function OwnerTimeOffsTab({
   ownerKind,
   initialDay,
   onBlockedChange,
+  switcher,
   branch,
   writes,
   formId,
@@ -112,6 +113,7 @@ export function OwnerTimeOffsTab({
   ownerKind: OwnerKind;
   /** Null when nothing should read as about to be recorded; absent, today in the branch. */
   initialDay?: null;
+  switcher: ReactNode;
   onBlockedChange?(blocked: boolean): void;
   branch: Branch;
   formId: string;
@@ -132,6 +134,7 @@ export function OwnerTimeOffsTab({
       ownerKind={ownerKind}
       hours={hours}
       initialDay={initialDay === null ? null : todayInZone(branch.time_zone)}
+      switcher={switcher}
       onDirtyChange={onDirtyChange}
       onBlockedChange={onBlockedChange}
       onCreate={async (values) => {

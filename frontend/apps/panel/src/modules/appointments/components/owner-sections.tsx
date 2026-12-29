@@ -95,6 +95,8 @@ type TimeOffsSectionProps = {
       ownerKind: OwnerKind;
       hours: OwnerHours;
       initialDay: string | null;
+      /** Which branch's absences these are, next to the zone they are kept in. */
+      switcher: ReactNode;
       onBlockedChange?(blocked: boolean): void;
       onDirtyChange?(dirty: boolean): void;
     }
@@ -113,9 +115,12 @@ export function TimeOffsSection(props: TimeOffsSectionProps) {
       {({ data: list }) => (
         <div className="grid gap-4">
           {write ? (
-            <p className="text-[0.8125rem] text-muted-foreground">
-              {t("catalog.timeOffs.branchHint", { city: cityOf(props.timeZone) })}
-            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {write.switcher}
+              <p className="text-[0.8125rem] text-muted-foreground">
+                {t("catalog.timeOffs.branchHint", { city: cityOf(props.timeZone) })}
+              </p>
+            </div>
           ) : null}
           <TimeOffsList
             timeOffs={list}

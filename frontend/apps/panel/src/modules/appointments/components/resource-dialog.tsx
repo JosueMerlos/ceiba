@@ -10,6 +10,7 @@ import { resourceOwnerApi, useOwnerReads, useOwnerWrites } from "../api/owners";
 import { useCreateResource, useUpdateResource, type Resource } from "../api/resources";
 import { createOrUpdate, useCreationSteps } from "../lib/use-creation-steps";
 import { catalogStatusOf } from "../api/shared";
+import { BranchSwitcher } from "./branch-switcher";
 import { useOwnerAccess } from "./owner-sections";
 import { OwnerScheduleTab, OwnerTimeOffsTab } from "./owner-tabs";
 import { ResourceForm, type ResourceFormValues } from "./resource-form";
@@ -198,6 +199,15 @@ export function EditResourceDialog({
           schedule={reads.schedule}
           ownerKind="resource"
           onBlockedChange={setBlocked}
+          switcher={
+            <BranchSwitcher
+              label={t("catalog.timeOffs.title")}
+              branches={[branch]}
+              value={branch.id}
+              dirty={dirty}
+              onChange={() => {}}
+            />
+          }
           branch={branch}
           writes={writes}
           formId={formId}

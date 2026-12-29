@@ -263,3 +263,132 @@ test("formulario de servicio: las dos columnas arrancan a la misma altura", asyn
   await shot(page, testInfo, "servicio-editar-390");
   expect(problems).toEqual([]);
 });
+
+const MONTHS = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
+
+/** The first day of that weekday at least a week ahead: inside the booking window and after the minimum notice. */
+function ahead(weekday: number) {
+  const day = new Date(Date.now() + 7 * 86_400_000);
+  while (day.getUTCDay() !== weekday) day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+async function pickDay(page: Page, scope: Locator, legend: string, day: string) {
+  await scope.getByRole("group", { name: legend }).getByRole("button", { name: "Fecha" }).click();
+  const calendar = page.getByRole("dialog", { name: "Calendario" });
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  for (let turn = 0; turn < 12; turn += 1) {
+    const grid = calendar.getByRole("grid");
+    const label = ((await grid.getAttribute("aria-label")) ?? "").toLowerCase();
+    if (label === `${MONTHS[month - 1]} ${year}`) break;
+    await calendar.getByRole("button", { name: "Mes siguiente" }).click();
+  }
+  await calendar
+    .getByRole("grid")
+    .locator("td:not([data-outside])")
+    .getByRole("button", { name: new RegExp(`(^|\\D)${date}(\\D|$)`) })
+    .first()
+    .click();
+}
+
+async function openAbsences(page: Page) {
+  await page.goto(`/professionals/${created.professional}`);
+  await page.getByRole("button", { name: "Editar profesional" }).click();
+  const dialog = page.getByRole("dialog", { name: professionalName });
+  await dialog.getByRole("tab", { name: "Ausencias" }).click();
+  await expect(dialog.getByRole("switch", { name: "Todo el día" })).toBeChecked();
+  return dialog;
+}
+
+test("ausencias por horas: solo las de su horario, y un domingo no deja elegir", async ({
+  page,
+}, testInfo) => {
+  const problems = watch(page);
+  await signInAs(page, MANAGER);
+
+  for (const [size, viewport] of [
+    ["1440", COMPUTER],
+    ["390", PHONE],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    const dialog = await openAbsences(page);
+    await pickDay(page, dialog, "Desde", ahead(2));
+    await pickDay(page, dialog, "Hasta", ahead(2));
+    await dialog.getByRole("switch", { name: "Todo el día" }).click();
+    const start = dialog.getByRole("group", { name: "Desde" }).getByRole("combobox");
+    await expect(start).toHaveValue(/9:00/);
+    await expect(dialog.getByRole("button", { name: /^Solo la mañana/ })).toBeVisible();
+    await start.click();
+    const times = page.getByRole("listbox");
+    await expect(times.getByRole("option").first()).toHaveText(/9:00/);
+    // Her break and the night are not offered.
+    await expect(times.getByRole("option", { name: /^1:00/ })).toHaveCount(0);
+    await expect(times.getByRole("option", { name: /^8:00/ })).toHaveCount(0);
+    await shot(page, testInfo, `ausencia-horas-${size}`);
+    await page.keyboard.press("Escape");
+
+    await pickDay(page, dialog, "Desde", ahead(0));
+    await expect(dialog.getByText(/El domingo no atiende/)).toBeVisible();
+    const add = dialog.getByRole("button", { name: "Agregar ausencia" });
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await shot(page, testInfo, `ausencia-cerrado-${size}`);
+    await dialog.getByRole("button", { name: "Usar todo el día" }).click();
+    await expect(add).not.toHaveAttribute("aria-disabled", "true");
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("un día completo deja al profesional sin huecos ese día", async ({ page }, testInfo) => {
+  await page.setViewportSize(COMPUTER);
+  const problems = watch(page);
+  const session = await signInAs(page, MANAGER);
+  const day = ahead(3);
+  const slots = async () =>
+    (
+      await json<{ data: unknown[] }>(
+        await page.request.get(
+          `${api(session)}/appointments/branches/${branchId}/availability?service_ids=${created.service}&professional_id=${created.professional}&from=${day}&to=${day}`,
+        ),
+      )
+    ).data.length;
+  expect(await slots()).toBeGreaterThan(0);
+
+  const dialog = await openAbsences(page);
+  await pickDay(page, dialog, "Desde", day);
+  await dialog.getByLabel("Motivo (opcional)").fill("Vacaciones");
+  await expect(dialog.getByText(/las citas que ya existen no se cancelan/i)).toBeVisible();
+  await shot(page, testInfo, "ausencia-dia-1440");
+  await dialog.getByRole("button", { name: "Agregar ausencia" }).click();
+  await expect(dialog.getByRole("list", { name: "Ausencias registradas" })).toContainText(
+    "todo el día",
+  );
+  expect(await slots()).toBe(0);
+  await shot(page, testInfo, "ausencia-registrada-1440");
+
+  await dialog.getByRole("button", { name: "Cerrar" }).click();
+  const record = page.getByRole("dialog", { name: professionalName });
+  await expect(record.getByRole("region", { name: "Próximas ausencias" })).toContainText(
+    "Vacaciones",
+  );
+  await shot(page, testInfo, "ficha-profesional-con-ausencia-1440");
+
+  await page.setViewportSize(PHONE);
+  const phone = await openAbsences(page);
+  await shot(page, testInfo, "ausencia-dia-390");
+  await expect(phone.getByRole("button", { name: "Agregar ausencia" })).toBeVisible();
+  expect(problems).toEqual([]);
+});

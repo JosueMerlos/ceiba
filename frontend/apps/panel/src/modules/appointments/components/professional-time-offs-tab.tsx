@@ -63,18 +63,20 @@ export function ProfessionalTimeOffsTab({
 
       {active ? (
         <div className="grid gap-4">
-          <BranchSwitcher
-            label={t("catalog.timeOffs.title")}
-            branches={assigned}
-            value={active.id}
-            dirty={dirty}
-            onChange={(branchId) => {
-              branchTab.choose(branchId);
-              onDirtyChange(false);
-            }}
-          />
           <OwnerTimeOffsTab
             key={active.id}
+            switcher={
+              <BranchSwitcher
+                label={t("catalog.timeOffs.title")}
+                branches={assigned}
+                value={active.id}
+                dirty={dirty}
+                onChange={(branchId) => {
+                  branchTab.choose(branchId);
+                  onDirtyChange(false);
+                }}
+              />
+            }
             timeOffs={branchTab.reads.timeOffs}
             schedule={branchTab.reads.schedule}
             ownerKind="professional"
