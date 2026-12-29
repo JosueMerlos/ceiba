@@ -60,6 +60,35 @@ const fill = (user: UserEvent, legend: string, value: string) =>
   fillWallClock(user, document.body, legend, value);
 
 describe("TimeOffForm", () => {
+  it("el error del intento anterior desaparece al corregir la hora", async () => {
+    const { user } = await renderForm();
+
+    await fill(user, "Desde", "2026-11-20T09:00");
+    await fill(user, "Hasta", "2026-11-20T08:00");
+    await add(user);
+    await screen.findByText("El fin debe ser posterior al inicio.");
+
+    await fill(user, "Hasta", "2026-11-20T17:00");
+
+    await waitFor(() =>
+      expect(screen.queryByText("El fin debe ser posterior al inicio.")).toBeNull(),
+    );
+  });
+
+  it("apagar y volver a encender «Todo el día» no deja cambios sin guardar", async () => {
+    const onDirtyChange = vi.fn();
+    const { user } = await renderForm("America/Managua", {
+      hours: officeHours,
+      initialDay: "2026-11-20",
+      onDirtyChange,
+    });
+
+    await user.click(wholeDay());
+    await user.click(wholeDay());
+
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+  });
+
   it("convierte la hora local de la sucursal a UTC antes de enviar", async () => {
     const { user, onSubmit } = await renderForm("America/Managua");
 

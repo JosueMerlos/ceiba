@@ -48,11 +48,19 @@ describe("reseat", () => {
 });
 
 describe("shortcuts", () => {
-  it("la primera y la última franja cuando hay dos o más; con una sola, ninguno", () => {
+  it("la mañana y la tarde de un día partido", () => {
     expect(shortcuts(split)).toEqual({
       morning: { start: "09:00", end: "12:00" },
       afternoon: { start: "14:00", end: "17:00" },
     });
     expect(shortcuts([[540, 1020]])).toBeNull();
+  });
+
+  it.each([
+    ["dos franjas de la tarde", [[840, 960], [1080, 1200]]],
+    ["dos franjas contiguas, sin pausa", [[540, 780], [780, 1080]]],
+    ["tres franjas", [[480, 660], [720, 900], [960, 1080]]],
+  ] as const)("con %s no ofrece «mañana» ni «tarde»", (_, ranges) => {
+    expect(shortcuts(ranges)).toBeNull();
   });
 });
