@@ -29,6 +29,10 @@ interface FormDialogBaseProps {
    * description as its subtitle, and the steps, footer and close button take the roomier record-modal layout.
    */
   leading?: ReactNode;
+  /** The avatar's shape: a circle for people, a rounded square for things. */
+  leadingShape?: "round" | "square";
+  /** A catalog record's larger header and footer. Only together with `leading`. */
+  roomy?: boolean;
   closeLabel: string;
   className?: string;
   /** Short line at the start of the footer: what the button will save, or where the flow stands. */
@@ -107,10 +111,10 @@ interface ShellProps extends Omit<FormDialogBaseProps, "children"> {
   children: ReactNode;
 }
 
-type Layout = "plain" | "record";
+type Layout = "plain" | "record" | "catalog";
 
 // Every layout-dependent class lives here, so the record-modal look is one decision instead of a check per element.
-const LAYOUT = {
+const RECORD_LAYOUTS = {
   plain: {
     close: undefined,
     footer:
@@ -132,10 +136,25 @@ const LAYOUT = {
     steps: "gap-2 px-6",
     pendingDot: "bg-sidebar",
   },
-} as const satisfies Record<Layout, Record<string, string | undefined>>;
+} as const;
 
-function layoutOf(leading: ReactNode): Layout {
-  return leading !== undefined ? "record" : "plain";
+const CATALOG = {
+  ...RECORD_LAYOUTS.record,
+  close:
+    "top-[24px] right-6 grid size-9 place-items-center rounded-[10px] bg-sidebar p-0 text-foreground",
+  footer:
+    "flex flex-col-reverse gap-2.5 border-t border-muted px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end [&>button]:h-11 [&>button]:rounded-[10px] [&>button]:font-semibold",
+  body: "pt-5",
+} as const;
+
+const LAYOUT = { ...RECORD_LAYOUTS, catalog: CATALOG } satisfies Record<
+  Layout,
+  Record<string, string | undefined>
+>;
+
+function layoutOf(leading: ReactNode, roomy?: boolean): Layout {
+  if (leading === undefined) return "plain";
+  return roomy ? "catalog" : "record";
 }
 
 function FormDialogShell({
@@ -144,6 +163,8 @@ function FormDialogShell({
   title,
   description,
   leading,
+  leadingShape,
+  roomy,
   closeLabel,
   className,
   note,
@@ -152,7 +173,7 @@ function FormDialogShell({
   children,
 }: ShellProps) {
   const [content, setContent] = useState<HTMLElement | null>(null);
-  const layout = layoutOf(leading);
+  const layout = layoutOf(leading, roomy);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -170,8 +191,14 @@ function FormDialogShell({
         className={cn("flex max-h-[calc(100svh-2rem)] flex-col gap-0 p-0 sm:max-w-3xl", className)}
       >
         <PortalContainerContext.Provider value={content}>
-          {layout === "record" ? (
-            <RecordHeader leading={leading} title={title} description={description} />
+          {layout !== "plain" ? (
+            <RecordHeader
+              leading={leading}
+              leadingShape={leadingShape}
+              roomy={roomy}
+              title={title}
+              description={description}
+            />
           ) : (
             <div data-slot="form-dialog-header" className="grid gap-1.5 px-6 pt-6 pr-12">
               <DialogTitle>{title}</DialogTitle>
@@ -199,20 +226,28 @@ function FormDialogShell({
 /** A record's header: its avatar, then the title with the description as its subtitle, in one row. */
 function RecordHeader({
   leading,
+  leadingShape = "round",
+  roomy,
   title,
   description,
-}: Pick<FormDialogBaseProps, "leading" | "title" | "description">) {
+}: Pick<FormDialogBaseProps, "leading" | "leadingShape" | "roomy" | "title" | "description">) {
   return (
     <div data-slot="form-dialog-header" className="flex items-center gap-3 px-6 pt-5 pr-16">
       <span
         aria-hidden="true"
         data-slot="form-dialog-avatar"
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground [&_svg]:size-4"
+        className={cn(
+          "grid shrink-0 place-items-center bg-accent font-bold text-accent-foreground [&_svg]:size-4",
+          roomy ? "size-11" : "size-10",
+          leadingShape === "square" ? "rounded-xl" : "rounded-full",
+        )}
       >
         {leading}
       </span>
       <div className="min-w-0 flex-1">
-        <DialogTitle className="truncate text-xl">{title}</DialogTitle>
+        <DialogTitle className={cn("truncate", roomy ? "text-[1.3125rem]" : "text-xl")}>
+          {title}
+        </DialogTitle>
         {description ? (
           <DialogDescription className="mt-0.5 text-[0.8125rem]">{description}</DialogDescription>
         ) : null}
@@ -305,7 +340,7 @@ function StepsDialog(props: FormDialogStepsProps) {
   // On the last step skipping and finishing are the same act, so only the finish button remains.
   const canSkip = props.steps[current]?.optional && props.onSkip && !last;
   const advanceOnly = props.dirty === false && props.onContinue !== undefined;
-  const layout = layoutOf(props.leading);
+  const layout = layoutOf(props.leading, props.roomy);
   return (
     <FormDialogShell
       {...props}

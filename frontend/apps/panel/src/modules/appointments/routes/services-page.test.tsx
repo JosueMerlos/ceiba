@@ -1032,14 +1032,12 @@ describe("Servicios en el celular (360 px)", () => {
     await user.click(within(confirm).getByRole("button", { name: "Seguir editando" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(
-      within(screen.getByRole("dialog", { name: "Editar servicio" })).getByLabelText(
-        "Precio (C$)",
-      ),
+      within(screen.getByRole("dialog", { name: "Editar servicio" })).getByLabelText("Precio (C$)"),
     ).toHaveProperty("value", "250");
 
     await user.click(
       within(screen.getByRole("dialog", { name: "Editar servicio" })).getByRole("button", {
-        name: "Cancelar",
+        name: "Cerrar",
       }),
     );
     await user.click(

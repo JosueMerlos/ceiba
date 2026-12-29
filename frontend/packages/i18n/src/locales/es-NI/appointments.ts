@@ -473,7 +473,7 @@ export const appointments = {
     serviceForm: {
       name: "Nombre",
       category: "Categoría (opcional)",
-      categoryHint: "Agrupa los servicios. Elija una que ya usa o escriba una nueva.",
+      categoryHint: "Elija una que ya usa o escriba una nueva.",
       categorySuggestions: "Categorías usadas",
       duration: "Duración",
       durationControls: {
@@ -482,14 +482,14 @@ export const appointments = {
         presets: "Duraciones frecuentes",
       },
       bufferBefore: "Preparación antes",
-      bufferBeforeHint: "Minutos que el profesional queda sin citas antes de este servicio.",
+      bufferBeforeHint: "Minutos sin citas antes de este servicio.",
       bufferBeforeControls: {
         decrease: "Restar 5 minutos a la preparación",
         increase: "Sumar 5 minutos a la preparación",
         presets: "Preparaciones frecuentes",
       },
       bufferAfter: "Tiempo libre después",
-      bufferAfterHint: "Minutos que el profesional queda sin citas después de este servicio.",
+      bufferAfterHint: "Minutos sin citas después de este servicio.",
       bufferAfterControls: {
         decrease: "Restar 5 minutos al tiempo libre",
         increase: "Sumar 5 minutos al tiempo libre",
@@ -500,6 +500,7 @@ export const appointments = {
       activeHint: "Si lo pausa, sigue en el catálogo pero no se puede reservar.",
       create: "Crear servicio",
       save: "Guardar cambios",
+      branchValuesKept: "Si una sucursal tiene su propia duración o precio, los conserva.",
       errors: {
         nameRequired: "Escriba el nombre del servicio.",
         categoryTooLong: "La categoría admite hasta 60 caracteres.",

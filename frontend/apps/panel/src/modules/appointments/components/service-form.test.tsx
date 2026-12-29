@@ -32,7 +32,7 @@ describe("ServiceForm", () => {
     const { user, onSubmit } = await renderForm();
 
     await user.type(screen.getByLabelText("Nombre"), "Corte clásico");
-    await user.type(screen.getByLabelText("Precio (NIO)"), "250.50");
+    await user.type(screen.getByLabelText("Precio (C$)"), "250.50");
     await user.click(submit());
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
@@ -51,7 +51,7 @@ describe("ServiceForm", () => {
     const { user, onSubmit } = await renderForm();
 
     await user.type(screen.getByLabelText("Nombre"), "Barba");
-    await user.type(screen.getByLabelText("Precio (NIO)"), "120");
+    await user.type(screen.getByLabelText("Precio (C$)"), "120");
     await user.click(screen.getByRole("button", { name: "Sumar 5 minutos a la duración" }));
     const before = screen.getByRole("group", { name: "Preparación antes" });
     await user.click(within(before).getByRole("button", { name: "10 min" }));
@@ -76,7 +76,7 @@ describe("ServiceForm", () => {
       }),
     });
 
-    expect(screen.getByLabelText("Precio (NIO)")).toHaveProperty("value", "800.00");
+    expect(screen.getByLabelText("Precio (C$)")).toHaveProperty("value", "800.00");
     expect(
       within(screen.getByRole("group", { name: "Duración" })).getByRole("status").textContent,
     ).toBe("1 h 30 min");
@@ -103,7 +103,7 @@ describe("ServiceForm", () => {
     const { user, onSubmit } = await renderForm({ categories: ["Cortes", "Barba", "Color"] });
 
     await user.type(screen.getByLabelText("Nombre"), "Corte niño");
-    await user.type(screen.getByLabelText("Precio (NIO)"), "100");
+    await user.type(screen.getByLabelText("Precio (C$)"), "100");
     const category = screen.getByRole("combobox", { name: "Categoría (opcional)" });
     await user.type(category, "co");
 
@@ -125,7 +125,7 @@ describe("ServiceForm", () => {
   it("no envía con datos inválidos y marca cada campo (nombre vacío, precio con letras, categoría de más de 60)", async () => {
     const { user, onSubmit } = await renderForm();
 
-    await user.type(screen.getByLabelText("Precio (NIO)"), "doscientos");
+    await user.type(screen.getByLabelText("Precio (C$)"), "doscientos");
     await user.type(screen.getByRole("combobox", { name: "Categoría (opcional)" }), "x".repeat(61));
     await user.click(submit());
 
@@ -146,11 +146,11 @@ describe("ServiceForm", () => {
     const { user } = await renderForm({ onSubmit });
 
     await user.type(screen.getByLabelText("Nombre"), "Corte");
-    await user.type(screen.getByLabelText("Precio (NIO)"), "10");
+    await user.type(screen.getByLabelText("Precio (C$)"), "10");
     await user.click(submit());
 
     expect(await screen.findByText("es demasiado grande")).toBeTruthy();
-    expect(screen.getByLabelText("Precio (NIO)").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Precio (C$)").getAttribute("aria-invalid")).toBe("true");
   });
 
   it("un 403 se muestra como error del formulario, no se pierde", async () => {
@@ -158,7 +158,7 @@ describe("ServiceForm", () => {
     const { user } = await renderForm({ onSubmit });
 
     await user.type(screen.getByLabelText("Nombre"), "Corte");
-    await user.type(screen.getByLabelText("Precio (NIO)"), "10");
+    await user.type(screen.getByLabelText("Precio (C$)"), "10");
     await user.click(submit());
 
     expect((await screen.findByRole("alert")).textContent).toContain(
