@@ -347,7 +347,7 @@ export function TimeOffForm({
           name="reason"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-[0.8125rem] font-semibold">
+              <FormLabel className="text-[0.8125rem] leading-none font-semibold">
                 {t("catalog.timeOffForm.reason")}
               </FormLabel>
               <FormControl>

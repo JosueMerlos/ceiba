@@ -41,13 +41,17 @@ async function signInAs(page: Page, email: string) {
   return brandSession(page);
 }
 
+/** Captures wait for the dialog's zoom to end. */
+const settled = (dialog: Locator) =>
+  dialog.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+
 /** The element is whole inside both its container and the window. */
 async function expectWhole(page: Page, inner: Locator, outer: Locator) {
   await expect(inner).toBeVisible();
   // A box measured while the dialog is still zooming in is not the one the person gets.
-  await outer.evaluate((element) =>
-    Promise.all(element.getAnimations().map((animation) => animation.finished)),
-  );
+  await settled(outer);
   const [box, frame] = [(await inner.boundingBox())!, (await outer.boundingBox())!];
   const viewport = page.viewportSize()!;
   expect(box.x).toBeGreaterThanOrEqual(Math.max(frame.x, 0));
@@ -344,11 +348,15 @@ test("ausencias por horas: solo las de su horario, y un domingo no deja elegir",
     await expect(times.getByRole("option", { name: /^8:00/ })).toHaveCount(0);
     await shot(page, testInfo, `ausencia-horas-${size}`);
     await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: /^Solo la mañana/ }).click();
+    await shot(page, testInfo, `ausencia-horas-atajo-${size}`);
 
     await pickDay(page, dialog, "Desde", ahead(0));
     await expect(dialog.getByText(/El domingo no atiende/)).toBeVisible();
     const add = dialog.getByRole("button", { name: "Agregar ausencia" });
     await expect(add).toHaveAttribute("aria-disabled", "true");
+    // The button fades to its unavailable look.
+    await page.waitForFunction(() => document.getAnimations().length === 0);
     await shot(page, testInfo, `ausencia-cerrado-${size}`);
     await dialog.getByRole("button", { name: "Usar todo el día" }).click();
     await expect(add).not.toHaveAttribute("aria-disabled", "true");
@@ -389,11 +397,41 @@ test("un día completo deja al profesional sin huecos ese día", async ({ page }
   await expect(record.getByRole("region", { name: "Próximas ausencias" })).toContainText(
     "Vacaciones",
   );
+  await settled(record);
   await shot(page, testInfo, "ficha-profesional-con-ausencia-1440");
 
   await page.setViewportSize(PHONE);
   const phone = await openAbsences(page);
   await shot(page, testInfo, "ausencia-dia-390");
   await expect(phone.getByRole("button", { name: "Agregar ausencia" })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("un recurso: varios días se leen como una sola ausencia, y sin valores propios se dice", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize(COMPUTER);
+  const problems = watch(page);
+  await signInAs(page, MANAGER);
+  await page.goto(`/resources/${created.resource}`);
+  await page.getByRole("button", { name: "Editar recurso" }).click();
+  const dialog = page.getByRole("dialog", { name: resourceName });
+  await dialog.getByRole("tab", { name: "Ausencias" }).click();
+  const first = ahead(1);
+  const last = new Date(Date.parse(first) + 4 * 86_400_000).toISOString().slice(0, 10);
+  await pickDay(page, dialog, "Desde", first);
+  await pickDay(page, dialog, "Hasta", last);
+  await expect(dialog.getByText(/No se podrá reservar en ese tiempo/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Agregar ausencia" }).click();
+  await expect(dialog.getByRole("list", { name: "Ausencias registradas" })).toContainText("5 días");
+  await settled(dialog);
+  await shot(page, testInfo, "ausencia-recurso-varios-dias-1440");
+
+  await page.goto("/services");
+  await page.getByRole("button", { name: "Ver Corte clásico" }).click();
+  const record = page.getByRole("dialog", { name: "Corte clásico" });
+  await expect(record.getByRole("region", { name: `En ${BRANCH}` })).toBeVisible();
+  await settled(record);
+  await shot(page, testInfo, "ficha-servicio-sin-valores-propios-1440");
   expect(problems).toEqual([]);
 });

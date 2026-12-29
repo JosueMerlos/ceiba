@@ -136,7 +136,7 @@ export function ServiceForm({
             name="name"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-[0.8125rem] font-semibold">
+                <FormLabel className="text-[0.8125rem] leading-none font-semibold">
                   {t("catalog.serviceForm.name")}
                 </FormLabel>
                 <FormControl>
@@ -151,7 +151,7 @@ export function ServiceForm({
             name="category"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-[0.8125rem] font-semibold">
+                <FormLabel className="text-[0.8125rem] leading-none font-semibold">
                   {t("catalog.serviceForm.category")}
                 </FormLabel>
                 <FormControl>
@@ -223,7 +223,7 @@ export function ServiceForm({
             name="price"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-[0.8125rem] font-semibold">
+                <FormLabel className="text-[0.8125rem] leading-none font-semibold">
                   {t("catalog.serviceForm.price", { currency: currencySymbol(currency) })}
                 </FormLabel>
                 <FormControl>
@@ -239,7 +239,7 @@ export function ServiceForm({
             render={({ field }) => (
               <FormItem className="content-start sm:pt-[21px]">
                 <div className="flex min-h-11 items-center justify-between gap-3">
-                  <FormLabel className="text-[0.8125rem] font-semibold">
+                  <FormLabel className="text-[0.8125rem] leading-none font-semibold">
                     {t("catalog.serviceForm.active")}
                   </FormLabel>
                   <FormControl>
@@ -280,7 +280,7 @@ function MinutesField({
   const compact = useCompactScreen();
   return (
     <div className="grid content-start gap-2">
-      <p className="text-sm leading-none font-medium">{label}</p>
+      <p className="text-[0.8125rem] leading-none font-semibold">{label}</p>
       <DurationField
         aria-label={label}
         value={value}
@@ -293,7 +293,7 @@ function MinutesField({
         increaseLabel={t(`catalog.serviceForm.${controls}.increase`)}
         presetsLabel={t(`catalog.serviceForm.${controls}.presets`)}
       />
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-[0.78125rem] text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
