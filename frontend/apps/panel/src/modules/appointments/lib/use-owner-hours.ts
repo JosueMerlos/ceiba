@@ -25,7 +25,8 @@ export function useOwnerHours({
   enabled: boolean;
 }): OwnerHours {
   const branch = useBranchWeek(branchId, { enabled });
-  if (!enabled || schedule.isError) return { status: "unknown" };
+  // A failed refetch keeps what was already read.
+  if (!enabled || (schedule.isError && !schedule.data)) return { status: "unknown" };
   if (!schedule.data || branch.status === "loading") return { status: "loading" };
   // A resource follows the branch's week: without it there is nothing to say about its hours.
   if (ownerKind === "resource" && branch.status !== "ready") return { status: "unknown" };

@@ -1,7 +1,8 @@
 import { clockAt, minutesOfClock } from "./agenda-time";
-import type { Interval } from "./effective-schedule";
+import { merged, type Interval } from "./effective-schedule";
 
 const STEP = 15;
+const NOON = 12 * 60;
 
 export interface ClockChoices {
   /** The times the list offers, "HH:MM". */
@@ -53,9 +54,11 @@ export function reseat(current: string, { options, allows }: ClockChoices, edge:
   return (edge === "first" ? options[0] : options.at(-1)) ?? "";
 }
 
-/** One-tap halves of a split day; a day with a single stretch has none. */
+/** One-tap halves of a day with a break: a stretch that starts before noon and another from noon on. */
 export function shortcuts(ranges: readonly Interval[]) {
-  if (ranges.length < 2) return null;
+  const [morning, afternoon, ...rest] = merged(ranges);
+  if (!morning || !afternoon || rest.length > 0) return null;
+  if (morning[0] >= NOON || afternoon[0] < NOON) return null;
   const hoursOf = ([opens, closes]: Interval) => ({ start: clockAt(opens), end: clockAt(closes) });
-  return { morning: hoursOf(ranges[0]!), afternoon: hoursOf(ranges.at(-1)!) };
+  return { morning: hoursOf(morning), afternoon: hoursOf(afternoon) };
 }

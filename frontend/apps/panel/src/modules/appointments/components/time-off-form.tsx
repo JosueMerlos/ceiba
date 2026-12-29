@@ -168,10 +168,22 @@ export function TimeOffForm({
   });
   useEffect(() => seatEmptyClocks(), [hours.status]);
 
+  // The errors of an attempt follow what is typed afterwards.
+  const revalidate = useEffectEvent(() => {
+    if (form.formState.isSubmitted) void form.trigger(["firstDay", "lastDay"]);
+  });
+  useEffect(() => revalidate(), [allDay, firstDay, lastDay, startClock, endClock]);
+
   function changeAllDay(next: boolean) {
     set("allDay", next);
     form.clearErrors();
-    if (!next) seatClocks({ firstDay, lastDay });
+    if (next) {
+      // A whole day has no times: none stay behind as unsaved changes.
+      set("startClock", "");
+      set("endClock", "");
+    } else {
+      seatClocks({ firstDay, lastDay });
+    }
   }
 
   function changeFirstDay(day: string) {
