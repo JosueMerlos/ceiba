@@ -298,7 +298,10 @@ describe("Servicios", () => {
         active: true,
       },
     });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // The form gives way to the record again.
+    await waitFor(() =>
+      expect(screen.getByRole("dialog").getAttribute("data-slot")).toBe("catalog-record"),
+    );
   });
 
   it("crea un servicio en el modal con su categoría y la duración elegida con los botones", async () => {
@@ -361,7 +364,7 @@ describe("Servicios", () => {
     const asReception = () =>
       signedInBackend({ me: meFixture({ role: "receptionist", permissions: READER_PERMISSIONS }) });
 
-    it("sin crear, sin acciones por fila, con aviso de solo lectura; la fila abre el detalle flotante y no un modal", async () => {
+    it("sin crear, sin acciones por fila, con aviso de solo lectura; la fila abre la ficha de lectura", async () => {
       asReception();
       servicesBackend({ services: [{ ...corte, category: "Cortes" }] });
       const { user } = await openServices();
@@ -376,7 +379,7 @@ describe("Servicios", () => {
       await user.click(row);
       const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-        expect(within(panel).getByText("Cortes")).toBeTruthy();
+      expect(within(panel).getByText("Cortes")).toBeTruthy();
       expect(within(panel).getAllByText("30 min").length).toBeGreaterThan(0);
       expect(within(panel).queryByRole("textbox")).toBeNull();
       expect(
@@ -386,7 +389,6 @@ describe("Servicios", () => {
       ).toBeNull();
       expect(within(panel).queryByRole("button", { name: /Editar|Guardar/ })).toBeNull();
       expect(document.querySelectorAll("[data-slot=form-description]")).toHaveLength(0);
-      expect(screen.queryByRole("dialog")).toBeNull();
     });
   });
 
@@ -601,9 +603,9 @@ describe("Servicios: enlaces a un servicio", () => {
     await renderApp({ route: "/services/s2" });
 
     expect(await screen.findByRole("dialog", { name: "Tinte" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "Pausados", hidden: true }).getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 
   it("un servicio archivado no se edita por enlace: ?form=edit solo abre su detalle", async () => {

@@ -1,16 +1,15 @@
 import { useTranslation } from "@ceiba/i18n";
-import type { ReactNode } from "react";
 import { useParams } from "react-router";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
 import type { CatalogEntity, CatalogFilter } from "../api/shared";
-import { CatalogArchiveFooter } from "../components/catalog-archive-footer";
 import {
   CatalogArchivedNote,
   CatalogFilterChips,
   FilterEmpty,
   visibleFilters,
 } from "../components/catalog-filter-chips";
+import { recordActions, type RecordActions } from "./catalog-record-actions";
 import { useArchiveFlow, type Archivable } from "./use-archive-flow";
 import { useCatalogRoute } from "./use-catalog-route";
 import { useFollowLinkedFilter } from "./use-follow-linked-filter";
@@ -81,7 +80,10 @@ export function useCatalogStatusList<T extends CatalogRecord>({
     restore,
     blockable,
     onArchived: (id) => {
-      if (selected?.id === id) route.close();
+      if (selected?.id !== id) return;
+      // The record is gone: nothing typed in it is worth asking about.
+      route.setFormDirty(false);
+      route.close();
     },
   });
   const named = (record: T): Archivable => ({
@@ -125,23 +127,21 @@ export function useCatalogStatusList<T extends CatalogRecord>({
       <FilterEmpty entity={entity} filter={filter} />
     );
 
-  /** Undefined when the user can do nothing with the record: the phone's detail then says it is read only. */
-  const footerFor = (record: T): ReactNode => {
-    const archived = record.archived_at != null;
-    if (archived ? !canManage : !(canEdit || canManage)) return undefined;
-    return (
-      <CatalogArchiveFooter
-        entity={entity}
-        archived={archived}
-        canEdit={canEdit}
-        canManage={canManage}
-        restoring={archiveFlow.restoring}
-        onRestore={() => restoreRecord(record)}
-        onEdit={() => route.openEdit(record)}
-        onArchive={() => archiveRecord(record)}
-      />
-    );
-  };
+  const actionsFor = (record: T): RecordActions =>
+    recordActions({
+      labels: {
+        edit: t(`catalog.${entity}.edit`),
+        archive: t(`catalog.${entity}.archive`),
+        restore: t(`catalog.${entity}.restore`),
+      },
+      archived: record.archived_at != null,
+      canEdit,
+      canManage,
+      restoring: archiveFlow.restoring,
+      onEdit: () => route.openEdit(record),
+      onArchive: () => archiveRecord(record),
+      onRestore: () => restoreRecord(record),
+    });
 
   return {
     route,
@@ -151,7 +151,7 @@ export function useCatalogStatusList<T extends CatalogRecord>({
     empty,
     archiveRecord,
     restoreRecord,
-    footerFor,
+    actionsFor,
     archiveDialog: archiveFlow.dialog,
   };
 }

@@ -247,7 +247,9 @@ describe("Recursos", () => {
       });
 
       await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
-      // Paused by the save above, it now lives under «Pausados».
+      // Its record comes back over the list, which follows it to «Pausados».
+      const record = await screen.findByRole("dialog", { name: "Sillón 1" });
+      await user.click(within(record).getByRole("button", { name: "Cerrar" }));
       await user.click(screen.getByRole("button", { name: "Pausados" }));
       await user.click(await screen.findByRole("button", { name: "Archivar Sillón 1" }));
       const confirm = await screen.findByRole("alertdialog", { name: "¿Archivar Sillón 1?" });
@@ -392,7 +394,7 @@ describe("Recursos", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("recepción (AC8): sin crear ni acciones; la fila abre el detalle flotante de lectura, sin modal ni formularios", async () => {
+  it("recepción (AC8): sin crear ni acciones; la fila abre la ficha de lectura, sin formularios", async () => {
     asManager(STAFF_READER_PERMISSIONS);
     staffBackend({
       resources: [sillon],
@@ -409,7 +411,6 @@ describe("Recursos", () => {
 
     await user.click(row);
     const panel = await screen.findByRole("dialog", { name: "Sillón 1" });
-    expect(panel.closest("[data-variant=floating]")).not.toBeNull();
     expect(within(panel).getByText("Sillón")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
     // The times carry non-breaking spaces: compare them as they are, not collapsed.
@@ -422,7 +423,6 @@ describe("Recursos", () => {
     expect(within(absences).queryByRole("group", { name: "Desde" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: /Editar|Guardar|Agregar/ })).toBeNull();
     expect(within(panel).queryByText(/Todo se guarda en la hora/)).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it.each([
@@ -889,8 +889,8 @@ describe("Recursos: el detalle sigue al registro entre filtros", () => {
     await renderApp({ route: "/resources/r2" });
 
     expect(await screen.findByRole("dialog", { name: "Sala de color" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "Pausados", hidden: true }).getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 });

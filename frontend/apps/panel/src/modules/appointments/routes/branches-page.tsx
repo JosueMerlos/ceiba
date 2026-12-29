@@ -11,7 +11,7 @@ import { BranchCards } from "../components/branch-cards";
 import { BranchDetail } from "../components/branch-detail";
 import { EditBranchDialog, NewBranchScreen } from "../components/branch-dialog";
 import { BranchesTable, type BranchScheduleStatus } from "../components/branches-table";
-import { CatalogDetailPanel, CatalogPanelAction } from "../components/catalog-detail-panel";
+import { CatalogRecordDetail } from "../components/catalog-record-detail";
 import { LeaveConfirm } from "../../../platform/ui/leave-confirm";
 import { EmptyState } from "../../../platform/ui/empty-state";
 import { useCatalogRoute } from "../lib/use-catalog-route";
@@ -47,7 +47,21 @@ export function BranchesPage() {
   const defaultTimeZone = context.branch?.time_zone ?? DEFAULT_TIME_ZONE;
 
   const scheduleLink = selected ? `/branches/${selected.id}/schedule` : "";
-  const editData = selected && canUpdate ? () => route.openEdit(selected) : undefined;
+  const editData =
+    selected && canUpdate
+      ? { label: t("catalog.branches.detail.editData"), onClick: () => route.openEdit(selected) }
+      : undefined;
+  // On a phone the screen's main button is the hours, and the data goes to the top bar.
+  const branchActions = () => {
+    if (!compact) return { primary: editData };
+    const editHours = can("appointments.schedule.manage")
+      ? {
+          label: t("catalog.branches.detail.editHours"),
+          onClick: () => void navigate(scheduleLink, { state: { pushed: true } }),
+        }
+      : undefined;
+    return { primary: editHours, secondary: editData };
+  };
 
   return (
     <>
@@ -102,45 +116,19 @@ export function BranchesPage() {
         )}
       />
 
-      {selected ? (
-        <CatalogDetailPanel
-          id="branch-panel"
+      {selected && !route.edited ? (
+        <CatalogRecordDetail
           title={selected.name}
           subtitle={selected.address ?? undefined}
           listTitle={t("catalog.branches.title")}
           noAvatar
           onClose={route.close}
+          onReturnFocus={route.returnFocus}
           details={[]}
-          headerAction={
-            compact && editData ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-11 px-3 font-bold text-primary"
-                onClick={editData}
-              >
-                {t("catalog.branches.detail.editData")}
-              </Button>
-            ) : undefined
-          }
-          footer={
-            compact ? (
-              can("appointments.schedule.manage") ? (
-                <CatalogPanelAction
-                  onClick={() => void navigate(scheduleLink, { state: { pushed: true } })}
-                >
-                  {t("catalog.branches.detail.editHours")}
-                </CatalogPanelAction>
-              ) : undefined
-            ) : editData ? (
-              <CatalogPanelAction onClick={editData}>
-                {t("catalog.branches.detail.editData")}
-              </CatalogPanelAction>
-            ) : undefined
-          }
+          actions={branchActions()}
         >
           <BranchDetail key={selected.id} branch={selected} now={now} />
-        </CatalogDetailPanel>
+        </CatalogRecordDetail>
       ) : null}
 
       {route.creating ? (

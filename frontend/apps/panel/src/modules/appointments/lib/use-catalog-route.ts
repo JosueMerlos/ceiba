@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useLeaveGuard } from "../../../platform/ui/use-leave-guard";
 
@@ -37,6 +37,8 @@ export function useCatalogRoute<T extends { id: string }>(
   const [search] = useSearchParams();
   const form = formKind(search.get("form"));
   const [editing, setEditing] = useState<T | null>(null);
+  // The list control the record was opened from, to give focus back to it.
+  const opener = useRef<Element | null>(null);
 
   const live = id ? list?.find((item) => item.id === id) : undefined;
   const keptForEdit =
@@ -65,12 +67,18 @@ export function useCatalogRoute<T extends { id: string }>(
 
   return {
     selected,
-    select: (next: string) =>
-      // From an open detail (the computer's card) the next row replaces it: closing goes back to the list.
+    select: (next: string) => {
+      opener.current = document.activeElement;
+      // From an open detail the next one replaces it: closing goes back to the list.
       void navigate(
         `${base}/${next}`,
         id ? { replace: true, state: location.state } : { state: { pushed: true } },
-      ),
+      );
+    },
+    returnFocus: () => {
+      const target = opener.current;
+      if (target instanceof HTMLElement && target.isConnected) target.focus();
+    },
     close: () => back(base),
     creating: form === "new" && canCreate,
     edited: form === "edit" && canEdit ? selected : undefined,

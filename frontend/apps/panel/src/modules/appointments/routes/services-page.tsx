@@ -21,7 +21,7 @@ import {
 } from "../api/catalog";
 import { catalogStatusOf, useCatalogScope, type CatalogFilter } from "../api/shared";
 import { useEveryProfessionalQuery } from "../api/professionals";
-import { CatalogDetailPanel } from "../components/catalog-detail-panel";
+import { CatalogRecordDetail } from "../components/catalog-record-detail";
 import { CatalogPageHeader } from "../components/catalog-header-actions";
 import { ServiceDialog } from "../components/service-dialog";
 import { ServiceVariationDialog } from "../components/service-variation-dialog";
@@ -168,15 +168,15 @@ export function ServicesPage() {
         />
       ) : null}
 
-      {selected ? (
-        <CatalogDetailPanel
-          id="service-panel"
+      {selected && !route.edited ? (
+        <CatalogRecordDetail
           title={selected.name}
           subtitle={selected.category ?? t("catalog.services.detail.noCategory")}
           onClose={route.close}
           listTitle={t("catalog.services.title")}
           details={serviceDetails(selected, t)}
-          footer={catalog.footerFor(selected)}
+          actions={catalog.actionsFor(selected)}
+          onReturnFocus={route.returnFocus}
         >
           {providers.length > 0 ? (
             <p className="text-[0.8125rem] text-muted-foreground">
@@ -188,7 +188,7 @@ export function ServicesPage() {
               <ServiceOverrideSection service={selected} branch={branch} />
             </div>
           ) : null}
-        </CatalogDetailPanel>
+        </CatalogRecordDetail>
       ) : null}
 
       {canManage ? (

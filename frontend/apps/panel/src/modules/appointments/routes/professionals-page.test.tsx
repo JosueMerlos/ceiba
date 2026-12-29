@@ -149,7 +149,7 @@ describe("Profesionales: lista y gates", () => {
     await waitFor(() => expect(screen.queryByText("Don Efraín")).toBeNull());
   });
 
-  it("recepción (AC8): sin crear ni acciones; la fila abre el detalle flotante de lectura, sin editar ni modal", async () => {
+  it("recepción (AC8): sin crear ni acciones; la fila abre la ficha de lectura, sin editar ni formularios", async () => {
     signedInBackend({
       me: meFixture({
         role: "receptionist",
@@ -173,7 +173,6 @@ describe("Profesionales: lista y gates", () => {
 
     await user.click(screen.getByRole("button", { name: "Ver Don Efraín" }));
     const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
-    expect(panel.closest("[data-variant=floating]")).not.toBeNull();
     expect(await within(panel).findByText("Corte clásico")).toBeTruthy();
     expect(within(panel).getByText("Sucursal Centro")).toBeTruthy();
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
@@ -188,7 +187,6 @@ describe("Profesionales: lista y gates", () => {
     expect(within(panel).queryByRole("button", { name: /Guardar|Agregar|Editar/ })).toBeNull();
     expect(document.querySelectorAll("[data-slot=form-description]")).toHaveLength(0);
     expect(within(panel).queryByText(/Todo se guarda en la hora/)).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
@@ -608,6 +606,8 @@ describe("Profesionales: edición en pestañas", () => {
     await within(dialog).findByRole("button", { name: "Sucursal Centro" });
     expect(within(dialog).queryByRole("button", { name: /guardar/i })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+    const record = await screen.findByRole("dialog", { name: "Don Efraín" });
+    await user.click(within(record).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     // With no branch there is nowhere to add an absence.
@@ -1078,7 +1078,7 @@ describe("Profesionales: detalle compacto", () => {
     expect(within(panel).getByText("Horas fuera de la sucursal")).toBeTruthy();
   });
 
-  it("la recepción ve la tarjeta flotante con el horario resumido en tres líneas, sin grilla ni scroll", async () => {
+  it("la recepción ve la ficha con el horario resumido en tres líneas, sin grilla ni scroll", async () => {
     asReception();
     servicesBackend({ services: [corte] });
     staffBackend({
@@ -1090,7 +1090,6 @@ describe("Profesionales: detalle compacto", () => {
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
     const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
-    expect(panel.getAttribute("data-variant")).toBe("floating");
     // The status reads as the card's subtitle, not as a labelled pair.
     expect(
       within(panel).getByText("Activo").closest("[data-slot=catalog-record-subtitle]"),
@@ -1134,7 +1133,7 @@ describe("Profesionales: detalle compacto", () => {
     expect(row.getAttribute("aria-current")).toBeNull();
   });
 
-  it("el pie «Editar profesional» ocupa el ancho de la tarjeta y solo lo ve quien gestiona", async () => {
+  it("el pie «Editar profesional» solo lo ve quien gestiona", async () => {
     asCompanyManager();
     servicesBackend({ services: [corte] });
     staffBackend({ professionals: [efrain] });
@@ -1142,9 +1141,7 @@ describe("Profesionales: detalle compacto", () => {
 
     await user.click(await screen.findByRole("button", { name: "Ver Don Efraín" }));
     const panel = await screen.findByRole("dialog", { name: "Don Efraín" });
-    expect(within(panel).getByRole("button", { name: "Editar profesional" }).className).toMatch(
-      /\bw-full\b/,
-    );
+    expect(within(panel).getByRole("button", { name: "Editar profesional" })).toBeTruthy();
   });
 });
 
@@ -1746,9 +1743,9 @@ describe("Profesionales: el detalle sigue al registro entre filtros", () => {
     await renderApp({ route: "/professionals/p3" });
 
     expect(await screen.findByRole("dialog", { name: "Julio Pérez" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pausados" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "Pausados", hidden: true }).getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 
   it("en el celular, «Pausar ahora» desde el detalle deja el detalle abierto, ya pausado", async () => {

@@ -348,7 +348,6 @@ export const appointments = {
       "Periodos en hora de {{city}}. «Atendidas» son las citas completadas; las canceladas no cuentan y las ausencias se muestran aparte.",
   },
   catalog: {
-    closePanel: "Cerrar el panel",
     saving: "Guardando…",
     readOnly: "Solo puede consultar esta información.",
     readOnlyBadge: "Solo lectura",
