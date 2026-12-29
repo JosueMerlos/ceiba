@@ -1,5 +1,6 @@
 import { ApiError } from "@ceiba/api-client";
 import { screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ids, service, serviceOverride } from "../../../test/fixtures";
 import { renderWithI18n } from "../../../test/render-with-i18n";
@@ -59,6 +60,37 @@ describe("BranchOverrideFields", () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(onSubmit).toHaveBeenCalledWith({ price_minor: 26000 });
+  });
+
+  it("si el precio del servicio cambia con la ficha abierta, guardar la duración no lo fija como propio", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    /** A refetch of the list brings a new price while the fields stay mounted. */
+    function Refetched() {
+      const [price, setPrice] = useState(20000);
+      return (
+        <>
+          <button type="button" onClick={() => setPrice(22000)}>
+            refetch
+          </button>
+          <BranchOverrideFields
+            service={service("s1", "Corte", { duration_minutes: 30, price_minor: price })}
+            branchName="Sucursal Centro"
+            canEditDuration
+            canEditPrice
+            onSubmit={onSubmit}
+          />
+        </>
+      );
+    }
+    const { user } = await renderWithI18n(<Refetched />);
+    await user.click(screen.getByRole("button", { name: "refetch" }));
+
+    await user.clear(screen.getByLabelText("Duración (min)"));
+    await user.type(screen.getByLabelText("Duración (min)"), "45");
+    await user.click(screen.getByRole("button", { name: "Guardar para esta sucursal" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit).toHaveBeenCalledWith({ duration_minutes: 45 });
   });
 
   it("vaciar un valor existente envía null explícito para quitarlo", async () => {

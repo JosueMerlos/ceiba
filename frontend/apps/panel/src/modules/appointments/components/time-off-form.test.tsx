@@ -75,6 +75,35 @@ describe("TimeOffForm", () => {
     );
   });
 
+  it("tras agregar, las fechas quedan vacías: una segunda pulsación no registra hoy", async () => {
+    const { user, onSubmit } = await renderForm("America/Managua", { initialDay: "2026-11-20" });
+
+    await add(user);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    await add(user);
+
+    expect(await screen.findByText("Escriba cuándo empieza.")).toBeTruthy();
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+
+  it("pasar por un día cerrado conserva las horas elegidas", async () => {
+    const { user } = await renderForm("America/Managua", {
+      hours: officeHours,
+      initialDay: "2026-11-20",
+    });
+    await user.click(wholeDay());
+    await fill(user, "Desde", "2026-11-20T10:00");
+    await fill(user, "Hasta", "2026-11-20T11:00");
+
+    // 22 November 2026 is a Sunday.
+    await pickDate(user, day("Desde"), "2026-11-22");
+    await pickDate(user, day("Desde"), "2026-11-20");
+    await pickDate(user, day("Hasta"), "2026-11-20");
+
+    expect((clock("Desde") as HTMLInputElement).value).toMatch(/10:00/);
+    expect((clock("Hasta") as HTMLInputElement).value).toMatch(/11:00/);
+  });
+
   it("apagar y volver a encender «Todo el día» no deja cambios sin guardar", async () => {
     const onDirtyChange = vi.fn();
     const { user } = await renderForm("America/Managua", {

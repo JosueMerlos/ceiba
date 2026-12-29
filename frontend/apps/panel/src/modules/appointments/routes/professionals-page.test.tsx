@@ -761,6 +761,37 @@ describe("Profesionales: servicios agrupados por categoría (AC5)", () => {
 describe("Profesionales: sucursal y horario", () => {
   const bothBranches = { ...efrain, branch_ids: [ids.branchA, ids.branchA2] };
 
+  it("si las ausencias de una sucursal fallan, el selector sigue ahí y permite pasar a la otra", async () => {
+    signedInBackend({
+      me: meFixture({
+        role: "company_manager",
+        permissions: STAFF_MANAGER_PERMISSIONS,
+        branch: norte,
+      }),
+      branches: [centro, norte],
+    });
+    servicesBackend();
+    staffBackend({ professionals: [bothBranches] });
+    server.use(
+      http.get(
+        `${CATALOG}/appointments/branches/${ids.branchA2}/professionals/:ownerId/time_offs`,
+        () => HttpResponse.json(problem(500, "internal"), { status: 500 }),
+      ),
+    );
+    const { user } = await openProfessionals();
+
+    const dialog = await openEdit(user, "Don Efraín");
+    await openTab(user, dialog, "Ausencias");
+    expect(await within(dialog).findByRole("button", { name: "Reintentar" })).toBeTruthy();
+
+    const other = within(dialog).getByRole("button", { name: "Sucursal Centro" });
+    await user.click(other);
+
+    expect(await within(dialog).findByRole("button", { name: "Agregar ausencia" })).toBeTruthy();
+    // The chip that was pressed stays on screen, so the keyboard is not sent back to the start.
+    expect(document.activeElement).toBe(other);
+  });
+
   it("una sub-pestaña por sucursal asignada; abre en la del contexto y cambiar con cambios pide confirmar", async () => {
     signedInBackend({
       me: meFixture({
