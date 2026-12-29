@@ -96,7 +96,7 @@ hubiera dos.
 | --- | --- |
 | Almacenamiento | `timestamptz` siempre, en UTC |
 | Zona de referencia | La de la **sucursal** (`branches.time_zone`, IANA). Nunca la del servidor ni la del navegador |
-| Fechas "de calendario" | Horarios semanales y ausencias de día completo: `time` / `date` locales a la sucursal, interpretados con su zona |
+| Fechas "de calendario" | Horarios semanales: `time` local a la sucursal, interpretado con su zona. Una ausencia de día completo se guarda como el intervalo `timestamptz` entre las medianoches de esa zona (fin exclusivo), no como fecha |
 | Intervalos | `tstzrange` para los bloqueos de agenda (`blocks_from`, `blocks_to`) |
 | Zona de la empresa | `companies` no guarda zona: un cálculo de toda la empresa usa la de su **sucursal más antigua** (desempate por id), o UTC sin sucursales |
 | DST | Nicaragua no usa DST, pero el motor de disponibilidad se prueba con zonas que sí lo usan |
