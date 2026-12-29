@@ -201,7 +201,6 @@ async function dragCardTo(
   name: string,
   clock: string,
 ) {
-  await card.scrollIntoViewIfNeeded();
   const from = (await card.boundingBox())!;
   const toX = await columnCenter(page, name);
   const toY = await hourMiddle(page, clock);
@@ -555,7 +554,6 @@ test("AC19-AC22: el sábado cerrado, la Semana con sus motivos y «Reprogramar»
   await page.goto(`/agenda?date=${days.tuesday}`);
   await expect(page.locator(".agenda-card").first()).toBeVisible();
   const card = page.locator(".ec-event[data-event-id]").filter({ hasText: CUSTOMER });
-  await card.scrollIntoViewIfNeeded();
   await card.click();
   const panel = sidePanel(page, CUSTOMER);
   await panel.getByRole("button", { name: "Reprogramar" }).click();
