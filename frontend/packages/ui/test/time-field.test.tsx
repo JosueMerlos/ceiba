@@ -271,3 +271,34 @@ describe("TimeField", () => {
     expect(field().getAttribute("aria-expanded")).toBe("false");
   });
 });
+
+describe("TimeField con opciones propias", () => {
+  it("lista solo las dadas y marca lo escrito que `allows` rechaza, sin guardar la hora", async () => {
+    const onChange = vi.fn();
+    render(
+      <TimeField
+        aria-label="Inicio"
+        value=""
+        onChange={onChange}
+        formatClock={(clock) => clock}
+        listLabel="Horas"
+        options={["09:00", "14:00"]}
+        allows={(clock) => clock === "09:00" || clock === "14:00"}
+      />,
+    );
+    const user = userEvent.setup();
+    const input = screen.getByRole("combobox", { name: "Inicio" });
+
+    await user.click(input);
+    expect(
+      within(screen.getByRole("listbox", { name: "Horas" }))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["09:00", "14:00"]);
+
+    await user.type(input, "1:00 p. m.");
+    await user.tab();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(onChange).not.toHaveBeenCalledWith("13:00");
+  });
+});

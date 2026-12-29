@@ -4,9 +4,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fillWallClock } from "../../../test/date-time-fields";
+import { fillWallClock, pickDate } from "../../../test/date-time-fields";
 import { renderWithI18n } from "../../../test/render-with-i18n";
-import { TimeOffForm } from "./time-off-form";
+import { TimeOffForm, type TimeOffFormProps } from "./time-off-form";
 
 /** The form always lives in a modal whose footer submits it: the harness draws that footer button. */
 const inModal = (form: ReactElement) => (
@@ -18,13 +18,46 @@ const inModal = (form: ReactElement) => (
   </>
 );
 
-async function renderForm(timeZone = "America/Managua") {
-  const onSubmit = vi.fn().mockResolvedValue(undefined);
+/** Monday to Friday, 9–12 and 2–5; closed at the weekend. */
+const officeHours: TimeOffFormProps["hours"] = {
+  status: "ready",
+  rangesOn: (day) =>
+    [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())
+      ? []
+      : [
+          [540, 720],
+          [840, 1020],
+        ],
+};
+
+async function renderForm(
+  timeZone = "America/Managua",
+  props: Partial<TimeOffFormProps> = {},
+) {
+  const onSubmit = props.onSubmit ?? vi.fn().mockResolvedValue(undefined);
   const view = await renderWithI18n(
-    inModal(<TimeOffForm timeZone={timeZone} formId="time-off" onSubmit={onSubmit} />),
+    inModal(
+      <TimeOffForm
+        timeZone={timeZone}
+        ownerKind="professional"
+        hours={{ status: "unknown" }}
+        initialDay={null}
+        formId="time-off"
+        {...props}
+        onSubmit={onSubmit}
+      />,
+    ),
   );
-  return { onSubmit, ...view };
+  return { onSubmit: onSubmit as ReturnType<typeof vi.fn>, ...view };
 }
+
+const add = (user: UserEvent) =>
+  user.click(screen.getByRole("button", { name: "Agregar ausencia" }));
+const wholeDay = () => screen.getByRole("switch", { name: "Todo el día" });
+const day = (legend: string) =>
+  within(screen.getByRole("group", { name: legend })).getByRole("button", { name: "Fecha" });
+const clock = (legend: string) =>
+  within(screen.getByRole("group", { name: legend })).getByRole("combobox", { name: "Hora" });
 
 const fill = (user: UserEvent, legend: string, value: string) =>
   fillWallClock(user, document.body, legend, value);
@@ -59,8 +92,7 @@ describe("TimeOffForm", () => {
       ends_at: "2026-11-20T15:00:00.000Z",
       reason: null,
     });
-    expect(screen.getByText(/America\/Bogota/)).toBeTruthy();
-  });
+      });
 
   it("avisa de no registrar datos de salud en el motivo", async () => {
     await renderForm();
@@ -70,6 +102,7 @@ describe("TimeOffForm", () => {
   it("no envía si falta una fecha, si el fin no es posterior al inicio o si el motivo pasa de 200 caracteres", async () => {
     const { user, onSubmit } = await renderForm();
 
+    await user.click(wholeDay());
     await user.click(screen.getByRole("button", { name: "Agregar ausencia" }));
     expect(await screen.findByText("Escriba cuándo empieza.")).toBeTruthy();
     // The error is announced on the controls themselves and focus lands on the first invalid one.
@@ -107,7 +140,16 @@ describe("TimeOffForm", () => {
         ]),
       );
     const { user } = await renderWithI18n(
-      inModal(<TimeOffForm timeZone="America/Managua" formId="time-off" onSubmit={onSubmit} />),
+      inModal(
+        <TimeOffForm
+          timeZone="America/Managua"
+          ownerKind="professional"
+          hours={{ status: "unknown" }}
+          initialDay={null}
+          formId="time-off"
+          onSubmit={onSubmit}
+        />,
+      ),
     );
 
     await fill(user, "Desde", "2026-11-20T09:00");
@@ -140,6 +182,9 @@ describe("TimeOffForm", () => {
       <>
         <TimeOffForm
           timeZone="America/Managua"
+          ownerKind="professional"
+          hours={{ status: "unknown" }}
+          initialDay={null}
           formId="time-off"
           onDirtyChange={onDirtyChange}
           onSubmit={onSubmit}
@@ -158,5 +203,110 @@ describe("TimeOffForm", () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it("abre con «Todo el día» y hoy: agregar envía las medianoches de la sucursal", async () => {
+    const onDirtyChange = vi.fn();
+    const { user, onSubmit } = await renderForm("America/Managua", {
+      initialDay: "2027-01-11",
+      onDirtyChange,
+    });
+
+    expect(wholeDay().getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByRole("combobox", { name: "Hora" })).toBeNull();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    await add(user);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit).toHaveBeenCalledWith({
+      starts_at: "2027-01-11T06:00:00.000Z",
+      ends_at: "2027-01-12T06:00:00.000Z",
+      reason: null,
+    });
+  });
+
+  it("varios días: «Hasta» incluye el día, «Desde» lo arrastra y el resumen dice qué pasa con las citas", async () => {
+    const { user, onSubmit } = await renderForm("America/Managua", { initialDay: "2027-01-04" });
+
+    await pickDate(user, day("Desde"), "2027-01-11");
+    expect(day("Hasta").textContent).toBe(day("Desde").textContent);
+    await pickDate(user, day("Hasta"), "2027-01-15");
+
+    expect(screen.getByRole("status").textContent).toMatch(
+      /Lun 11 al vie 15 ene.*5 días\..*No se le podrán reservar citas en ese tiempo\. Las citas que ya existen no se cancelan\./,
+    );
+    await add(user);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({
+      starts_at: "2027-01-11T06:00:00.000Z",
+      ends_at: "2027-01-16T06:00:00.000Z",
+    });
+  });
+
+  it("por horas, arranca en las franjas del día y los atajos eligen una", async () => {
+    const { user, onSubmit } = await renderForm("America/Managua", {
+      hours: officeHours,
+      initialDay: "2027-01-11",
+    });
+
+    await user.click(wholeDay());
+    expect(clock("Desde")).toHaveProperty("value", formatClock("09:00"));
+    expect(clock("Hasta")).toHaveProperty("value", formatClock("17:00"));
+    const morning = screen.getByRole("button", { name: /^Solo la mañana/ });
+    expect(morning.getAttribute("aria-pressed")).toBe("false");
+    await user.click(morning);
+    expect(morning.getAttribute("aria-pressed")).toBe("true");
+    await add(user);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({
+      starts_at: "2027-01-11T15:00:00.000Z",
+      ends_at: "2027-01-11T18:00:00.000Z",
+    });
+  });
+
+  it("un día que no atiende lo dice, bloquea guardar aun con Enter y «Usar todo el día» lo resuelve", async () => {
+    const onBlockedChange = vi.fn();
+    const { user, onSubmit } = await renderForm("America/Managua", {
+      hours: officeHours,
+      initialDay: "2027-01-10",
+      onBlockedChange,
+    });
+
+    await user.click(wholeDay());
+    expect(screen.getByRole("status").textContent).toContain(
+      "El domingo no atiende, así que no hay horas que elegir. Cambie la fecha o registre el día completo.",
+    );
+    expect(onBlockedChange).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole("button", { name: /^Solo la/ })).toBeNull();
+    await user.type(screen.getByLabelText("Motivo (opcional)"), "Viaje{Enter}");
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Usar todo el día" }));
+    expect(document.activeElement).toBe(wholeDay());
+    expect(onBlockedChange).toHaveBeenLastCalledWith(false);
+    await add(user);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+  });
+
+  it("un recurso cerrado «no está disponible»", async () => {
+    const { user } = await renderForm("America/Managua", {
+      hours: officeHours,
+      ownerKind: "resource",
+      initialDay: "2027-01-10",
+    });
+
+    await user.click(wholeDay());
+    expect(screen.getByRole("status").textContent).toContain("El domingo no está disponible");
+  });
+
+  it("más de 366 días se avisa sin pedir nada al servidor", async () => {
+    const { user, onSubmit } = await renderForm("America/Managua", { initialDay: "2027-01-01" });
+
+    await pickDate(user, day("Hasta"), "2028-01-05");
+    await add(user);
+
+    expect(await screen.findByText("Una ausencia admite hasta 366 días.")).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

@@ -57,6 +57,9 @@ export async function fillWallClock(
   legend: string,
   value: string,
 ) {
+  // Absences start as whole days: hours only show once that is switched off.
+  const wholeDay = within(scope).queryByRole("switch", { name: "Todo el día" });
+  if (wholeDay?.getAttribute("aria-checked") === "true") await user.click(wholeDay);
   const group = within(scope).getByRole("group", { name: legend });
   const [day = "", clock = ""] = value.split("T");
   await pickDate(user, within(group).getByRole("button", { name: "Fecha" }), day);
