@@ -123,7 +123,7 @@ export function CustomerHistory({
         {title}
         <TabsList
           aria-label={t("profile.history.tabsLabel")}
-          className="h-8 w-max gap-0 rounded-[10px] border-0 bg-sidebar p-[3px]"
+          className="h-8 w-max gap-0 rounded-[10px] border-0 bg-sidebar p-[3px] shadow-none"
         >
           {TABS.map((key) => (
             <TabsTrigger

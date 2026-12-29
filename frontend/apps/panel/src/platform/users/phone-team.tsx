@@ -49,7 +49,7 @@ export function PhoneTeam({ team, onAction }: { team: Team; onAction(open: Open)
       <Tabs defaultValue="members">
         <TabsList
           aria-label={t("tabs.label")}
-          className="grid grid-cols-2 gap-1 rounded-xl border-0 bg-muted p-1"
+          className="grid grid-cols-2 gap-1 rounded-xl border-0 bg-muted p-1 shadow-none"
         >
           <TabsTrigger value="members" className={SEGMENT}>
             {t("tabs.members", { total: team.members.length })}

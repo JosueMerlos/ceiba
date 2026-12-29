@@ -370,15 +370,16 @@ test("un día completo deja al profesional sin huecos ese día", async ({ page }
   const problems = watch(page);
   const session = await signInAs(page, MANAGER);
   const day = ahead(3);
-  const slots = async () =>
+  const nextDay = new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10);
+  const slots = async (on: string) =>
     (
       await json<{ data: unknown[] }>(
         await page.request.get(
-          `${api(session)}/appointments/branches/${branchId}/availability?service_ids=${created.service}&professional_id=${created.professional}&from=${day}&to=${day}`,
+          `${api(session)}/appointments/branches/${branchId}/availability?service_ids=${created.service}&professional_id=${created.professional}&from=${on}&to=${on}`,
         ),
       )
     ).data.length;
-  expect(await slots()).toBeGreaterThan(0);
+  expect(await slots(day)).toBeGreaterThan(0);
 
   const dialog = await openAbsences(page);
   await pickDay(page, dialog, "Desde", day);
@@ -389,7 +390,9 @@ test("un día completo deja al profesional sin huecos ese día", async ({ page }
   await expect(dialog.getByRole("list", { name: "Ausencias registradas" })).toContainText(
     "todo el día",
   );
-  expect(await slots()).toBe(0);
+  expect(await slots(day)).toBe(0);
+  // The absence ends with its own day: the next one, which she works, is still offered.
+  expect(await slots(nextDay)).toBeGreaterThan(0);
   await shot(page, testInfo, "ausencia-registrada-1440");
 
   await dialog.getByRole("button", { name: "Cerrar" }).click();
