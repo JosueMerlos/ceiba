@@ -31,7 +31,8 @@ async function json<T>(response: APIResponse): Promise<T> {
   expect(response.ok(), `${response.url()} answered ${response.status()}`).toBe(true);
   return (await response.json()) as T;
 }
-const idOf = async (response: APIResponse) => (await json<{ data: { id: string } }>(response)).data.id;
+const idOf = async (response: APIResponse) =>
+  (await json<{ data: { id: string } }>(response)).data.id;
 
 async function signInAs(page: Page, email: string) {
   await signIn(page, email);
@@ -43,6 +44,10 @@ async function signInAs(page: Page, email: string) {
 /** The element is whole inside both its container and the window. */
 async function expectWhole(page: Page, inner: Locator, outer: Locator) {
   await expect(inner).toBeVisible();
+  // A box measured while the dialog is still zooming in is not the one the person gets.
+  await outer.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
   const [box, frame] = [(await inner.boundingBox())!, (await outer.boundingBox())!];
   const viewport = page.viewportSize()!;
   expect(box.x).toBeGreaterThanOrEqual(Math.max(frame.x, 0));
@@ -208,9 +213,7 @@ test("recepción: la ficha no ofrece acciones", async ({ page }) => {
     const dialog = page.getByRole("dialog", { name: record.name });
     await expect(dialog).toBeVisible();
     await expect(dialog.locator("[data-slot=catalog-record-footer]")).toHaveCount(0);
-    await expect(
-      dialog.getByRole("button", { name: /^(Editar|Archivar)/ }),
-    ).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: /^(Editar|Archivar)/ })).toHaveCount(0);
   }
 });
 
@@ -241,7 +244,9 @@ test("formulario de servicio: las dos columnas arrancan a la misma altura", asyn
     await top(form.getByRole("group", { name: "Tiempo libre después" })),
   );
   expect(
-    Math.abs((await middle(form.getByLabel("Precio (C$)"))) - (await middle(form.getByRole("switch")))),
+    Math.abs(
+      (await middle(form.getByLabel("Precio (C$)"))) - (await middle(form.getByRole("switch"))),
+    ),
   ).toBeLessThanOrEqual(2);
   expect(Math.round((await form.boundingBox())!.width)).toBe(860);
   await expectWhole(page, form.getByRole("button", { name: "Guardar cambios" }), form);
