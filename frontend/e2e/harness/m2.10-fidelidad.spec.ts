@@ -543,16 +543,17 @@ test("AC16/AC12/AC13/AC1: crea el profesional, usa el horario de la sucursal y s
   try {
     await switchBranch(page, BRANCH);
     await page.getByRole("button", { name: `Ver ${professionalName}` }).click();
-    const card = page.getByRole("complementary", { name: professionalName });
+    const card = page.getByRole("dialog", { name: professionalName });
     const week = card.getByRole("region", { name: "Horario semanal" });
-    await expect(week.getByRole("term")).toHaveText(["Lun–Vie:", "Sáb:", "Dom:"]);
+    await expect(week.getByRole("term")).toHaveText(["Lun a vie", "Sáb", "Dom"]);
     await expect(week.getByRole("definition")).toHaveText([
-      /^8:00\sa\.\sm\.\s–\s12:00\sp\.\sm\.,\s1:00\sp\.\sm\.\s–\s6:00\sp\.\sm\.$/,
-      /^8:00\sa\.\sm\.\s–\s1:00\sp\.\sm\.$/,
-      "Cerrado",
+      // One line per range.
+      /^8:00\sa\.\sm\.\sa\s12:00\sp\.\sm\.\s*1:00\sp\.\sm\.\sa\s6:00\sp\.\sm\.$/,
+      /^8:00\sa\.\sm\.\sa\s1:00\sp\.\sm\.$/,
+      "No atiende",
     ]);
     await expect(card.locator('[data-slot="schedule-timeline"]')).toHaveCount(0);
-    await expect(card.getByText("Activo", { exact: true })).toBeVisible();
+    await expect(card.getByText(/^Activo · /)).toBeVisible();
     await expect(card.getByRole("button", { name: "Editar profesional" })).toBeVisible();
     const row = page
       .getByRole("row")
@@ -563,7 +564,7 @@ test("AC16/AC12/AC13/AC1: crea el profesional, usa el horario de la sucursal y s
     const box = (await card.boundingBox())!;
     expect(box.height, "compact: as tall as its content").toBeLessThan(600);
     await settledShot(page, testInfo, "m2.10-01-catalogo-profesional-detalle");
-    await card.getByRole("button", { name: "Cerrar el panel" }).click();
+    await card.getByRole("button", { name: "Cerrar", exact: true }).click();
     await expect(row).not.toHaveAttribute("aria-current", "true");
   } finally {
     await switchBranch(page, ALL_BRANCHES);
@@ -571,7 +572,7 @@ test("AC16/AC12/AC13/AC1: crea el profesional, usa el horario de la sucursal y s
   expect(problems).toEqual([]);
 });
 
-test("AC3 y regresión: el detalle del servicio resalta su fila; el modal de servicio no lleva avatar", async ({
+test("AC3 y regresión: el detalle del servicio resalta su fila; el modal de servicio lleva su avatar", async ({
   page,
 }, testInfo) => {
   const problems = watch(page);
@@ -585,22 +586,22 @@ test("AC3 y regresión: el detalle del servicio resalta su fila; el modal de ser
     .filter({ has: page.getByRole("button", { name: "Ver Limpieza dental" }) });
   await expect(row).not.toHaveAttribute("aria-current", "true");
   await page.getByRole("button", { name: "Ver Limpieza dental" }).click();
-  const card = page.getByRole("complementary", { name: "Limpieza dental" });
+  const card = page.getByRole("dialog", { name: "Limpieza dental" });
   await expect(card).toBeVisible();
   await expect(row).toHaveAttribute("aria-current", "true");
   await expect(card.getByRole("term")).toContainText(["Duración", "Precio"]);
-  await expect(card.getByText(/^Lo prestan: /)).toBeVisible();
+  await expect(card.getByRole("term").filter({ hasText: "Lo prestan" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Editar servicio" })).toBeVisible();
   await settledShot(page, testInfo, "m2.10-03-catalogo-servicio-detalle");
-  await card.getByRole("button", { name: "Cerrar el panel" }).click();
+  await card.getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(card).toHaveCount(0);
   await expect(row).not.toHaveAttribute("aria-current", "true");
 
-  // FormDialog without `leading`: the service modal keeps its plain header.
+  // A new service has no initials yet: its avatar holds the "add" icon.
   await page.getByRole("button", { name: "Nuevo servicio" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo servicio" });
   await expect(dialog.getByLabel("Nombre")).toBeVisible();
-  await expect(dialog.locator('[data-slot="form-dialog-avatar"]')).toHaveCount(0);
+  await expect(dialog.locator('[data-slot="form-dialog-avatar"]')).toHaveCount(1);
   await expect(dialog.getByRole("button", { name: "Crear servicio" })).toBeVisible();
   await settledShot(page, testInfo, "m2.10-90-regresion-modal-servicio");
   await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
@@ -619,7 +620,7 @@ test("AC2/AC15: un recurso sin franjas sigue el horario de la sucursal y su moda
     await nav(page).getByRole("link", { name: "Recursos" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Recursos" })).toBeVisible();
     await page.getByRole("button", { name: "Ver Sillón 1" }).click();
-    const card = page.getByRole("complementary", { name: "Sillón 1" });
+    const card = page.getByRole("dialog", { name: "Sillón 1" });
     const week = card.getByRole("region", { name: "Horario semanal" });
     // Without slots of its own a resource follows the branch's week, which the card shows.
     await expect(card.getByText("Sigue el horario de la sucursal")).toBeVisible();
@@ -666,7 +667,7 @@ test("AC18/AC17: la ficha del cliente nuevo y, con citas, la ficha completa", as
   await page.getByRole("button", { name: "Nuevo cliente" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo cliente" });
   await expect(dialog.getByLabel("Nombre completo")).toBeVisible();
-  await expect(dialog.locator('[data-slot="form-dialog-avatar"]')).toHaveCount(0);
+  await expect(dialog.locator('[data-slot="form-dialog-avatar"]')).toHaveCount(1);
   await settledShot(page, testInfo, "m2.10-91-regresion-modal-cliente");
 
   await dialog.getByLabel("Nombre completo").fill(customerName);

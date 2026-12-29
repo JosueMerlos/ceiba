@@ -242,8 +242,8 @@ export async function createBranchWithoutHours(page: Page, name: string) {
   await expect(dialog).toHaveCount(0);
   // The new branch's detail opens over the table: closed, the row's schedule link is reachable.
   await page
-    .getByRole("complementary", { name })
-    .getByRole("button", { name: "Cerrar el panel" })
+    .getByRole("dialog", { name })
+    .getByRole("button", { name: "Cerrar", exact: true })
     .click();
   await page.getByRole("link", { name: `Horario de ${name}`, exact: true }).click();
   await expect(page).toHaveURL(/\/branches\/[^/]+\/schedule$/);

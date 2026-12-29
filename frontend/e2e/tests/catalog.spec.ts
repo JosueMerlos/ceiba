@@ -27,7 +27,7 @@ test.describe("catálogo: alta de servicio, profesional y sucursal (AC1, AC6)", 
       .getByRole("group", { name: "Duraciones frecuentes" })
       .getByRole("button", { name: "45 min", exact: true })
       .click();
-    await serviceDialog.getByLabel("Precio (USD)").fill("150");
+    await serviceDialog.getByLabel("Precio (US$)").fill("150");
     await serviceDialog.getByRole("button", { name: "Crear servicio" }).click();
     await expect(serviceDialog).toHaveCount(0);
     await expect(page.getByRole("button", { name: `Ver ${serviceName}` })).toBeVisible();
@@ -125,9 +125,9 @@ test.describe("catálogo: gerente de sucursal (AC2)", () => {
     await nav(page).getByRole("link", { name: "Servicios" }).click();
 
     await page.getByRole("button", { name: "Ver Corte clásico" }).click();
-    const detail = page.getByRole("complementary", { name: "Corte clásico" });
+    const detail = page.getByRole("dialog", { name: "Corte clásico" });
     const override = detail.getByRole("region", { name: "En Sucursal Centro" });
-    await expect(override.getByLabel("Duración en esta sucursal (minutos)")).toBeEditable();
+    await expect(override.getByLabel("Duración (min)")).toBeEditable();
     await expect(override.getByText("Precio en esta sucursal")).toBeVisible();
     await expect(override.getByRole("textbox", { name: /Precio/ })).toHaveCount(0);
     // The service itself stays read-only for this role: no edit button and no "Nuevo servicio".

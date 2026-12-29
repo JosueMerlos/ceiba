@@ -342,7 +342,7 @@ test("AC2-AC9: el editor limita las horas a la sucursal, avisa, ajusta y deshace
   await nav(page).getByRole("link", { name: "Profesionales" }).click();
   await page.getByRole("button", { name: `Ver ${DON_EFRAIN}` }).click();
   await page
-    .getByRole("complementary", { name: DON_EFRAIN })
+    .getByRole("dialog", { name: DON_EFRAIN })
     .getByRole("button", { name: "Editar profesional" })
     .click();
   const dialog = page.getByRole("dialog", { name: DON_EFRAIN });
@@ -424,28 +424,29 @@ test("AC13/AC14: el detalle muestra el horario efectivo, el declarado y el recur
   await nav(page).getByRole("link", { name: "Profesionales" }).click();
   await page.getByRole("button", { name: `Ver ${DON_EFRAIN}` }).click();
 
-  const card = page.getByRole("complementary", { name: DON_EFRAIN });
+  const card = page.getByRole("dialog", { name: DON_EFRAIN });
   const week = card.getByRole("region", { name: "Horario semanal" });
-  await expect(week.getByRole("term")).toHaveText(["Lun–Vie:", "Sáb–Dom:"]);
+  await expect(week.getByRole("term")).toHaveText(["Lun a vie", "Sáb y dom"]);
   await expect(week.getByRole("definition")).toHaveText([
-    /^9:00\sa\.\sm\.\s–\s12:00\sp\.\sm\.,\s2:00\sp\.\sm\.\s–\s5:00\sp\.\sm\.$/,
-    "Cerrado",
+    /^9:00\sa\.\sm\.\sa\s12:00\sp\.\sm\.\s*2:00\sp\.\sm\.\sa\s5:00\sp\.\sm\.$/,
+    "No atiende",
   ]);
   await expect(
     week.getByText(
-      /^Declarado: Lun–Vie: 8:00\sa\.\sm\. – 12:00\sp\.\sm\., 1:00\sp\.\sm\. – 5:00\sp\.\sm\. · Sáb: 8:00\sa\.\sm\. – 12:00\sp\.\sm\. · Dom: Cerrado$/,
+      /^Declarado: Lun a vie: 8:00\sa\.\sm\. – 12:00\sp\.\sm\., 1:00\sp\.\sm\. – 5:00\sp\.\sm\. · Sáb: 8:00\sa\.\sm\. – 12:00\sp\.\sm\. · Dom: No atiende$/,
     ),
   ).toBeVisible();
   await expect(card.getByText("Horas fuera de la sucursal")).toBeVisible();
   await shot(page, testInfo, "m2.12-04-detalle-profesional");
 
+  await card.getByRole("button", { name: "Cerrar", exact: true }).click();
   await nav(page).getByRole("link", { name: "Recursos" }).click();
   await page.getByRole("button", { name: "Ver Silla 1" }).click();
-  const resource = page.getByRole("complementary", { name: "Silla 1" });
+  const resource = page.getByRole("dialog", { name: "Silla 1" });
   const resourceWeek = resource.getByRole("region", { name: "Horario semanal" });
-  await expect(resourceWeek.getByRole("term")).toHaveText(["Lun–Vie:", "Sáb–Dom:"]);
+  await expect(resourceWeek.getByRole("term")).toHaveText(["Lun a vie", "Sáb y dom"]);
   await expect(resourceWeek.getByRole("definition")).toHaveText([
-    /^9:00\sa\.\sm\.\s–\s1:00\sp\.\sm\.,\s2:00\sp\.\sm\.\s–\s6:00\sp\.\sm\.$/,
+    /^9:00\sa\.\sm\.\sa\s1:00\sp\.\sm\.\s*2:00\sp\.\sm\.\sa\s6:00\sp\.\sm\.$/,
     "Cerrado",
   ]);
   await expect(resource.getByText("Sigue el horario de la sucursal")).toBeVisible();

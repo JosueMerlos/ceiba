@@ -47,7 +47,7 @@ test.afterAll(async ({ browser }) => {
 test.describe("360 px", () => {
   test.use({ viewport: PHONE });
 
-  test("P3-Catalogo-Movil y P3-Servicio-*: filas, detalle, edición con «Sin guardar» y «Atrás»", async ({
+  test("P3-Catalogo-Movil y P3-Servicio-*: filas, detalle, edición que avisa antes de salir y «Atrás»", async ({
     page,
   }, testInfo) => {
     const problems = watch(page);
@@ -74,7 +74,7 @@ test.describe("360 px", () => {
     const form = page.getByRole("dialog", { name: "Editar servicio" });
     await expect(form).toHaveAttribute("data-slot", "form-screen");
     await form.getByLabel("Nombre").fill("Corte clásico (prueba)");
-    await expect(form.getByText("Sin guardar")).toBeVisible();
+    await expect(form.getByText("Sin guardar")).toHaveCount(0);
     await shot(page, testInfo, "03-360-servicio-editar-sin-guardar");
 
     await form.getByRole("button", { name: "Cerrar" }).first().click();
@@ -279,7 +279,7 @@ test.describe("1280 px", () => {
     await nav(page).getByRole("link", { name: "Profesionales" }).click();
     await page.getByRole("button", { name: "Ver Don Efraín Blandón" }).click();
     await page
-      .getByRole("complementary", { name: "Don Efraín Blandón" })
+      .getByRole("dialog", { name: "Don Efraín Blandón" })
       .getByRole("button", { name: "Editar profesional" })
       .click();
     const modal = page.getByRole("dialog", { name: "Don Efraín Blandón" });
@@ -289,7 +289,7 @@ test.describe("1280 px", () => {
     expect(problems).toEqual([]);
   });
 
-  test("Sucursales: la tabla no cambia; tarjeta flotante y modal «Datos de la sucursal» (interfaz nueva)", async ({
+  test("Sucursales: la tabla no cambia; ficha en modal y modal «Datos de la sucursal» (interfaz nueva)", async ({
     page,
   }, testInfo) => {
     const problems = watch(page);
@@ -299,7 +299,7 @@ test.describe("1280 px", () => {
     await shot(page, testInfo, "22-1280-sucursales-tabla");
 
     await page.getByRole("button", { name: "Ver Sucursal Centro" }).click();
-    const card = page.getByRole("complementary", { name: "Sucursal Centro" });
+    const card = page.getByRole("dialog", { name: "Sucursal Centro" });
     await expect(card.getByRole("region", { name: "Contacto" })).toBeVisible();
     await shot(page, testInfo, "23-1280-sucursal-tarjeta");
 
@@ -308,8 +308,8 @@ test.describe("1280 px", () => {
     await expect(modal).not.toHaveAttribute("data-slot", "form-screen");
     await shot(page, testInfo, "24-1280-sucursal-datos-modal");
     await modal.getByRole("button", { name: "Cerrar" }).first().click();
-    // The floating card sits over the row's right side, as every catalog card does: close it to reach "Horario".
-    await card.getByRole("button", { name: "Cerrar el panel" }).click();
+    // Closing the form returns to the record, which covers the table.
+    await card.getByRole("button", { name: "Cerrar", exact: true }).click();
     await expect(page).toHaveURL(/\/branches$/);
 
     await page.getByRole("link", { name: "Horario de Sucursal Centro" }).click();

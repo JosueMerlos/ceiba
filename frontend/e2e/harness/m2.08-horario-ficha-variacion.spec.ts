@@ -234,13 +234,16 @@ test("AC8: «Todas las sucursales» marca «varía en 1 sucursal» y el modal mu
   await expect(page.getByRole("heading", { level: 1, name: "Servicios" })).toBeVisible();
   await page.getByRole("button", { name: "Ver Limpieza dental" }).click();
   const own = page.getByRole("region", { name: `En ${overrideBranch}` });
-  await own.getByLabel(/Precio en esta sucursal/).fill("55");
+  await own.getByLabel(/^Precio \(/).fill("55");
   const put = page.waitForResponse(
     (response) => response.request().method() === "PUT" && response.url().includes("/override"),
   );
   await own.getByRole("button", { name: "Guardar para esta sucursal" }).click();
   expect((await put).status()).toBe(200);
-  await page.getByRole("button", { name: "Cerrar el panel" }).click();
+  await page
+    .getByRole("dialog", { name: "Limpieza dental" })
+    .getByRole("button", { name: "Cerrar", exact: true })
+    .click();
 
   try {
     // Under "All branches" the table keeps the company's price and says where it changes.
