@@ -213,3 +213,53 @@ test("recepción: la ficha no ofrece acciones", async ({ page }) => {
     ).toHaveCount(0);
   }
 });
+
+test("formulario de servicio: las dos columnas arrancan a la misma altura", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize(COMPUTER);
+  const problems = watch(page);
+  await signInAs(page, MANAGER);
+  await page.goto(`/services/${created.service}?form=edit`);
+  const form = page.getByRole("dialog", { name: "Editar servicio" });
+  await expect(form.getByLabel("Nombre")).toBeVisible();
+
+  const top = async (locator: Locator) => Math.round((await locator.boundingBox())!.y);
+  const middle = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    return Math.round(box.y + box.height / 2);
+  };
+  expect(await top(form.getByLabel("Nombre"))).toBe(
+    await top(form.getByRole("combobox", { name: "Categoría (opcional)" })),
+  );
+  const duration = form.getByRole("group", { name: "Duración", exact: true });
+  // The stepper and its shortcuts share one row.
+  expect(await middle(duration.getByRole("status"))).toBe(
+    await middle(duration.getByRole("button", { name: "45 min" })),
+  );
+  expect(await top(form.getByRole("group", { name: "Preparación antes" }))).toBe(
+    await top(form.getByRole("group", { name: "Tiempo libre después" })),
+  );
+  expect(
+    Math.abs((await middle(form.getByLabel("Precio (C$)"))) - (await middle(form.getByRole("switch")))),
+  ).toBeLessThanOrEqual(2);
+  expect(Math.round((await form.boundingBox())!.width)).toBe(860);
+  await expectWhole(page, form.getByRole("button", { name: "Guardar cambios" }), form);
+  await shot(page, testInfo, "servicio-editar-1440");
+
+  // Narrowing the window keeps the open form as it is, footer included.
+  await page.setViewportSize(PHONE);
+  await expect(form.getByRole("button", { name: "Cancelar" })).toBeVisible();
+
+  await page.reload();
+  const screen = page.locator("[data-slot=form-screen]");
+  await expect(screen.getByLabel("Nombre")).toBeVisible();
+  await expect(screen.getByRole("button", { name: "Cancelar" })).toHaveCount(0);
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ ...PHONE, width });
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize(PHONE);
+  await shot(page, testInfo, "servicio-editar-390");
+  expect(problems).toEqual([]);
+});

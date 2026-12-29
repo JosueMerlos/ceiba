@@ -3,7 +3,7 @@ import { Button, initials, toast } from "@ceiba/ui";
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { ResponsiveFormDialog } from "../../../platform/ui/responsive-form-dialog";
-import { useCompactScreen } from "../../../platform/ui/use-compact-screen";
+import { useCompactScreenWhileOpen } from "../../../platform/ui/use-compact-screen";
 import { useFormDialogLabels } from "../../../platform/ui/use-form-dialog-labels";
 import { useCreateService, useUpdateService, type Service } from "../api/catalog";
 import { ServiceForm, type ServiceFormValues } from "./service-form";
@@ -29,7 +29,7 @@ export function ServiceDialog({
   onDirtyChange,
 }: ServiceDialogProps) {
   const { t } = useTranslation(["appointments", "common"]);
-  const compact = useCompactScreen();
+  const compact = useCompactScreenWhileOpen(open);
   const labels = useFormDialogLabels();
   const formId = useId();
   const create = useCreateService();
