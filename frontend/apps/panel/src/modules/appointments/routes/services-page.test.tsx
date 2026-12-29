@@ -281,7 +281,7 @@ describe("Servicios", () => {
     await user.click(within(panel).getByRole("button", { name: "Editar servicio" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Editar servicio" });
-    expect(within(dialog).getByLabelText("Precio (NIO)")).toHaveProperty("value", "200.00");
+    expect(within(dialog).getByLabelText("Precio (C$)")).toHaveProperty("value", "200.00");
     const name = within(dialog).getByLabelText("Nombre");
     await user.clear(name);
     await user.type(name, "Corte premium");
@@ -322,7 +322,7 @@ describe("Servicios", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "Restar 5 minutos a la duración" }),
     );
-    await user.type(within(dialog).getByLabelText("Precio (NIO)"), "120.5");
+    await user.type(within(dialog).getByLabelText("Precio (C$)"), "120.5");
     await user.click(within(dialog).getByRole("button", { name: "Crear servicio" }));
 
     await waitFor(() => expect(backend.created).toHaveLength(1));
@@ -851,6 +851,26 @@ describe("Servicios: detalle compacto", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
+  it("al editar dice qué pasa con las sucursales y «Cancelar» vuelve a la ficha; al crear no hay esa nota", async () => {
+    asManager();
+    servicesBackend({ services: [corte] });
+    const { user } = await openServices();
+    const note = "Si una sucursal tiene su propia duración o precio, los conserva.";
+
+    await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
+    await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
+    const edit = await screen.findByRole("dialog", { name: "Editar servicio" });
+    expect(within(edit).getByText(note)).toBeTruthy();
+    await user.click(within(edit).getByRole("button", { name: "Cancelar" }));
+    const record = await screen.findByRole("dialog", { name: "Corte clásico" });
+    await user.click(within(record).getByRole("button", { name: "Cerrar" }));
+
+    await user.click(await screen.findByRole("button", { name: "Nuevo servicio" }));
+    const create = await screen.findByRole("dialog", { name: "Nuevo servicio" });
+    expect(within(create).queryByText(note)).toBeNull();
+    expect(within(create).getByRole("button", { name: "Cancelar" })).toBeTruthy();
+  });
+
   it("Escape cierra la ficha, vuelve a la lista y deja el foco en la fila, también después de editar", async () => {
     asManager();
     servicesBackend({ services: [corte] });
@@ -988,7 +1008,7 @@ describe("Servicios en el celular (360 px)", () => {
     expect(await screen.findByRole("list", { name: "Servicios" })).toBeTruthy();
   });
 
-  it("AC3: editar a pantalla completa marca «Sin guardar»; «Cerrar» pide confirmar y «Seguir editando» conserva el cambio", async () => {
+  it("AC3: editar a pantalla completa no lleva insignia ni «Cancelar»; «Cerrar» pide confirmar y «Seguir editando» conserva el cambio", async () => {
     phoneScreen();
     asManager();
     const backend = servicesBackend({ services: [corte] });
@@ -1001,10 +1021,11 @@ describe("Servicios en el celular (360 px)", () => {
     expect(app.router.state.location.search).toBe("?form=edit");
     expect(within(form).queryByText("Sin guardar")).toBeNull();
 
-    const price = within(form).getByLabelText("Precio (NIO)");
+    const price = within(form).getByLabelText("Precio (C$)");
     await user.clear(price);
     await user.type(price, "250");
-    expect(within(form).getByText("Sin guardar")).toBeTruthy();
+    expect(within(form).queryByText("Sin guardar")).toBeNull();
+    expect(within(form).queryByRole("button", { name: "Cancelar" })).toBeNull();
 
     await user.click(within(form).getByRole("button", { name: "Cerrar" }));
     const confirm = await screen.findByRole("alertdialog", { name: "¿Salir sin guardar?" });
@@ -1012,7 +1033,7 @@ describe("Servicios en el celular (360 px)", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(
       within(screen.getByRole("dialog", { name: "Editar servicio" })).getByLabelText(
-        "Precio (NIO)",
+        "Precio (C$)",
       ),
     ).toHaveProperty("value", "250");
 
@@ -1042,7 +1063,7 @@ describe("Servicios en el celular (360 px)", () => {
     await user.click(await screen.findByRole("button", { name: "Ver Corte clásico" }));
     await user.click(await screen.findByRole("button", { name: "Editar servicio" }));
     const form = await screen.findByRole("dialog", { name: "Editar servicio" });
-    const price = within(form).getByLabelText("Precio (NIO)");
+    const price = within(form).getByLabelText("Precio (C$)");
     await user.clear(price);
     await user.type(price, "250");
     await user.click(within(form).getByRole("button", { name: "Guardar cambios" }));
