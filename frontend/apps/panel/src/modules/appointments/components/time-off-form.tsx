@@ -10,7 +10,7 @@ import {
   Input,
 } from "@ceiba/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, type FormEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import type { TimeOffInput } from "../api/shared";
@@ -52,6 +52,15 @@ export interface TimeOffFormProps {
   /** Whether a closed day leaves nothing to add. */
   onBlockedChange?(blocked: boolean): void;
 }
+
+const emptyValues = (day: string | null): TimeOffValues => ({
+  allDay: true,
+  firstDay: day ?? "",
+  lastDay: day ?? "",
+  startClock: "",
+  endClock: "",
+  reason: "",
+});
 
 /** The first day of the range the owner does not work, when the absence is by hours. */
 function closedDayOf({ allDay, firstDay, lastDay }: TimeOffValues, hours: OwnerHours) {
@@ -118,14 +127,7 @@ export function TimeOffForm({
 
   const form = useForm<TimeOffValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      allDay: true,
-      firstDay: initialDay ?? "",
-      lastDay: initialDay ?? "",
-      startClock: "",
-      endClock: "",
-      reason: "",
-    },
+    defaultValues: emptyValues(initialDay),
   });
   const values = useWatch({ control: form.control }) as TimeOffValues;
   const { allDay, firstDay, lastDay, startClock, endClock } = values;
@@ -143,6 +145,9 @@ export function TimeOffForm({
   /** Keeps the times inside the hours of their own day. */
   function seatClocks(days: { firstDay: string; lastDay: string }) {
     if (hours.status !== "ready" || !days.firstDay || !days.lastDay) return;
+    // A closed day has no hours to move to: what was picked waits for an open one.
+    const closed = [days.firstDay, days.lastDay].some((day) => hours.rangesOn(day).length === 0);
+    if (closed) return;
     const { getValues } = form;
     const start = reseat(
       getValues("startClock"),
@@ -198,20 +203,26 @@ export function TimeOffForm({
     if (!allDay) seatClocks({ firstDay, lastDay: day });
   }
 
-  const submit = form.handleSubmit(async (submitted) => {
-    const range = rangeOf(submitted, timeZone);
-    if (!range || closedDayOf(submitted, hours) !== undefined) return;
-    try {
-      await onSubmit({ ...range, reason: submitted.reason.trim() || null });
-      form.reset();
-    } catch (error) {
-      reportSubmitError(error, form.setError, t, {
-        starts_at: "firstDay",
-        ends_at: "lastDay",
-        reason: "reason",
-      });
-    }
-  });
+  // Cleared once the submit is over, so the next absence starts untouched. The dates stay empty: a second press must
+  // not record today.
+  async function submit(event: FormEvent) {
+    let added = false;
+    await form.handleSubmit(async (submitted) => {
+      const range = rangeOf(submitted, timeZone);
+      if (!range || closedDayOf(submitted, hours) !== undefined) return;
+      try {
+        await onSubmit({ ...range, reason: submitted.reason.trim() || null });
+        added = true;
+      } catch (error) {
+        reportSubmitError(error, form.setError, t, {
+          starts_at: "firstDay",
+          ends_at: "lastDay",
+          reason: "reason",
+        });
+      }
+    })(event);
+    if (added) form.reset(emptyValues(null));
+  }
 
   const range = rangeOf(values, timeZone);
   const summary =

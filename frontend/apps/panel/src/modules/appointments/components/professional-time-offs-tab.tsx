@@ -63,7 +63,6 @@ export function ProfessionalTimeOffsTab({
       {active ? (
         <div className="grid gap-4">
           <OwnerTimeOffsTab
-            key={active.id}
             switcher={
               <BranchSwitcher
                 label={t("catalog.timeOffs.title")}

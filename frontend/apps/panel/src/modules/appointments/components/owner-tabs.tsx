@@ -128,6 +128,7 @@ export function OwnerTimeOffsTab({
   return (
     <TimeOffsSection
       timeOffs={timeOffs}
+      branchId={branch.id}
       timeZone={branch.time_zone}
       formId={formId}
       ownerKind={ownerKind}

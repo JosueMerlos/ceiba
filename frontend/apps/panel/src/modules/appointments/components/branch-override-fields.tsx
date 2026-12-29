@@ -75,12 +75,14 @@ export function BranchOverrideFields({
 
   const submit = form.handleSubmit(async (values) => {
     // Only what was typed is sent: an inherited value must not become the branch's own by saving the other one.
+    // Against what the fields opened with: a refetch may have changed the service's own values since.
+    const opened = form.formState.defaultValues;
     const change: ServiceOverrideInput = {};
-    if (canEditDuration && values.duration !== loaded.duration) {
+    if (canEditDuration && values.duration !== opened?.duration) {
       const next = values.duration.trim() === "" ? null : Number(values.duration);
       if (next !== null || initialDuration !== null) change.duration_minutes = next;
     }
-    if (canEditPrice && values.price !== loaded.price) {
+    if (canEditPrice && values.price !== opened?.price) {
       const next = values.price.trim() === "" ? null : parsePriceToMinor(values.price);
       if (next !== null || initialPrice !== null) change.price_minor = next;
     }

@@ -93,6 +93,8 @@ interface TimeOffsSectionProps {
   initialDay: string | null;
   /** Which branch's absences these are, next to the zone they are kept in. */
   switcher: ReactNode;
+  /** The branch the list and the form are of: another one starts them over, the switcher stays. */
+  branchId: string;
   onBlockedChange?(blocked: boolean): void;
   onDirtyChange?(dirty: boolean): void;
 }
@@ -104,40 +106,44 @@ export function TimeOffsSection({
   onCreate,
   onDelete,
   switcher,
+  branchId,
   ...form
 }: TimeOffsSectionProps) {
   const { t } = useTranslation("appointments");
 
   return (
-    <QueryBoundary query={timeOffs}>
-      {({ data: list }) => (
-        <div className="grid gap-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {switcher}
-            <p className="text-[0.8125rem] text-muted-foreground">
-              {t("catalog.timeOffs.branchHint", { city: formatZoneName(timeZone) })}
-            </p>
+    <div className="grid gap-4">
+      {/* Outside the query: with a branch still loading or failing, the others stay one press away. */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        {switcher}
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {t("catalog.timeOffs.branchHint", { city: formatZoneName(timeZone) })}
+        </p>
+      </div>
+      <QueryBoundary key={branchId} query={timeOffs}>
+        {({ data: list }) => (
+          <div className="grid gap-4">
+            <TimeOffsList
+              timeOffs={list}
+              timeZone={timeZone}
+              onDelete={(timeOff) =>
+                onDelete(timeOff, {
+                  onSuccess: () => toast.success(t("catalog.timeOffs.removed")),
+                })
+              }
+            />
+            <TimeOffForm
+              {...form}
+              timeZone={timeZone}
+              onSubmit={async (values) => {
+                await onCreate(values);
+                toast.success(t("catalog.timeOffs.added"));
+              }}
+            />
           </div>
-          <TimeOffsList
-            timeOffs={list}
-            timeZone={timeZone}
-            onDelete={(timeOff) =>
-              onDelete(timeOff, {
-                onSuccess: () => toast.success(t("catalog.timeOffs.removed")),
-              })
-            }
-          />
-          <TimeOffForm
-            {...form}
-            timeZone={timeZone}
-            onSubmit={async (values) => {
-              await onCreate(values);
-              toast.success(t("catalog.timeOffs.added"));
-            }}
-          />
-        </div>
-      )}
-    </QueryBoundary>
+        )}
+      </QueryBoundary>
+    </div>
   );
 }
 
