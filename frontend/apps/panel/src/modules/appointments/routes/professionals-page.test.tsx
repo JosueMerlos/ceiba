@@ -1064,10 +1064,10 @@ describe("Profesionales: detalle compacto", () => {
     const terms = await within(schedule).findAllByRole("term");
     expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
       [
-        "Lun–Vie:",
-        `${formatClock("09:00")} – ${formatClock("12:00")}, ${formatClock("14:00")} – ${formatClock("18:00")}`,
+        "Lun a vie",
+        `${formatClock("09:00")} a ${formatClock("12:00")}${formatClock("14:00")} a ${formatClock("18:00")}`,
       ],
-      ["Sáb–Dom:", "Cerrado"],
+      ["Sáb y dom", "No atiende"],
     ]);
     expect(screen.getByText(/^Declarado:/).textContent).toContain(
       `${formatClock("08:00")} – ${formatClock("12:00")}`,
@@ -1101,11 +1101,11 @@ describe("Profesionales: detalle compacto", () => {
     const terms = await within(schedule).findAllByRole("term");
     expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
       [
-        "Lun–Vie:",
-        `${formatClock("08:00")} – ${formatClock("12:00")}, ${formatClock("13:00")} – ${formatClock("18:00")}`,
+        "Lun a vie",
+        `${formatClock("08:00")} a ${formatClock("12:00")}${formatClock("13:00")} a ${formatClock("18:00")}`,
       ],
-      ["Sáb:", `${formatClock("08:00")} – ${formatClock("13:00")}`],
-      ["Dom:", "Cerrado"],
+      ["Sáb", `${formatClock("08:00")} a ${formatClock("13:00")}`],
+      ["Dom", "No atiende"],
     ]);
     expect(panel.querySelector(".ec")).toBeNull();
     expect(panel.querySelector("[data-slot=schedule-timeline]")).toBeNull();
@@ -1784,6 +1784,6 @@ describe("Profesionales: el detalle sigue al registro entre filtros", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(await screen.findByRole("heading", { level: 1, name: "Don Efraín" })).toBeTruthy();
     expect(app.router.state.location.pathname).toBe("/professionals/p1");
-    await waitFor(() => expect(screen.getByText("Pausado")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^Pausado/)).toBeTruthy());
   });
 });

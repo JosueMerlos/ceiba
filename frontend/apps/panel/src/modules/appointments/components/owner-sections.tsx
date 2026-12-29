@@ -161,22 +161,52 @@ export function OwnerBranchReadSections({
   const branchWeek = useBranchWeek(branch.id, { enabled: scheduleRead });
   const timeOffs = api.useTimeOffs(branch.id, ownerId, { enabled: timeOffRead });
   return (
-    <>
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] items-start gap-x-6 gap-y-4">
       {scheduleRead ? (
-        <PanelSection title={t("catalog.schedule.title")}>
-          {/* The card is too narrow for the hour grid: the week reads as a summary by day. */}
+        <RecordSection title={t("catalog.schedule.title")}>
+          {/* The record is too narrow for the hour grid: the week reads as a summary by day. */}
           <QueryBoundary query={schedule}>
             {({ data: slots }) => (
               <ScheduleSummary slots={slots} branchWeek={branchWeek} ownerKind={ownerKind} />
             )}
           </QueryBoundary>
-        </PanelSection>
+        </RecordSection>
       ) : null}
       {timeOffRead ? (
-        <PanelSection title={t("catalog.timeOffs.title")}>
-          <TimeOffsSection timeOffs={timeOffs} timeZone={branch.time_zone} canManage={false} />
-        </PanelSection>
+        <RecordSection title={t("catalog.timeOffs.upcomingTitle")}>
+          <QueryBoundary query={timeOffs}>
+            {({ data: list }) => (
+              <TimeOffsList
+                timeOffs={upcoming(list)}
+                timeZone={branch.time_zone}
+                canManage={false}
+                onDelete={() => {}}
+                plain
+              />
+            )}
+          </QueryBoundary>
+        </RecordSection>
       ) : null}
-    </>
+    </div>
+  );
+}
+
+/** The absences that are not over yet, the next one first. */
+const upcoming = (timeOffs: readonly TimeOff[]) => {
+  const now = Date.now();
+  return timeOffs
+    .filter((timeOff) => Date.parse(timeOff.ends_at) > now)
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+};
+
+function RecordSection({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="grid content-start gap-2">
+      <h3 id={headingId} className="font-display text-base font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }

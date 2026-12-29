@@ -382,7 +382,7 @@ describe("Servicios", () => {
       await user.click(row);
       const panel = await screen.findByRole("dialog", { name: "Corte clásico" });
 
-      expect(within(panel).getByText("Cortes")).toBeTruthy();
+      expect(within(panel).getByText("Cortes · Activo")).toBeTruthy();
       expect(within(panel).getAllByText("30 min").length).toBeGreaterThan(0);
       expect(within(panel).queryByRole("textbox")).toBeNull();
       expect(
@@ -640,7 +640,6 @@ describe("Servicios: detalle compacto", () => {
   });
   const otro = professional("p4", "Luis Pérez", { branch_ids: [ids.branchA], service_ids: ["s2"] });
 
-
   it("pinta la categoría como subtítulo, Duración y Precio en baldosas y el pie «Editar servicio» de ancho completo", async () => {
     asManager();
     servicesBackend({ services: [{ ...corte, category: "Cortes" }] });
@@ -668,7 +667,7 @@ describe("Servicios: detalle compacto", () => {
     expect(within(panel).queryByText("Estado")).toBeNull();
   });
 
-  it("sin categoría el subtítulo dice «Sin categoría»; preparación, tiempo libre y un estado no activo sí se muestran", async () => {
+  it("sin categoría el subtítulo dice «Sin categoría»; la preparación y el tiempo libre sí se muestran", async () => {
     asManager();
     const paused = service("s5", "Tinte largo", {
       active: false,
@@ -683,11 +682,14 @@ describe("Servicios: detalle compacto", () => {
     const panel = await screen.findByRole("dialog", { name: "Tinte largo" });
 
     expect(
-      within(panel).getByText("Sin categoría · Pausado").closest("[data-slot=catalog-record-subtitle]"),
+      within(panel)
+        .getByText("Sin categoría · Pausado")
+        .closest("[data-slot=catalog-record-subtitle]"),
     ).not.toBeNull();
     expect(tile(panel, "Preparación antes")).toBe("10 min");
     expect(tile(panel, "Tiempo libre después")).toBe("15 min");
-    expect(tile(panel, "Estado")).toBe("Pausado");
+    // The status is already in the subtitle.
+    expect(within(panel).queryByText("Estado")).toBeNull();
   });
 
   it("«Lo prestan» nombra solo a los profesionales de la sucursal del contexto que prestan el servicio", async () => {

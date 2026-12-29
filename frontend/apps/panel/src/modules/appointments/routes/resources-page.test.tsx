@@ -523,7 +523,7 @@ describe("Recursos: detalle compacto", () => {
     const schedule = await within(panel).findByRole("region", { name: "Horario semanal" });
 
     const terms = await within(schedule).findAllByRole("term");
-    expect(terms.map((term) => term.textContent)).toEqual(["Lun–Vie:", "Sáb–Dom:"]);
+    expect(terms.map((term) => term.textContent)).toEqual(["Lun a vie", "Sáb y dom"]);
     expect(terms[0]!.nextElementSibling?.textContent).toContain("9:00");
     expect(within(schedule).getByText("Sigue el horario de la sucursal")).toBeTruthy();
     expect(within(schedule).queryByText("Sin horario")).toBeNull();

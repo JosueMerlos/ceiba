@@ -6,8 +6,7 @@ import { renderWithI18n } from "../../../test/render-with-i18n";
 import { ScheduleSummary } from "./schedule-summary";
 
 const range = (start: string, end: string) => `${formatClock(start)} a ${formatClock(end)}`;
-const declaredRange = (start: string, end: string) =>
-  `${formatClock(start)} – ${formatClock(end)}`;
+const declaredRange = (start: string, end: string) => `${formatClock(start)} – ${formatClock(end)}`;
 
 const rows = () =>
   screen

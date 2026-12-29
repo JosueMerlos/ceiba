@@ -1,4 +1,4 @@
-import { useTranslation } from "@ceiba/i18n";
+import { formatClock, useTranslation } from "@ceiba/i18n";
 import { Badge } from "@ceiba/ui";
 import type { BranchWeek } from "../api/catalog";
 import type { WeeklyScheduleSlot } from "../api/shared";
@@ -8,8 +8,8 @@ import { formatRanges } from "../lib/format-ranges";
 import { summarizeWeek, toDrafts, type DaySummary } from "../lib/schedule";
 
 /**
- * A week of hours in a few lines ("Lun–Vie: 8:00 a. m. – 12:00 p. m., …"), for places too narrow for the hour grid such
- * as a catalog's detail card. Read only. With the branch's hours it shows the effective week and, under it, the declared
+ * A week of hours in a few lines ("Lun a vie", one line per range), for places too narrow for the hour grid such as a
+ * catalog's record. Read only. With the branch's hours it shows the effective week and, under it, the declared
  * week when it differs (with the chip that explains why) or that a resource without hours follows the branch.
  */
 export function ScheduleSummary({
@@ -45,27 +45,38 @@ export function ScheduleSummary({
   const dayRun = ({ days }: DaySummary) => {
     const first = days[0]!;
     const last = days.at(-1)!;
-    return t("catalog.schedule.summaryDay", {
-      days:
-        first === last
-          ? dayName(first)
-          : t("catalog.schedule.dayRun", { from: dayName(first), to: dayName(last) }),
+    if (first === last) return dayName(first);
+    return t(days.length === 2 ? "catalog.schedule.dayPair" : "catalog.schedule.dayRun", {
+      from: dayName(first),
+      to: dayName(last).toLowerCase(),
     });
   };
+  const closed = t(
+    ownerKind === "professional" ? "catalog.schedule.notWorking" : "catalog.schedule.closedDay",
+  );
   const hours = (row: DaySummary) =>
-    row.ranges.length === 0 ? t("catalog.schedule.closedDay") : formatRanges(row.ranges, t);
+    row.ranges.length === 0 ? closed : formatRanges(row.ranges, t);
 
   return (
     <div className="grid justify-items-start gap-1.5">
       {rows.length === 0 ? (
         <p className="text-[0.8125rem] text-muted-foreground">{t("catalog.schedule.noSchedule")}</p>
       ) : (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[0.8125rem]">
+        <dl className="grid grid-cols-[4.875rem_minmax(0,1fr)] gap-x-3 gap-y-1">
           {rows.map((row) => (
             <div key={row.days.join("-")} className="contents">
               <dt className="font-semibold">{dayRun(row)}</dt>
-              <dd className={row.ranges.length === 0 ? "text-muted-foreground" : "tabular-nums"}>
-                {hours(row)}
+              <dd className="text-muted-foreground tabular-nums">
+                {row.ranges.length === 0
+                  ? closed
+                  : row.ranges.map(([start, end]) => (
+                      <span key={start} className="block">
+                        {t("catalog.schedule.rangeSentence", {
+                          start: formatClock(start),
+                          end: formatClock(end),
+                        })}
+                      </span>
+                    ))}
               </dd>
             </div>
           ))}
@@ -77,7 +88,10 @@ export function ScheduleSummary({
             {t("catalog.schedule.declared", {
               week: summarizeWeek(declared)
                 .map((row) =>
-                  t("catalog.schedule.summaryLine", { days: dayRun(row), hours: hours(row) }),
+                  t("catalog.schedule.summaryLine", {
+                    days: t("catalog.schedule.summaryDay", { days: dayRun(row) }),
+                    hours: hours(row),
+                  }),
                 )
                 .join(t("catalog.schedule.summarySeparator")),
             })}

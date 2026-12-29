@@ -276,12 +276,16 @@ export function useResourceTimeOffsQuery(
   const { organizationId, companyId, path } = useCatalogScope();
   return useQuery({
     queryKey: resourceKeys.timeOffs(organizationId, companyId, branchId, resourceId),
-    queryFn: () =>
-      unwrap(
-        client.GET(`${BASE}/branches/{branch_id}/resources/{resource_id}/time_offs`, {
-          params: { path: { ...path, branch_id: branchId, resource_id: resourceId } },
-        }),
+    queryFn: async () => ({
+      // Every page: the next absence may not be on the first one.
+      data: await allPages((query) =>
+        unwrap(
+          client.GET(`${BASE}/branches/{branch_id}/resources/{resource_id}/time_offs`, {
+            params: { path: { ...path, branch_id: branchId, resource_id: resourceId }, query },
+          }),
+        ),
       ),
+    }),
     enabled,
     throwOnError: false,
   });

@@ -145,17 +145,11 @@ function BranchResources({ branch }: { branch: Branch }) {
           title={selected.name}
           listTitle={t("catalog.resources.title")}
           onClose={route.close}
-          subtitle={t(`catalog.resources.kinds.${selected.kind}`)}
-          details={
-            catalogStatusOf(selected) === "active"
-              ? []
-              : [
-                  {
-                    label: t("catalog.resources.columns.status"),
-                    value: t(`catalog.resources.status.${catalogStatusOf(selected)}`),
-                  },
-                ]
-          }
+          subtitle={[
+            t(`catalog.resources.kinds.${selected.kind}`),
+            t(`catalog.resources.status.${catalogStatusOf(selected)}`),
+          ].join(" · ")}
+          details={[]}
           actions={catalog.actionsFor(selected)}
           onReturnFocus={route.returnFocus}
         >

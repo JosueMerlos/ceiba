@@ -34,6 +34,7 @@ export function ProfessionalDetail({
     .filter((service) => professional.service_ids.includes(service.id))
     .map((service) => service.name);
   const branches = professional.branch_ids.flatMap((id) => branchNames.get(id) ?? []);
+  const worksHere = workingBranch !== null && professional.branch_ids.includes(workingBranch.id);
   const none = <span className="text-muted-foreground">—</span>;
 
   return (
@@ -44,7 +45,10 @@ export function ProfessionalDetail({
       onClose={onClose}
       actions={actions}
       onReturnFocus={onReturnFocus}
-      subtitle={t(`catalog.professionals.status.${catalogStatusOf(professional)}`)}
+      subtitle={[
+        t(`catalog.professionals.status.${catalogStatusOf(professional)}`),
+        ...(worksHere ? [workingBranch.name] : []),
+      ].join(" · ")}
       details={[
         {
           label: t("catalog.professionals.columns.branches"),
@@ -58,7 +62,7 @@ export function ProfessionalDetail({
         },
       ]}
     >
-      {workingBranch && professional.branch_ids.includes(workingBranch.id) ? (
+      {worksHere ? (
         <OwnerBranchReadSections
           api={professionalOwnerApi}
           ownerId={professional.id}
