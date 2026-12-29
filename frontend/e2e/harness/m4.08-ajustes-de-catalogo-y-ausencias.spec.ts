@@ -1,0 +1,215 @@
+import { expect, test, type APIResponse, type Locator, type Page } from "@playwright/test";
+import { brandSession, horizontalOverflow, shot, signIn, watch } from "../tests/helpers";
+
+// UI QA smoke of the catalog's record dialog, the service form and whole-day absences, at 1440 × 900 and on a phone.
+// It measures what jsdom cannot: that the record's buttons sit whole inside the dialog and the screen.
+// It WRITES in barberia-guegu, everything named e2e-m408-<ts> and archived at the end: a service with its own values in
+// Sucursal Centro, a professional with split hours and a chair.
+const MANAGER = "empresa@barberia-guegu.ceiba.test";
+const RECEPTION = "recepcion@barberia-guegu.ceiba.test";
+const BRANCH = "Sucursal Centro";
+const stamp = Date.now();
+const PREFIX = `e2e-m408-${stamp}`;
+const serviceName = `${PREFIX}-corte`;
+const professionalName = `${PREFIX}-barbero`;
+const resourceName = `${PREFIX}-sillon`;
+const COMPUTER = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+
+type Session = { organizationId: string; companyId: string; csrf: string };
+
+const created = { service: "", professional: "", resource: "" };
+let branchId = "";
+
+const api = (session: Session) =>
+  `/api/v1/organizations/${session.organizationId}/companies/${session.companyId}`;
+const writeHeaders = (session: Session) => ({
+  "X-CSRF-Token": session.csrf,
+  "Idempotency-Key": crypto.randomUUID(),
+});
+async function json<T>(response: APIResponse): Promise<T> {
+  expect(response.ok(), `${response.url()} answered ${response.status()}`).toBe(true);
+  return (await response.json()) as T;
+}
+const idOf = async (response: APIResponse) => (await json<{ data: { id: string } }>(response)).data.id;
+
+async function signInAs(page: Page, email: string) {
+  await signIn(page, email);
+  // The context is chosen once the panel lands; reading /me before that has none yet.
+  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
+  return brandSession(page);
+}
+
+/** The element is whole inside both its container and the window. */
+async function expectWhole(page: Page, inner: Locator, outer: Locator) {
+  await expect(inner).toBeVisible();
+  const [box, frame] = [(await inner.boundingBox())!, (await outer.boundingBox())!];
+  const viewport = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(Math.max(frame.x, 0));
+  expect(box.y).toBeGreaterThanOrEqual(Math.max(frame.y, 0));
+  expect(box.x + box.width).toBeLessThanOrEqual(Math.min(frame.x + frame.width, viewport.width));
+  expect(box.y + box.height).toBeLessThanOrEqual(Math.min(frame.y + frame.height, viewport.height));
+}
+
+const records = () => [
+  { path: "services", id: created.service, name: serviceName, edit: "Editar servicio" },
+  {
+    path: "professionals",
+    id: created.professional,
+    name: professionalName,
+    edit: "Editar profesional",
+  },
+  { path: "resources", id: created.resource, name: resourceName, edit: "Editar recurso" },
+];
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  const session = await signInAs(page, MANAGER);
+  const branches = await json<{ data: Array<{ id: string; name: string }> }>(
+    await page.request.get(`${api(session)}/branches`),
+  );
+  branchId = branches.data.find((row) => row.name === BRANCH)!.id;
+  const branchApi = `${api(session)}/appointments/branches/${branchId}`;
+  const csrf = { "X-CSRF-Token": session.csrf };
+
+  created.service = await idOf(
+    await page.request.post(`${api(session)}/appointments/services`, {
+      headers: writeHeaders(session),
+      data: { name: serviceName, category: "Barbería", duration_minutes: 30, price_minor: 20000 },
+    }),
+  );
+  await json(
+    await page.request.put(`${branchApi}/services/${created.service}/override`, {
+      headers: csrf,
+      data: { duration_minutes: 40, price_minor: 25000 },
+    }),
+  );
+
+  created.professional = await idOf(
+    await page.request.post(`${api(session)}/appointments/professionals`, {
+      headers: writeHeaders(session),
+      data: { display_name: professionalName, active: true },
+    }),
+  );
+  const professionalApi = `${branchApi}/professionals/${created.professional}`;
+  await json(
+    await page.request.put(
+      `${api(session)}/appointments/professionals/${created.professional}/services`,
+      { headers: csrf, data: { service_ids: [created.service] } },
+    ),
+  );
+  await json(await page.request.put(`${professionalApi}/assignment`, { headers: csrf }));
+  // Monday to Friday in two stretches, inside the branch's own week.
+  await json(
+    await page.request.put(`${professionalApi}/schedule`, {
+      headers: csrf,
+      data: {
+        slots: [1, 2, 3, 4, 5].flatMap((weekday) => [
+          { weekday, starts_at_local: "09:00", ends_at_local: "12:00" },
+          { weekday, starts_at_local: "14:00", ends_at_local: "17:00" },
+        ]),
+      },
+    }),
+  );
+
+  created.resource = await idOf(
+    await page.request.post(`${branchApi}/resources`, {
+      headers: writeHeaders(session),
+      data: { name: resourceName, kind: "chair", active: true },
+    }),
+  );
+  await page.close();
+});
+
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  const session = await signInAs(page, MANAGER);
+  const paths = [
+    created.service && `appointments/services/${created.service}`,
+    created.professional && `appointments/professionals/${created.professional}`,
+    created.resource && `appointments/branches/${branchId}/resources/${created.resource}`,
+  ].filter(Boolean);
+  const failures: string[] = [];
+  for (const path of paths) {
+    const response = await page.request.delete(`${api(session)}/${path}`, {
+      headers: writeHeaders(session),
+    });
+    if (!response.ok() && response.status() !== 404)
+      failures.push(`${path} → ${response.status()}`);
+  }
+  await page.close();
+  expect(failures, "cleanup").toEqual([]);
+});
+
+test("computadora: la ficha es un modal centrado con sus acciones enteras a la vista", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize(COMPUTER);
+  const problems = watch(page);
+  await signInAs(page, MANAGER);
+
+  for (const record of records()) {
+    await page.goto(`/${record.path}/${record.id}`);
+    const dialog = page.getByRole("dialog", { name: record.name });
+    await expect(dialog).toBeVisible();
+    await expectWhole(page, dialog.getByRole("button", { name: record.edit }), dialog);
+    await expectWhole(page, dialog.getByRole("button", { name: "Archivar", exact: true }), dialog);
+    const box = (await dialog.boundingBox())!;
+    expect(Math.round(box.width)).toBe(660);
+    expect(Math.abs(box.x + box.width / 2 - COMPUTER.width / 2)).toBeLessThanOrEqual(1);
+    await expect(dialog.getByRole("button", { name: "Cerrar" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await shot(page, testInfo, `ficha-${record.path}-1440`);
+  }
+
+  await page.goto(`/branches/${branchId}`);
+  const branch = page.getByRole("dialog", { name: BRANCH });
+  await expectWhole(page, branch.getByRole("button", { name: "Editar datos" }), branch);
+  await page.waitForLoadState("networkidle");
+  await shot(page, testInfo, "ficha-sucursal-1440");
+  expect(problems).toEqual([]);
+});
+
+test("celular: «Editar» queda abajo y «Archivar» en la barra superior, sin desbordes", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize(PHONE);
+  const problems = watch(page);
+  await signInAs(page, MANAGER);
+  const screen = page.locator("[data-slot=catalog-detail-screen]");
+
+  for (const record of records()) {
+    await page.goto(`/${record.path}/${record.id}`);
+    await expect(screen.getByRole("heading", { level: 1, name: record.name })).toBeVisible();
+    const edit = screen.getByRole("button", { name: record.edit });
+    const archive = screen.locator("header").getByRole("button", { name: "Archivar", exact: true });
+    await expectWhole(page, edit, screen);
+    await expectWhole(page, archive, screen);
+    const box = (await edit.boundingBox())!;
+    expect(PHONE.height - (box.y + box.height)).toBeLessThanOrEqual(16);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ ...PHONE, width });
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize(PHONE);
+    await page.waitForLoadState("networkidle");
+    await shot(page, testInfo, `ficha-${record.path}-390`);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("recepción: la ficha no ofrece acciones", async ({ page }) => {
+  await page.setViewportSize(COMPUTER);
+  await signInAs(page, RECEPTION);
+  for (const record of records()) {
+    await page.goto(`/${record.path}/${record.id}`);
+    const dialog = page.getByRole("dialog", { name: record.name });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("[data-slot=catalog-record-footer]")).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: /^(Editar|Archivar)/ }),
+    ).toHaveCount(0);
+  }
+});

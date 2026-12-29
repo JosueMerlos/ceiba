@@ -31,8 +31,9 @@ describe("días completos en la zona de la sucursal", () => {
   it("si la medianoche no existe, el día empieza en su primer instante y no la víspera (Santiago)", () => {
     // Clocks jump from 00:00 to 01:00 on 2026-09-06.
     expect(startOfDay("2026-09-06", "America/Santiago")).toBe("2026-09-06T04:00:00.000Z");
-    expect(asWholeDays(range("2026-09-06", "2026-09-06", "America/Santiago"), "America/Santiago"))
-      .toEqual({ firstDay: "2026-09-06", lastDay: "2026-09-06", count: 1 });
+    expect(
+      asWholeDays(range("2026-09-06", "2026-09-06", "America/Santiago"), "America/Santiago"),
+    ).toEqual({ firstDay: "2026-09-06", lastDay: "2026-09-06", count: 1 });
   });
 
   it("si la medianoche se repite, el día empieza en la primera (La Habana)", () => {

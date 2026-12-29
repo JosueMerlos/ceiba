@@ -29,6 +29,8 @@ export {
   formatMonthHeading,
   formatNumber,
   formatPlainDate,
+  plainDateParts,
+  currencySymbol,
   formatSinceMonth,
   formatTime,
   formatZoneLabel,

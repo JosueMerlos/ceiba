@@ -34,7 +34,7 @@ describe("TimeOffsList", () => {
     expect(items).toHaveLength(2);
     expect(within(items[0]!).getByText("Vacaciones")).toBeTruthy();
     expect(within(items[0]!).getByText(/9:00/)).toBeTruthy();
-    expect(within(items[1]!).queryByText("Vacaciones")).toBeNull();
+    expect(within(items[1]!).getByText("Sin motivo")).toBeTruthy();
   });
 
   it("en soporte cada ausencia dice que el motivo no se muestra", async () => {
@@ -71,7 +71,7 @@ describe("TimeOffsList", () => {
       />,
     );
 
-    await user.click(screen.getAllByRole("button", { name: /^Quitar ausencia/ })[1]!);
+    await user.click(screen.getAllByRole("button", { name: /^Quitar la ausencia: / })[1]!);
     expect(onDelete).toHaveBeenCalledWith(noReason);
   });
 

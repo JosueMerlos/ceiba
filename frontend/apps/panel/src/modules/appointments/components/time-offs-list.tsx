@@ -1,8 +1,10 @@
-import { formatDateTime, useTranslation } from "@ceiba/i18n";
-import { Button } from "@ceiba/ui";
+import { useTranslation } from "@ceiba/i18n";
+import { Button, cn } from "@ceiba/ui";
 import { Trash2 } from "lucide-react";
 import { useSupportMode } from "../../../platform/support-mode";
 import type { TimeOff } from "../api/shared";
+import { timeOffLabel } from "../lib/time-off-label";
+import { utcToLocalInput } from "../lib/zoned-time";
 
 interface TimeOffsListProps {
   timeOffs: readonly TimeOff[];
@@ -11,42 +13,49 @@ interface TimeOffsListProps {
   /** Removing needs `appointments.time_off.manage`; the caller decides. */
   canManage: boolean;
   onDelete(timeOff: TimeOff): void;
+  /** Lines of text for a record that is only read; otherwise a box of rows. */
+  plain?: boolean;
 }
 
-export function TimeOffsList({ timeOffs, timeZone, canManage, onDelete }: TimeOffsListProps) {
+export function TimeOffsList({
+  timeOffs,
+  timeZone,
+  canManage,
+  onDelete,
+  plain = false,
+}: TimeOffsListProps) {
   const { t } = useTranslation("appointments");
   const support = useSupportMode();
   if (timeOffs.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("catalog.timeOffs.empty")}</p>;
   }
+  const today = utcToLocalInput(new Date().toISOString(), timeZone).slice(0, 10);
   return (
-    <ul className="grid gap-2">
+    <ul
+      aria-label={t("catalog.timeOffs.listLabel")}
+      className={plain ? "grid gap-2" : "divide-y divide-muted rounded-xl border"}
+    >
       {timeOffs.map((timeOff) => {
-        const start = formatDateTime(timeOff.starts_at, timeZone);
+        const when = timeOffLabel(timeOff, timeZone, today, t);
+        const reason = support
+          ? t("catalog.timeOffs.reasonHidden")
+          : (timeOff.reason ?? (plain ? null : t("catalog.timeOffs.noReason")));
         return (
           <li
             key={timeOff.id}
-            className="flex items-start justify-between gap-3 rounded-lg border bg-card px-3.5 py-2.5"
+            className={cn("flex items-center gap-3 text-sm", !plain && "py-2 pr-2 pl-3.5")}
           >
-            <div className="grid gap-0.5 text-sm">
-              <p className="font-medium tabular-nums">
-                {t("catalog.timeOffs.range", {
-                  start,
-                  end: formatDateTime(timeOff.ends_at, timeZone),
-                })}
-              </p>
-              {support ? (
-                <p className="text-muted-foreground">{t("catalog.timeOffs.reasonHidden")}</p>
-              ) : timeOff.reason ? (
-                <p className="text-muted-foreground">{timeOff.reason}</p>
-              ) : null}
+            <div className="grid min-w-0 flex-1 gap-0.5">
+              <p className="font-semibold tabular-nums">{when}</p>
+              {reason ? <p className="text-[0.8125rem] text-muted-foreground">{reason}</p> : null}
             </div>
             {canManage ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={t("catalog.timeOffs.removeLabel", { start })}
+                className="size-11 shrink-0"
+                aria-label={t("catalog.timeOffs.removeLabel", { when })}
                 onClick={() => onDelete(timeOff)}
               >
                 <Trash2 aria-hidden="true" />

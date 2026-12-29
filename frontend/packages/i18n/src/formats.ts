@@ -20,6 +20,14 @@ export function formatCurrency(amount: number, currency: "NIO" | "USD"): string 
   return parts.map((part) => (part.type === "currency" && symbol ? symbol : part.value)).join("");
 }
 
+/** "C$", "US$": the symbol alone, for the label of an amount's field. */
+export function currencySymbol(currency: "NIO" | "USD"): string {
+  const parts = new Intl.NumberFormat(defaultLocale, { style: "currency", currency }).formatToParts(
+    0,
+  );
+  return CURRENCY_SYMBOLS[currency] ?? parts.find((part) => part.type === "currency")!.value;
+}
+
 /** An amount stored in minor units (cents), as the API sends prices. */
 export function formatMinor(amountMinor: number, currency: "NIO" | "USD"): string {
   return formatCurrency(amountMinor / 100, currency);
@@ -237,6 +245,18 @@ export function dayTile(day: string): { weekday: string; day: string } {
   return {
     weekday: shortWeekdayFormat("UTC").format(noon).replace(/\.$/, ""),
     day: partsOf(noon, "UTC").day,
+  };
+}
+
+/** The pieces of a calendar day, for sentences that order them their own way: "lun", "11", "ene", "2027". */
+export function plainDateParts(day: string) {
+  const noon = noonOf(day);
+  const { day: number, short, year } = partsOf(noon, "UTC");
+  return {
+    weekday: shortWeekdayFormat("UTC").format(noon).replace(/\.$/, ""),
+    day: number,
+    month: short,
+    year,
   };
 }
 

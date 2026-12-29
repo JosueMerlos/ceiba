@@ -318,7 +318,9 @@ describe("Recursos", () => {
         reason: null,
       });
 
-      await user.click(within(dialog).getAllByRole("button", { name: /^Quitar ausencia/ })[0]!);
+      await user.click(
+        within(dialog).getAllByRole("button", { name: /^Quitar la ausencia: / })[0]!,
+      );
       await waitFor(() => expect(backend.deletedTimeOffs).toEqual([{ owner: "r1", id: "t1" }]));
     });
 

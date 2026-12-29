@@ -938,7 +938,7 @@ describe("Profesionales: ausencias", () => {
     });
     expect(await within(dialog).findByText("Capacitación")).toBeTruthy();
 
-    await user.click(within(dialog).getAllByRole("button", { name: /^Quitar ausencia/ })[0]!);
+    await user.click(within(dialog).getAllByRole("button", { name: /^Quitar la ausencia: / })[0]!);
     await waitFor(() => expect(backend.deletedTimeOffs).toEqual([{ owner: "p1", id: "t1" }]));
   });
 });
@@ -973,7 +973,7 @@ describe("Profesionales: sin sucursales (ausencias pendientes y aviso al asignar
     expect(await within(section).findByText("Cita médica")).toBeTruthy();
     expect(within(section).getByText(/America\/Managua/)).toBeTruthy();
 
-    await user.click(within(section).getAllByRole("button", { name: /^Quitar ausencia/ })[0]!);
+    await user.click(within(section).getAllByRole("button", { name: /^Quitar la ausencia: / })[0]!);
     await waitFor(() =>
       expect(backend.deletedCompanyTimeOffs).toEqual([{ owner: "p2", id: "c1" }]),
     );
