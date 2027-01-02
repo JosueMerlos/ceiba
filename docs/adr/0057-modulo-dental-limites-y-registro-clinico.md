@@ -37,11 +37,12 @@
    | --- | --- | --- | --- | --- | --- |
    | Alertas del paciente | ver y editar | ver | ver | — | — |
    | Odontograma, antecedentes y notas clínicas | ver y editar | — | — | — | — |
-   | Plan, precios y presupuesto | ver y editar | ver; presupuesto: emitir | ver; presupuesto: emitir | — | — |
+   | Plan y precios | ver y editar | ver, agendar y registrar que el paciente aceptó (_por confirmar_) | igual que recepción | — | — |
+   | Presupuesto | ver y emitir | ver y emitir | ver y emitir | — | — |
    | «Se aplica a» de cada servicio | ver | ver | encargado de empresa: editar | — | — |
 
    Quien dirige y además atiende recibe también el rol `professional`; los permisos se suman. Solo escribe lo clínico quien tiene el permiso **y** es un
-   profesional activo de la empresa. El odontólogo ve nombre, edad y responsable del paciente, no su teléfono ni su correo (_por confirmar_).
+   profesional activo de la empresa. El odontólogo ve nombre, edad y responsable del paciente, no su teléfono ni su correo (_por confirmar_), y no agenda: hoy tampoco puede crear citas. Recepción no agrega tratamientos ni cambia precios.
 7. **El soporte no ve nada del módulo**, ni siquiera el plan: un tratamiento ya revela salud. El manifiesto puede marcar un permiso como no disponible en soporte, y todos los de `dental` nacen así.
 8. **Abrir una ficha clínica se audita** por id, sin contenido. El texto clínico libre va cifrado y nunca viaja en eventos, auditoría, logs ni mensajes al paciente.
 9. **Consentimiento para datos de salud** (_por confirmar_): la ficha registra la fecha, el medio y quién lo recibió. Si falta, avisa pero no bloquea la atención.

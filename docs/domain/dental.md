@@ -52,7 +52,7 @@ Cada servicio que se usa como tratamiento dice sobre qué se aplica. Al elegirlo
 | Dato del profesional | `dental_professional_settings` | 1:1 con el profesional: código MINSA |
 | Hallazgo | `dental_findings` | Condición, pieza, caras, autor y fecha |
 | Tratamiento | `dental_treatments` y `dental_treatment_teeth` | Servicio, alcance, piezas y caras, estado, profesional, y copia de nombre, precio y moneda |
-| Plan | `dental_plans` | Nombre, estado y orden de sus tratamientos |
+| Plan | `dental_plans` | Nombre, estado, orden de sus tratamientos y, al aceptarse, fecha, quién lo registró y el presupuesto si lo hubo |
 | Nota clínica | `dental_notes` | Texto cifrado, autor, fecha y hora, y la cita si la hay |
 | Presupuesto | `dental_budgets` | Copia fija de un plan en una fecha: número, vigencia y total |
 
@@ -80,6 +80,7 @@ stateDiagram-v2
 
 1. **Nada clínico se edita ni se borra.** Hallazgos, tratamientos realizados y notas se anulan con motivo, autor y fecha. Solo un tratamiento `planned` puede cambiar de precio, orden o profesional.
 2. **Un paciente tiene a lo sumo un plan aceptado.** Puede haber varios borradores para comparar alternativas.
+   **Se acepta el plan, una sola vez.** Se puede registrar desde el plan o desde un presupuesto emitido; en ese caso queda guardado qué presupuesto aceptó. El presupuesto no tiene una aceptación propia.
 3. **El precio se copia** del servicio en la sucursal al agregar el tratamiento. Si el servicio cambia después, el plan no.
    El precio de un tratamiento planificado se puede ajustar; se conserva el de lista y quién lo cambió (_por confirmar por el desarrollador_).
 4. **Un hallazgo puede originar un tratamiento**, y queda resuelto cuando ese tratamiento se realiza.
