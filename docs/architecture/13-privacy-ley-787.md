@@ -127,7 +127,7 @@ Cada solicitud queda registrada (`data_subject_requests`) con la fecha de recepc
 ### Minimización
 
 - Los datos mínimos del cliente para reservar son nombre y teléfono. El correo es opcional.
-- **Sin datos de salud en `appointments`.** Las notas de la cita son operativas. El historial clínico será un módulo aparte con cifrado, consentimiento específico y acceso restringido.
+- **Sin datos de salud en `appointments`.** Las notas de la cita son operativas. Lo clínico vive solo en el módulo dental (F7), con cifrado, constancia de consentimiento y acceso restringido ([ADR-0057](../adr/0057-modulo-dental-limites-y-registro-clinico.md)).
 - Los reportes consolidados de la organización muestran solo conteos.
 - Los logs no contienen PII (`filter_parameters`, sin cuerpos de request).
 - **Excepción acotada en las respuestas de la API:** solo los endpoints del recurso cliente devuelven teléfono, correo y notas, y únicamente a quien tiene `platform.customer.read`. Ningún otro endpoint, log, mensaje de error ni auditoría los incluye (la auditoría del cliente es por id). Ver [ADR-0033](../adr/0033-autorizacion-y-pii-de-clientes-y-servicios.md). El listado de la agenda añade solo el nombre del cliente, para quien tiene ese permiso y para el profesional en sus propias citas ([ADR-0041](../adr/0041-nombre-del-cliente-en-la-agenda.md)). La previsualización de una importación CSV devuelve las celdas del archivo solo mientras el lote no se confirma, a quien tiene `platform.customer.import` y `platform.customer.read` ([ADR-0042](../adr/0042-importacion-csv.md)). El teléfono y el correo del **profesional** (opcionales, cifrados) los lee solo quien tiene `appointments.professional.manage`, únicamente en el detalle de empresa del profesional; nunca en el listado, en el perfil visto desde la sucursal ni en la reserva pública ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md), a partir de [M2.07](../milestones/F2-agenda-interna/M2.07-catalogos-en-modal.md)).
@@ -136,7 +136,12 @@ Cada solicitud queda registrada (`data_subject_requests`) con la fecha de recepc
 
 ### Menores de edad
 
-- Pendiente de definición legal (P2): si un menor puede ser cliente (pediatría, cortes infantiles), el consentimiento lo otorga el tutor. Modelo propuesto: `customers.guardian_customer_id`. No entra al MVP; se revisa con el abogado antes de F5.
+- Un menor puede ser cliente sin teléfono propio, vinculado a su responsable (`customers.guardian_customer_id`), que otorga el consentimiento y recibe los avisos ([ADR-0058](../adr/0058-pacientes-sin-telefono-propio.md), M7.02). La validez legal la confirma el abogado antes de F5.
+
+### Expediente clínico y supresión (pendiente, M4.05)
+
+- La norma del MINSA pide conservar el expediente 5 años en activo y 5 más en pasivo desde la última atención, sin suprimir ninguna parte. La anonimización de un cliente **no puede aplicarse** mientras tenga un expediente en ese plazo; M4.05 define qué se responde al titular.
+- Falta confirmar con el abogado: si la copia de la norma que se leyó (2013) sigue vigente, si basta el artículo 8.b de la Ley 787 o hace falta consentimiento expreso, y qué exige el MINSA a un expediente electrónico.
 
 ## Auditoría y datos personales
 

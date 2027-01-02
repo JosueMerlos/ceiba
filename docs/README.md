@@ -37,10 +37,10 @@
 | [`13-privacy-ley-787`](architecture/13-privacy-ley-787.md) | Ley 787: consentimientos, derechos, checklist legal |
 | [`pilots/reporte-semanal`](pilots/reporte-semanal.md) | Plantilla del reporte semanal de cada piloto |
 | [`14-notifications`](architecture/14-notifications.md) | Pack de notificaciones: `deliver`, consentimientos, canales, plantillas y entregas |
-| **Dominio** | [glosario](domain/glossary.md) · [citas](domain/appointments.md) |
+| **Dominio** | [glosario](domain/glossary.md) · [citas](domain/appointments.md) · [clínica dental](domain/dental.md) |
 | **Playbooks** | [agregar un módulo](playbooks/add-a-module.md) · [dar de alta una organización](playbooks/onboard-an-organization.md) · [WhatsApp y recordatorios](playbooks/whatsapp.md) |
-| **Decisiones** | [30 ADRs](adr/README.md) |
-| **Hoja de ruta** | [roadmap](roadmap/README.md): 5 fases y 33 hitos detallados (F0–F4) |
+| **Decisiones** | [ADRs](adr/README.md) |
+| **Hoja de ruta** | [roadmap](roadmap/README.md): F0–F4 cerradas, F7 detallada y la siguiente |
 | **Plantillas** | [hito](templates/milestone.md) · [ADR](templates/adr.md) |
 | **Agentes de IA** | [reglas para agentes](harness/README.md) (entrada: [`AGENTS.md`](../AGENTS.md)) |
 

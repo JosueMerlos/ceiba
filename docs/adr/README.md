@@ -24,7 +24,7 @@ Cada decisión relevante tiene su ADR ([plantilla](../templates/adr.md)). Un ADR
 | [0018](0018-integridad-de-agenda-en-bd.md) | Integridad de agenda en la BD y un único punto de entrada | aceptada |
 | [0019](0019-reprogramar-crea-cita-nueva.md) | Reprogramar crea una cita nueva | aceptada |
 | [0020](0020-persona-separada-de-profesional.md) | Persona separada del profesional | aceptada |
-| [0021](0021-cliente-unico-por-empresa.md) | Cliente único por empresa, en `platform/customers` | aceptada |
+| [0021](0021-cliente-unico-por-empresa.md) | Cliente único por empresa, en `platform/customers` | aceptada (enmendada el 2027-01-02 por [ADR-0058](0058-pacientes-sin-telefono-propio.md)) |
 | [0022](0022-auditoria-append-only-e-idempotencia.md) | Auditoría append-only e idempotencia | aceptada |
 | [0023](0023-notificaciones-como-plataforma.md) | Notificaciones como capacidad de plataforma | aceptada |
 | [0024](0024-mercado-nicaragua.md) | Mercado inicial: solo Nicaragua | aceptada |
@@ -58,3 +58,8 @@ Cada decisión relevante tiene su ADR ([plantilla](../templates/adr.md)). Un ADR
 | [0052](0052-lecturas-entre-organizaciones-con-funciones-security-definer.md) | Lecturas entre organizaciones con funciones `SECURITY DEFINER` y RLS sin `FORCE`, sin rol con bypass | aceptada |
 | [0053](0053-uso-diario-del-equipo-solo-en-conteos.md) | El uso diario del equipo: marca del día y, al cerrarlo, solo el número | aceptada |
 | [0054](0054-ficha-de-catalogo-en-modal-y-ausencias-por-dia-completo.md) | La ficha de catálogo es un modal centrado, y las ausencias se registran por día completo o dentro del horario | aceptada |
+| [0056](0056-el-modulo-dental-se-adelanta-a-los-pilotos.md) | El módulo dental se construye antes de los pilotos, y F4 cierra con lo terminado | aceptada |
+| [0057](0057-modulo-dental-limites-y-registro-clinico.md) | Módulo dental: un solo pack, la agenda se lee por un puerto de plataforma y el registro clínico no se borra | aceptada, con puntos por confirmar |
+| [0058](0058-pacientes-sin-telefono-propio.md) | Un cliente puede no tener teléfono propio si tiene un responsable | aceptada, con un punto por confirmar |
+
+El 0055 está reservado para la privacidad del cliente: se aprobó el 2026-12-28 y llega con M4.05.

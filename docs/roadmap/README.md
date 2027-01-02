@@ -19,14 +19,16 @@
 | **F1 — Citas: dominio** | Modelo de citas y motor de disponibilidad, solo backend | 6 | ~77 | 7 | Se puede reservar, reprogramar y cancelar vía API sin dobles reservas |
 | **F2 — Agenda interna** | El staff opera su agenda desde el panel | 12 | ~154 | 12–13 | Piloto interno con datos de prueba; panel rediseñado tras probarlo con datos reales ([ADR-0043](../adr/0043-rediseno-v2-del-panel.md)) |
 | **F3 — Reserva pública** | Clientes reservan solos y reciben recordatorios; se paga la deuda de F2 y el panel se usa desde el celular | 8 | ~97 | 6 | Enlace `/c/:slug` compartible por WhatsApp/Instagram + recordatorios |
-| **F4 — Pre-piloto** | Endurecer, desplegar y cumplir Ley 787; pulir la UI antes de los pilotos | 12 | ~156 | 8 | Producción y staging listos para 2–3 negocios reales |
-| F5 — Pilotos | 2–3 negocios en Nicaragua, 3 meses | — | operativo | 12 | Uso diario medido, feedback priorizado |
+| **F4 — Pre-piloto** (cerrada) | Endurecer la plataforma, dar de alta organizaciones y pulir la UI | 10 | ~129 | 8 | Back-office, seguridad completa, RLS activo y métricas de los pilotos |
+| **F7 — Módulo dental** (la siguiente) | Odontograma y plan de tratamiento conectados a la agenda | 9 | ~118 | 8 | Una clínica registra, presupuesta y agenda un plan completo |
+| F5 — Pilotos | Privacidad y producción (M4.05, M4.04); después, 2–3 negocios en Nicaragua, 3 meses | 2 | ~27 + operativo | 2 + 12 | Uso diario medido, feedback priorizado |
 | F6 — Producto vendible | Planes, entitlements y cobro | — | por definir | — | Primer cliente pagando |
-| F7 — Segundo módulo | Validar el playbook de módulos de punta a punta | — | por definir | — | Un módulo nuevo sin tocar `platform/` (o con cambios justificados) |
 
-**Total F0–F4: ~630 h, unos 10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
+**Orden de trabajo: F4 (cerrada) → F7 → F5 → F6.** El número identifica la fase, no el orden ([ADR-0056](../adr/0056-el-modulo-dental-se-adelanta-a-los-pilotos.md)).
 
-> F5–F7 se detallan en hitos **cuando F4 cierre**. Planificarlos hoy sería planificar sobre suposiciones que los pilotos van a corregir.
+**Total F0–F4, con M4.04 y M4.05: ~630 h, unos 10 meses al ritmo indicado.** Es una cifra honesta, no pesimista. F0 parece "lento" porque es donde se paga la extensibilidad; cada módulo futuro se apoya en ella sin rehacerla.
+
+> F5 (la parte operativa) y F6 se detallan después de F7. Planificarlos hoy sería planificar sobre suposiciones que los pilotos van a corregir.
 
 ## Estado de los hitos
 
@@ -103,14 +105,37 @@ _Paralelo, no técnico:_ abrir la cuenta de Meta Business y solicitar la aprobac
 | [M4.02](../milestones/F4-preparacion-pilotos/M4.02-seguridad-completa.md) | Seguridad completa (2FA exigido en el panel, lockout, HIBP, límites) y fidelidad al lienzo de M4.01 | 16 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md), [M4.01a1](../milestones/F4-preparacion-pilotos/M4.01a1-app-de-backoffice-staff-y-2fa.md), [M4.01b](../milestones/F4-preparacion-pilotos/M4.01b-invitaciones-usuarios-y-propiedad.md) | ✅ |
 | [M4.02b](../milestones/F4-preparacion-pilotos/M4.02b-claves-de-api.md) | Claves de API: crear, rotar y revocar, con scopes de Citas | 8 | [M4.02](../milestones/F4-preparacion-pilotos/M4.02-seguridad-completa.md) | ✅ |
 | [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md) | Activación de RLS y pruebas de bypass | 10 | [M3.04](../milestones/F3-reserva-publica/M3.04-autogestion-del-cliente.md) | ✅ |
-| [M4.04](../milestones/F4-preparacion-pilotos/M4.04-produccion-y-staging.md) | Producción y staging (Kamal, WAL-G/PITR, simulacro) | 15 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md) | ⬜ _adelantable_ |
-| [M4.05](../milestones/F4-preparacion-pilotos/M4.05-privacidad-ley-787.md) | Privacidad Ley 787 (aviso, exportación, borrado) | 12 | [M3.01](../milestones/F3-reserva-publica/M3.01-notificaciones-y-consentimiento.md) | ⬜ |
 | [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md) | Resumen del negocio en el panel | 9 | [M1.06](../milestones/F1-citas-dominio/M1.06-ciclo-de-vida-de-la-cita.md) | ✅ |
 | [M4.06b](../milestones/F4-preparacion-pilotos/M4.06b-metricas-de-pilotos.md) | Métricas de los pilotos en el back-office | 8 | [M4.06](../milestones/F4-preparacion-pilotos/M4.06-metricas-de-producto.md), [M4.03](../milestones/F4-preparacion-pilotos/M4.03-activacion-rls.md) | ✅ |
 | [M4.07](../milestones/F4-preparacion-pilotos/M4.07-mejoras-de-ui.md) | Mejoras de UI: Mi cita en la computadora, alta de sucursal en modal y archivado seguro | 17 | [M3.06](../milestones/F3-reserva-publica/M3.06-reserva-en-la-computadora.md), [M3.07](../milestones/F3-reserva-publica/M3.07-catalogos-y-sucursales-en-el-celular.md) | ✅ |
 | [M4.08](../milestones/F4-preparacion-pilotos/M4.08-ajustes-de-catalogo-y-ausencias.md) | Ficha de catálogo en modal, formulario de servicio alineado y ausencias de día completo | 12 | [M4.07](../milestones/F4-preparacion-pilotos/M4.07-mejoras-de-ui.md) | ✅ |
 
-**Recomendación:** adelantar **M4.04** (staging) al cierre de F2. Tener una URL real para enseñar la agenda ayuda a conseguir los pilotos, y desplegar temprano saca a la luz problemas de infraestructura cuando todavía son baratos.
+### F7 — Módulo dental
+
+> Se adelanta a los pilotos ([ADR-0056](../adr/0056-el-modulo-dental-se-adelanta-a-los-pilotos.md)). Diseño: [ADR-0057](../adr/0057-modulo-dental-limites-y-registro-clinico.md), [ADR-0058](../adr/0058-pacientes-sin-telefono-propio.md) y [dominio dental](../domain/dental.md).
+
+| Hito | Título | h | Depende de | Estado |
+| --- | --- | --- | --- | --- |
+| [M7.01](../milestones/F7-clinica-dental/M7.01-base-del-modulo-dental.md) | Base del módulo dental: activación, lectura de la agenda y puntos de extensión | 12 | M0.09 | ⬜ |
+| [M7.02](../milestones/F7-clinica-dental/M7.02-dependientes-y-responsable.md) | Clientes sin teléfono propio: dependientes y su responsable | 12 | M1.01, M3.03 | ⬜ |
+| [M7.02b](../milestones/F7-clinica-dental/M7.02b-ficha-del-paciente-y-alertas.md) | Ficha del paciente: antecedentes, alertas y acceso clínico | 14 | M7.01, M7.02 | ⬜ |
+| [M7.03](../milestones/F7-clinica-dental/M7.03-servicios-se-aplica-a.md) | Servicios dentales: «Se aplica a» y catálogo sugerido | 11 | M7.01 | ⬜ |
+| [M7.04](../milestones/F7-clinica-dental/M7.04-odontograma-registro-clinico.md) | Odontograma: registro clínico (API y datos) | 15 | M7.02b, M7.03 | ⬜ |
+| [M7.05](../milestones/F7-clinica-dental/M7.05-odontograma-pantalla.md) | Odontograma: pantalla | 15 | M7.04 | ⬜ |
+| [M7.06](../milestones/F7-clinica-dental/M7.06-plan-de-tratamiento.md) | Plan de tratamiento. **Primera demostración completa** | 15 | M7.05 | ⬜ |
+| [M7.07](../milestones/F7-clinica-dental/M7.07-citas-y-notas-clinicas.md) | Citas y notas clínicas | 15 | M7.06 | ⬜ |
+| [M7.08](../milestones/F7-clinica-dental/M7.08-presupuesto-imprimible.md) | Presupuesto imprimible | 9 | M7.06 | ⬜ |
+
+M7.02 no depende de M7.01: pueden hacerse en paralelo. Ninguna interfaz se programa sin que el desarrollador apruebe antes sus diseños en el lienzo.
+
+### F5 — Preparación de los pilotos
+
+> Vienen de F4 y conservan su clave y su archivo. Se hacen después de F7.
+
+| Hito | Título | h | Depende de | Estado |
+| --- | --- | --- | --- | --- |
+| [M4.05](../milestones/F4-preparacion-pilotos/M4.05-privacidad-ley-787.md) | Privacidad Ley 787 (aviso, exportación, borrado), revisado con los datos clínicos | 12 | [M3.01](../milestones/F3-reserva-publica/M3.01-notificaciones-y-consentimiento.md), [M7.07](../milestones/F7-clinica-dental/M7.07-citas-y-notas-clinicas.md) | ⬜ |
+| [M4.04](../milestones/F4-preparacion-pilotos/M4.04-produccion-y-staging.md) | Producción y staging (Kamal, WAL-G/PITR, simulacro) | 15 | [M0.13](../milestones/F0-cimientos/M0.13-observabilidad-y-seguridad-base.md) | ⬜ |
 
 ## Grafo de dependencias
 
@@ -191,8 +216,6 @@ flowchart LR
     M402[M4.02 Seguridad]
     M402b[M4.02b Claves de API]
     M403[M4.03 RLS]
-    M404[M4.04 Producción]
-    M405[M4.05 Ley 787]
     M406[M4.06 Resumen]
     M406b[M4.06b Métricas de pilotos]
     M407[M4.07 Mejoras de UI]
@@ -216,10 +239,31 @@ flowchart LR
   M306 --> M407
   M307 --> M407
   M407 --> M408
+
+  subgraph F7[F7 Módulo dental]
+    M701[M7.01 Base del módulo] --> M702b[M7.02b Ficha del paciente]
+    M702[M7.02 Dependientes] --> M702b
+    M701 --> M703[M7.03 Se aplica a]
+    M702b --> M704[M7.04 Odontograma: datos]
+    M703 --> M704
+    M704 --> M705[M7.05 Odontograma: pantalla]
+    M705 --> M706[M7.06 Plan de tratamiento]
+    M706 --> M707[M7.07 Citas y notas]
+    M706 --> M708[M7.08 Presupuesto]
+  end
+  M009 --> M701
+  M101 --> M702
+  M303 --> M702
+
+  subgraph F5[F5 Preparación de pilotos]
+    M405[M4.05 Ley 787]
+    M404[M4.04 Producción]
+  end
+  M707 --> M405
 ```
 
-## Hitos de F5–F7 (solo objetivos)
+## Objetivos de F5–F7
 
-- **F5 — Pilotos.** 2–3 negocios en Nicaragua (al menos un salón o barbería y una clínica pequeña), 3 meses gratis a cambio de acuerdo de datos y uso diario. Medir el % de no-show antes y después, el % de reservas públicas frente a las del staff y el tiempo para crear una cita. Revisión semanal del feedback.
+- **F5 — Pilotos.** Empieza con M4.05 y M4.04. Después, 2–3 negocios en Nicaragua (al menos un salón o barbería y una clínica dental pequeña), 3 meses gratis a cambio de acuerdo de datos y uso diario. Medir el % de no-show antes y después, el % de reservas públicas frente a las del staff y el tiempo para crear una cita. Revisión semanal del feedback.
 - **F6 — Producto vendible.** Planes y `plan_entitlements`, facturación a la organización por sucursal activa y prorrateo al alta. **Investigación previa obligatoria:** qué pasarelas de pago están disponibles para comercios en Nicaragua; si no hay una viable, empezar con cobro manual (transferencia) registrado en el sistema.
-- **F7 — Segundo módulo.** Elegido según los pilotos (depósitos y pagos, paquetes de sesiones, lealtad o facturación). Criterio de éxito arquitectónico: se construye siguiendo [`playbooks/add-a-module.md`](../playbooks/add-a-module.md) y se conecta a citas **solo por eventos**.
+- **F7 — Módulo dental.** Se hace antes que F5 y F6. Criterio de éxito arquitectónico: se construye siguiendo [`playbooks/add-a-module.md`](../playbooks/add-a-module.md), se entera de los cambios de la agenda **por eventos** y la lee **solo** por el puerto `platform/scheduling`. Después, según lo que pidan las clínicas: abonos, radiografías, periodontograma, recetas y ortodoncia.
