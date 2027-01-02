@@ -35,3 +35,12 @@
 | Enlace firmado | `PublicToken` | URL de un uso para que el cliente gestione su cita |
 | Evento de dominio | `outbox_events` | Hecho ocurrido (`appointment_booked.v1`) que otros módulos pueden escuchar |
 | Provisión | `Tenancy::ProvisionOrganization` | Alta de una organización con su primera empresa y sucursal |
+| Dependiente | `Customer` con `guardian_customer_id` | Cliente sin teléfono propio (un hijo, por ejemplo), vinculado a un **responsable** que recibe sus avisos |
+| Paciente | `Dental::Patient` | Cliente con ficha en el módulo dental |
+| Hallazgo | `Dental::Finding` | Lo que el odontólogo encuentra en la boca; no es un tratamiento |
+| Tratamiento | `Dental::Treatment` | Servicio aplicado a caras, piezas, arcada o boca completa, planificado o realizado |
+| Se aplica a | `Dental::ServiceSetting#scope` | Sobre qué se aplica un servicio dental |
+| Odontograma | — | Dibujo de las piezas con sus hallazgos y tratamientos; se calcula, no se guarda |
+| Plan de tratamiento | `Dental::Plan` | Tratamientos propuestos a un paciente, con orden y precio |
+| Nota clínica / evolución | `Dental::Note` | Lo observado y hecho en una atención; se anula, no se edita |
+| Presupuesto | `Dental::Budget` | Copia fija de un plan con sus precios en una fecha |

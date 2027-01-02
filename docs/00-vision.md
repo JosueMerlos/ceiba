@@ -48,7 +48,7 @@ Para un negocio pequeño, la interfaz **colapsa** los tres niveles en uno solo: 
 ## Principios del producto
 
 1. **Simple de operar antes que completo.** Un solo despliegue, pocos servicios y tareas operativas automatizadas. El proyecto se construye en tiempo libre (8–15 h/semana).
-2. **Validar con negocios reales antes de generalizar.** No se empieza un segundo módulo hasta que el primero se use a diario en pilotos.
+2. **Validar con negocios reales antes de generalizar.** No se empieza un segundo módulo hasta que el primero se use a diario en pilotos. **Única excepción:** el módulo dental, porque es lo que piden las clínicas para ser piloto ([ADR-0056](adr/0056-el-modulo-dental-se-adelanta-a-los-pilotos.md)).
 3. **Los cimientos no se negocian.** Aislamiento entre clientes, integridad de la agenda y privacidad se garantizan en la base de datos y en tests automáticos, no solo con disciplina.
 4. **Mobile-first para el cliente final; productividad para el staff.**
 5. **Extender sin modificar.** Un módulo nuevo se agrega declarándolo ([playbook](playbooks/add-a-module.md)), no tocando la plataforma.
@@ -67,7 +67,7 @@ Para un negocio pequeño, la interfaz **colapsa** los tres niveles en uno solo: 
 
 ## Qué NO es (por ahora)
 
-- No es un ERP ni un sistema de historial clínico (este último será un módulo aparte, con su propia seguridad).
+- No es un ERP ni un sistema hospitalario. Lo clínico existe solo en el módulo dental, con su propia seguridad ([ADR-0057](adr/0057-modulo-dental-limites-y-registro-clinico.md)).
 - No es una app móvil nativa (la reserva pública es web mobile-first; la PWA o la app quedan para más adelante).
 - No hay auto-registro público en el MVP: el alta es asistida ([playbook](playbooks/onboard-an-organization.md)).
 - No hay microservicios, Kubernetes ni multi-región.
